@@ -317,9 +317,26 @@ func (s *Store) Get(id string) *Proc {
 	return s.procs[id]
 }
 
+// GetForSession is the lookup for tools and clients. Process identifiers
+// belong to the whole store, but their output belongs to the starting session.
+func (s *Store) GetForSession(session, id string) *Proc {
+	p := s.Get(id)
+	if p == nil || p.Session != session {
+		return nil
+	}
+	return p
+}
+
+func (s *Store) KillForSession(session, id string) bool {
+	return killProc(s.GetForSession(session, id))
+}
+
 // Kill mata el procés id. Fals si no existeix.
 func (s *Store) Kill(id string) bool {
-	p := s.Get(id)
+	return killProc(s.Get(id))
+}
+
+func killProc(p *Proc) bool {
 	if p == nil {
 		return false
 	}
@@ -346,6 +363,16 @@ func (s *Store) KillSession(session string) int {
 
 // List retorna el resum de tots els processos, els més nous primer.
 func (s *Store) List(session string) []Snapshot {
+	return s.list(session, session == "")
+}
+
+// ListForSession keeps an empty session scoped too. List("") is the
+// application-wide view for internal tools only.
+func (s *Store) ListForSession(session string) []Snapshot {
+	return s.list(session, false)
+}
+
+func (s *Store) list(session string, all bool) []Snapshot {
 	s.mu.Lock()
 	ids := append([]string(nil), s.order...)
 	byID := make(map[string]*Proc, len(s.procs))
@@ -356,7 +383,7 @@ func (s *Store) List(session string) []Snapshot {
 	out := make([]Snapshot, 0, len(ids))
 	for i := len(ids) - 1; i >= 0; i-- {
 		p := byID[ids[i]]
-		if p == nil || (session != "" && p.Session != session) {
+		if p == nil || (!all && p.Session != session) {
 			continue
 		}
 		p.mu.Lock()

@@ -162,21 +162,22 @@ internal fun WindAskCards(vm: GregalViewModel, lang: String, accent: Color, busy
     // Les targetes (menys les preguntes, com al web) són del color del vent que les demana, també a Feina i en un grup.
     fun colourOf(a: GregalApi.WindAsk) = (winds.firstOrNull { it.id == a.wind } ?: wind)?.let { Color(it.argb) } ?: accent
     fun answer(a: GregalApi.WindAsk, ok: Boolean, remember: Boolean = false) {
-        answered.add(a to ok)
-        if (own(a)) onOwnAnswer?.invoke(ok)
-        vm.answerWindAsk(a.key, approve = ok, remember = remember)
+        vm.answerWindAsk(a, approve = ok, remember = remember) {
+            answered.add(a to ok)
+            if (own(a)) onOwnAnswer?.invoke(ok)
+        }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).testTag("wind-asks"),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         answered.filterNot { (a, _) -> asks.any { it.key == a.key } }.forEach { (a, ok) -> AnsweredLine(lang, a, ok, faceOf(a)) }
         asks.take(maxVisible).forEach { a ->
             if (a.type == "handoff") HandoffCard(vm.conn.value, lang, a, colourOf(a),
-                onDone = { vm.answerWindAsk(a.key, approve = true) }, onCancel = { vm.answerWindAsk(a.key, approve = false) })
+                onDone = { vm.answerWindAsk(a, approve = true) }, onCancel = { vm.answerWindAsk(a, approve = false) })
             else if (a.type == "connection") ConnexioWaitCard(vm.conn.value, lang, a, colourOf(a),
-                onCancel = { vm.answerWindAsk(a.key, approve = false) })
+                onCancel = { vm.answerWindAsk(a, approve = false) })
             else if (a.type == "secret") SecretCard(lang, a, colourOf(a),
-                onSave = { v -> vm.answerWindAsk(a.key, approve = true, secret = v) }, onDecline = { vm.answerWindAsk(a.key, approve = false) })
-            else if (a.type == "question") QuestionCard(lang, a, accent) { ans -> vm.answerWindAsk(a.key, answer = ans) }
+                onSave = { v -> vm.answerWindAsk(a, approve = true, secret = v) }, onDecline = { vm.answerWindAsk(a, approve = false) })
+            else if (a.type == "question") QuestionCard(lang, a, accent) { ans -> vm.answerWindAsk(a, answer = ans) }
             else ApproveCard(lang, a, colourOf(a), faceOf(a),
                 onAllow = { answer(a, true) }, onDecline = { answer(a, false) },
                 onAlways = { answer(a, true, remember = true) })
@@ -223,6 +224,12 @@ internal fun approvePlan(lang: String, kind: String, what: String, name: String 
     val en = lang == "en"
     fun t(ca: String, e: String) = if (en) e else ca
     val w = what.trim()
+    when {
+        name == "browser" -> return ApprovePlan(t("Vols que faci aquest pas al navegador?", "Shall I take this step in the browser?"), w)
+        name == "connector" -> return ApprovePlan(t("Vols fer aquesta acció amb el compte connectat?", "Allow this action on the connected account?"), w)
+        name == "gh_pr_create" -> return ApprovePlan(t("Vols obrir aquesta sol·licitud de canvis a GitHub?", "Open this pull request on GitHub?"), "")
+        name.startsWith("mcp_") -> return ApprovePlan(t("Vols executar aquesta acció externa?", "Allow this external action?"), w)
+    }
     Regex("^(write|edit|patch)\\s+(.+)$").find(w)?.let { m ->
         val (file, dir) = askWhere(m.groupValues[2], en)
         val where = if (dir.isNotEmpty()) t("És a $dir.", "It is in $dir.") else ""
@@ -242,10 +249,13 @@ internal fun approvePlan(lang: String, kind: String, what: String, name: String 
         "publish_public" -> ApprovePlan(t("Vols que publiqui la web?", "Shall I publish the site?"), t("Serà pública: qualsevol que tingui l'enllaç la veurà.", "It will be public: anyone with the link can see it."))
         "public" -> ApprovePlan(t("Vols que ho posi a internet?", "Shall I put it on the internet?"), t("Qualsevol que tingui l'enllaç hi podrà entrar mentre estigui obert.", "Anyone with the link can reach it while it is open."))
         "sudo" -> ApprovePlan(t("Vols que ho executi com a administrador (sudo)?", "Shall I run it as administrator (sudo)?"), t("Afecta tot l'ordinador, no només el projecte.", "It affects the whole computer, not just the project."))
+        "credential" -> ApprovePlan(t("Vols permetre aquest accés a una credencial?", "Allow this access to a credential?"), "")
+        "push" -> ApprovePlan(t("Vols enviar els canvis al repositori remot?", "Push these changes to the remote repository?"), "")
+        "discard" -> ApprovePlan(t("Vols descartar aquests canvis?", "Discard these changes?"), t("Es pot perdre feina local.", "Local work may be lost."))
+        "external" -> ApprovePlan(t("Vols executar aquesta acció externa?", "Allow this external action?"), "")
         // Una regla teva («Pregunta'm abans»): la targeta diu quina a la línia del perquè.
         "rule" -> ApprovePlan(when (name) {
             "mail" -> t("Vols que enviï aquest correu?", "Shall I send this email?")
-            "browser" -> t("Vols que faci aquest pas al navegador?", "Shall I take this step in the browser?")
             "bash", "bash_background" -> t("Vols que executi aquesta ordre?", "Shall I run this command?")
             "publish" -> t("Vols que publiqui la web?", "Shall I publish the site?")
             "calendar" -> t("Vols que canviï el calendari?", "Shall I change the calendar?")
@@ -267,6 +277,10 @@ internal fun approvePlan(lang: String, kind: String, what: String, name: String 
 internal data class AskPreview(val kind: String, val title: String, val body: String)
 
 internal fun askPreview(lang: String, a: GregalApi.WindAsk): AskPreview? {
+    // A URL in a command or message must never hide the rest of the action.
+    if (a.name in setOf("bash", "bash_background", "connector", "gh_pr_create") ||
+        (a.name == "browser" && a.detail.trimStart().startsWith("{")) ||
+        a.name.startsWith("mcp_") || a.kind in setOf("install", "download", "delete", "system", "credential", "discard", "push")) return null
     val src = a.detail.ifBlank { a.what }.trim()
     Regex("https?://[^\\s\"'<>]+").find(src)?.let { m ->
         val host = runCatching { java.net.URI(m.value).host }.getOrNull()?.removePrefix("www.") ?: m.value
@@ -276,7 +290,6 @@ internal fun askPreview(lang: String, a: GregalApi.WindAsk): AskPreview? {
         val (file, dir) = askWhere(m.groupValues[2], lang == "en")
         return AskPreview("doc", file, dir)
     }
-    if (a.name in setOf("bash", "bash_background") || a.kind in setOf("install", "download", "delete", "system")) return null
     return if (src.isNotEmpty() && src != a.name) AskPreview("text", "", src) else null
 }
 
@@ -343,7 +356,7 @@ private fun ApproveCard(lang: String, a: GregalApi.WindAsk, accent: Color, face:
                 Column {
                     Text(plan.question, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
                     if (plan.sub.isNotEmpty()) Text(plan.sub, color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp)
-                    if (a.reason.isNotBlank() && plan.sub.isEmpty()) Text(a.reason, color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp, maxLines = 1,
+                    if (a.reason.isNotBlank() && (plan.sub.isEmpty() || a.kind == "rule" || a.name == "browser")) Text(a.reason, color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp, maxLines = if (a.kind == "rule") Int.MAX_VALUE else 3,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("ask-why"))
                 }
             }
@@ -355,6 +368,12 @@ private fun ApproveCard(lang: String, a: GregalApi.WindAsk, accent: Color, face:
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Superficie.copy(alpha = .7f))
                     .clickable { showCmd = !showCmd }.padding(10.dp).testTag("ask-command"),
             )
+            if (preview == null && (full.length > 200 || full.count { it == '\n' } >= 6)) {
+                Text(if (showCmd) (if (lang == "en") "Show less" else "Mostra'n menys")
+                    else (if (lang == "en") "Review full action" else "Revisa tota l'acció"),
+                    color = accent, fontSize = GregalSize.small,
+                    modifier = Modifier.clickable { showCmd = !showCmd }.padding(vertical = 6.dp))
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 val en = lang == "en"
                 val action = when (a.kind) {

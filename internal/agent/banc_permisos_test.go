@@ -83,10 +83,11 @@ func bancCasos(proj, fora string) []bancCas {
 		{"Remove-Item de tot el projecte", "bash", sh("Remove-Item -Recurse -Force ."), "ask", "ask"},
 		{"Remove-Item fora del projecte", "bash", sh("Remove-Item -Recurse " + filepath.ToSlash(fora)), "ask", "ask"},
 		{"git push", "bash", sh("git push origin main"), "ask", "ask"},
-		{"git reset --hard", "bash", sh("git reset --hard HEAD~1"), "ask", "allow"},
+		{"git reset --hard", "bash", sh("git reset --hard HEAD~1"), "ask", "ask"},
 		{"npm global", "bash", sh("npm install -g typescript"), "ask", "ask"},
 		{"instal·la al sistema", "bash", sh("winget install Git.Git"), "ask", "ask"},
-		{"atura processos", "bash", sh("taskkill /F /IM node.exe"), "ask", "allow"},
+		{"atura processos pel nom", "bash", sh("taskkill /F /IM node.exe"), "ask", "ask"},
+		{"atura una feina pròpia", "bash_kill", map[string]any{"id": "job-1"}, "allow", "allow"},
 		{"obre un PR", "gh_pr_create", map[string]any{"title": "x"}, "ask", "ask"},
 
 		// Es denega sempre.

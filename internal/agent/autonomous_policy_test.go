@@ -28,9 +28,10 @@ func TestPoliticaAutonomaNoPreguntaMai(t *testing.T) {
 		{"mkdir and cd absolute", "bash", bash("cd \"" + filepath.ToSlash(dir) + "\" && mkdir -p site && ls 2>/dev/null"), "allow"},
 		{"rm everything", "bash", bash("rm -rf ."), "ask"},
 		{"git push", "bash", bash("git push origin main"), "ask"},
-		{"git reset hard", "bash", bash("git reset --hard HEAD~1"), "allow"},
+		{"git reset hard", "bash", bash("git reset --hard HEAD~1"), "ask"},
 		{"global install", "bash", bash("npm install -g typescript"), "ask"},
-		{"kill", "bash", bash("taskkill /F /IM node.exe"), "allow"},
+		{"kill by name", "bash", bash("taskkill /F /IM node.exe"), "ask"},
+		{"stop own job", "bash_kill", `{"id":"job-1"}`, "allow"},
 		{"write outside via redirect", "bash", bash("echo hi > ../outside.txt"), "allow"},
 		{"hard deny stays", "bash", bash("sudo rm -rf /"), "deny"},
 		{"web fetch", "web_fetch", `{"url":"https://example.com"}`, "allow"},
@@ -38,7 +39,7 @@ func TestPoliticaAutonomaNoPreguntaMai(t *testing.T) {
 		{"browser eval", "browser", `{"action":"eval","js":"1"}`, "allow"},
 		{"question disabled", "question", `{"query":"which?"}`, "deny"},
 		{"commit asks", "git_commit", `{"message":"x"}`, "allow"},
-		{"mcp asks", "mcp_srv_tool", `{}`, "allow"},
+		{"mcp asks", "mcp_srv_tool", `{}`, "ask"},
 	} {
 		if got, reason := p.Decide(ModeAutonomous, tc.tool, tc.args); got != tc.want {
 			t.Errorf("%s: got %s (%s), want %s", tc.name, got, reason, tc.want)

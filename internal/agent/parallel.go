@@ -15,6 +15,7 @@ package agent
 // Loop de proves i els subagents.
 
 import (
+	"fmt"
 	"sync"
 
 	"gregal/internal/llm"
@@ -29,6 +30,10 @@ const MaxParallelTools = 6
 // deadline: ModelContext només cobreix la crida al model. La resta queda
 // ajornada amb el seu tool_result i el model la torna a proposar.
 const MaxCridesPerPas = 8
+
+func deferredToolCall() string {
+	return fmt.Sprintf("DEFERRED: too many calls in one step (maximum %d executable calls). Not executed; propose it again in the next step and split the work.", MaxCridesPerPas)
+}
 
 // ParallelSafe diu si una eina es pot executar alhora amb d'altres del
 // mateix pas: no escriu al disc ni engega processos. bash no hi és encara

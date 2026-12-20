@@ -336,18 +336,23 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	}
 	if spot != nil {
 		loop.Lot = spot.setHist
-		loop.Pausa = func() error {
-			if spot.parkedRec() != nil {
-				return errWindParked
-			}
-			return nil
-		}
+		loop.Pausa = func() error { return s.beforeWindBatch(ctx, spot) }
 	}
 	// Encàrrec durable: cada pas queda desat a disc (abans i després del lot)
 	// i l'última ronda tampoc no tanca amb un resum: la feina continua en
 	// segon pla des d'on era (winds_encarrec.go).
 	enc := windEncarrecOf(ctx)
 	if enc != nil && !planTurn {
+		// El registre suma els passos en acabar el tram. Comprova també el
+		// saldo abans de cada petició, incloses les verificacions i reintents.
+		enc.mu.Lock()
+		remaining := encarrecMaxSteps - enc.r.Steps
+		enc.mu.Unlock()
+		model.outOfSteps = func() bool {
+			temps.mu.Lock()
+			defer temps.mu.Unlock()
+			return temps.passos >= remaining
+		}
 		prevLot := loop.Lot
 		loop.Lot = func(h []llm.Message) {
 			if prevLot != nil {
@@ -366,6 +371,8 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		enc = nil
 	}
 	if key, ok := windSteerKeyOf(ctx); ok && interactive && !planTurn {
+		model.steer = windSteerBoxFor(key)
+		runner.steer = model.steer
 		loop.BeforeStep = func(h []llm.Message) []llm.Message {
 			next := injectaSteer(key, h)
 			if len(next) > len(h) && enc != nil {
@@ -377,8 +384,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	resuming := windResumeOf(ctx) != nil && len(prev) > 0 && len(prev[0]) > 0
 	var out string
 	var err error
-	// Torn interactiu (xat del vent, colla): no hi ha cap UI d'aprovació i
-	// la persona ha demanat una feina. Si el pressupost de passos s'esgota
+	// Torn interactiu (xat del vent, colla). Si el pressupost de passos s'esgota
 	// a mig treball, no es tanca amb un resum: es reprèn sol amb pressupost
 	// nou, com fan els agents que no pregunten (Claude Code, Codex). Només
 	// l'última ronda sintetitza, perquè mai no quedi un torn sense resposta.
@@ -438,7 +444,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 				}
 			}
 		}
-		if !loop.Esgotat || last || ctx.Err() != nil {
+		if !loop.Esgotat || last || ctx.Err() != nil || (model.outOfSteps != nil && model.outOfSteps()) {
 			break
 		}
 	}

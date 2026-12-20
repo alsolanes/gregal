@@ -69,7 +69,11 @@ func connectFakeExtension(t *testing.T, f *fakeCDP, origin string) (*fakeExtensi
 		}
 	}()
 	waitFor(t, func() bool { return BrowserExtensionStatus()["connected"] == true })
-	return fe, func() { conn.Close(); srv.Close(); waitFor(t, func() bool { return BrowserExtensionStatus()["connected"] == false }) }
+	return fe, func() {
+		_ = conn.Close()
+		srv.Close()
+		waitFor(t, func() bool { return BrowserExtensionStatus()["connected"] == false })
+	}
 }
 
 func waitFor(t *testing.T, ok func() bool) {
@@ -135,6 +139,132 @@ func TestBrowserUsesTheUsersChromeThroughTheExtension(t *testing.T) {
 	waitFor(t, func() bool { return BrowserExtensionStatus()["stopped"] == true })
 	if _, _, err := BrowserActionFor(context.Background(), scope, "read", map[string]any{}); err == nil || !strings.Contains(err.Error(), "stopped") {
 		t.Fatalf("després d'aturar: %v", err)
+	}
+}
+
+func TestBrowserGateSeparatesProfilesAndConfirmsEffects(t *testing.T) {
+	const scope = "browser-profile-test"
+	defer ForgetBrowserSites(scope)
+	local := browserSiteScope{session: scope}
+	signed := browserSiteScope{session: scope, chrome: true}
+	allowSite(local, "example.org")
+	if siteAllowed(signed, "example.org") {
+		t.Fatal("Gregal granted Chrome access")
+	}
+	for _, args := range []map[string]any{
+		{"action": "open", "url": "https://example.org/", "chrome": true},
+		{"action": "read", "chrome": true},
+		{"action": "read", "chrome": "true"},
+	} {
+		if d, _, force := BrowserGate(scope, args, true); d != "ask" || !force {
+			t.Fatalf("Chrome: %v", args)
+		}
+	}
+	allowSite(signed, "example.org")
+	for _, act := range []map[string]any{
+		{"action": "click", "x": 40, "y": 60},
+		{"action": "press", "key": "Ctrl+Enter"},
+		{"action": "key", "text": "Return"},
+		{"action": "type", "submit": true, "text": "send"},
+		{"action": "fill", "enter": true, "text": "send"},
+		{"action": "upload", "path": "/tmp/doc"},
+		{"action": "js", "js": "document.title"},
+		{"action": "eval", "js": "document.title"},
+	} {
+		lot := func(url string) map[string]any {
+			return map[string]any{"action": "batch", "chrome": false, "steps": []any{
+				map[string]any{"action": "open", "url": url}, act,
+			}}
+		}
+		if d, why, force := BrowserGate(scope, lot("https://example.org"), true); d != "ask" || !force || !strings.Contains(why, "example.org") {
+			t.Fatalf("unconfirmed %v: %s %s", act, d, why)
+		}
+		if d, why, _ := BrowserGate(scope, lot("http://127.0.0.1:8080"), false); d != "allow" {
+			t.Fatalf("local %v: %s %s", act, d, why)
+		}
+	}
+	CloseBrowserFor(scope)
+	if siteAllowed(signed, "example.org") || siteAllowed(local, "example.org") {
+		t.Fatal("permission survived browser close")
+	}
+}
+
+func TestBrowserReviewRejectsStaleAndUnboundActions(t *testing.T) {
+	const scope = "review-destination"
+	defer ForgetBrowserSites(scope)
+	site := browserSiteScope{session: scope, chrome: true}
+	args := browserArgs{"action": "upload", "target": "e3", "path": "local.txt"}
+	r := reviewBrowserAt(site, nil, "store.example.org", args, false)
+	if r.Decision != "ask" || !r.Force || r.validate(r) != nil {
+		t.Fatal("expected a single reviewed upload")
+	}
+	for _, moved := range []BrowserReview{
+		reviewBrowserAt(site, nil, "other.example.org", args, false),
+		reviewBrowserAt(browserSiteScope{session: scope}, nil, "store.example.org", args, false),
+		reviewBrowserAt(browserSiteScope{session: "second", chrome: true}, nil, "store.example.org", args, false),
+		reviewBrowserAt(site, nil, "store.example.org", browserArgs{"action": "click", "target": "Send"}, false),
+	} {
+		if r.validate(moved) != errBrowserDestinationChanged {
+			t.Errorf("stale approval allowed for %+v", moved)
+		}
+	}
+	if _, _, err := AgentBrowserAction(t.Context(), scope, "upload", args); err == nil || !strings.Contains(err.Error(), "approval") {
+		t.Fatalf("unreviewed upload reached the browser: %v", err)
+	}
+	standalone := reviewBrowserAt(site, nil, "store.example.org", browserArgs{"action": "read"}, false)
+	if standalone.grant == "" || standalone.ThisAction().grant != "" {
+		t.Fatal("a rule confirmation would grant permission for the entire site")
+	}
+}
+
+func TestBrowserSingleApprovalGrantsNoSite(t *testing.T) {
+	const scope = "one-time-browser"
+	defer ForgetBrowserSites(scope)
+	site := browserSiteScope{session: scope, chrome: true}
+	for _, args := range []browserArgs{
+		{"action": "click", "target": "Send"},
+		{"action": "dialog", "accept": true},
+		{"action": "upload", "path": "receipt.pdf"},
+		{"action": "press", "key": "Enter"},
+		{"action": "eval", "js": "document.title"},
+		{"action": "batch", "steps": []any{
+			map[string]any{"action": "open", "url": "https://one.example.org"},
+			map[string]any{"action": "open", "url": "https://two.example.org"},
+		}},
+	} {
+		if d, why, forced, grant := checkBrowserAction(site, nil, "example.org", args, false); d != "ask" || !forced || grant != "" {
+			t.Errorf("%s would grant site access (%s, %q, %q)", args.str("action"), d, why, grant)
+		}
+	}
+	if d, _, forced, grant := checkBrowserAction(site, nil, "example.org", browserArgs{"action": "read"}, false); d != "ask" || !forced || grant != "example.org" {
+		t.Fatal("ordinary single-site permission missing")
+	}
+}
+
+func TestBrowserPersonalActionsRequireHandoff(t *testing.T) {
+	const scope = "browser-personal-action-test"
+	defer ForgetBrowserSites(scope)
+	allowSite(browserSiteScope{session: scope}, "example.org")
+	for _, name := range []string{"Send money", "Change account password", "Confirm bank transfer",
+		"Canviar la contrasenya", "Confirma la transferència", "Enviar dinero", "Guardar nueva contraseña"} {
+		click := map[string]any{"action": "click", "target": name}
+		batch := map[string]any{"action": "batch", "steps": []any{
+			map[string]any{"action": "open", "url": "https://example.org"},
+			map[string]any{"action": "click", "target": "Pay now"}, click,
+		}}
+		for _, args := range []map[string]any{click, batch} {
+			if d, why, _ := BrowserGate(scope, args, true); d != "deny" || !strings.Contains(why, "handoff") {
+				t.Fatalf("manual action %q: %s (%s)", name, d, why)
+			}
+		}
+	}
+	for _, name := range []string{"Transfer files", "Send message", "Password help", "Read how to change password", "Inici", "Transferències"} {
+		if needsHandoff(name) {
+			t.Errorf("ordinary action mistaken for handoff: %q", name)
+		}
+	}
+	if d, _, force := BrowserGate(scope, map[string]any{"action": "click", "target": "Grant access"}, true); d != "ask" || !force {
+		t.Fatal("grant of access did not ask for confirmation")
 	}
 }
 

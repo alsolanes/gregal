@@ -1214,7 +1214,10 @@ func (s *Server) runConnectorTool(ctx context.Context, argsJSON string) (string,
 	if conn.Status == connexions.Disconnected || conn.Status == connexions.NeedsSession {
 		return "", fmt.Errorf("%s is %s: use connector request with this connection so the user can connect it; the task will wait", conn.ID, conn.Status)
 	}
-	act := strings.ToLower(a.Action)
+	act := strings.ToLower(strings.TrimSpace(a.Action))
+	if approved, ok := ctx.Value(windAccountApprovalKey{}).(string); ok && act == "act" && approved != connectorActionTitle(a.Tool, conn) {
+		return "", errors.New("the connected account changed after approval. No action was performed. Ask for approval again")
+	}
 	if conn.Service == connexions.ServiceGoogle {
 		return s.runGoogleTool(ctx, conn, act, a.Tool, string(a.Arguments))
 	}

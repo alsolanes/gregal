@@ -128,7 +128,16 @@ func (p *Policy) envDeFora(path string) bool {
 // fora del projecte (nil = els .env no es miren).
 func secretDelsArgs(name string, m map[string]any, dir string, env func(string) bool) (tools.Secret, string) {
 	v := &visitaSecrets{dir: dir, env: env}
-	text := func(k string) string { s, _ := m[k].(string); return s }
+	// Match the case-insensitive struct decoding used by the executors.
+	text := func(key string) string {
+		for k, value := range m {
+			if strings.EqualFold(k, key) {
+				s, _ := value.(string)
+				return s
+			}
+		}
+		return ""
+	}
 	switch name {
 	case "bash", "bash_background":
 		v.ordre(text("command"), dir)

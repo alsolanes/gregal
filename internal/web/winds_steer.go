@@ -24,12 +24,16 @@ import (
 // d'enviar llavors com a missatge nou).
 
 type windSteerBox struct {
-	mu    sync.Mutex
-	inbox []string
+	mu     sync.Mutex
+	thread string
+	closed bool
+	inbox  []string
 	// taken: els que el model ja ha llegit i encara no s'han desat al fil
 	// (windSteerTaken). Sense això, en acabar el torn desapareixien.
 	taken []llm.Message
-	stop  context.CancelFunc // talla la crida al model en curs (interrupt)
+	// A batch can have several passive process waits. Never cancel a
+	// shell command, a side effect or an entire turn on a correction.
+	stops map[context.Context]context.CancelFunc
 	abort bool
 }
 
@@ -41,7 +45,11 @@ var windSteerRegistry = struct {
 // windSteerBegin registra la bústia del torn que comença; el que torna s'ha
 // de cridar en acabar i retorna els missatges no lliurats.
 func windSteerBegin(key turnKey) func() []string {
-	b := &windSteerBox{}
+	return windSteerBeginFor(key, "")
+}
+
+func windSteerBeginFor(key turnKey, thread string) func() []string {
+	b := &windSteerBox{thread: thread}
 	windSteerRegistry.Lock()
 	windSteerRegistry.boxes[key] = b
 	windSteerRegistry.Unlock()
@@ -54,35 +62,74 @@ func windSteerBegin(key turnKey) func() []string {
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		left := b.inbox
-		b.inbox, b.stop, b.abort = nil, nil, false
+		b.closed = true
+		b.inbox, b.stops, b.abort = nil, nil, false
 		return left
 	}
 }
 
 // windSteerQueue deixa un missatge per al torn en curs. false si no n'hi ha.
 func windSteerQueue(key turnKey, text string, interrupt bool) bool {
+	return windSteerPost(key, "", text, interrupt)
+}
+
+func windSteerBoxFor(key turnKey) *windSteerBox {
 	windSteerRegistry.Lock()
-	b := windSteerRegistry.boxes[key]
-	windSteerRegistry.Unlock()
+	defer windSteerRegistry.Unlock()
+	return windSteerRegistry.boxes[key]
+}
+
+func windSteerPost(key turnKey, thread, text string, interrupt bool) bool {
+	b := windSteerBoxFor(key)
 	if b == nil {
 		return false
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.closed || thread != "" && b.thread != thread {
+		return false
+	}
 	b.inbox = append(b.inbox, text)
-	if interrupt && b.stop != nil {
+	if interrupt {
 		b.abort = true
-		b.stop()
-		b.stop = nil
+		for _, stop := range b.stops {
+			stop()
+		}
 	}
 	return true
 }
 
+// Register only a proposal or a passive wait. The correction stays in the
+// inbox until the loop can apply it at the next safe step.
+func (b *windSteerBox) interruptible(parent context.Context) (context.Context, func() bool) {
+	if b == nil {
+		return parent, func() bool { return false }
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.closed {
+		return parent, func() bool { return false }
+	}
+	ctx, cancel := context.WithCancel(parent)
+	if b.stops == nil {
+		b.stops = make(map[context.Context]context.CancelFunc)
+	}
+	b.stops[ctx] = cancel
+	if b.abort {
+		cancel() // arrived between the last drain and this model call
+	}
+	return ctx, func() bool {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		cancel()
+		delete(b.stops, ctx)
+		return b.abort && len(b.inbox) != 0 && parent.Err() == nil
+	}
+}
+
 // windSteerDrain buida la bústia del torn (cridat pel bucle entre passos).
 func windSteerDrain(key turnKey) []string {
-	windSteerRegistry.Lock()
-	b := windSteerRegistry.boxes[key]
-	windSteerRegistry.Unlock()
+	b := windSteerBoxFor(key)
 	if b == nil {
 		return nil
 	}
@@ -90,6 +137,7 @@ func windSteerDrain(key turnKey) []string {
 	defer b.mu.Unlock()
 	out := b.inbox
 	b.inbox = nil
+	b.abort = false
 	for _, m := range out {
 		b.taken = append(b.taken, llm.Message{Role: "user", Content: m, Ts: time.Now().Unix()})
 	}
@@ -124,6 +172,7 @@ func windSteerLeft(key turnKey) []string {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.closed = true
 	out := b.inbox
 	b.inbox = nil
 	return out
@@ -169,7 +218,7 @@ func (s *Server) handleWindSteer(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]string{"error": "cal kind (wind|rotllana), id i text"})
 		return
 	}
-	if !windSteerQueue(turnKey{scope: s.sessDir(), kind: kind, id: id}, text, req.Interrupt) {
+	if !windSteerPost(turnKey{scope: s.sessDir(), kind: kind, id: id}, r.URL.Query().Get("session"), text, req.Interrupt) {
 		w.WriteHeader(http.StatusConflict)
 		writeJSON(w, map[string]any{"ok": false, "error": "cap torn en curs; envia-ho com a missatge nou"})
 		return

@@ -315,26 +315,31 @@ internal fun GregalViewModel.needsYouSettled() {
 
 /** Prova la connexió i carrega l'estat; `retries` per a l'arrencada (servidor que encara s'engega). */
 fun GregalViewModel.connect(retries: Int = 0, onOk: () -> Unit = {}) {
-    viewModelScope.launch {
+    val epoch = companionEpoch
+    val attempt = viewModelScope.launch {
         var left = retries
         // Amb còpia al mòbil, els vents surten de seguida (abans: la portada buida
         // «comença amb una colla» uns segons) i el servidor els posa al dia.
         _conn.value.takeIf { !it.local && _winds.value.isEmpty() }?.let { src ->
-            withContext(Dispatchers.IO) { offlineStore(src)?.windsRaw() }?.let { if (_conn.value == src && _winds.value.isEmpty()) showCachedWinds(it) }
+            withContext(Dispatchers.IO) { offlineStore(src)?.windsRaw() }?.let { if (isCompanionOrigin(src, epoch) && _winds.value.isEmpty()) showCachedWinds(it) }
         }
-        while (true) {
+        while (epoch == companionEpoch) {
             try {
                 if (_conn.value.local) ensureLocal()
+                if (epoch != companionEpoch) return@launch
                 // Amb còpia al mòbil, un servidor que no contesta no fa esperar
                 // tres temps d'espera seguits (45 s): una prova curta i, si res, la còpia.
                 val src = _conn.value
                 if (!src.local && offlineStore(src)?.windsRaw() != null &&
                     !withContext(Dispatchers.IO) { serverAnswers(src.host, src.port) }) {
+                    if (!isCompanionOrigin(src, epoch)) return@launch
                     enterOffline(src, onOk)
                     return@launch
                 }
+                if (!isCompanionOrigin(src, epoch)) return@launch
                 connectOnce()
                 syncAgentLanguage()
+                if (!isCompanionOrigin(src, epoch)) return@launch
                 onOk()
                 // No bloquegen la portada: els vents es carreguen ja.
                 launch { syncCollective() }
@@ -343,7 +348,9 @@ fun GregalViewModel.connect(retries: Int = 0, onOk: () -> Unit = {}) {
                 launch { syncUserPhoto() }
                 launch { syncJobAlarms() }
                 _offline.value = false
-                withContext(Dispatchers.IO) { reloadOutbox() }
+                val items = withContext(Dispatchers.IO) { offlineStore(src)?.outbox().orEmpty() }
+                if (!isCompanionOrigin(src, epoch)) return@launch
+                _outbox.value = items
                 loadWinds()
                 loadRotllanes()
                 _ventsOpen.value?.takeIf { it.startsWith("rot:") }?.let { followCrew(it.substringAfter(':')) }
@@ -354,12 +361,14 @@ fun GregalViewModel.connect(retries: Int = 0, onOk: () -> Unit = {}) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: LocalServerException) {
+                if (epoch != companionEpoch) return@launch
                 // El backend del dispositiu no arrenca: ho diu la pantalla
                 // de connexió amb el log; reintentar no ho arreglarà sol.
                 _connected.value = false
                 notify(appText("app.local.failed", e.message.orEmpty()))
                 return@launch
             } catch (e: Exception) {
+                if (epoch != companionEpoch) return@launch
                 // Servidor que no respon però amb còpia al mòbil: s'obre amb
                 // la còpia i es reprova sol (abans: pantalla de connexió).
                 val src = _conn.value
@@ -389,10 +398,15 @@ fun GregalViewModel.connect(retries: Int = 0, onOk: () -> Unit = {}) {
             }
         }
     }
+    connectionAttempt = attempt
+    attempt.invokeOnCompletion {
+        if (connectionAttempt === attempt) openingNotice.value = null
+    }
 }
 
 internal suspend fun GregalViewModel.connectOnce() {
     val source = _conn.value
+    val epoch = companionEpoch
     val api = source.api()
     // Health és només descoberta: un servidor antic pot no tenir
     // l'endpoint i això no ha d'impedir connectar per la via v1.
@@ -407,6 +421,7 @@ internal suspend fun GregalViewModel.connectOnce() {
         val st = async(Dispatchers.IO) { api.getState() }
         Triple(health.await(), me.await(), st.await())
     }
+    if (!isCompanionOrigin(source, epoch)) throw CancellationException("Connection changed")
     // El servidor diu com se'l pot trobar. Es desa per a la propera
     // arrencada i per quan siguem fora de casa.
     health?.net?.let { n ->

@@ -411,7 +411,13 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 				modeFill = ModeCode
 			}
 			plans := PlanCalls(pol, modeFill, doom, calls)
+			browserReviews := make(map[int]tools.BrowserReview)
+			planned := 0
 			for i, c := range calls {
+				if planned >= MaxCridesPerPas && plans[i].Fixed == "" {
+					plans[i] = CallPlan{Fixed: deferredToolCall(), Reason: "step limit"}
+					continue
+				}
 				// El checklist del subagent és propi de la invocació: el
 				// runner l'executa aquí mateix (switch de sota) i no toca
 				// mai el del pare, així que ni es denega ni demana permís.
@@ -424,11 +430,24 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 				case !subagentAllowed(def, c.Function.Name):
 					plans[i] = CallPlan{Fixed: "TOOL NOT AVAILABLE: not in this subagent's tools", Reason: "not in this subagent's tools: " + c.Function.Name}
 				}
-				// Una credencial de la persona l'ha d'aprovar ella, crida a
-				// crida: un subagent no té a qui preguntar-ho (qui aprova per
-				// ell pot ser un revisor o un «recorda-ho»), i es denega.
+				// El revisor del subagent no pot donar un permís personal.
+				if c.Function.Name == "browser" && plans[i].Fixed == "" {
+					var args map[string]any
+					if json.Unmarshal([]byte(c.Function.Arguments), &args) != nil || args == nil {
+						plans[i] = CallPlan{Fixed: "TOOL DENIED: invalid browser action", Reason: "invalid browser action"}
+					} else {
+						review := tools.ReviewBrowser(session, args, false)
+						switch {
+						case review.Decision == "deny" || review.Force:
+							plans[i] = CallPlan{Fixed: "TOOL DENIED: " + review.Reason + ". Leave this to the parent.", Reason: review.Reason}
+						case review.Decision == "ask":
+							plans[i].Ask, plans[i].Reason = true, review.Reason
+						}
+						browserReviews[i] = review.ThisAction()
+					}
+				}
 				if plans[i].Persona {
-					why := "credential files need the user's explicit approval, and a subagent cannot ask for it: leave this to the parent"
+					why := "this action needs the user's explicit approval, and a subagent cannot ask for it: leave this to the parent"
 					plans[i] = CallPlan{Fixed: "TOOL DENIED: " + why, Reason: why}
 				}
 				// Fora d'un worktree, tota acció que no sigui lectura passa
@@ -447,6 +466,7 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 						plans[i] = CallPlan{Fixed: "BLOCKED by pre_tool hook: " + why, Reason: "blocked by pre_tool hook: " + why}
 					} else if approver(ctx, c, plans[i].Reason) {
 						plans[i] = CallPlan{}
+						planned++
 						continue
 					} else {
 						// L'aprovador només diu sí o no: un «no» pot ser la
@@ -460,10 +480,12 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 				if plans[i].Fixed == "" && !plans[i].Ask {
 					if blocked, why := PreToolHook(ctx, session, workspace, c.Function.Name, c.Function.Arguments); blocked {
 						plans[i] = CallPlan{Fixed: "BLOCKED by pre_tool hook: " + why, Reason: "blocked by pre_tool hook: " + why}
+					} else {
+						planned++
 					}
 				}
 			}
-			res := RunReadBatch(calls, func(i int) bool { return plans[i].Fixed != "" || plans[i].Ask }, func(r resultat, _ llm.ToolCall) resultat { return r }, func(_ int, c llm.ToolCall) resultat {
+			res := RunReadBatch(calls, func(i int) bool { return plans[i].Fixed != "" || plans[i].Ask }, func(r resultat, _ llm.ToolCall) resultat { return r }, func(i int, c llm.ToolCall) resultat {
 				emitDelegateEvent(ctx, DelegateEvent{Status: DelegateWorking, Step: step, MaxSteps: maxSteps, Model: model, Tool: c.Function.Name, Message: "tool started"})
 				var o string
 				var oi []string
@@ -480,7 +502,11 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 				case "todoread":
 					o = tools.RenderTodos(todos)
 				default:
-					o, oi, err = ExecCtx(ctx, session, workspace, c.Function.Name, c.Function.Arguments)
+					callCtx := ctx
+					if review, ok := browserReviews[i]; ok {
+						callCtx = review.WithContext(ctx)
+					}
+					o, oi, err = ExecCtx(callCtx, session, workspace, c.Function.Name, c.Function.Arguments)
 				}
 				if err != nil {
 					return resultat{out: "ERROR: " + err.Error()}
@@ -507,6 +533,13 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 				}
 				hist = append(hist, ToolMsg(c, res[i].out, res[i].imgs...))
 				emitDelegateEvent(ctx, DelegateEvent{Status: DelegateWorking, Step: step, MaxSteps: maxSteps, Model: model, Tool: c.Function.Name, Output: delegatePreview(SenseMarcaExterna(res[i].out))})
+			}
+			guide, stuck := doom.sequence.messages(calls, hist)
+			if stuck {
+				return tanca(MotiuEncallat)
+			}
+			if guide != "" {
+				hist = append(hist, llm.Message{Role: "user", Content: guide})
 			}
 		}
 		return tanca(MotiuPassos)

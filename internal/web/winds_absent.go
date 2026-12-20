@@ -5,7 +5,22 @@ import (
 	"strings"
 
 	"gregal/internal/companion"
+	"gregal/internal/llm"
 )
+
+// Un buidat del fil mentre el model pensava pot descartar el resultat
+// sense error de disc. No publiquem cap avís d'un missatge descartat.
+func savedWindReply(history []llm.Message, id string) bool {
+	if id == "" {
+		return false
+	}
+	for i := len(history) - 1; i >= 0; i-- {
+		if history[i].ID == id && history[i].Role == "assistant" {
+			return true
+		}
+	}
+	return false
+}
 
 // Una resposta que acaba quan ja no hi ha ningú mirant.
 //

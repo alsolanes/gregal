@@ -222,6 +222,11 @@ func DoomSig(name, argsJSON string) string {
 		return name + "\x00" + str("path") + "\x00" + capRunes(string(raw), 400)
 	case "read":
 		return name + "\x00" + str("path") + "\x00" + strings.TrimSpace(argsJSON)
+	case "glob", "grep", "browser":
+		// Permission scopes may group searches by directory and pattern.
+		// For progress, distinguish pagination, filters and target controls.
+		ordered, _ := json.Marshal(m)
+		return name + "\x00" + string(ordered)
 	case "bash", "bash_background":
 		// L'ordre exacta: «go test ./a» i «go test ./b» no són la mateixa
 		// crida (els permisos sí que les agrupen per prefix, Sig).

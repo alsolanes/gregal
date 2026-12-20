@@ -83,10 +83,18 @@ func windChatTurns(previous []llm.Message) []llm.Message {
 	}
 	var all []cand
 	for _, m := range previous {
-		if m.Role != "user" && m.Role != "assistant" || m.Kind == memoryKind || m.Kind == consultKind || m.Kind == turnErrorKind || m.Kind == windProgressKind {
+		if m.Role != "user" && m.Role != "assistant" || m.Kind == memoryKind || m.Kind == consultKind || m.Kind == windProgressKind {
 			continue
 		}
 		text := strings.TrimSpace(withoutWebCapabilities(m.Content))
+		// El text de l'avís no és una resposta. Mantén, però, la separació
+		// dels torns: ajuntar les dues ordres faria semblar vigent l'anterior.
+		switch m.Kind {
+		case windPendingKind:
+			text = "[This request was left pending. Do not repeat its actions or assume approval.]"
+		case turnErrorKind:
+			text = "[This turn ended without a confirmed result. Check saved work before retrying.]"
+		}
 		if text == "" {
 			continue
 		}

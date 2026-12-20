@@ -5,6 +5,19 @@ import org.junit.Test
 
 /** La targeta de permís pregunta en pla què farà, on i si es pot desfer (els botons són Permet / No). */
 class ApprovePlanTest {
+    @Test fun anEmbeddedUrlNeverReplacesTheCommandOrRecipient() {
+        val ask = GregalApi.WindAsk("wa-1", "approve", name = "connector", what = "gmail_draft · personal",
+            detail = """{"to":"anna@example.org","body":"https://example.org"}""")
+        assertEquals(ask.what, approvePlan("ca", ask.kind, ask.what, ask.name).sub)
+        assertEquals(null, askPreview("ca", ask))
+        assertEquals(null, askPreview("ca", ask.copy(name = "bash", detail = "curl https://example.org -o out")))
+        assertEquals(null, askPreview("ca", ask.copy(name = "gh_pr_create")))
+        val browser = ask.copy(name = "browser", kind = "browser", what = "Envia el formulari a example.org")
+        assertEquals(null, askPreview("ca", browser))
+        assertEquals(browser.what, approvePlan("ca", browser.kind, browser.what, browser.name).sub)
+        assertEquals("Vols executar aquesta acció externa?", approvePlan("ca", "external", "gh pr create").question)
+    }
+
     @Test fun deleteNamesTheFileTheFolderAndThatItCannotBeUndone() {
         val p = approvePlan("ca", "delete", "rm -f \"C:/Users/demo/AppData/Local/Temp/gsbx/fora/esborrar.txt\"")
         assertEquals("Vols que esborri esborrar.txt?", p.question)

@@ -37,11 +37,20 @@ func TestSecretAnswerGoesToTheVaultNotTheDecision(t *testing.T) {
 	if err := s.withDecisions(func(st *decisionDir) error { return st.save(rec) }); err != nil {
 		t.Fatal(err)
 	}
+	if w := answerWindAsk(t, s, `{"key":"wa-secrettest1","secret":"wrong-revision","revision":99}`); w.Code != http.StatusConflict {
+		t.Fatalf("stale revision: %d", w.Code)
+	}
+	if v, _ := s.secretVault().Get(s.remindOwner(), secretRefPrefix+rec.Name); len(v) > 0 {
+		t.Fatal("stale revision updated the vault")
+	}
 	body := `{"key":"wa-secrettest1","approve":true,"secret":"sk-super-secret-42"}`
 	w := httptest.NewRecorder()
 	s.handleWindsAnswer(w, httptest.NewRequest(http.MethodPost, "/api/winds/answer", strings.NewReader(body)))
 	if w.Code != 200 {
 		t.Fatalf("answer = %d %s", w.Code, w.Body)
+	}
+	if w := answerWindAsk(t, s, `{"key":"wa-secrettest1","secret":"another-value"}`); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "duplicate") {
+		t.Fatalf("secret replay: %d", w.Code)
 	}
 	v, err := s.secretVault().Get(s.remindOwner(), secretRefPrefix+"openweather_key")
 	if err != nil || string(v) != "sk-super-secret-42" {
@@ -85,7 +94,7 @@ func TestSecretAnswerGoesToTheVaultNotTheDecision(t *testing.T) {
 		t.Fatal("bash_background no pot fer servir secrets")
 	}
 	// Una decisió que no és «secret» no desa res.
-	if ok, _ := s.storeSecretAnswer("wa-no-existeix", "x"); ok {
+	if w := answerWindAsk(t, s, `{"key":"wa-unknown","secret":"x"}`); w.Code != http.StatusNotFound {
 		t.Fatal("decisió inexistent")
 	}
 }

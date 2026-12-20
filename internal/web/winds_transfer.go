@@ -266,7 +266,7 @@ func (s *Server) exportTransfer(kind, id string, consent transferConsent) (trans
 		if m.Role == "assistant" {
 			tm.Kind = m.Kind
 			// Els receptors v1 mostren els apunts com a text del vent.
-			if tm.Kind == windProgressKind {
+			if tm.Kind == windProgressKind || tm.Kind == windPendingKind {
 				tm.Kind = ""
 			}
 			speaker, _ := rows[i]["speaker_id"].(string)

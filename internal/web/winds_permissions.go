@@ -2,7 +2,6 @@ package web
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 
 	"gregal/internal/agent"
@@ -241,61 +240,11 @@ func windFullAccess(full bool, ruleKind, name, argsJSON, workspace string) bool 
 // hi havia per revisar-los. La llista segura general no serveix: hi ha
 // ordres com `go test` que poden escriure.
 func windReadOnlyShell(pol *agent.Policy, argsJSON string, tr func(ca, en string) string) (string, string) {
-	var a struct {
-		Command string `json:"command"`
-	}
-	_ = json.Unmarshal([]byte(argsJSON), &a)
-	if pol != nil && nomesLlegeix(a.Command) {
+	if pol != nil {
 		if d, _ := pol.Decide(agent.ModeInspect, "bash", argsJSON); d == "allow" {
 			return "allow", tr("ordre de lectura", "read-only command")
 		}
 	}
 	return "deny", tr("torn de només lectura: només s'executen ordres que llegeixen (ls, cat, grep, git status…)",
 		"read-only turn: only commands that read run here (ls, cat, grep, git status…)")
-}
-
-var programesDeLectura = map[string]bool{
-	"ls": true, "dir": true, "cat": true, "type": true, "head": true, "tail": true, "grep": true,
-	"rg": true, "wc": true, "file": true, "stat": true, "tree": true, "pwd": true, "du": true,
-	"df": true, "sort": true, "uniq": true, "cut": true, "find": true, "realpath": true,
-}
-
-var gitDeLectura = map[string]bool{
-	"status": true, "log": true, "diff": true, "show": true, "branch": true, "ls-files": true,
-	"blame": true, "rev-parse": true, "remote": true, "tag": true,
-}
-
-// nomesLlegeix: cada etapa de l'ordre és un programa que només llegeix.
-func nomesLlegeix(cmd string) bool {
-	if strings.TrimSpace(cmd) == "" || strings.ContainsAny(cmd, "<>`$") {
-		return false
-	}
-	etapes := strings.FieldsFunc(cmd, func(r rune) bool { return r == '|' || r == ';' || r == '&' || r == '\n' })
-	for _, e := range etapes {
-		if !etapaNomesLlegeix(e) {
-			return false
-		}
-	}
-	return true
-}
-
-// etapaNomesLlegeix: una etapa buida, o un programa que només llegeix.
-func etapaNomesLlegeix(e string) bool {
-	f := strings.Fields(e)
-	if len(f) == 0 {
-		return true
-	}
-	switch prog := strings.ToLower(f[0]); prog {
-	case "git":
-		return len(f) > 1 && gitDeLectura[f[1]]
-	case "find":
-		for _, op := range []string{"-exec", "-delete", "-ok", "-fprint"} {
-			if strings.Contains(e, op) {
-				return false
-			}
-		}
-		return true
-	default:
-		return programesDeLectura[prog]
-	}
 }

@@ -687,10 +687,11 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 				var toolOut string
 				var imgs []string
 				var err error
+				callCtx := p.ToolContext(ctx, c)
 				if o.ToolExecutor != nil {
-					toolOut, imgs, err = o.ToolExecutor(ctx, c.Function.Name, c.Function.Arguments)
+					toolOut, imgs, err = o.ToolExecutor(callCtx, c.Function.Name, c.Function.Arguments)
 				} else {
-					toolOut, imgs, err = ExecCtx(ctx, "", dir, c.Function.Name, c.Function.Arguments)
+					toolOut, imgs, err = ExecCtx(callCtx, "", dir, c.Function.Name, c.Function.Arguments)
 				}
 				if err != nil {
 					toolOut = ErrorAmbSortida(err, toolOut)

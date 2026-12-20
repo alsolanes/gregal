@@ -61,13 +61,37 @@ data class WindTask(
     val result: String,
     val error: String,
     val session: String = "",
+    val state: String = "",
+    val messageId: String = "",
 ) {
     val running get() = status == "running" || status == "started" || status == "working"
+
+    // The compatibility status is "failed" for a blocked, resumable task.
+    // Older servers only sent the reason. Keep genuine failures separate.
+    val displayStatus get() = when {
+        state == "waiting" && running -> "waiting"
+        state == "blocked" -> if (error == "stuck" || error == "budget") error else "blocked"
+        state.isBlank() && status == "failed" && id.startsWith("enc-") && (error == "stuck" || error == "budget") -> error
+        else -> status
+    }
+
+    val paused get() = when (displayStatus) {
+        "blocked", "budget", "stuck", "waiting" -> true
+        else -> false
+    }
+
+    val detail get() = if (displayStatus == "stuck" || displayStatus == "budget") result else error.ifBlank { result }
 
     /** Ruta per a /api/file: el fitxer dins de la carpeta de la feina. */
     fun pathOf(file: String): String =
         if (file.startsWith("/") || (file.length > 1 && file[1] == ':')) file
         else workspace.trimEnd('/', '\\') + "/" + file
+}
+
+internal fun GregalViewModel.openTaskResult(task: WindTask) {
+    val target = TaskWatchLogic.targetOf(task)
+    MessageFocus.open(target, task.messageId)
+    openNoticeTarget(target, task.session)
 }
 
 internal fun List<WindTask>.latestWork(): List<WindTask> =
@@ -118,7 +142,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             kotlinx.coroutines.delay(if (vm.windTasks.value.orEmpty().any { it.running }) 4_000 else 20_000)
         }
     }
-    fun openThread(task: WindTask) = vm.openNoticeTarget(TaskWatchLogic.targetOf(task), task.session)
+    fun openThread(task: WindTask) = vm.openTaskResult(task)
     val typing = rememberKeyboardOpen()
     Scaffold(containerColor = Pagina, snackbarHost = { NoticeHost(vm) },
         topBar = {
@@ -158,8 +182,8 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 }
                 val list = remember(tasks) { tasks?.latestWork() }
                 val programat = autos[""]?.items.orEmpty()
-                val running = list.orEmpty().filter { it.running }
-                val done = list.orEmpty().filterNot { it.running }
+                val (paused, rest) = list.orEmpty().partition { it.paused }
+                val (running, done) = rest.partition { it.running }
                 when {
                     list == null && asks.isEmpty() && programat.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = Sea)
@@ -182,6 +206,12 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         if (asks.isNotEmpty()) {
                             item(key = "h-asks") { FeinesSection(tr(lang, "app.feines.sec.waiting"), asks.size) }
                             item(key = "asks") { WindAskCards(vm, lang, Sea, busy = false) }
+                        }
+                        if (paused.isNotEmpty()) {
+                            item(key = "h-paused") { FeinesSection(tr(lang, "app.feines.sec.paused"), paused.size) }
+                            items(paused, key = { "p-" + it.id }) { t ->
+                                FeinaRow(lang, t, onFile = { f -> file = t to f }, onThread = { openThread(t) }, onRemove = { removing = t })
+                            }
                         }
                         if (running.isNotEmpty()) {
                             item(key = "h-now") { FeinesSection(tr(lang, "app.feines.sec.now"), running.size) }
@@ -275,8 +305,9 @@ private fun FeinaCard(lang: String, t: WindTask, owner: Wind?, onFile: (String) 
 
 @Composable
 private fun FeinaRow(lang: String, t: WindTask, onFile: (String) -> Unit, onThread: () -> Unit, onRemove: () -> Unit = {}) {
-    val (label, color) = when (t.status) {
+    val (label, color) = when (val state = t.displayStatus) {
         "running" -> tr(lang, "app.feines.st.running") to Sea
+        "blocked", "budget", "stuck", "waiting" -> tr(lang, "app.feines.st.$state") to Sand
         // Verd i vermell de la paleta: els fixos d'abans no es llegien sobre el tema clar.
         "done" -> tr(lang, "app.feines.st.done") to Green
         "interrupted" -> tr(lang, "app.feines.st.interrupted") to Sand
@@ -285,7 +316,7 @@ private fun FeinaRow(lang: String, t: WindTask, onFile: (String) -> Unit, onThre
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (t.running) {
+            if (t.running && !t.paused) {
                 CircularProgressIndicator(Modifier.size(12.dp), color = color, strokeWidth = 2.dp)
                 Spacer(Modifier.width(6.dp))
             }
@@ -303,7 +334,7 @@ private fun FeinaRow(lang: String, t: WindTask, onFile: (String) -> Unit, onThre
         if (t.agents.isNotEmpty()) {
             Text(t.agents.joinToString(" · "), color = Muted, fontSize = GregalSize.caption, maxLines = 1)
         }
-        val text = t.error.ifBlank { t.result }
+        val text = t.detail
         if (text.isNotBlank()) {
             Spacer(Modifier.height(4.dp))
             Text(stripMdInline(text).replace(Regex("\\s+"), " ").trim(), color = Muted, fontSize = GregalSize.small,

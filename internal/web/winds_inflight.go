@@ -199,6 +199,9 @@ func windUserMessages(texts []string) []llm.Message {
 func (s *Server) appendWindUserMessages(wind companion.Wind, hist *windHistoryEntry, texts []string) {
 	hist.mu.Lock()
 	defer hist.mu.Unlock()
+	if hist.deleted || len(texts) == 0 {
+		return
+	}
 	next := append(append([]llm.Message(nil), hist.messages...), windUserMessages(texts)...)
 	if err := saveWindHistoryTo(s, wind, hist.name, next); err != nil {
 		return

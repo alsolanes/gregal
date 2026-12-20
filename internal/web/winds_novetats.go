@@ -124,18 +124,19 @@ func loadNovetats(s *Server) []windNovetat {
 	return list
 }
 
-func saveNovetats(s *Server, list []windNovetat) {
+func saveNovetats(s *Server, list []windNovetat) error {
 	if len(list) > maxNovetats {
 		list = append([]windNovetat(nil), list[len(list)-maxNovetats:]...)
 	}
 	raw, err := json.Marshal(list)
 	if err != nil {
-		return
+		return err
 	}
-	// El dir pot no existir (tests, primera veu): best-effort igualment.
-	_ = os.MkdirAll(filepath.Dir(novetatsPath(s)), 0o700)
+	if err := os.MkdirAll(filepath.Dir(novetatsPath(s)), 0o700); err != nil {
+		return err
+	}
 	// Temporal + rename: l'altre servidor del perfil mai no llegeix mig fitxer.
-	_ = writeFileAtomic(novetatsPath(s), raw)
+	return writeFileAtomic(novetatsPath(s), raw)
 }
 
 // recordNovetat apunta una veu proactiva. Best-effort: mai no falla el torn.
@@ -174,8 +175,11 @@ func recordWindNotice(s *Server, w companion.Wind, n windNovetat) {
 	n.ID, n.Owner = newNovetatID(), s.usuari()
 	n.Text, n.Quiet = novetatPreview(text), n.Quiet || !ring
 	novetatsMu.Lock()
-	saveNovetats(s, append(loadNovetats(s), n))
+	err := saveNovetats(s, append(loadNovetats(s), n))
 	novetatsMu.Unlock()
+	if err != nil {
+		return
+	} // el push només porta l'id, que ha de ser consultable
 	// Al registre durable: l'app oberta (stream amb cursor) la insereix al
 	// fil sense esperar cap sondeig. Només ids, cap text privat.
 	s.appendNovetatEvent(eventNovetat, novetatEventPayload{

@@ -55,6 +55,10 @@ func TestWindReadOnlyShellDeixaLlegir(t *testing.T) {
 		"find . -delete":           "deny",
 		"cat a > b":                "deny",
 		"git commit -m x":          "deny",
+		"git branch -D prova":      "deny",
+		"git log --output=fitxer":  "deny",
+		"rg --pre helper x":        "deny",
+		"find . -fprintf x fmt":    "deny",
 		"python -c 'print(1)'":     "deny",
 		"ls $(rm -rf x)":           "deny",
 	} {

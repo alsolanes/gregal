@@ -237,7 +237,9 @@ internal fun FocusMessageEffect(target: String, listState: LazyListState, ids: L
     val latest by rememberUpdatedState(ids)
     LaunchedEffect(req, ids.size, target) {
         val r = req ?: return@LaunchedEffect
-        val deadline = r.at + FOCUS_WAIT_MS
+        // El temps del servidor per connectar l'app no compta com a temps
+        // que el fil ha tingut per pintar el missatge. El TTL global continua.
+        val deadline = System.currentTimeMillis() + FOCUS_WAIT_MS
         while (true) {
             val now = System.currentTimeMillis()
             if (MessageFocusLogic.expired(r, now)) { MessageFocus.done(r); return@LaunchedEffect }

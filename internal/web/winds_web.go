@@ -48,9 +48,24 @@ var windHistories sync.Map // conversationHistoryKey -> *windHistoryEntry
 // Serializing them across threads prevents one client cancelling the other.
 var windDirectTurns sync.Map
 
-func windDirectTurn(s *Server, id string) *sync.Mutex {
-	turn, _ := windDirectTurns.LoadOrStore(historyKey(s, "wind", id), &sync.Mutex{})
-	return turn.(*sync.Mutex)
+// Un torn de cua es pot cancel·lar mentre espera el fil, sense haver
+// d'esperar que acabi una crida llarga del model.
+type windTurnGate chan struct{}
+
+func (g windTurnGate) Lock()   { g <- struct{}{} }
+func (g windTurnGate) Unlock() { <-g }
+func (g windTurnGate) TryLock() bool {
+	select {
+	case g <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
+func windDirectTurn(s *Server, id string) windTurnGate {
+	turn, _ := windDirectTurns.LoadOrStore(historyKey(s, "wind", id), make(windTurnGate, 1))
+	return turn.(windTurnGate)
 }
 
 func windHistory(s *Server, windID string) *windHistoryEntry {
@@ -138,6 +153,9 @@ func windAppendedSince(snap, cur []llm.Message) (extra []llm.Message, ok bool) {
 func (s *Server) startWindTurn(wind companion.Wind, hist *windHistoryEntry, read windTurnRead, base []llm.Message, msg llm.Message) (windTurnRead, bool) {
 	hist.mu.Lock()
 	defer hist.mu.Unlock()
+	if hist.deleted {
+		return read, false
+	}
 	extra, ok := windAppendedSince(read.snap, hist.messages)
 	if hist.gen != read.gen || !ok || len(extra) > 0 {
 		return read, false
@@ -163,7 +181,7 @@ func (s *Server) commitWindTurn(wind companion.Wind, hist *windHistoryEntry, rea
 	extra, ok := windAppendedSince(read.snap, hist.messages)
 	// Buidat o esborrat a mig torn: la generació ha canviat i la foto ja no
 	// s'hi reconeix (o era buida i el fil també ho és ara).
-	if hist.gen != read.gen && (!ok || len(read.snap)+len(hist.messages) == 0) {
+	if hist.deleted || (hist.gen != read.gen && (!ok || len(read.snap)+len(hist.messages) == 0)) {
 		return append([]llm.Message(nil), hist.messages...), nil
 	}
 	if len(extra) > 0 {

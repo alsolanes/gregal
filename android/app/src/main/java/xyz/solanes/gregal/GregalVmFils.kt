@@ -224,69 +224,62 @@ fun GregalViewModel.loadWindChat(windId: String, full: Boolean = false) {
     val selected = selectedWindThreads[windId].orEmpty()
     fun current() = isCompanionOrigin(source, epoch) && request == windHistoryRequests[windId]
     val skeleton = _windChat.value[windId].isNullOrEmpty()
-    // Sense servidor no s'espera cap temps d'espera: la còpia, de seguida.
-    // Quan torni, backOnline() torna a llegir el xat obert.
-    if (!source.local && _offline.value) {
-        viewModelScope.launch {
-            val cached = withContext(Dispatchers.IO) { offlineStore(source)?.chat(windId) }
-            if (!current()) return@launch
-            if (selected.isEmpty() && _windChat.value[windId].isNullOrEmpty())
-                _windChat.value = _windChat.value + (windId to OfflineLogic.withQueued(cached.orEmpty(), _outbox.value, windId))
-            _windChatLoading.value = _windChatLoading.value - windId
-        }
-        return
-    }
-    // Amb fil a la mà no es pinta l'esquelet, però el fil sap que encara no té les novetats.
+    // Un avís pot tenir una pàgina precisa encara que la connexió s'hagi perdut.
+    val notice = MessageFocus.request.value?.takeIf { it.target == "wind:$windId" }
+    // Start the server request and the private copy together. The server
+    // wins on success. A fast connection error must still allow the copy.
     _windChatLoading.value = _windChatLoading.value + windId
     viewModelScope.launch {
-        val notice = MessageFocus.request.value?.takeIf { it.target == "wind:$windId" }
-        if (notice != null && !source.local && selected.isNotBlank()) launch cached@{
-            val page = withContext(Dispatchers.IO) {
-                NoticePage.read(appContext.cacheDir, source.notificationOrigin().id, selected, notice.messageId)
+        val previewLoad = if (!source.local && (skeleton || notice != null)) launch cached@{
+            val page = if (notice != null && selected.isNotBlank())
+                NoticePage.forTap(appContext.cacheDir, source.notificationOrigin().id, selected, notice.messageId)
+            else null
+            val (thread, cached) = if (page != null) selected to page else
+                withContext(Dispatchers.IO) { offlineStore(source)?.chatPage(windId) } ?: return@cached
+            if (!current() || windId in _windBusy.value || selectedWindThreads[windId].orEmpty() != selected ||
+                (selected.isNotEmpty() && thread != selected) || cached.isEmpty()) return@cached
+            val previous = _windChat.value[windId].orEmpty()
+            val preview = when {
+                notice != null && MessageFocus.request.value === notice && thread == selected &&
+                    cached.any { it.id == notice.messageId } -> NoticePage.preview(previous, cached, notice.messageId)
+                notice == null && previous.isEmpty() -> cached
+                else -> null
             } ?: return@cached
-            if (!current() || windId in _windBusy.value || selectedWindThreads[windId] != selected ||
-                MessageFocus.request.value !== notice || windId !in _windChatLoading.value) return@cached
-            val preview = NoticePage.preview(_windChat.value[windId].orEmpty(), page, notice.messageId) ?: return@cached
-            _windChat.value = _windChat.value + (windId to OfflineLogic.withQueued(preview, _outbox.value, windId))
+            if (thread.isNotBlank()) selectedWindThreads[windId] = thread
+            _windChat.value = _windChat.value + (windId to OfflineLogic.withQueued(preview, _outbox.value, windId, thread))
             _windChatLoading.value = _windChatLoading.value - windId
-        }
-        // La còpia primer (sense esquelet), en paral·lel: la petició al servidor
-        // surt igual de seguida i, quan arriba, la substitueix.
-        if (skeleton && !source.local && selectedWindThreads[windId].isNullOrEmpty()) launch {
-            val cached = withContext(Dispatchers.IO) { offlineStore(source)?.chat(windId) }
-            if (!cached.isNullOrEmpty() && isCompanionOrigin(source, epoch) && request == windHistoryRequests[windId] &&
-                _windChat.value[windId].isNullOrEmpty()) {
-                _windChat.value = _windChat.value + (windId to OfflineLogic.withQueued(cached, _outbox.value, windId))
-                _windChatLoading.value = _windChatLoading.value - windId
-            }
-        }
+        } else null
         try {
+            if (!source.local && _offline.value) {
+                previewLoad?.join()
+                return@launch
+            }
             val (thread, history) = noticeHistory("wind:$windId", full, ::current) { all ->
                 withContext(Dispatchers.IO) {
                     if (all) source.api().getWindThread(windId, selected)
                     else source.api().chatPage(false, windId, selected)
                 }
             }
-            if (isCompanionOrigin(source, epoch) && request == windHistoryRequests[windId] &&
-                !_windBusy.value.contains(windId)) {
+            previewLoad?.cancel()
+            if (current() && windId !in _windBusy.value) {
                 if (thread.isNotEmpty()) selectedWindThreads[windId] = thread
                 windNew.fromServer(windId, history.size + (history.firstOrNull()?.pageStart ?: 0))
                 val refreshed = ventsRecency.restore(source, "wind", windId, history)
                 val merged = if (thread == selected) mergeChatPage(_windChat.value[windId].orEmpty(), refreshed) else refreshed
                 _windChat.value = _windChat.value + (windId to OfflineLogic.withQueued(OfflineLogic.withDocCards(
-                    _windChat.value[windId].orEmpty(), merged), _outbox.value, windId))
+                    _windChat.value[windId].orEmpty(), merged), _outbox.value, windId, selectedWindThreads[windId].orEmpty()))
                 cacheChat(source, windId)
             }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             if (!current()) return@launch
             if (!source.local && isUnreachable(e)) {
-                // Sense servidor: la còpia del mòbil, amb el que espera a sortir al final.
-                val cached = withContext(Dispatchers.IO) { offlineStore(source)?.chat(windId) }
-                if (!current()) return@launch
-                if (selected.isEmpty() && _windChat.value[windId].isNullOrEmpty() && !_windBusy.value.contains(windId))
-                    _windChat.value = _windChat.value + (windId to OfflineLogic.withQueued(cached.orEmpty(), _outbox.value, windId))
                 goOffline(source)
-            } else companyError(e)
+                previewLoad?.join()
+            } else {
+                previewLoad?.cancel()
+                companyError(e)
+            }
         }
         finally { if (current()) { windNew.settle(windId); _windChatLoading.value = _windChatLoading.value - windId } }
     }
@@ -357,6 +350,7 @@ private fun GregalViewModel.cancelTurn(kind: String, id: String) {
     val source = _conn.value
     val epoch = companionEpoch
     val turn = _windLive.value[id]?.startedAt
+    val thread = if (kind == "wind") shownWindThread(id) else ""
     val pending = if (kind == "wind") _windChat.value[id]?.lastOrNull { it.from == "user" && it.kind != "steer" }
         ?.let { StoppedWind(id, shownWindThread(id), it) } else null
     aturats.add(id)
@@ -366,7 +360,7 @@ private fun GregalViewModel.cancelTurn(kind: String, id: String) {
         val aturat = withContext(Dispatchers.IO) {
             runCatching {
                 source.api().cancelTurn(
-                    windId = if (kind == "wind") id else "", rotllanaId = if (kind == "rotllana") id else "",
+                    windId = if (kind == "wind") id else "", rotllanaId = if (kind == "rotllana") id else "", session = thread,
                 )
             }.getOrDefault(false)
         }
@@ -397,17 +391,18 @@ private fun GregalViewModel.cancelTurn(kind: String, id: String) {
 // Steer: missatge lliurat al torn que treballa (POST /api/winds/steer).
 // La bombolla surt al xat com a missatge d'usuari normal; si el torn
 // ja s'ha acabat al servidor (409), es reenvia com a missatge nou.
-internal fun GregalViewModel.sendSteer(id: String, msg: String, rotllana: Boolean, queuedTs: Long = 0L) {
+internal fun GregalViewModel.sendSteer(id: String, msg: String, rotllana: Boolean, queuedTs: Long = 0L, interrupt: Boolean = false) {
     val source = _conn.value
     val epoch = companionEpoch
     val store = if (rotllana) _rotllanaChat else _windChat
+    val thread = if (rotllana) "" else shownWindThread(id)
     val item = PetMsg("user", msg, kind = "steer_sending", ts = if (queuedTs > 0) queuedTs else System.currentTimeMillis())
     store.update { chats -> chats + (id to chats[id].orEmpty().beforeLiveAnswer(item)) }
     viewModelScope.launch {
         val delivered = try {
             withContext(Dispatchers.IO) {
                 if (rotllana) source.api().steerTurn(rotllanaId = id, text = msg)
-                else source.api().steerTurn(windId = id, text = msg)
+                else source.api().steerTurn(windId = id, text = msg, session = thread, interrupt = interrupt)
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -416,7 +411,7 @@ internal fun GregalViewModel.sendSteer(id: String, msg: String, rotllana: Boolea
             // A lost response could follow an already executed instruction.
             null
         }
-        if (!isCompanionOrigin(source, epoch)) return@launch
+        if (!isCompanionOrigin(source, epoch) || (!rotllana && shownWindThread(id) != thread)) return@launch
         val kind = when (delivered) {
             true -> "steer"
             false -> "steer_waiting"
@@ -491,51 +486,53 @@ private fun GregalViewModel.interruptedCompanion(id: String, rotllana: Boolean, 
 }
 
 /**
- * El flux s'ha tallat (has sortit de l'app i el mòbil ha congelat la
- * connexió) però el torn segueix al servidor, que el desa i t'avisa quan
- * acaba (novetat: push o el vigilant). Aquí s'espera el fil nou sense dir
- * que ha fallat; torna null només si el servidor ja no hi treballa i no hi
- * ha resposta (aleshores sí que ha fallat de debò).
+ * Continua llegint el fil mentre el torn corre al servidor. Si no en
+ * coneixem el resultat deixem el seguiment al vigilant i a la propera
+ * sincronització. Només un error confirmat és una fallada.
  */
-internal suspend fun GregalViewModel.awaitDetachedTurn(source: Conn, epoch: Long, id: String, rotllana: Boolean, thread: String, sent: String): List<PetMsg>? {
+internal suspend fun GregalViewModel.awaitDetachedTurn(source: Conn, epoch: Long, id: String, rotllana: Boolean, thread: String, sent: String): DetachedTurn.Result? {
+    if (!isCompanionOrigin(source, epoch)) return null
     val known = (if (rotllana) _rotllanaChat else _windChat).value[id].orEmpty().filterNot { it.streaming }
     dropStreamingBubble(id, rotllana = rotllana)
     live(id) { it.copy(phase = "detached", writing = false, tool = "") }
     if (!source.local) WindWatch.schedule(appContext, WindWatch.SOON_MS)
-    val deadline = System.currentTimeMillis() + DetachedTurn.WAIT_MS
+    val start = android.os.SystemClock.elapsedRealtime()
+    var polls = 0
     var misses = 0
     var idle = 0
-    while (System.currentTimeMillis() < deadline) {
-        kotlinx.coroutines.delay(DetachedTurn.POLL_MS)
-        if (!isCompanionOrigin(source, epoch)) return null
+    var needFull = false
+    fun current() = isCompanionOrigin(source, epoch) && (rotllana || selectedWindThreads[id].orEmpty() == thread)
+    while (android.os.SystemClock.elapsedRealtime() - start < DetachedTurn.WAIT_MS) {
+        delay(DetachedTurn.delayMs(polls++, misses))
+        if (!current()) return null
         val (hist, busy) = try {
-            withContext(Dispatchers.IO) { if (rotllana) source.api().rotllanaTurnState(id) else source.api().windTurnState(id, thread) }
+            withContext(Dispatchers.IO) {
+                if (rotllana) source.api().rotllanaTurnState(id, needFull)
+                else source.api().windTurnState(id, thread, needFull)
+            }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            if (++misses >= DetachedTurn.MAX_MISSES) return null
+            idle = 0
+            if (++misses >= DetachedTurn.MAX_MISSES) break
             continue
         }
+        if (!current()) return null
         misses = 0
-        if (DetachedTurn.answered(hist, known, sent)) return hist
-        // Un sol «lliure» pot ser l'instant entre dos torns (el teu
-        // esperava el lloc): no es dona per fallat fins que es repeteix.
-        if (busy) idle = 0 else if (++idle >= DetachedTurn.IDLE_POLLS) return null
+        DetachedTurn.result(hist, known, sent)?.let { return it.copy(history = mergeChatPage(known, hist)) }
+        // A very long turn can push its user message off the last page.
+        // Only fetch the entire thread on the last idle check in that case.
+        needFull = !busy && (hist.firstOrNull()?.pageStart ?: 0) > 0 && sent.isNotBlank() &&
+            hist.none { it.from == "user" && it.text.trim() == sent.trim() }
+        if (busy) idle = 0 else if (++idle >= DetachedTurn.IDLE_POLLS) break
     }
+    if (current() && id !in aturats) unconfirmedWindTurn(source)
     return null
 }
 
-/**
- * La resposta ja és a la pantalla (o l'avisarà workFinished): la novetat
- * que el servidor ha deixat perquè el client no hi era no ha de tornar a
- * sonar quan la trobi el vigilant o el push.
- */
-internal fun GregalViewModel.detachedNoticeSeen(reply: PetMsg?, target: String) {
-    val id = reply?.id.orEmpty()
-    if (id.isBlank()) return
-    val origin = _conn.value.notificationOrigin().id
-    // Si el vigilant o el push ja l'han fet sonar, workFinished calla.
-    if (NoticeLedger.load(appContext, origin).containsKey("m:$id")) GregalNotifications.skipNextAnswer(target, origin)
-    NoticeLedger.mark(appContext, origin, listOf("m:$id"))
+internal fun GregalViewModel.unconfirmedWindTurn(source: Conn) {
+    if (!source.local) WindWatch.schedule(appContext, WindWatch.SOON_MS)
+    notify(if (_idioma.value == "en") "I couldn't confirm the result. The request hasn't been sent again."
+        else "No he pogut confirmar el resultat. No he tornat a enviar la petició.")
 }
 
 fun GregalViewModel.toggleTempesta() { _tempesta.value = !_tempesta.value }
@@ -565,13 +562,15 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
     }
     val source = _conn.value; val epoch = companionEpoch
     // Sense servidor: a la cua, i surt sol quan torni (en l'ordre en què l'has escrit).
-    if (!source.local && _offline.value) {
+    if (!source.local && (_offline.value || windId in outboxElsewhere)) {
         enqueueOffline(source, windId, msg, if (queuedTs > 0) queuedTs else System.currentTimeMillis())
         return
     }
     var reached = false
+    var requeued = false
     val thread = selectedWindThreads[windId].orEmpty()
     val notificationThread = shownWindThread(windId)
+    var replyThread = notificationThread
     val automatic = maintenance || windId in _windAutonomous.value
     _stoppedWind.value?.takeIf { it.id == windId && it.thread == notificationThread }?.let(::dismissStoppedWind)
     windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
@@ -583,6 +582,7 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
     viewModelScope.launch {
         var answered = false
         var answer = ""
+        var answerId = ""
         var partial = false
         var turnError = ""
         val target = "wind:$windId"
@@ -591,8 +591,7 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
         GregalNotifications.workStarted(appContext, target, displayName, notificationOrigin, notificationThread)
         try {
             try {
-                // Directe primer: el text creix a la bombolla; si el
-                // servidor no té /stream (o cau), clàssic de reserva.
+                // El client gestiona la compatibilitat amb servidors sense flux.
                 val buf = WindStreamText()
                 val r = withContext(Dispatchers.IO) {
                     source.api().windChatStream(windId, msg, session = thread, tempesta = !maintenance && _tempesta.value, autonomous = automatic, model = _windChatModel.value[windId].orEmpty()) { e ->
@@ -604,7 +603,8 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
                             is GregalApi.WindStreamEvent.Phase -> {
                                 traceEvent(windId, e)
                                 // Una eina pel mig no esborra el que ja s'ha llegit.
-                                commitWindStreamBubble(windId, buf.take())
+                                val text = buf.take()
+                                if (e.phase != "refocusing") commitWindStreamBubble(windId, text)
                                 live(windId) { it.copy(phase = e.phase, writing = false, receivedText = false, tool = "") }
                                 dropStreamingBubble(windId)
                             }
@@ -624,15 +624,20 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
                             is GregalApi.WindStreamEvent.Tempesta -> live(windId) { it.copy(tempesta = e.agents) }
                             else -> handleWindAskEvent(e, windId, false)
                         }
+                    }.also { reply ->
+                        if (!source.local && isCompanionOrigin(source, epoch))
+                            NoticePage.rememberReply(appContext, notificationOrigin, windId, thread, reply)
                     }
                 }
                 if (isCompanionOrigin(source, epoch)) {
+                    replyThread = r.confirmedThread(windId, thread) ?: notificationThread
                     traceDone(windId, r.text)
                     dropStreamingBubble(windId)
                     _windChat.value = _windChat.value + (windId to ventsRecency.completed(source, "wind", windId,
-                        _windChat.value[windId].orEmpty() + PetMsg("pet", r.text, parcial = r.parcial, ts = System.currentTimeMillis()), System.currentTimeMillis()))
-                    partial = r.parcial
-                    answered = r.text.isNotBlank()
+                        _windChat.value[windId].orEmpty() + PetMsg("pet", r.text, id = r.messageId, kind = if (r.pending) "pending" else "", parcial = r.parcial, ts = System.currentTimeMillis()), System.currentTimeMillis()))
+                    answerId = r.messageId
+                    partial = r.parcial && !r.pending
+                    answered = r.text.isNotBlank() && !r.pending
                     answer = r.text
                     // Prova visible que el vent ha actuat de debò: només sona
                     // quan l'eina remind s'ha cridat (mai d'una promesa buida).
@@ -641,27 +646,18 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
                 }
             } catch (_: StreamLost) {
                 // Has sortit de l'app: el torn segueix al servidor.
-                val hist = awaitDetachedTurn(source, epoch, windId, false, thread, msg) ?: throw ApiException(appText("app.chat.turnFailed"))
+                val recovered = awaitDetachedTurn(source, epoch, windId, false, thread, msg) ?: return@launch
+                val hist = recovered.history
                 if (isCompanionOrigin(source, epoch)) {
                     _windChat.value = _windChat.value + (windId to ventsRecency.completed(source, "wind", windId, hist, System.currentTimeMillis()))
-                    val last = hist.lastOrNull { it.isReply }
-                    traceDone(windId, last?.text.orEmpty())
-                    partial = last?.parcial == true
-                    answered = !last?.text.isNullOrBlank()
-                    answer = last?.text.orEmpty()
-                    detachedNoticeSeen(last, target)
-                }
-            } catch (_: WindStreamUnavailable) {
-                dropStreamingBubble(windId)
-                val r = withContext(Dispatchers.IO) { source.api().windChat(windId, msg, session = thread, autonomous = automatic, model = _windChatModel.value[windId].orEmpty()) }
-                if (isCompanionOrigin(source, epoch)) {
-                    _windChat.value = _windChat.value + (windId to ventsRecency.completed(source, "wind", windId,
-                        _windChat.value[windId].orEmpty() + PetMsg("pet", r.text, parcial = r.parcial, ts = System.currentTimeMillis()), System.currentTimeMillis()))
-                    partial = r.parcial
-                    answered = r.text.isNotBlank()
-                    answer = r.text
-                    showTurnActions(windId, r)
-                    WindWatch.reminded(appContext, r.remindAt, remote = !source.local) // B7: permís en context
+                    val last = recovered.message
+                    answerId = last.id
+                    traceDone(windId, last.text)
+                    partial = last.parcial && recovered.answered
+                    if (recovered.failed) turnError = last.text else if (recovered.answered) {
+                        answered = true
+                        answer = last.text
+                    }
                 }
             }
             // El vent pot haver programat un avís (remind): posa al dia
@@ -669,24 +665,26 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
             if (isCompanionOrigin(source, epoch)) loadJobs()
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            if (!maintenance && !source.local && !reached && isUnreachable(e) && isCompanionOrigin(source, epoch)) {
+            if (!maintenance && !source.local && !reached && neverSent(e) && isCompanionOrigin(source, epoch)) {
                 // No ha arribat mai al servidor: res a repetir, va a la cua.
                 val cur = _windChat.value[windId].orEmpty().filterNot { it.streaming }
                 val i = cur.indexOfLast { it.from == "user" && it.text == msg }
                 _windChat.value = _windChat.value + (windId to (if (i >= 0) cur.take(i) + cur.drop(i + 1) else cur))
+                // Only the reachability check or a reconnect may retry this.
+                requeued = true
+                enqueueOffline(source, windId, msg, if (queuedTs > 0) queuedTs else System.currentTimeMillis(), notificationThread)
                 goOffline(source)
-                enqueueOffline(source, windId, msg, if (queuedTs > 0) queuedTs else System.currentTimeMillis())
             } else turnError = turnFailed(source, epoch, windId, false, e)
         } finally {
             aturats.remove(windId) // un «atura» que arriba tard no amaga el proper error
             traceEnd(windId)
             if (isCompanionOrigin(source, epoch)) endWindReply(windId, answered && !partial && turnError.isEmpty())
             if (answered && isCompanionOrigin(source, epoch)) cacheChat(source, windId)
-            if (isCompanionOrigin(source, epoch) && !_offline.value) flushOutbox()
+            if (!requeued && isCompanionOrigin(source, epoch) && !_offline.value) flushOutbox()
             GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), msg, answer,
                 target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
-                origin = notificationOrigin, session = notificationThread,
-                messageId = _windChat.value[windId].orEmpty().lastOrNull { it.isReply && it.text == answer }?.id.orEmpty())
+                origin = notificationOrigin, session = replyThread,
+                messageId = answerId)
         }
     }
 }
@@ -701,6 +699,7 @@ fun GregalViewModel.sendWindContinue(windId: String) {
     val source = _conn.value; val epoch = companionEpoch
     val thread = selectedWindThreads[windId].orEmpty()
     val notificationThread = shownWindThread(windId)
+    var replyThread = notificationThread
     windHistoryRequests[windId] = (windHistoryRequests[windId] ?: 0L) + 1
     _windBusy.value = _windBusy.value + windId
     live(windId) { WindLive() }
@@ -708,6 +707,7 @@ fun GregalViewModel.sendWindContinue(windId: String) {
     viewModelScope.launch {
         var answered = false
         var answer = ""
+        var answerId = ""
         var partial = false
         var turnError = ""
         val target = "wind:$windId"
@@ -726,7 +726,8 @@ fun GregalViewModel.sendWindContinue(windId: String) {
                             is GregalApi.WindStreamEvent.Phase -> {
                                 traceEvent(windId, e)
                                 // Una eina pel mig no esborra el que ja s'ha llegit.
-                                commitWindStreamBubble(windId, buf.take())
+                                val text = buf.take()
+                                if (e.phase != "refocusing") commitWindStreamBubble(windId, text)
                                 live(windId) { it.copy(phase = e.phase, writing = false, receivedText = false, tool = "") }
                                 dropStreamingBubble(windId)
                             }
@@ -745,49 +746,42 @@ fun GregalViewModel.sendWindContinue(windId: String) {
                             }
                             else -> handleWindAskEvent(e, windId, false)
                         }
+                    }.also { reply ->
+                        if (!source.local && isCompanionOrigin(source, epoch))
+                            NoticePage.rememberReply(appContext, notificationOrigin, windId, thread, reply)
                     }
                 }
                 if (isCompanionOrigin(source, epoch)) {
+                    replyThread = r.confirmedThread(windId, thread) ?: notificationThread
                     dropStreamingBubble(windId)
                     // La parcial es fusiona amb l'anterior: un sol missatge.
                     val cur = _windChat.value[windId].orEmpty()
-                    val idx = cur.indexOfLast { it.from == "pet" && !it.streaming && it.kind != "doc" }
+                    val idx = if (r.pending) -1 else cur.indexOfLast { it.isReply && !it.streaming && it.kind !in setOf("doc", "progress", "pending", "error") }
                     val merged = if (idx >= 0) {
-                        cur.toMutableList().also { it[idx] = it[idx].copy(text = it[idx].text + r.text, parcial = r.parcial) }
-                    } else cur + PetMsg("pet", r.text, parcial = r.parcial)
+                        cur.toMutableList().also { it[idx] = it[idx].copy(text = it[idx].text + r.text, id = r.messageId.ifBlank { it[idx].id }, parcial = r.parcial) }
+                    } else cur + PetMsg("pet", r.text, id = r.messageId, kind = if (r.pending) "pending" else "", parcial = r.parcial)
                     if (r.text.isNotBlank()) traceDone(windId, merged.lastOrNull { it.from == "pet" && !it.streaming && it.kind != "doc" }?.text.orEmpty())
                     _windChat.value = _windChat.value + (windId to if (r.text.isBlank()) merged else
                         ventsRecency.completed(source, "wind", windId, merged, System.currentTimeMillis()))
-                    partial = r.parcial
-                    if (r.text.isNotBlank()) { answered = true; answer = r.text }
+                    answerId = r.messageId
+                    partial = r.parcial && !r.pending
+                    if (r.text.isNotBlank() && !r.pending) { answered = true; answer = r.text }
                     showTurnActions(windId, r)
                     WindWatch.reminded(appContext, r.remindAt, remote = !source.local) // B7: permís en context
                 }
             } catch (_: StreamLost) {
-                val hist = awaitDetachedTurn(source, epoch, windId, false, thread, "") ?: throw ApiException(appText("app.chat.turnFailed"))
+                val recovered = awaitDetachedTurn(source, epoch, windId, false, thread, "") ?: return@launch
+                val hist = recovered.history
                 if (isCompanionOrigin(source, epoch)) {
                     _windChat.value = _windChat.value + (windId to ventsRecency.completed(source, "wind", windId, hist, System.currentTimeMillis()))
-                    val last = hist.lastOrNull { it.isReply }
-                    traceDone(windId, last?.text.orEmpty())
-                    partial = last?.parcial == true
-                    if (!last?.text.isNullOrBlank()) { answered = true; answer = last?.text.orEmpty() }
-                    detachedNoticeSeen(last, target)
-                }
-            } catch (_: WindStreamUnavailable) {
-                dropStreamingBubble(windId)
-                val r = withContext(Dispatchers.IO) { source.api().windChat(windId, "", cont = true, session = thread, autonomous = windId in _windAutonomous.value) }
-                if (isCompanionOrigin(source, epoch)) {
-                    val cur = _windChat.value[windId].orEmpty()
-                    val idx = cur.indexOfLast { it.from == "pet" && !it.streaming && it.kind != "doc" }
-                    val merged = if (idx >= 0) {
-                        cur.toMutableList().also { it[idx] = it[idx].copy(text = it[idx].text + r.text, parcial = r.parcial) }
-                    } else cur + PetMsg("pet", r.text, parcial = r.parcial)
-                    _windChat.value = _windChat.value + (windId to if (r.text.isBlank()) merged else
-                        ventsRecency.completed(source, "wind", windId, merged, System.currentTimeMillis()))
-                    partial = r.parcial
-                    if (r.text.isNotBlank()) { answered = true; answer = r.text }
-                    showTurnActions(windId, r)
-                    WindWatch.reminded(appContext, r.remindAt, remote = !source.local) // B7: permís en context
+                    val last = recovered.message
+                    answerId = last.id
+                    traceDone(windId, last.text)
+                    partial = last.parcial && recovered.answered
+                    if (recovered.failed) turnError = last.text else if (recovered.answered) {
+                        answered = true
+                        answer = last.text
+                    }
                 }
             }
             if (isCompanionOrigin(source, epoch)) loadJobs()
@@ -798,10 +792,11 @@ fun GregalViewModel.sendWindContinue(windId: String) {
             aturats.remove(windId) // un «atura» que arriba tard no amaga el proper error
             traceEnd(windId)
             if (isCompanionOrigin(source, epoch)) endWindReply(windId, answered && !partial && turnError.isEmpty())
+            if (answered && isCompanionOrigin(source, epoch)) cacheChat(source, windId)
             GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), "", answer,
                 target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "",
-                origin = notificationOrigin, session = notificationThread,
-                messageId = _windChat.value[windId].orEmpty().lastOrNull { it.isReply && it.text == answer }?.id.orEmpty())
+                origin = notificationOrigin, session = replyThread,
+                messageId = answerId)
         }
     }
 }
@@ -821,6 +816,7 @@ fun GregalViewModel.sendRotllanaContinue(rotllanaId: String, wind: String = "") 
     viewModelScope.launch {
         var answered = false
         var answer = ""
+        var answerId = ""
         var partial = false
         var turnError = ""
         val target = "rot:$rotllanaId"
@@ -838,7 +834,8 @@ fun GregalViewModel.sendRotllanaContinue(rotllanaId: String, wind: String = "") 
                             is GregalApi.WindStreamEvent.Ping -> live(rotllanaId) { it }
                             is GregalApi.WindStreamEvent.Phase -> {
                                 // Una eina pel mig no esborra el que ja s'ha llegit.
-                                commitRotllanaStreamBubble(rotllanaId, buf.take(), wind)
+                                val text = buf.take()
+                                if (e.phase != "refocusing") commitRotllanaStreamBubble(rotllanaId, text, wind)
                                 live(rotllanaId) { it.copy(phase = e.phase, writing = false, receivedText = false, tool = "") }
                                 dropStreamingBubble(rotllanaId, rotllana = true)
                             }
@@ -859,25 +856,23 @@ fun GregalViewModel.sendRotllanaContinue(rotllanaId: String, wind: String = "") 
                 dropStreamingBubble(rotllanaId, rotllana = true)
                 _rotllanaChat.value = _rotllanaChat.value + (rotllanaId to if (hist.isEmpty()) _rotllanaChat.value[rotllanaId].orEmpty() else
                         ventsRecency.completed(source, "rot", rotllanaId, hist, System.currentTimeMillis(), before))
-                partial = hist.lastOrNull { it.isReply }?.parcial == true
-                replyText.let { if (it.isNotBlank()) { answered = true; answer = it } }
+                val speakerReply = hist.lastOrNull { it.isReply && it.kind !in setOf("progress", "error", "doc") }
+                partial = speakerReply?.parcial == true
+                answerId = speakerReply?.takeIf { replyText.isNotBlank() && it.text.endsWith(replyText) }?.id.orEmpty()
+                if (replyText.isNotBlank()) { answered = true; answer = replyText }
             } catch (_: StreamLost) {
-                val hist = awaitDetachedTurn(source, epoch, rotllanaId, true, "", "") ?: throw ApiException(appText("app.chat.turnFailed"))
+                val recovered = awaitDetachedTurn(source, epoch, rotllanaId, true, "", "") ?: return@launch
+                val hist = recovered.history
                 if (isCompanionOrigin(source, epoch)) {
                     _rotllanaChat.value = _rotllanaChat.value + (rotllanaId to ventsRecency.completed(source, "rot", rotllanaId, hist, System.currentTimeMillis(), before))
-                    val last = hist.lastOrNull { it.isReply }
-                    partial = last?.parcial == true
-                    if (!last?.text.isNullOrBlank()) { answered = true; answer = last?.text.orEmpty() }
-                    detachedNoticeSeen(last, target)
+                    val last = recovered.message
+                    answerId = last.id
+                    partial = last.parcial && recovered.answered
+                    if (recovered.failed) turnError = last.text else if (recovered.answered) {
+                        answered = true
+                        answer = last.text
+                    }
                 }
-            } catch (_: WindStreamUnavailable) {
-                dropStreamingBubble(rotllanaId, rotllana = true)
-                val (_, replyText, hist) = withContext(Dispatchers.IO) { source.api().rotllanaChat(rotllanaId, "", wind, cont = true) }
-                if (isCompanionOrigin(source, epoch))
-                    _rotllanaChat.value = _rotllanaChat.value + (rotllanaId to if (hist.isEmpty()) _rotllanaChat.value[rotllanaId].orEmpty() else
-                        ventsRecency.completed(source, "rot", rotllanaId, hist, System.currentTimeMillis(), before))
-                partial = hist.lastOrNull { it.isReply }?.parcial == true
-                replyText.let { if (it.isNotBlank()) { answered = true; answer = it } }
             }
             if (isCompanionOrigin(source, epoch)) loadJobs()
         } catch (e: Exception) {
@@ -888,7 +883,7 @@ fun GregalViewModel.sendRotllanaContinue(rotllanaId: String, wind: String = "") 
             if (isCompanionOrigin(source, epoch)) { _rotllanaBusy.value = _rotllanaBusy.value - rotllanaId; endLive(rotllanaId); flushLateSteer(rotllanaId, rotllana = true) }
             GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), "", answer,
                 target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "", origin = notificationOrigin,
-                messageId = _rotllanaChat.value[rotllanaId].orEmpty().lastOrNull { it.isReply }?.id.orEmpty())
+                messageId = answerId)
         }
     }
 }

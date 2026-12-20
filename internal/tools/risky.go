@@ -22,7 +22,7 @@ import (
 
 // Risk descriu una ordre arriscada.
 type Risk struct {
-	Kind string // install | download | delete | system | public | push
+	Kind string // install | download | delete | discard | system | public | push | external
 	What string // l'ordre o la part que ho és, curta
 }
 
@@ -39,9 +39,16 @@ var (
 // normal. projectDir és la carpeta del projecte (per saber si un esborrat és
 // dins); home, la casa de l'usuari del servei.
 func Risky(cmd, projectDir, home string) (Risk, bool) {
+	return RiskyIn(cmd, projectDir, "", home)
+}
+
+// RiskyIn evaluates relative paths from the command's actual working
+// directory. Running a server in another folder does not make that folder
+// the approved project.
+func RiskyIn(cmd, projectDir, workDir, home string) (Risk, bool) {
 	var first Risk
 	found := false
-	riskyWalk(cmd, projectDir, home, func(r Risk) bool {
+	riskyWalk(cmd, projectDir, workDir, home, func(r Risk) bool {
 		first, found = r, true
 		return false
 	})
@@ -49,12 +56,11 @@ func Risky(cmd, projectDir, home string) (Risk, bool) {
 }
 
 // RiskyAll torna tots els trossos arriscats de l'ordre, no només el primer.
-// Qui ja ha aprovat un tipus d'acció (instal·lar, en un encàrrec) no pot
-// deixar passar la resta d'una ordre composta: «npm i -g x && systemctl
-// restart y» és una instal·lació i també un canvi al sistema.
+// «npm i -g x && systemctl restart y» és una instal·lació i també un
+// canvi al sistema.
 func RiskyAll(cmd, projectDir, home string) []Risk {
 	var out []Risk
-	riskyWalk(cmd, projectDir, home, func(r Risk) bool {
+	riskyWalk(cmd, projectDir, "", home, func(r Risk) bool {
 		out = append(out, r)
 		return true
 	})
@@ -63,12 +69,11 @@ func RiskyAll(cmd, projectDir, home string) []Risk {
 
 // riskyWalk passa per fn cada tros arriscat de l'ordre, en ordre, fins que fn
 // torna false.
-func riskyWalk(cmd, projectDir, home string, fn func(Risk) bool) {
+func riskyWalk(cmd, projectDir, workDir, home string, fn func(Risk) bool) {
 	cmd = stripHeredocs(cmd)
 	// workDir segueix els «cd» de l'ordre: «cd C:/altre && rm -f x.txt»
 	// esborra C:/altre/x.txt, no x.txt del projecte. Abans els camins relatius
 	// sempre es resolien contra el projecte i aquest esborrat passava per «dins».
-	workDir := ""
 	for _, seg := range reSegSplit.Split(cmd, -1) {
 		seg = strings.TrimSpace(seg)
 		if d, ok := cdTarget(seg); ok {
@@ -99,9 +104,9 @@ func riskyEach(seg, projectDir, workDir, home string, depth int, fn func(Risk) b
 	return true
 }
 
-// gitSubcommand és la subordre de git, saltant les opcions globals
+// gitSubcommand és la subordre de git i els arguments propis, saltant les opcions globals
 // (-C <dir>, -c <clau=valor>, --git-dir=…).
-func gitSubcommand(args []string) string {
+func gitSubcommand(args []string) (string, []string) {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
@@ -109,10 +114,57 @@ func gitSubcommand(args []string) string {
 			i++
 		case strings.HasPrefix(a, "-"):
 		default:
-			return strings.ToLower(a)
+			return strings.ToLower(a), args[i+1:]
 		}
 	}
-	return ""
+	return "", nil
+}
+
+func gitOption(args []string, short, long string) bool {
+	for _, arg := range args {
+		if arg == "--" {
+			break
+		}
+		if arg == long || (short != "" && strings.HasPrefix(arg, "-") && !strings.HasPrefix(arg, "--") && strings.ContainsAny(arg[1:], short)) {
+			return true
+		}
+	}
+	return false
+}
+
+// Keep ordinary branch creation, builds and dry runs unattended. Discarding
+// uncommitted changes or untracked files always needs a human decision.
+func gitDiscards(sub string, args []string) bool {
+	option := func(short, long string) bool { return gitOption(args, short, long) }
+	switch sub {
+	case "reset":
+		return option("", "--hard")
+	case "clean":
+		return !option("n", "--dry-run") && option("f", "--force")
+	case "restore":
+		return !option("S", "--staged") || option("W", "--worktree")
+	case "checkout":
+		return slices.Contains(args, "--") || option("fB", "--force")
+	case "switch":
+		return option("f", "--force") || option("", "--discard-changes")
+	case "branch", "tag":
+		return option("dD", "--delete") || option("f", "--force")
+	default:
+		return gitRemovesSavedWork(sub, args)
+	}
+}
+
+func gitRemovesSavedWork(sub string, args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	switch sub {
+	case "stash":
+		return args[0] == "drop" || args[0] == "clear"
+	case "worktree":
+		return args[0] == "remove" && gitOption(args, "f", "--force")
+	}
+	return false
 }
 
 // cdTarget torna la carpeta d'un «cd x» (o pushd, Set-Location, chdir).
@@ -302,8 +354,12 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 		if first == "install" || (prog == "dotnet" && first == "tool" && has("install")) {
 			return Risk{"install", short()}, true
 		}
-	case "curl", "wget", "invoke-webrequest", "iwr", "bitsadmin":
-		if localhostURL(args) || discardsOutput(prog, args) {
+	case "curl", "wget", "invoke-webrequest", "iwr", "invoke-restmethod", "irm", "bitsadmin":
+		local := localhostURL(args)
+		if !local && externalRequest(prog, args) {
+			return Risk{"external", short()}, true
+		}
+		if local || discardsOutput(prog, args) {
 			return Risk{}, false
 		}
 		if prog == "wget" && !has("-O") && !has("-qO-") && !strings.Contains(seg, "-O-") {
@@ -327,14 +383,44 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 	case "git":
 		// Pujar al remot surt de l'ordinador i ho veu qui té accés al
 		// repositori: sempre ho decideix la persona, també en autònom.
-		if gitSubcommand(args) == "push" {
+		sub, opts := gitSubcommand(args)
+		if sub == "push" {
 			return Risk{"push", short()}, true
+		}
+		if gitDiscards(sub, opts) {
+			return Risk{"discard", short()}, true
+		}
+	case "gh":
+		// The CLI can perform the same external actions as gh_pr_create.
+		for len(args) > 0 && strings.HasPrefix(args[0], "-") {
+			flag := args[0]
+			args = args[1:]
+			if (flag == "-R" || flag == "--repo" || flag == "--hostname") && len(args) > 0 {
+				args = args[1:]
+			}
+		}
+		if len(args) >= 2 {
+			switch args[0] {
+			case "pr", "issue", "release", "repo", "gist", "workflow", "run", "secret", "variable", "label", "project", "cache":
+				switch args[1] {
+				case "create", "edit", "merge", "close", "reopen", "comment", "review", "delete", "upload", "fork", "run", "transfer", "rename", "set", "disable", "enable", "cancel", "rerun", "ready", "lock", "unlock", "archive", "unarchive":
+					return Risk{"external", short()}, true
+				}
+			case "api":
+				if externalRequest("gh", args[1:]) {
+					return Risk{"external", short()}, true
+				}
+			}
 		}
 	case "rm", "rmdir", "del", "erase", "rd", "remove-item", "shred", "unlink":
 		// Qualsevol objectiu fora del projecte (o el projecte sencer) demana permís;
 		// netejar el propi build (rm -rf dist node_modules) és feina normal.
 		for _, a := range args {
-			if strings.HasPrefix(a, "-") || (strings.HasPrefix(a, "/") && len(a) <= 3) || a == "" {
+			// Only the DOS built-ins have slash switches. A short Unix
+			// absolute path is still a deletion target.
+			dosSwitch := (prog == "del" || prog == "erase" || prog == "rd" || prog == "rmdir") &&
+				slices.Contains([]string{"/s", "/q", "/f", "/p", "/a"}, strings.ToLower(a))
+			if strings.HasPrefix(a, "-") || dosSwitch || a == "" {
 				continue
 			}
 			// «rm -rf build /dev/null 2>/dev/null»: el model hi posa /dev/null
@@ -343,7 +429,14 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 			if nullOutput(strings.ToLower(a)) || reRedirect.MatchString(a) {
 				continue
 			}
-			if target := enWorkDir(a, workDir); !insideDir(target, projectDir, home) && !insideTemp(target, projectDir, home) {
+			target := enWorkDir(a, workDir)
+			if base := filepath.Base(target); base == "*" || base == "**" || base == "*.*" {
+				parent := filepath.Dir(target)
+				if parent == "." || (projectDir != "" && filepath.Clean(projectDir) == parent) {
+					return Risk{"discard", short()}, true
+				}
+			}
+			if !insideDir(target, projectDir, home) && !insideTemp(target, projectDir, home) {
 				if target != a {
 					// Després d'un cd, el camí sencer: la targeta ha de poder dir on és.
 					return Risk{"delete", prog + ` "` + filepath.ToSlash(target) + `"`}, true
@@ -353,6 +446,9 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 		}
 	case "find":
 		if has("-delete") || has("-exec") && strings.Contains(seg, " rm ") {
+			if !has("-name", "-iname", "-path", "-regex", "-mtime", "-mmin", "-empty") && (first == "." || strings.HasPrefix(first, "-")) && (workDir == "" || filepath.Clean(workDir) == filepath.Clean(projectDir)) {
+				return Risk{"discard", short()}, true
+			}
 			for _, a := range args {
 				if !strings.HasPrefix(a, "-") && !insideDirRoot(enWorkDir(a, workDir), projectDir, home, true) && !insideTemp(enWorkDir(a, workDir), projectDir, home) {
 					return Risk{"delete", short()}, true
@@ -360,10 +456,22 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 				break
 			}
 		}
-	case "systemctl", "service", "launchctl", "sc":
-		switch first {
-		case "start", "stop", "restart", "enable", "disable", "reload", "mask", "unmask", "daemon-reload", "kill":
+	case "kill", "killall", "pkill", "taskkill", "stop-process", "shutdown", "reboot", "restart-computer", "stop-computer",
+		"start-service", "restart-service", "stop-service", "remove-service", "set-service":
+		// bash_kill has a session-bound handle. Raw process names and
+		// PIDs can belong to a person or a different conversation.
+		if prog != "kill" || first != "-0" {
 			return Risk{"system", short()}, true
+		}
+	case "systemctl", "service", "launchctl", "sc":
+		// "service NAME restart" reverses the order. The other tools
+		// can take flags before the verb.
+		for _, arg := range args {
+			switch strings.ToLower(arg) {
+			case "start", "stop", "restart", "enable", "disable", "reload", "mask", "unmask", "daemon-reload", "kill",
+				"reboot", "poweroff", "create", "delete", "config", "load", "unload", "bootstrap", "bootout":
+				return Risk{"system", short()}, true
+			}
 		}
 	case "crontab":
 		if !has("-l") {
@@ -371,7 +479,7 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 		}
 	case "docker", "podman":
 		switch first {
-		case "run", "rm", "rmi", "stop", "kill", "pull", "build", "compose", "system", "volume", "network", "prune":
+		case "run", "rm", "rmi", "stop", "kill", "pull", "build", "compose", "system", "volume", "network", "prune", "exec", "start", "restart", "pause", "unpause", "create":
 			return Risk{"system", short()}, true
 		}
 	case "iptables", "ufw", "firewall-cmd", "nft", "useradd", "usermod", "userdel", "passwd", "mount", "umount", "visudo", "modprobe", "sysctl":
@@ -490,15 +598,85 @@ func shortSaveFlag(args []string) bool {
 	return false
 }
 
-func localhostURL(args []string) bool {
-	for _, a := range args {
-		l := strings.ToLower(a)
-		if strings.Contains(l, "://127.0.0.1") || strings.Contains(l, "://localhost") || strings.Contains(l, "://[::1]") ||
-			strings.HasPrefix(l, "127.0.0.1") || strings.HasPrefix(l, "localhost") {
+// A response redirected to /dev/null still sends the request body.
+// Keep GET/HEAD checks and loopback development requests fast.
+func externalRequest(prog string, args []string) bool {
+	for i, a := range args {
+		flag, value, inline := strings.Cut(a, "=")
+		if !inline && i+1 < len(args) {
+			value = args[i+1]
+		}
+		switch prog {
+		case "gh":
+			if ghBodyFlag(flag) {
+				return true
+			}
+			if strings.HasPrefix(flag, "-X") && len(flag) > 2 {
+				value, flag = flag[2:], "-X"
+			}
+		case "curl":
+			flag, value = curlRequestOption(a, flag, value)
+		}
+		if sendsHTTPData(flag, value) {
 			return true
 		}
 	}
 	return false
+}
+
+func ghBodyFlag(flag string) bool {
+	return strings.HasPrefix(flag, "-f") || strings.HasPrefix(flag, "-F") ||
+		slices.Contains([]string{"--input", "--field", "--raw-field"}, flag)
+}
+
+// Pull a method or a body out of combined flags such as -fsSXPOST and -sSd.
+func curlRequestOption(arg, flag, value string) (string, string) {
+	if !strings.HasPrefix(arg, "-") || strings.HasPrefix(arg, "--") {
+		return flag, value
+	}
+	for j := 1; j < len(arg); j++ {
+		switch {
+		case strings.ContainsRune("dFT", rune(arg[j])):
+			return "--data", ""
+		case arg[j] == 'X':
+			if j+1 < len(arg) {
+				value = arg[j+1:]
+			}
+			return "-X", value
+		case !strings.ContainsRune("fsSkLiIgvqN", rune(arg[j])):
+			return flag, value
+		}
+	}
+	return flag, value
+}
+
+func sendsHTTPData(flag, value string) bool {
+	if flag == "-X" || flag == "--request" || flag == "--method" || strings.EqualFold(flag, "-Method") {
+		return !slices.Contains([]string{"GET", "HEAD", "OPTIONS"}, strings.ToUpper(value))
+	}
+	switch strings.ToLower(flag) {
+	case "--data", "--data-ascii", "--data-binary", "--data-raw", "--data-urlencode", "--form", "--form-string", "--json", "--upload-file", "--post-data", "--post-file", "--body-data", "--body-file", "-body", "-infile", "-form":
+		return true
+	}
+	return false
+}
+
+func localhostURL(args []string) bool {
+	local := false
+	for _, a := range args {
+		raw := strings.TrimPrefix(strings.ToLower(a), "--url=")
+		if !strings.Contains(raw, "://") {
+			if !strings.HasPrefix(raw, "127.") && !strings.HasPrefix(raw, "localhost") && !strings.HasPrefix(raw, "[::1]") {
+				continue
+			}
+			raw = "http://" + raw
+		}
+		if !loopbackHost(hostOf(raw)) {
+			return false
+		}
+		local = true
+	}
+	return local
 }
 
 // insideDir diu si el camí p cau dins la carpeta del projecte. Camins amb

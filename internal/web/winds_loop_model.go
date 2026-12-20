@@ -14,18 +14,20 @@ import (
 // windLoopModel owns the provider-facing part of a single Vents or Plan loop.
 // The loop retains the original history for evidence checks and persistence.
 type windLoopModel struct {
-	server    *Server
-	provider  config.Provider
-	role      config.Role
-	workspace string
-	specs     func() []llm.ToolSpec
-	events    *windLoopEvents
-	trace     windTraceEmitter
-	times     *loopTemps
-	pace      windDraftPace
-	siteEdit  *windSiteEdit
-	fact      bool
-	retried   bool
+	server     *Server
+	provider   config.Provider
+	role       config.Role
+	workspace  string
+	specs      func() []llm.ToolSpec
+	events     *windLoopEvents
+	steer      *windSteerBox
+	trace      windTraceEmitter
+	times      *loopTemps
+	outOfSteps func() bool
+	pace       windDraftPace
+	siteEdit   *windSiteEdit
+	fact       bool
+	retried    bool
 	// inboxRetried: ja se li ha demanat un cop que miri la bústia.
 	inboxRetried bool
 }
@@ -50,6 +52,24 @@ func (p *windDraftPace) take(budget int, h []llm.Message) bool {
 }
 
 func (m *windLoopModel) step(ctx context.Context, history []llm.Message) (string, []llm.ToolCall, error) {
+	attempt, finish := m.steer.interruptible(ctx)
+	text, calls, err := m.propose(attempt, history)
+	if finish() {
+		m.events.emit("refocus", "")
+		m.events.activity("refocusing", "")
+		return "", nil, agent.ErrStepInterrupted
+	}
+	if err == nil {
+		m.siteEdit.issuing(calls)
+		m.events.tools(calls)
+	}
+	return text, calls, err
+}
+
+func (m *windLoopModel) propose(ctx context.Context, history []llm.Message) (string, []llm.ToolCall, error) {
+	if err := ctx.Err(); err != nil {
+		return "", nil, err
+	}
 	evidence := agent.StepEvidence(ctx, history)
 	m.siteEdit.observe(evidence)
 	var lookup *windLookup
@@ -58,53 +78,77 @@ func (m *windLoopModel) step(ctx context.Context, history []llm.Message) (string
 	}
 	text, calls, err := m.request(ctx, history, false, lookup)
 	if lookup != nil && err == nil && len(calls) == 0 {
-		issue := lookup.issue(text)
-		if issue != "" && !m.retried && !lookup.blocked && (!lookup.done() || issue != agent.NoWebEvidence) && ctx.Err() == nil {
-			m.retried = true
-			lookup.retry = issue
-			m.events.activity("refocusing", "")
-			text, calls, err = m.request(ctx, history, false, lookup)
-			issue = lookup.issue(text)
-		}
-		if err == nil && len(calls) == 0 {
-			if issue != "" {
-				text = m.server.tr("No he pogut confirmar la dada amb les fonts disponibles.", "I could not verify this fact with the available sources.")
-			}
-			m.events.emit("token", text)
-		}
+		text, calls, err = m.verifyLookup(ctx, history, lookup, text)
 	}
-	if gap := m.siteEdit.missing(""); gap != "" && err == nil && len(calls) == 0 && unconfirmedSiteClaim(text) {
-		// Give the model one chance to take the missing step. Never replay
-		// an action, grant permission or feed the unsupported claim back.
-		if !m.siteEdit.retried && ctx.Err() == nil {
-			m.siteEdit.retried = true
-			m.events.activity("refocusing", "")
-			note := "[TASK MODE] " + gap + " Continue only within the latest instructions and permissions. If already correct, explain the evidence without claiming an edit. If blocked, say what remains, starting with BLOCKED:."
-			retry := append(history[:len(history):len(history)], llm.Message{Role: "user", Content: note})
-			text, calls, err = m.request(ctx, retry, false, nil)
-		}
-		if err == nil && len(calls) == 0 && unconfirmedSiteClaim(text) {
-			text = m.server.siteEditPending(gap)
-		}
+	if err == nil && len(calls) == 0 {
+		text, calls, err = m.verifySiteEdit(ctx, history, text)
 	}
 	if err == nil && len(calls) == 0 && m.server.inboxConnected() && inboxUnchecked(evidence) && inboxInvented(text) {
-		// Una oportunitat de mirar-ho de debò; el que havia escrit no es
-		// torna a ensenyar al model.
-		if !m.inboxRetried && ctx.Err() == nil {
-			m.inboxRetried = true
-			m.events.activity("refocusing", "")
-			retry := append(history[:len(history):len(history)], llm.Message{Role: "user", Content: inboxCheckNote})
-			text, calls, err = m.request(ctx, retry, false, nil)
-		}
-		if err == nil && len(calls) == 0 && inboxInvented(text) {
-			text = m.server.tr("No he mirat el correu ni el calendari en aquest torn, i no et vull dir res que no hagi llegit. Torna-m'ho a demanar i ho miro.",
-				"I have not read your mail or calendar in this turn, and I won't tell you anything I haven't read. Ask me again and I will check.")
-		}
+		text, calls, err = m.verifyInbox(ctx, history, text)
 	}
 	snapProjectesCalls(calls)
-	if err == nil {
-		m.siteEdit.issuing(calls)
-		m.events.tools(calls)
+	return text, calls, err
+}
+
+func (m *windLoopModel) verifyLookup(ctx context.Context, history []llm.Message, lookup *windLookup, text string) (string, []llm.ToolCall, error) {
+	var calls []llm.ToolCall
+	var err error
+	issue := lookup.issue(text)
+	if issue != "" && !m.retried && !lookup.blocked && (!lookup.done() || issue != agent.NoWebEvidence) && ctx.Err() == nil {
+		m.retried = true
+		lookup.retry = issue
+		m.events.activity("refocusing", "")
+		text, calls, err = m.request(ctx, history, false, lookup)
+		issue = lookup.issue(text)
+	}
+	if err == nil && len(calls) == 0 {
+		if issue != "" {
+			text = m.server.tr("No he pogut confirmar la dada amb les fonts disponibles.", "I could not verify this fact with the available sources.")
+		}
+		m.events.emit("token", text)
+	}
+	return text, calls, err
+}
+
+func (m *windLoopModel) verifySiteEdit(ctx context.Context, history []llm.Message, text string) (string, []llm.ToolCall, error) {
+	gap := m.siteEdit.missing("")
+	if gap == "" || !unconfirmedSiteClaim(text) {
+		return text, nil, nil
+	}
+	var calls []llm.ToolCall
+	var err error
+	// Give the model one chance to take the missing step. Never replay
+	// an action, grant permission or feed the unsupported claim back.
+	if !m.siteEdit.retried && ctx.Err() == nil {
+		m.siteEdit.retried = true
+		m.events.activity("refocusing", "")
+		note := "[TASK MODE] " + gap + " Continue only within the latest instructions and permissions. If already correct, explain the evidence without claiming an edit. If blocked, say what remains, starting with BLOCKED:."
+		retry := append(history[:len(history):len(history)], llm.Message{Role: "user", Content: note})
+		text, calls, err = m.request(ctx, retry, false, nil)
+	}
+	if err == nil && len(calls) == 0 && unconfirmedSiteClaim(text) {
+		text = m.server.siteEditPending(gap)
+	}
+	return text, calls, err
+}
+
+func (m *windLoopModel) verifyInbox(ctx context.Context, history []llm.Message, text string) (string, []llm.ToolCall, error) {
+	var calls []llm.ToolCall
+	var err error
+	// Una oportunitat de mirar-ho de debò; el que havia escrit no es
+	// torna a ensenyar al model.
+	if !m.inboxRetried && ctx.Err() == nil {
+		m.inboxRetried = true
+		// Avoid keeping a claim about unread mail as narration.
+		m.events.emit("refocus", "")
+		m.events.activity("refocusing", "")
+		retry := append(history[:len(history):len(history)], llm.Message{Role: "user", Content: inboxCheckNote})
+		text, calls, err = m.request(ctx, retry, false, nil)
+	}
+	if err == nil && len(calls) == 0 && inboxInvented(text) {
+		m.events.emit("refocus", "")
+		text = m.server.tr("No he mirat el correu ni el calendari en aquest torn, i no et vull dir res que no hagi llegit. Torna-m'ho a demanar i ho miro.",
+			"I have not read your mail or calendar in this turn, and I won't tell you anything I haven't read. Ask me again and I will check.")
 	}
 	return text, calls, err
 }
@@ -120,6 +164,9 @@ func (m *windLoopModel) finalize(ctx context.Context, history []llm.Message) (st
 }
 
 func (m *windLoopModel) request(ctx context.Context, history []llm.Message, final bool, lookup *windLookup) (string, []llm.ToolCall, error) {
+	if m.outOfSteps != nil && m.outOfSteps() {
+		return "", nil, agent.ErrStepBudget
+	}
 	timeout := 15 * time.Minute
 	if final {
 		timeout = agent.TimeoutDecisio
@@ -150,8 +197,10 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 		// Do not flash a speculative "published" answer in the UI when a
 		// change or check is still missing. Tool progress remains live.
 		hold := m.siteEdit.missing("") != "" || lookup != nil
+		shown := false
 		onToken = func(token string) {
 			if !hold {
+				shown = shown || token != ""
 				m.events.emit("token", token)
 			}
 		}
@@ -170,7 +219,13 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 			m.pace.refocused()
 			m.events.activity("refocusing", "")
 		})
-		rows.flush(false)
+		if err == nil {
+			rows.flush(false)
+		} else if shown && ctx.Err() != context.Canceled {
+			// Loop owns the retry budget. Retract even when the provider
+			// returns empty text with the error after streaming tokens.
+			m.events.emit("refocus", "")
+		}
 		flush()
 	case final:
 		text, _, err = s.client.ChatFO(ctx, primary, fallback, messages, role.Temperature, role.MaxTokens, nil)

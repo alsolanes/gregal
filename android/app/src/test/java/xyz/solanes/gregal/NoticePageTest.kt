@@ -44,12 +44,15 @@ class NoticePageTest {
         }
     }
 
-    @Test fun busyOrMissingMessageIsNotCached() {
+    @Test fun busyPagesNeedACommittedReplyAndDropProvisionalTail() {
         val root = folder.root
         val session = "company-a-s2"
         NoticePage.save(root, "origin", session, "m", raw.replaceFirst("{", """{"busy":true,"""))
         assertNull(NoticePage.read(root, "origin", session, "m"))
         NoticePage.save(root, "origin", session, "old", raw)
         assertNull(NoticePage.read(root, "origin", session, "m"))
+        val busy = """{"session":"company-a-s2","busy":true,"history":[{"from":"pet","id":"m","text":"ok"},{"from":"user","text":"next"}]}"""
+        NoticePage.save(root, "origin", session, "m", busy)
+        assertEquals("m", NoticePage.read(root, "origin", session, "m")!!.single().id)
     }
 }

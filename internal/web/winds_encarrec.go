@@ -113,9 +113,6 @@ type windEncarrecRec struct {
 	MessageID string    `json:"message_id,omitempty"`
 	// Delivered: fitxers ja enviats (no es tornen a lliurar).
 	Delivered []string `json:"delivered,omitempty"`
-	// Grants: tipus d'acció (install, download) que la persona ja ha aprovat
-	// per a tot l'encàrrec: no es torna a preguntar a mitja feina.
-	Grants []string `json:"grants,omitempty"`
 	// Checks: quantes vegades s'ha tornat a la feina perquè volia acabar
 	// sense haver construït ni provat el que havia canviat.
 	Checks int `json:"checks,omitempty"`
@@ -236,13 +233,31 @@ func (e *windEncarrec) checkpoint(h []llm.Message) {
 	}
 }
 
-func (e *windEncarrec) update(fn func(r *windEncarrecRec)) {
+func (e *windEncarrec) update(fn func(r *windEncarrecRec)) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	fn(e.r)
 	if err := e.s.saveEncarrec(e.r); err != nil {
 		log.Printf("encàrrec %s: %s", e.r.ID, redactError(err))
+		return err
 	}
+	return nil
+}
+
+func (e *windEncarrec) failDelivery(reason string) {
+	_ = e.update(func(r *windEncarrecRec) { r.State, r.Reason, r.MessageID = encFailed, reason, "" })
+}
+
+// Keep the verified part of the summary and tell the user why the task
+// paused. A loop without progress isn't a network error or a completed job.
+func (s *Server) windStuckReply(reply string) string {
+	note := s.tr("He aturat la repetició perquè els passos no aportaven cap resultat nou. Pots indicar-me un altre camí i continuo.",
+		"I stopped because repeating these steps produced no new results. You can give me another direction to continue.")
+	reply = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(reply), "BLOCKED:"))
+	if reply == "" || esRespostaMecanica(reply) {
+		return note
+	}
+	return reply + "\n\n" + note
 }
 
 func (e *windEncarrec) snapshot() windEncarrecRec {
@@ -263,53 +278,6 @@ var encarrecLegRound = time.Hour
 // encarrecMaxWindow és el sostre de context d'un encàrrec (en tokens): per
 // sobre, el bucle poda les sortides d'eina velles (agent.Loop.Finestra).
 const encarrecMaxWindow = 240_000
-
-// encarrecGrantKinds: el que es pot aprovar per a tot l'encàrrec. Esborrar,
-// tocar el sistema o publicar continuen preguntant cada vegada.
-var encarrecGrantKinds = map[string]bool{"install": true, "download": true}
-
-// encarrecRemoveRe: treure paquets també és «install» per al classificador,
-// però no entra a l'aprovació de tot l'encàrrec: es continua preguntant.
-var encarrecRemoveRe = regexp.MustCompile(`(?i)(^|\s)(remove|purge|autoremove|uninstall|rm|erase)(\s|$)`)
-
-// granted diu si la persona ja ha aprovat aquest tipus d'acció en l'encàrrec.
-// El classificador només diu el primer tros arriscat de l'ordre: en una ordre
-// composta («npm i -g x && systemctl restart y») cada tros arriscat ha de ser
-// d'un tipus aprovat, o es torna a preguntar. Sense carpeta de projecte,
-// qualsevol esborrat compta com a arriscat: continua preguntant.
-func (e *windEncarrec) granted(kind, command string) bool {
-	if e == nil || !encarrecGrantKinds[kind] || encarrecRemoveRe.MatchString(command) {
-		return false
-	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if !containsStr(e.r.Grants, kind) {
-		return false
-	}
-	for _, r := range tools.RiskyAll(command, "", "") {
-		if !encarrecGrantKinds[r.Kind] || !containsStr(e.r.Grants, r.Kind) {
-			return false
-		}
-	}
-	return true
-}
-
-// grant apunta que la persona ha aprovat aquest tipus d'acció.
-func (e *windEncarrec) grant(kind string) {
-	if e == nil || !encarrecGrantKinds[kind] || e.granted(kind, "") {
-		return
-	}
-	e.update(func(r *windEncarrecRec) { r.Grants = append(r.Grants, kind) })
-}
-
-// grantEncarrec apunta l'aprovació d'una decisió aparcada a l'encàrrec
-// desat (ara no corre: espera aquesta resposta).
-func (s *Server) grantEncarrec(id, kind string) {
-	if rec := s.loadEncarrec(id); rec != nil && encarrecGrantKinds[kind] && !containsStr(rec.Grants, kind) {
-		rec.Grants = append(rec.Grants, kind)
-		_ = s.saveEncarrec(rec)
-	}
-}
 
 // encarrecMaxChecks: quantes vegades es torna a la feina per falta de proves.
 var encarrecMaxChecks = 2
@@ -666,17 +634,24 @@ func encarrecCommandKey(c llm.ToolCall) string {
 // encarrecNudgePrompt: el que se li diu un cop abans de donar-lo per encallat.
 const encarrecNudgePrompt = "[TASK MODE] The last rounds made no progress: no file changed and no new command ran. Stop repeating what you already tried. Say in one line what is blocking you, then take a different approach (another command, another file, a smaller step). If you cannot go on without the user, give the final answer starting with BLOCKED: and say what you need."
 
-// encarrecHandoff passa un torn en directe a segon pla. Torna el text que es
-// desa al fil.
-func (s *Server) encarrecHandoff(e *windEncarrec) string {
-	e.update(func(r *windEncarrecRec) {
+// El missatge de traspàs ja ha de ser al fil abans d'engegar la feina.
+func (s *Server) encarrecHandoff(e *windEncarrec) error {
+	if err := e.update(func(r *windEncarrecRec) {
 		r.State = encRunning
 		r.Committed = true
-	})
+	}); err != nil {
+		e.failDelivery("save")
+		return err
+	}
 	rec := e.snapshot()
-	windEncarrecsLive.Store(encarrecLiveKey(s, rec.Wind), e)
-	s.submitEncarrec(e.id(), "")
-	return s.encarrecHandoffText(rec.Checks > 0, rec.Goal, rec.Hist)
+	key := encarrecLiveKey(s, rec.Wind)
+	windEncarrecsLive.Store(key, e)
+	if err := s.submitEncarrec(rec.ID, ""); err != nil {
+		windEncarrecsLive.CompareAndDelete(key, e)
+		e.failDelivery("queue")
+		return err
+	}
+	return nil
 }
 
 // encarrecHandoffText diu què farà en segon pla: el pas en marxa i els que
@@ -788,13 +763,14 @@ func encarrecStepList(steps []string, and, more string) string {
 
 // submitEncarrec posa l'encàrrec a la cua, en un carril propi: unes hores de
 // feina no han de fer esperar Codi ni les altres converses.
-func (s *Server) submitEncarrec(id, decision string) {
+func (s *Server) submitEncarrec(id, decision string) error {
 	_, _, err := s.Hub().Queue().Submit(s.encarrecExec(id, decision), runs.Run{
 		Session: "encarrec:" + id, Priority: runs.PriorityBackground,
 	})
 	if err != nil {
 		log.Printf("encàrrec %s: no s'ha pogut encuar: %s", id, redactError(err))
 	}
+	return err
 }
 
 func (s *Server) encarrecExec(id, decision string) runs.Executor {
@@ -810,7 +786,8 @@ var encarrecLoop = func(s *Server, ctx context.Context, p config.Provider, role 
 
 // encarrecRun és un encàrrec que corre en segon pla en aquest procés.
 type encarrecRun struct {
-	failed     bool // el missatge final és un avís d'error, no una resposta
+	failed     bool   // el missatge final és un avís d'error, no una resposta
+	waitID     string // avís de la decisió que reprèn aquest tram
 	s          *Server
 	e          *windEncarrec
 	wind       companion.Wind
@@ -837,12 +814,15 @@ type encarrecLegOut struct {
 // runEncarrec fa córrer l'encàrrec tram a tram fins que acaba, es bloqueja,
 // s'atura o s'aparca. decision és la decisió resolta que el reprèn (o "").
 func (s *Server) runEncarrec(ctx context.Context, id, decision string) error {
-	run := s.startEncarrecRun(ctx, id)
+	run := s.startEncarrecRun(ctx, id, decision)
 	if run == nil {
+		if ctx.Err() != nil {
+			return runs.ErrCancelled
+		}
 		return nil
 	}
-	defer run.unregister()
 	defer run.doneTurn()
+	defer run.unregister()
 	for {
 		if done, err := run.overBudget(); done {
 			return err
@@ -880,7 +860,7 @@ func (s *Server) dropUnloadableEncarrec(id string) {
 
 // startEncarrecRun carrega l'encàrrec i el fa el torn del vent. nil si no
 // s'ha de córrer (acabat, d'un altre compte, vent esborrat).
-func (s *Server) startEncarrecRun(ctx context.Context, id string) *encarrecRun {
+func (s *Server) startEncarrecRun(ctx context.Context, id, decision string) *encarrecRun {
 	rec := s.loadEncarrec(id)
 	if rec == nil {
 		s.dropUnloadableEncarrec(id)
@@ -889,36 +869,77 @@ func (s *Server) startEncarrecRun(ctx context.Context, id string) *encarrecRun {
 	if encarrecTerminal(rec.State) || rec.Owner != s.remindOwner() {
 		return nil
 	}
+	windID := rec.Wind
+	unqueue := s.windTurnQueued("wind", windID)
+	defer unqueue()
+	unlock, err := s.lockIdleWind(ctx, windID)
+	if err != nil {
+		return nil
+	}
+	defer unlock()
+	// Mentre esperava es podia haver aturat o completat. No publiquem
+	// res al registre de l'encàrrec que encara està treballant.
+	rec = s.loadEncarrec(id)
+	if rec == nil || rec.Wind != windID || rec.Owner != s.remindOwner() || encarrecTerminal(rec.State) {
+		return nil
+	}
+	return s.beginEncarrecRun(ctx, rec, decision)
+}
+
+func (s *Server) beginEncarrecRun(ctx context.Context, rec *windEncarrecRec, decision string) *encarrecRun {
+	var waitID string
+	if decision != "" {
+		dr := s.encarrecDecision(rec, decision)
+		if rec.State != encWaiting || dr == nil {
+			return nil
+		}
+		waitID = dr.MessageID
+	} else if rec.State != encRunning && rec.State != encLive {
+		return nil
+	}
 	wind, ok := s.winds.ByID(rec.Wind)
 	if !ok {
 		rec.State, rec.Reason = encFailed, "wind deleted"
 		_ = s.saveEncarrec(rec)
 		return nil
 	}
+	return s.registerEncarrec(ctx, rec, wind, waitID)
+}
+
+func (s *Server) registerEncarrec(ctx context.Context, rec *windEncarrecRec, wind companion.Wind, waitID string) *encarrecRun {
+	id := rec.ID
 	e := &windEncarrec{s: s, r: rec}
 	key := encarrecLiveKey(s, wind.ID)
-	if v, ok := windEncarrecsLive.Load(key); ok && v.(*windEncarrec).id() == id {
+	previous, _ := windEncarrecsLive.Load(key)
+	prior, _ := previous.(*windEncarrec)
+	if err := e.update(func(r *windEncarrecRec) { r.State = encRunning }); err != nil {
+		if prior != nil && prior.id() == id {
+			windEncarrecsLive.CompareAndDelete(key, prior)
+		}
+		return nil
+	}
+	if prior != nil && prior.id() == id {
 		// El mateix encàrrec que acaba de passar a segon pla: conserva el
 		// que la persona hi hagi escrit mentrestant.
-		e.pending = v.(*windEncarrec).takePending()
+		e.pending = prior.takePending()
 	}
-	e.r.State = encRunning
 	windEncarrecsLive.Store(key, e)
-	_ = s.saveEncarrec(e.r)
 
-	// Si hi ha un torn en directe d'aquest vent, s'espera que acabi; després
-	// l'encàrrec és el torn del vent (busy, Atura i steer) sense retenir el
-	// fil: els missatges nous hi arriben com a steer (handleWindTurn).
-	turn := windDirectTurn(s, wind.ID)
-	turn.Lock()
-	tctx, doneTurn := s.beginWindTurn("wind", wind.ID, ctx)
-	turn.Unlock()
+	// El registre i la bústia canvien junts, abans d'alliberar el fil.
+	tctx, doneTurn := s.beginWindThreadTurn("wind", wind.ID, rec.Thread, ctx)
 
-	run := &encarrecRun{s: s, e: e, wind: wind, hist: windHistoryFor(s, rec.Thread), ctx: ctx, tctx: tctx, doneTurn: doneTurn,
+	run := &encarrecRun{s: s, e: e, wind: wind, hist: windHistoryFor(s, rec.Thread), waitID: waitID, ctx: ctx, tctx: tctx, doneTurn: doneTurn,
 		unregister: func() { windEncarrecsLive.CompareAndDelete(key, e) }}
 	if !rec.Committed && strings.TrimSpace(rec.Goal) != "" {
-		if err := s.appendWindThread(wind, run.hist, llm.Message{Role: "user", Content: rec.Goal, Ts: rec.Created.Unix(), ID: newMessageID()}); err == nil {
-			e.update(func(r *windEncarrecRec) { r.Committed = true })
+		err := s.appendWindThread(wind, run.hist, llm.Message{Role: "user", Content: rec.Goal, Ts: rec.Created.Unix(), ID: newMessageID()})
+		if err == nil {
+			err = e.update(func(r *windEncarrecRec) { r.Committed = true })
+		}
+		if err != nil {
+			e.failDelivery("save")
+			run.unregister()
+			run.doneTurn()
+			return nil
 		}
 	}
 	run.p, run.role, _ = s.windRouteRole(rec.Goal)
@@ -946,26 +967,33 @@ func (s *Server) encarrecFailedNote(err error) string {
 }
 
 // post desa un missatge del vent al fil de l'encàrrec.
-func (run *encarrecRun) post(text string, shots *tools.TurnShots) string {
+func (run *encarrecRun) post(text, kind string, shots *tools.TurnShots) (string, error) {
 	msgID := newMessageID()
-	msg := llm.Message{Role: "assistant", Content: text, Ts: time.Now().Unix(), ID: msgID}
+	msg := llm.Message{Role: "assistant", Kind: kind, Content: text, Ts: time.Now().Unix(), ID: msgID}
 	if run.failed {
 		msg.Kind = turnErrorKind
 	}
 	if shots != nil {
 		msg.Shots = run.s.turnShotsFor(shots)
 	}
-	if err := run.s.appendWindThread(run.wind, run.hist, msg); err != nil {
+	if err := run.s.appendWindThreadSettling(run.wind, run.hist, run.waitID, msg); err != nil {
 		log.Printf("encàrrec %s: no s'ha pogut desar al fil: %s", run.e.id(), redactError(err))
+		return "", err
 	}
-	return msgID
+	return msgID, nil
 }
 
 // end tanca l'encàrrec: el missatge al fil, l'estat i l'avís. Si no s'ha
 // acabat (bloquejat, aturat, fallat), el punt segur es conserva: «Reprèn» el
 // continua des d'allà.
 func (run *encarrecRun) end(state, reason, text string, shots *tools.TurnShots) (bool, error) {
-	msgID := run.post(text, shots)
+	msgID, err := run.post(text, "", shots)
+	defer forgetEncarrecLive(run.e.id())
+	if err != nil {
+		// Conserva el punt segur i no enviïs un enllaç inexistent.
+		run.e.failDelivery("save")
+		return true, err
+	}
 	run.e.update(func(r *windEncarrecRec) {
 		r.State, r.Reason, r.MessageID = state, reason, msgID
 		if state == encDone {
@@ -973,7 +1001,6 @@ func (run *encarrecRun) end(state, reason, text string, shots *tools.TurnShots) 
 		}
 	})
 	run.s.notifyEncarrec(run.e.snapshot(), run.wind, msgID, text)
-	forgetEncarrecLive(run.e.id())
 	return true, nil
 }
 
@@ -1013,6 +1040,19 @@ func (run *encarrecRun) legCtx(cur windEncarrecRec, spot *windParkSpot, shots *t
 	return tools.WithTurnShots(lctx, shots), cancel
 }
 
+// Never fall back to restarting a task from its history if the requested
+// decision is missing, belongs to another task or has already been used.
+func (s *Server) encarrecDecision(cur *windEncarrecRec, id string) *windDecisionRec {
+	dr := s.decisionRec(id)
+	if dr == nil || dr.Resume == nil || dr.Applied || dr.Owner != s.remindOwner() || dr.Owner != cur.Owner ||
+		(dr.State != "approved" && dr.State != "rejected") || dr.Resume.Encarrec != cur.ID ||
+		dr.Resume.Wind != cur.Wind || dr.Resume.Thread != cur.Thread || dr.Resume.Workspace != cur.Workspace ||
+		!s.windDecisionTarget(dr) {
+		return nil
+	}
+	return dr
+}
+
 // leg fa un tram des de l'últim punt desat (o des de la decisió resolta).
 func (run *encarrecRun) leg(decision string) encarrecLegOut {
 	cur := run.e.snapshot()
@@ -1024,7 +1064,13 @@ func (run *encarrecRun) leg(decision string) encarrecLegOut {
 	defer live.endLeg(live.startLeg(cur.Steps))
 	emit := live.emit
 	var start []llm.Message
-	if dr := run.s.decisionRec(decision); decision != "" && dr != nil && dr.Resume != nil {
+	if decision != "" {
+		dr := run.s.encarrecDecision(&cur, decision)
+		if dr == nil {
+			cancel()
+			out.err = runs.ErrCancelled
+			return out
+		}
 		start = dr.Resume.Hist
 		out.res, out.err = encarrecLoop(run.s, withWindResume(lctx, decision), run.p, run.role, emit, start)
 	} else {
@@ -1080,6 +1126,8 @@ func (run *encarrecRun) outcome(leg encarrecLegOut) (bool, error) {
 		log.Printf("encàrrec %s: tram fallit: %s", run.e.id(), redactError(err))
 		run.failed = true
 		return run.end(encFailed, "error", s.encarrecFailedNote(err), leg.shots)
+	case res.parcial && res.motiu == agent.MotiuEncallat:
+		return run.end(encBlocked, "stuck", s.windStuckReply(stripQuoteTrim(res.text)), leg.shots)
 	case res.esgotat || leg.deadline || (res.parcial && strings.TrimSpace(res.text) == ""):
 		return run.unfinished(leg)
 	}
@@ -1118,10 +1166,17 @@ func (run *encarrecRun) park(leg encarrecLegOut) (bool, error) {
 	if next == nil {
 		return run.end(encFailed, "park", run.s.tr("No he pogut deixar l'encàrrec en espera.", "I could not put the task on hold."), nil)
 	}
-	msgID := run.post(run.s.windWaitingText(next), leg.shots)
-	run.s.noteParkedDecision(next.ID, msgID)
-	run.e.update(func(r *windEncarrecRec) { r.State = encWaiting })
-	return true, nil
+	msgID, err := run.post(run.s.windWaitingText(next), windPendingKind, leg.shots)
+	if err == nil && run.s.noteParkedDecision(next.ID, msgID) == nil {
+		err = errors.New("no s'ha pogut desar la decisió")
+	}
+	if err != nil {
+		run.s.abandonWindDecision(next.ID)
+		run.e.failDelivery("save")
+		return true, err
+	}
+	err = run.e.update(func(r *windEncarrecRec) { r.State = encWaiting })
+	return true, err
 }
 
 // unfinished: el tram s'ha quedat sense passos o sense temps. Continua, tret
@@ -1433,13 +1488,19 @@ func (s *Server) resumeEncarrecHTTP(w http.ResponseWriter, rec *windEncarrecRec)
 		http.Error(w, "the wind is already working on a task", http.StatusConflict)
 		return
 	}
-	rec.State, rec.Reason = encRunning, ""
+	rec.State, rec.Reason, rec.MessageID = encRunning, "", ""
+	rec.Nudged = false
 	rec.Steps, rec.Active, rec.Stuck, rec.Retries, rec.Checks = 0, 0, 0, 0, 0
 	if err := s.saveEncarrec(rec); err != nil {
 		http.Error(w, "could not save", http.StatusInternalServerError)
 		return
 	}
-	s.submitEncarrec(rec.ID, "")
+	if err := s.submitEncarrec(rec.ID, ""); err != nil {
+		rec.State, rec.Reason = encFailed, "queue"
+		_ = s.saveEncarrec(rec)
+		http.Error(w, "could not queue", http.StatusServiceUnavailable)
+		return
+	}
 	writeJSON(w, map[string]any{"ok": true, "state": encRunning})
 }
 

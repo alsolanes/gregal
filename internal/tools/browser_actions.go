@@ -267,6 +267,9 @@ func (b *Browser) ClickXY(x, y float64, button string, count int) (string, error
 	if scale <= 0 {
 		scale = 1
 	}
+	if err := b.checkPersonalControl(fmt.Sprintf("document.elementFromPoint(%f,%f)", x/scale, y/scale)); err != nil {
+		return "", err
+	}
 	b.emitComputer(ComputerClick, computerPoint{x: x / scale, y: y / scale})
 	if err := b.mouse(x/scale, y/scale, button, count, 0); err != nil {
 		return "", err
@@ -429,6 +432,24 @@ var keyNames = map[string]struct {
 	"Home": {"Home", 36, ""}, "End": {"End", 35, ""},
 }
 
+// Coordinates and key presses can activate a button without an AX ref.
+// Inspect the caption, never the contents of a form field.
+func (b *Browser) checkPersonalControl(element string) error {
+	label, err := b.evalString(`(() => {
+	  const e = (` + element + `)?.closest('button,a,[role=button],input[type=submit],input[type=button]');
+	  if (!e) return '';
+	  const caption = e.matches('input[type=submit],input[type=button]') ? e.value : '';
+	  return (e.innerText || caption || e.getAttribute('aria-label') || '').trim().slice(0, 100);
+	})()`)
+	if err != nil {
+		return err
+	}
+	if needsHandoff(label) {
+		return errPersonalControl
+	}
+	return nil
+}
+
 // pressCombo prem una tecla o combinació: «Enter», «Control+a», «Shift+Tab»,
 // «Meta+Enter», «F5», «x».
 func (b *Browser) pressCombo(combo string) error {
@@ -438,6 +459,12 @@ func (b *Browser) pressCombo(combo string) error {
 	}
 	mods := 0
 	key := parts[len(parts)-1]
+	switch strings.ToLower(key) {
+	case "enter", "return", "numpadenter", "space", " ":
+		if err := b.checkPersonalControl("document.activeElement"); err != nil {
+			return err
+		}
+	}
 	for _, m := range parts[:len(parts)-1] {
 		switch strings.ToLower(m) {
 		case "alt", "option":
@@ -629,6 +656,9 @@ func browserDo(b *Browser, action string, a browserArgs, quiet bool) (string, []
 		var msg string
 		var err error
 		if r, ok := b.refNode(t); ok {
+			if needsHandoff(r.name) {
+				return "", nil, errPersonalControl
+			}
 			// Un clic irreversible només arriba aquí si l'usuari l'ha
 			// confirmat (BrowserGate): el «n'estàs segur?» de la pàgina és
 			// la mateixa decisió i s'accepta sol.
@@ -662,7 +692,7 @@ func browserDo(b *Browser, action string, a browserArgs, quiet bool) (string, []
 		if r, ok := b.refNode(t); ok {
 			msg, err = b.TypeRef(r, a.str("text"), clear, a.boolean("enter") || a.boolean("submit"))
 		} else {
-			msg, err = b.Type(t, a.str("text"), a.boolean("enter") || a.boolean("submit"))
+			msg, err = b.typeSelector(t, a.str("text"), clear, a.boolean("enter") || a.boolean("submit"))
 		}
 		if err != nil {
 			return "", nil, err
@@ -925,6 +955,7 @@ func (b *Browser) batch(a browserArgs) (string, []string, error) {
 	}
 	var out []string
 	var imgs []string
+	expected := b.host()
 	for i, s := range steps {
 		sa := browserArgs(s)
 		if dir := a.str("_dir"); dir != "" && !sa.has("_dir") {
@@ -933,6 +964,15 @@ func (b *Browser) batch(a browserArgs) (string, []string, error) {
 		act := strings.ToLower(sa.str("action"))
 		if act == "batch" || act == "close" || act == "handoff" || act == "ask_user" {
 			return "", nil, fmt.Errorf("browser: step %d: %s is not allowed inside a batch", i+1, act)
+		}
+		// A redirect or a click in an earlier step may have landed on an
+		// unreviewed host. Stop before typing, submitting or reading Chrome.
+		if navigationTarget(act) {
+			expected = browserDestination(sa)
+		} else if i > 0 && (b.mode == BrowserModeChrome || !BrowserActionSegura(act)) {
+			if host, err := b.liveHost(); err != nil || host != expected {
+				return strings.Join(out, "\n"), imgs, fmt.Errorf("browser: step %d stopped because the destination changed or could not be verified. Earlier steps already ran", i+1)
+			}
 		}
 		msg, im, err := browserDo(b, act, sa, true)
 		if err != nil {

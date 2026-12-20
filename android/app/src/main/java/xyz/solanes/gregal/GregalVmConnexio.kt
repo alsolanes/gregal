@@ -45,6 +45,10 @@ internal fun GregalViewModel.isCompanionOrigin(source: Conn, epoch: Long) =
 internal fun GregalViewModel.resetServerState() {
     areaHistory.clear()
     companionEpoch++
+    connectionAttempt?.cancel()
+    connectionAttempt = null
+    openingNotice.value = null
+    MessageFocus.request.value = null
     decisions = WindDecisionGate()
     _windAsks.value = emptyList()
     consultationParents.clear()
@@ -76,6 +80,8 @@ internal fun GregalViewModel.resetServerState() {
     probeJob?.cancel()
     probeJob = null
     _outbox.value = emptyList()
+    outboxElsewhere.clear()
+    _windChatLoading.value = emptySet()
     _automations.value = emptyMap()
     _saved.value = emptyMap()
     _windActivity.value = WindActivityFeed()
@@ -87,6 +93,7 @@ internal fun GregalViewModel.resetServerState() {
     _suggestedNames.value = emptyList()
     _windChat.value = emptyMap()
     _windBusy.value = emptySet()
+    _windResuming.value = emptySet()
     _windLive.value = emptyMap()
     _lastWindReply.value = null
     _stoppedWind.value = null
@@ -204,7 +211,7 @@ fun GregalViewModel.onForegrounded() {
 
 /** Switching views must not kill an in-flight phone turn or its embedded server. */
 internal fun GregalViewModel.workPreventsOriginSwitch(): Boolean = _sending.value || _windBusy.value.isNotEmpty() ||
-    _rotllanaBusy.value.isNotEmpty() || (_conn.value.local && _windTasks.value.orEmpty().any { it.running })
+    outboxElsewhere.isNotEmpty() || _rotllanaBusy.value.isNotEmpty() || (_conn.value.local && _windTasks.value.orEmpty().any { it.running })
 
 internal fun GregalViewModel.warnOriginBusy() = notify(if (_idioma.value == "en")
     "A turn is still running here. Finish it before switching where it runs."
@@ -386,14 +393,20 @@ fun GregalViewModel.encarrecAction(wind: String, id: String, action: String) {
 }
 
 /** Respon: aprovar o rebutjar, o triar una opció (o escriure-la). Desbloqueja el torn. */
-fun GregalViewModel.answerWindAsk(key: String, approve: Boolean = false, answer: String = "", secret: String = "", remember: Boolean = false) {
+fun GregalViewModel.answerWindAsk(ask: GregalApi.WindAsk, approve: Boolean = false, answer: String = "", secret: String = "",
+    remember: Boolean = false, onConfirmed: () -> Unit = {}) {
     val c = _conn.value
-    val wind = _windAsks.value.firstOrNull { it.key == key }?.wind ?: return
+    // Send only the revision and contents actually on screen. A newer
+    // poll or another device can replace the decision before the tap.
+    if (ask !in _windAsks.value) return
+    val key = ask.key
+    val wind = ask.wind
+    val before = _windChat.value[wind].orEmpty()
     val gate = decisions
     if (!gate.begin(key)) return
     _windAsks.value = _windAsks.value.filter { it.key != key }
     viewModelScope.launch {
-        try { withContext(Dispatchers.IO) { c.api().answerWindAsk(key, approve, answer, secret, remember) } }
+        try { withContext(Dispatchers.IO) { c.api().answerWindAsk(key, approve, answer, secret, remember, ask.revision) } }
         catch (e: Exception) {
             gate.finish(key, false)
             if (e is CancellationException) throw e
@@ -405,26 +418,34 @@ fun GregalViewModel.answerWindAsk(key: String, approve: Boolean = false, answer:
         }
         if (gate !== decisions) return@launch
         gate.finish(key, true)
-        if ((approve || answer.isNotBlank()) && wind.isNotBlank() && wind !in _windBusy.value) watchResumedWind(wind)
+        onConfirmed()
+        // A refusal also resumes a parked turn so that it can explain
+        // what was skipped. Never refresh a different thread in its place.
+        if (wind.isNotBlank() && wind !in _windBusy.value) watchResumedWind(ask, before)
     }
 }
 
 /** El torn aparcat continua al servidor, fora d'aquest xat: el fil ensenya que treballa i,
  *  quan arriba el missatge (la resposta o una altra pregunta), el llegeix i deixa de dir-ho. */
-private fun GregalViewModel.watchResumedWind(windId: String) {
-    if (windId in _windResuming.value) return
+private fun GregalViewModel.watchResumedWind(ask: GregalApi.WindAsk, before: List<GregalViewModel.PetMsg>) {
+    val windId = ask.wind
+    val gate = decisions
+    val thread = shownWindThread(windId)
+    if (ask.thread.isNotBlank() && ask.thread != thread) return
+    if (windId in _windResuming.value || startingThread(windId)) return
     _windResuming.value = _windResuming.value + windId
-    val before = _windChat.value[windId]?.size ?: 0
     viewModelScope.launch {
         try {
-            repeat(360) {
-                delay(2500)
-                if (windId in _windBusy.value) return@launch
-                loadWindChat(windId)
+            repeat(100) { poll ->
+                delay(if (poll == 0) 750L else DetachedTurn.delayMs(poll, 0))
+                if (gate !== decisions || windId in _windBusy.value || startingThread(windId) ||
+                    shownWindThread(windId) != thread || _offline.value) return@launch
                 val now = _windChat.value[windId].orEmpty()
-                if (now.size > before && now.lastOrNull()?.from != "user") { loadWindAsks(); return@launch }
+                if (DetachedTurn.result(now, before, "") != null) { loadWindAsks(); return@launch }
+                if (_windAsks.value.any { it.key != ask.key && it.wind == windId && (it.thread.isBlank() || it.thread == thread) }) return@launch
+                if (windId !in _windChatLoading.value) loadWindChat(windId)
             }
-        } finally { _windResuming.value = _windResuming.value - windId }
+        } finally { if (gate === decisions) _windResuming.value = _windResuming.value - windId }
     }
 }
 
@@ -850,8 +871,10 @@ internal fun GregalViewModel.pingServer(host: String, port: String, token: Strin
 
 /** Engega (o reaprofita) el backend local i hi apunta la connexió. */
 internal suspend fun GregalViewModel.ensureLocal() {
-    val r = LocalServer.ensure(appContext, _idioma.value)
     val c = _conn.value
+    val epoch = companionEpoch
+    val r = LocalServer.ensure(appContext, _idioma.value)
+    if (!c.local || !isCompanionOrigin(c, epoch)) throw CancellationException("Connection changed")
     if (c.port != r.port.toString() || c.token != r.token) {
         _conn.value = c.copy(host = "127.0.0.1", port = r.port.toString(), token = r.token)
     }

@@ -61,9 +61,7 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 	// el propietari és el de MarkConvoFor ("" al TUI i al Telegram).
 	checkpointAbansDe(session, dir, name, argsJSON)
 	owner := session
-	if session == "" {
-		session = procSession
-	}
+	session = executionSession(ctx, session, name)
 	argsJSON = resolArgs(dir, argsJSON)
 	// Última porta dels magatzems de claus del Gregal (secrets.go): val per
 	// a tot executor, també els que no passen per la política.
@@ -316,7 +314,9 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 			return "", nil, err
 		}
-		if bashDetachOn(ctx) {
+		// The detached process store is available through bash_output. A
+		// command with vault values must finish on the path that masks them.
+		if bashDetachOn(ctx) && len(tools.ExtraEnv(ctx)) == 0 {
 			out, err := bashForeground(ctx, session, dir, a.Command, BashTimeout(a.Timeout))
 			return out, nil, err
 		}
@@ -355,7 +355,7 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 			return "", nil, err
 		}
-		p := Procs().Get(a.ID)
+		p := Procs().GetForSession(session, a.ID)
 		if p == nil {
 			return "", nil, fmt.Errorf("procés %q desconegut", a.ID)
 		}
@@ -374,7 +374,7 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		}
 		_ = json.Unmarshal([]byte(argsJSON), &a)
 		if strings.TrimSpace(a.ID) == "" {
-			list := Procs().List(session)
+			list := Procs().ListForSession(session)
 			if len(list) == 0 {
 				return "cap procés en segon pla", nil, nil
 			}
@@ -388,7 +388,7 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 			}
 			return b.String(), nil, nil
 		}
-		if !Procs().Kill(a.ID) {
+		if !Procs().KillForSession(session, a.ID) {
 			return "", nil, fmt.Errorf("procés %q desconegut", a.ID)
 		}
 		return "aturat " + a.ID, nil, nil
@@ -566,7 +566,7 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		action, _ := ba["action"].(string)
 		// Els fitxers a pujar (upload) són relatius a la carpeta del projecte.
 		ba["_dir"] = procDirOr(dir)
-		return tools.BrowserActionFor(ctx, session, action, ba)
+		return tools.AgentBrowserAction(ctx, session, action, ba)
 	case "office_create":
 		var oc struct {
 			Path               string          `json:"path"`

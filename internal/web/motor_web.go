@@ -469,7 +469,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 				if lookup != nil && c.Function.Name == loadToolName {
 					return agent.Execucio{Call: c, Sortida: lookup.Load(c.Function.Arguments)}
 				}
-				out, imgs := s.execToolCtx(runCtx, c, workspace)
+				out, imgs := s.execToolCtx(pas.ToolContext(runCtx, c), c, workspace)
 				return agent.Execucio{Call: c, Sortida: out, Imatges: imgs}
 			})
 			// El torn ha mort mentre corrien les eines: els outs són soroll

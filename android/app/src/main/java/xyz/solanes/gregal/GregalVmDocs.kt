@@ -342,10 +342,6 @@ private fun GregalViewModel.deferNotice(d: NotificationDestination) {
 
 private fun GregalViewModel.openWindNotice(d: NotificationDestination) {
     val wind = d.target.removePrefix("wind:")
-    if (_offline.value && !_conn.value.local) {
-        deferNotice(d)
-        return
-    }
     val known = _windThreads.value.filter { it.wind == wind }.map { it.name } +
         _windSessions.value[wind].orEmpty().map { it.name } + selectedWindThreads[wind].orEmpty()
     val session = noticeSession(wind, d.session, known)
@@ -360,24 +356,60 @@ private fun GregalViewModel.openWindNotice(d: NotificationDestination) {
         deferNotice(d)
         return
     }
+    val source = _conn.value
+    if (!_offline.value || source.local) {
+        MessageFocus.open(d.target, d.messageId)
+        if (!source.local && !_connected.value && connectionAttempt?.isActive == true &&
+            d.session == session && d.messageId.isNotBlank()) openingNotice.value = d
+        resumeWindThread(wind, session)
+        return
+    }
+    // Offline, never substitute the last conversation of the same wind.
+    // Only navigate once we have the exact message in the requested thread.
+    if (d.session.isBlank() || d.messageId.isBlank()) return deferNotice(d)
+    val epoch = companionEpoch
+    val previous = selectedWindThreads[wind]
+    val open = _ventsOpen.value
+    val screen = _screen.value
     MessageFocus.open(d.target, d.messageId)
-    resumeWindThread(wind, session)
+    val focus = MessageFocus.request.value
+    viewModelScope.launch {
+        val page = NoticePage.forTap(appContext.cacheDir, d.originId, session, d.messageId)
+            ?: withContext(Dispatchers.IO) {
+                offlineStore(source)?.chatPage(wind)?.takeIf { (thread, chat) ->
+                    session == thread && chat.any { it.id == d.messageId }
+                }?.second
+            }
+        if (!isCompanionOrigin(source, epoch) || MessageFocus.request.value !== focus ||
+            selectedWindThreads[wind] != previous || _ventsOpen.value != open || _screen.value != screen) return@launch
+        if (startingThread(wind) || wind in _windBusy.value) return@launch deferNotice(d)
+        val existing = if (previous == session) _windChat.value[wind].orEmpty() else emptyList()
+        if (_offline.value && existing.none { it.id == d.messageId }) {
+            val preview = page?.let { NoticePage.preview(existing, it, d.messageId) } ?: return@launch deferNotice(d)
+            selectWindThread(wind, session, OfflineLogic.withQueued(preview, _outbox.value, wind, session))
+        }
+        resumeWindThread(wind, session)
+    }
 }
 
 fun GregalViewModel.openConversationFromNotification(originId: String, target: String, session: String = "", messageId: String = "") {
     val dest = NotificationDestination(originId, target, messageId, session)
+    openingNotice.value = null
     val p = prefsOrNull
     val conn = p?.let { NotificationOrigins.resolve(it, originId) }
     if (conn == null) {
         deferNotice(dest)
         return
     }
-    val same = conn.local == _conn.value.local &&
-        (conn.local || (conn.host == _conn.value.host && conn.port == _conn.value.port && conn.token == _conn.value.token))
+    val same = conn.local == _conn.value.local && (conn.local || conn == _conn.value)
     if (!same) {
         if (workPreventsOriginSwitch()) { deferNotice(dest); return }
-        if (conn.local) useThisDevice() else useRemote(conn)
+        if (conn.local) useThisDevice() else {
+            useRemote(conn)
+            _connected.value = false
+        }
     }
+    if (!conn.local && !_connected.value && connectionAttempt?.isActive != true) connect { go(landing()) }
     dismissNotice(dest)
     MessageFocus.open(target, messageId)
     openNoticeTarget(target, session)

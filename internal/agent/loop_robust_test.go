@@ -36,6 +36,141 @@ func uniqueRead(n int) []llm.ToolCall {
 	return []llm.ToolCall{mkCall(fmt.Sprintf("c%d", n), "read", fmt.Sprintf(`{"path":"f%d.go"}`, n))}
 }
 
+func TestLoopStalledCallsStopEvenWithAutomaticRounds(t *testing.T) {
+	for _, tt := range []struct {
+		name, args, decision string
+		prompts, executions  int
+	}{
+		{"same call", `{"path":"same.go"}`, "allow", 2, 2},
+		{"bad JSON", `{"path":`, "allow", 0, 0},
+		{"different denials", "", "deny", 4, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			l, n, _ := robustLoop(2, func(step int, _ []llm.Message) (string, []llm.ToolCall, error) {
+				calls := uniqueRead(step)
+				if tt.args != "" {
+					calls[0].Function.Arguments = tt.args
+				}
+				return "", calls, nil
+			})
+			l.SenseTancarPassos = true
+			asked, ran := 0, 0
+			l.Decide = func(string, string) (string, string) {
+				asked++
+				return tt.decision, ""
+			}
+			l.RunTool = func(context.Context, string, string) (string, []string, error) {
+				ran++
+				return "read", nil, nil
+			}
+			if _, _, err := l.Run(t.Context(), "task"); err != nil || !l.Esgotat {
+				t.Fatalf("premature stop: %v", err)
+			}
+			out, hist, err := l.Segueix(t.Context())
+			if err != nil || out != "resum" || *n != 4 || !l.Parcial || l.Esgotat || l.Motiu != MotiuEncallat {
+				t.Fatalf("steps %d, out %q, reason %q, err %v", *n, out, l.Motiu, err)
+			}
+			results := 0
+			for _, m := range hist {
+				if m.Role == "tool" {
+					results++
+				}
+			}
+			if got, want := [3]int{results, asked, ran}, [3]int{*n, tt.prompts, tt.executions}; got != want {
+				t.Fatalf("results=%d asked=%d ran=%d", results, asked, ran)
+			}
+		})
+	}
+}
+
+func TestLoopSteeringAndProgressClearStalls(t *testing.T) {
+	l, n, _ := robustLoop(16, func(step int, _ []llm.Message) (string, []llm.ToolCall, error) {
+		if step == 11 {
+			return "done", nil, nil
+		}
+		calls := uniqueRead(step)
+		if step <= 4 {
+			calls[0].Function.Arguments = `{"path":"same.go"}`
+		}
+		return "", calls, nil
+	})
+	guided := false
+	l.BeforeStep = func(h []llm.Message) []llm.Message {
+		if *n == 3 && !guided {
+			guided = true
+			return append(h, llm.Message{Role: "user", Content: "I just edited same.go. Read it again."})
+		}
+		return h
+	}
+	l.Decide = func(_, args string) (string, string) {
+		if strings.Contains(args, "same.go") || strings.Contains(args, "f8.go") {
+			return "allow", ""
+		}
+		return "deny", "blocked"
+	}
+	out, h, err := l.Run(t.Context(), "task")
+	if err != nil || !guided || out != "done" || l.Parcial {
+		t.Fatalf("out=%q reason=%q err=%v", out, l.Motiu, err)
+	}
+	for _, msg := range h {
+		if msg.ToolCallID == "c4" && msg.Content != "ok" {
+			t.Fatalf("correction ignored: %s", msg.Content)
+		}
+	}
+}
+
+func TestLoopPollsRunningWorkButStopsReadingCompletedJobs(t *testing.T) {
+	for _, running := range []bool{false, true} {
+		l, n, _ := robustLoop(20, func(step int, _ []llm.Message) (string, []llm.ToolCall, error) {
+			if step > 8 {
+				return "done", nil, nil
+			}
+			calls := []llm.ToolCall{mkCall(fmt.Sprint("a", step), "bash_output", `{"id":"job-a"}`)}
+			if running {
+				calls = append(calls, mkCall(fmt.Sprint("b", step), "bash_output", `{"id":"job-b"}`))
+			}
+			return "", calls, nil
+		})
+		l.RunTool = func(context.Context, string, string) (string, []string, error) {
+			if running {
+				return "[job] EN MARXA · building", nil, nil
+			}
+			return "[job] EXIT · done", nil, nil
+		}
+		out, _, err := l.Run(t.Context(), "task")
+		if err != nil || (running && (out != "done" || l.Parcial)) || (!running && (*n != 6 || l.Motiu != MotiuEncallat)) {
+			t.Fatalf("running=%v steps=%d out=%q reason=%q err=%v", running, *n, out, l.Motiu, err)
+		}
+	}
+}
+
+func TestLoopBatchDefersExcessWithoutPrompting(t *testing.T) {
+	var calls []llm.ToolCall
+	for i := 0; i < MaxCridesPerPas+3; i++ {
+		calls = append(calls, mkCall(fmt.Sprint(i), "write", fmt.Sprintf(`{"path":"f%d"}`, i)))
+	}
+	asked, ran := 0, 0
+	l := Loop{Decide: func(string, string) (string, string) {
+		asked++
+		if asked == 1 {
+			return "deny", "blocked"
+		}
+		return "allow", ""
+	}, RunTool: func(context.Context, string, string) (string, []string, error) {
+		ran++
+		return "saved", nil, nil
+	}}
+	h, err := l.lot(t.Context(), nil, calls, &DoomTracker{})
+	if err != nil || asked != MaxCridesPerPas+1 || ran != MaxCridesPerPas || len(h) != len(calls) {
+		t.Fatalf("asked=%d ran=%d results=%d err=%v", asked, ran, len(h), err)
+	}
+	for i, m := range h {
+		if m.ToolCallID != calls[i].ID || (i > MaxCridesPerPas) != strings.HasPrefix(m.Content, "DEFERRED:") {
+			t.Fatalf("unexpected result for %d: %+v", i, m)
+		}
+	}
+}
+
 func shortWaits(t *testing.T) {
 	t.Helper()
 	old := EsperesCaiguda

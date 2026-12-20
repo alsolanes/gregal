@@ -102,6 +102,7 @@ func (b *Bot) planExplora(ctx context.Context, chatID int64, st *chatState, hist
 	defer close(done)
 
 	b.send(ctx, chatID, intro)
+	toolCtx := agent.WithToolSession(tctx, tgScope(chatID))
 	limit := agent.PassosPla(b.cfg.Agent.MaxSteps)
 	var plan string
 	acabat := false
@@ -133,20 +134,16 @@ func (b *Bot) planExplora(ctx context.Context, chatID int64, st *chatState, hist
 			acabat = true
 			break
 		}
-		for _, c := range calls {
-			dec, reason := b.polOf(st).Decide(agent.ModeInspect, c.Function.Name, c.Function.Arguments)
-			var out string
+		plans := agent.PlanInspection(b.polOf(st), calls)
+		for i, c := range calls {
+			out := plans[i].Fixed
 			var outImgs []string
-			switch dec {
-			case "allow":
-				o, oi, err := agent.Exec(c.Function.Name, c.Function.Arguments)
-				outImgs = oi
+			if out == "" {
+				var err error
+				out, outImgs, err = agent.ExecCtx(toolCtx, "", b.dirOf(st), c.Function.Name, c.Function.Arguments)
 				if err != nil {
-					o = "ERROR: " + err.Error()
+					out = "ERROR: " + err.Error()
 				}
-				out = o
-			default:
-				out = "TOOL NOT AVAILABLE (read-only exploration): " + reason
 			}
 			hist = append(hist, agent.ToolMsg(c, out, outImgs...))
 		}

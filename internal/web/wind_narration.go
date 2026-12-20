@@ -10,6 +10,10 @@ import (
 // eina. Mai raonament intern, preguntes de permís o la resposta final.
 const windProgressKind = "progress"
 
+// An acknowledgement is visible in the conversation but cannot complete a
+// detached turn. Clients can recognize it even if the SSE done event was lost.
+const windPendingKind = "pending"
+
 // tornText recull el que un vent escriu abans de cada fita del torn (una eina,
 // un canvi de fase) i en treu les narracions que no formen part de la resposta
 // final. Serveix perquè, quan l'app recarrega la conversa de l'historial, el

@@ -47,10 +47,13 @@ type windLoopTools struct {
 	times                    *loopTemps
 	loader                   *windToolLoader
 	sudo                     *windSudoSession
+	steer                    *windSteerBox
 	canAsk, plan, bashDetach bool
 	answers                  windReplies[string]
 	handoffs                 windReplies[windHandoffOutcome]
 	connWaits                windReplies[connexioWaitOutcome]
+	approvedAccounts         windReplies[string]
+	browserReviews           windReplies[tools.BrowserReview]
 	sites                    windSiteChecks
 	siteEdit                 *windSiteEdit
 }
@@ -61,6 +64,11 @@ func (r *windLoopTools) run(ctx context.Context, name, args string) (string, []s
 	}
 	if name == "bash" && r.bashDetach {
 		ctx = agent.WithBashDetach(ctx)
+	}
+	if name == "bash_output" && r.steer != nil {
+		wait, done := r.steer.interruptible(ctx)
+		defer done()
+		ctx = wait
 	}
 	ctx, finish := r.events.startTool(ctx, name, args, r.plan)
 	defer finish()
@@ -79,9 +87,19 @@ func (r *windLoopTools) run(ctx context.Context, name, args string) (string, []s
 		if result, ok := r.handoffs.take(args); ok {
 			return r.server.windHandoffText(ctx, result), nil, nil
 		}
+		if review := r.browserReviews.get(args); review.Decision != "" {
+			ctx = review.WithContext(ctx)
+		}
 	case "connector":
 		if result, ok := r.connWaits.take(args); ok {
 			return r.server.connexioWaitText(ctx, result), nil, nil
+		}
+		if agent.ConnectorAction(args) == "act" {
+			account := r.approvedAccounts.get(args)
+			if account == "" {
+				return "", nil, errors.New("missing approval for this account action")
+			}
+			ctx = context.WithValue(ctx, windAccountApprovalKey{}, account)
 		}
 	}
 	start := time.Now()

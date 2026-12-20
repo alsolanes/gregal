@@ -161,11 +161,6 @@ object GregalNotifications {
         try { context.getSystemService(NotificationManager::class.java).notify(WORK_ID, working(context)) } catch (_: Exception) { }
     }
 
-    /** Respostes que ja han sonat per un altre camí (novetat del servidor). */
-    private val skipAnswer = mutableSetOf<WorkKey>()
-
-    fun skipNextAnswer(target: String, origin: String) = synchronized(lock) { skipAnswer.add(WorkKey(origin, target)) }
-
     fun workFinished(
         context: Context, hasAnswer: Boolean, userText: String = "", answer: String = "",
         target: String = "", displayName: String = "", partial: Boolean = false, error: String = "",
@@ -195,9 +190,9 @@ object GregalNotifications {
             } catch (_: Exception) {
             }
         }
-        val skip = synchronized(lock) { skipAnswer.remove(key) }
-        if (skip && error.isBlank()) return
-        if ((!hasAnswer && !partial && error.isBlank()) || AppVisibility.foreground || !canNotify(context)) return
+        if (!hasAnswer && !partial && error.isBlank()) return
+        if (!NoticeLedger.claimMessage(context, source, messageId)) return
+        if (AppVisibility.foreground || !canNotify(context)) return
         ensureChannel(context)
         val titleKey = when {
             error.isNotBlank() -> "app.notifications.failedTitle"
@@ -239,7 +234,6 @@ object GregalNotifications {
             NotificationNavigation.post(context, source, openTarget.ifBlank { target }.ifBlank { "screen:$SCREEN_CHAT" }, b, session)
             // Marcat per no avisar dues vegades si el servidor també envia el
             // push del torn (VentsPush.onMessage el mira).
-            if (messageId.isNotBlank()) NoticeLedger.mark(context, source, listOf("m:$messageId"))
             if (hasAnswer && !partial && error.isBlank()) {
                 completed.mark(source, openTarget.ifBlank { target }, session, answer, System.currentTimeMillis())
             }

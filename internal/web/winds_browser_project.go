@@ -112,7 +112,7 @@ func (b *windSiteChecks) prepare(ctx context.Context, s *Server, args string) (s
 		if d, _ := scope.policy.Decide(scope.mode, "read", string(read)); d != "allow" {
 			return errNoSite
 		}
-		if rv := s.windRulesReview(ctx, "read", string(read)); rv.Kind == "never" || rv.Kind == "ask" {
+		if rv := s.windRulesReview(ctx, "read", string(read)); rv.Kind == "never" || rv.Kind == "ask" || rv.Kind == "blocked" {
 			return errNoSite
 		}
 		if info, err := os.Lstat(full); err != nil || !info.Mode().IsRegular() {

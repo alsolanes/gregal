@@ -51,15 +51,55 @@ func (s *Server) windTurnQueued(kind, id string) func() {
 
 // turnHandle identifica un torn concret: tancar un torn vell no ha de
 // desregistrar el que l'ha substituït (es compara el punter).
-type turnHandle struct{ cancel context.CancelFunc }
+type turnHandle struct {
+	cancel context.CancelFunc
+	done   chan struct{}
+	thread string
+}
+
+// Un encàrrec deixa lliure el bloqueig del fil perquè s'hi pugui escriure.
+// Les represes i els altres encàrrecs s'esperen fora del bloqueig fins que
+// acabi de desar. El context cancel·lat no vol dir que ja hagi acabat.
+func (s *Server) lockIdleWind(ctx context.Context, id string) (func(), error) {
+	gate := windDirectTurn(s, id)
+	key := turnKey{scope: s.sessDir(), kind: "wind", id: id}
+	for {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case gate <- struct{}{}:
+		}
+		if err := ctx.Err(); err != nil {
+			gate.Unlock()
+			return nil, err
+		}
+		windTurnRegistry.Lock()
+		h := windTurnRegistry.turns[key]
+		windTurnRegistry.Unlock()
+		if h == nil {
+			return gate.Unlock, nil
+		}
+		gate.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-h.done:
+		}
+	}
+}
 
 // beginWindTurn registra el torn i en torna el context i el tancament.
 func (s *Server) beginWindTurn(kind, id string, parent context.Context) (context.Context, func()) {
+	return s.beginWindThreadTurn(kind, id, "", parent)
+}
+
+func (s *Server) beginWindThreadTurn(kind, id, thread string, parent context.Context) (context.Context, func()) {
 	ctx, cancel := context.WithCancel(parent)
 	key := turnKey{scope: s.sessDir(), kind: kind, id: id}
-	h := &turnHandle{cancel: cancel}
+	h := &turnHandle{cancel: cancel, done: make(chan struct{}), thread: thread}
 	windTurnRegistry.Lock()
 	prev := windTurnRegistry.turns[key]
+	endSteer := windSteerBeginFor(key, thread)
 	windTurnRegistry.turns[key] = h
 	windTurnRegistry.Unlock()
 	if prev != nil && prev != h {
@@ -67,16 +107,16 @@ func (s *Server) beginWindTurn(kind, id string, parent context.Context) (context
 	}
 	// Steer: la bústia de missatges escrits mentre aquest torn treballa
 	// (winds_steer.go). Viu exactament el mateix temps que el torn.
-	endSteer := windSteerBegin(key)
-	done := func() {
+	done := sync.OnceFunc(func() {
+		cancel()
+		endSteer()
 		windTurnRegistry.Lock()
 		if windTurnRegistry.turns[key] == h {
 			delete(windTurnRegistry.turns, key)
 		}
+		close(h.done)
 		windTurnRegistry.Unlock()
-		cancel()
-		endSteer()
-	}
+	})
 	return ctx, done
 }
 
@@ -93,10 +133,14 @@ func (s *Server) windTurnBusy(kind, id string) bool {
 // cancelWindTurn atura el torn en curs d'un vent o rotllana. Torna fals si no
 // n'hi havia cap (l'operació és idempotent: la UI no ha de fallar).
 func (s *Server) cancelWindTurn(kind, id string) bool {
+	return s.cancelWindThreadTurn(kind, id, "")
+}
+
+func (s *Server) cancelWindThreadTurn(kind, id, thread string) bool {
 	windTurnRegistry.Lock()
 	h := windTurnRegistry.turns[turnKey{scope: s.sessDir(), kind: kind, id: id}]
 	windTurnRegistry.Unlock()
-	if h == nil {
+	if h == nil || thread != "" && h.thread != thread {
 		return false
 	}
 	h.cancel()
@@ -130,7 +174,7 @@ func (s *Server) handleWindCancel(w http.ResponseWriter, r *http.Request) {
 	}
 	aturat := false
 	if wind != "" {
-		aturat = s.cancelWindTurn("wind", wind) || aturat
+		aturat = s.cancelWindThreadTurn("wind", wind, r.URL.Query().Get("session")) || aturat
 	}
 	if rot != "" {
 		aturat = s.cancelWindTurn("rotllana", rot) || aturat

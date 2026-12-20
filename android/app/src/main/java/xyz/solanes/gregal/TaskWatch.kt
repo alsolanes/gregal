@@ -29,12 +29,15 @@ object TaskWatchLogic {
         else -> "rot:${t.thread}"
     }
 
-    /** La frase de l'avís, amb els textos de la Feina. Pura. */
-    fun sentence(lang: String, t: WindTask): String = tr(lang, when (t.status) {
+    fun noticeKey(t: WindTask) = when (t.displayStatus) {
         "done" -> "app.feines.finished"
+        "cancelled" -> "app.feines.stoppedNotice"
+        "blocked", "budget", "stuck" -> "app.feines.pausedNotice"
         "interrupted" -> "app.feines.interruptedNotice"
         else -> "app.feines.failedNotice"
-    }, oneLine(t.task, 60))
+    }
+
+    fun sentence(lang: String, t: WindTask): String = tr(lang, noticeKey(t), oneLine(t.task, 60))
 }
 
 object TaskWatch {
@@ -52,17 +55,18 @@ object TaskWatch {
         if (!notify || !WindNotifications.canNotify(ctx)) return
         val lang = Prefs(ctx).idioma
         for (t in TaskWatchLogic.ended(before, tasks)) {
-            // Un encàrrec completat ja envia el resultat amb l’identificador del missatge.
-            if (t.id.startsWith("enc-") && t.status == "done" && t.session.isNotBlank()) continue
+            // The chat notice owns the exact destination, preload and quiet
+            // preference. A generic task alert would overwrite its PendingIntent.
+            if (t.id.startsWith("enc-") && t.session.isNotBlank() && (t.messageId.isNotBlank() || t.status == "done")) continue
             WindNotifications.ensureChannel(ctx)
             val target = TaskWatchLogic.targetOf(t)
-            val body = t.result.ifBlank { t.error }.trim()
+            val body = t.result.ifBlank { t.detail }.trim()
             val b = Notification.Builder(ctx, WindNotifications.CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_gregal)
                 .setContentTitle(TaskWatchLogic.sentence(lang, t))
                 .setContentText(body.lineSequence().firstOrNull().orEmpty())
                 .setStyle(Notification.BigTextStyle().bigText(body.take(600)))
-                .setContentIntent(NotificationNavigation.pending(ctx, origin, target, session = t.session))
+                .setContentIntent(NotificationNavigation.pending(ctx, origin, target, t.messageId, t.session))
                 .setAutoCancel(true)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setPublicVersion(Notification.Builder(ctx, WindNotifications.CHANNEL_ID)

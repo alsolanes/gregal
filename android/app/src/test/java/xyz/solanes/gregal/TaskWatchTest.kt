@@ -46,6 +46,31 @@ class TaskWatchTest {
         assertTrue(TaskWatchLogic.sentence("ca", task("a", "failed")).startsWith("Una feina no s'ha pogut acabar"))
     }
 
+    @Test fun aPausedOrStoppedTaskIsNotAnnouncedAsAnError() {
+        val t = task("enc-1", "failed", thread = "wind:gregal")
+        val blocked = t.copy(state = "blocked", error = "stuck")
+        assertTrue(blocked.paused)
+        assertFalse(blocked.running)
+        assertEquals("stuck", blocked.displayStatus)
+        assertEquals("", blocked.detail)
+        assertEquals("budget", t.copy(error = "budget").displayStatus)
+        assertEquals("failed", t.copy(id = "crew-1", error = "budget").displayStatus)
+        assertEquals("blocked", blocked.copy(error = "").displayStatus)
+        assertEquals("waiting", t.copy(status = "running", state = "waiting").displayStatus)
+        assertTrue(TaskWatchLogic.sentence("ca", blocked).contains("necessita la teva atenció"))
+        assertTrue(TaskWatchLogic.sentence("en", t.copy(status = "cancelled")).startsWith("Stopped work"))
+        assertTrue(TaskWatchLogic.sentence("en", t.copy(state = "failed")).startsWith("A task could not finish"))
+    }
+
+    @Test fun aGenericTaskAlertNeverReplacesTheServerReply() {
+        val t = task("enc-1", "running", thread = "wind:gregal").copy(session = "company-gregal-s15")
+        for ((status, state) in listOf("failed" to "blocked", "failed" to "failed", "cancelled" to "stopped", "done" to "done")) {
+            TaskWatch.tasks(app, "", listOf(t), notify = true)
+            TaskWatch.tasks(app, "", listOf(t.copy(status = status, state = state, messageId = "reply")), notify = true)
+            assertEquals(0, nm.activeNotifications.size)
+        }
+    }
+
     @Test fun individualTaskKeepsItsOwnConversation() {
         val t = task("enc-1", "running", thread = "wind:gregal").copy(session = "company-gregal-s15")
         assertEquals("wind:gregal", TaskWatchLogic.targetOf(t))

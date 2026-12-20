@@ -276,12 +276,7 @@ fun GregalViewModel.loadWindTasks() {
             _windTasks.value = tasks
             _windTasksError.value = ""
             feinesAcabades(before, tasks).firstOrNull()?.let { t ->
-                val key = when (t.status) {
-                    "done" -> "app.feines.finished"
-                    "interrupted" -> "app.feines.interruptedNotice"
-                    else -> "app.feines.failedNotice"
-                }
-                notify(appText(key, oneLine(t.task, 60)))
+                notify(appText(TaskWatchLogic.noticeKey(t), oneLine(t.task, 60)))
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e

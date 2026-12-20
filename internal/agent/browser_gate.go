@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 
@@ -15,9 +16,11 @@ import (
 func (t *Torn) browserGate(c llm.ToolCall, pl *CallPlan) {
 	var args map[string]any
 	if json.Unmarshal([]byte(c.Function.Arguments), &args) != nil || args == nil {
+		pl.Fixed, pl.Reason = "TOOL BLOCKED: invalid browser action", "invalid browser action"
 		return
 	}
-	d, reason, force := tools.BrowserGate(t.o.Sessio, args, t.autonom())
+	review := tools.ReviewBrowser(firstOf(t.o.Sessio, procSession), args, t.autonom())
+	d, reason, force := review.Decision, review.Reason, review.Force
 	switch d {
 	case "deny":
 		pl.Fixed, pl.Reason = "TOOL BLOCKED: "+reason, reason
@@ -29,10 +32,59 @@ func (t *Torn) browserGate(c llm.ToolCall, pl *CallPlan) {
 	default:
 		// Lloc ja permès: el permís per acció de la política no cal, tret
 		// que el config demani preguntar sempre pel navegador.
-		if t.o.Pol == nil || (t.o.Pol.Tools["browser"] != "ask" && len(t.o.Pol.rulesFor("browser")) == 0) {
+		if !t.o.Pol.BrowserAlwaysAsk() {
 			pl.Ask = false
 		}
 	}
+	if d, why, ok := t.o.Pol.ConfiguredTool("browser", c.Function.Arguments); ok && d == "ask" && pl.Fixed == "" && !pl.ForceAsk {
+		t.forcaPregunta(c.ID, pl, why)
+		review = review.ThisAction()
+	}
+	if t.browserReviews == nil {
+		t.browserReviews = make(map[string]tools.BrowserReview)
+	}
+	t.browserReviews[browserCallKey(c)] = review
+}
+
+// Providers occasionally reuse a call ID within the same batch.
+func browserCallKey(c llm.ToolCall) string {
+	return c.ID + "\x00" + c.Function.Arguments
+}
+
+type toolSessionKey struct{}
+
+// WithToolSession scopes browsers and processes separately from the owner
+// used for local file checkpoints, document history and project knowledge.
+func WithToolSession(ctx context.Context, session string) context.Context {
+	if session == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, toolSessionKey{}, session)
+}
+
+// ToolContext carries the actual session and the reviewed browser destination
+// to the executor without adding them to model arguments or conversation logs.
+func (p Pas) ToolContext(ctx context.Context, call llm.ToolCall) context.Context {
+	ctx = WithToolSession(ctx, p.toolSession)
+	if call.Function.Name == "browser" {
+		if review, ok := p.browserReviews[browserCallKey(call)]; ok {
+			return review.WithContext(ctx)
+		}
+	}
+	return ctx
+}
+
+func executionSession(ctx context.Context, session, name string) string {
+	if session != "" {
+		return session
+	}
+	switch name {
+	case "browser", "bash", "bash_background", "bash_output", "bash_kill", "delegate":
+		if id, _ := ctx.Value(toolSessionKey{}).(string); id != "" {
+			return id
+		}
+	}
+	return procSession
 }
 
 // forcaPregunta fa que la crida es confirmi sí o sí: no es pot recordar ni

@@ -43,7 +43,8 @@ internal fun GregalViewModel.showCachedWinds(raw: String) {
 internal fun GregalViewModel.cacheChat(source: Conn, windId: String) {
     val store = offlineStore(source) ?: return
     val msgs = _windChat.value[windId].orEmpty()
-    viewModelScope.launch(Dispatchers.IO) { store.saveChat(windId, msgs) }
+    val thread = shownWindThread(windId)
+    viewModelScope.launch(Dispatchers.IO) { store.saveChat(windId, msgs, thread) }
 }
 
 /** Obrir l'app sense servidor però amb còpia: dins, amb la còpia, i reprovant sol. */
@@ -167,18 +168,18 @@ internal suspend fun GregalViewModel.backOnline(source: Conn): Boolean {
     return true
 }
 
-internal fun GregalViewModel.enqueueOffline(source: Conn, windId: String, text: String, ts: Long) {
+internal fun GregalViewModel.enqueueOffline(source: Conn, windId: String, text: String, ts: Long, session: String = shownWindThread(windId)) {
     val store = offlineStore(source) ?: return
-    val items = OfflineLogic.enqueue(store.outbox(), OutboxItem(windId, text, ts))
+    val items = OfflineLogic.enqueue(store.outbox(), OutboxItem(windId, text, ts, session))
     store.saveOutbox(items)
     _outbox.value = items
-    _windChat.value = _windChat.value + (windId to OfflineLogic.withQueued(_windChat.value[windId].orEmpty(), items, windId))
+    _windChat.value = _windChat.value + (windId to OfflineLogic.withQueued(_windChat.value[windId].orEmpty(), items, windId, shownWindThread(windId)))
 }
 
 /** Treu un missatge de la cua abans que surti. */
 fun GregalViewModel.discardQueued(windId: String, ts: Long) {
     val store = offlineStore() ?: return
-    val items = store.outbox().filterNot { it.wind == windId && it.ts == ts }
+    val items = store.outbox().filterNot { it.wind == windId && it.ts == ts && it.session == shownWindThread(windId) }
     store.saveOutbox(items)
     _outbox.value = items
     _windChat.value = _windChat.value + (windId to _windChat.value[windId].orEmpty().filterNot { it.kind == "queued" && it.ts == ts })
@@ -189,12 +190,75 @@ internal fun GregalViewModel.flushOutbox() {
     val source = _conn.value
     if (source.local || _offline.value) return
     val store = offlineStore(source) ?: return
-    for (item in OfflineLogic.nextToSend(store.outbox(), _windBusy.value)) {
-        val rest = store.outbox().filterNot { it.wind == item.wind && it.ts == item.ts }
+    for (item in OfflineLogic.nextToSend(store.outbox(), _windBusy.value + outboxElsewhere)) {
+        val rest = store.outbox() - item
         store.saveOutbox(rest)
         _outbox.value = rest
+        if (item.session != openWindThread(item.wind)) {
+            sendOutboxElsewhere(source, item)
+            continue
+        }
         _windChat.value = _windChat.value + (item.wind to _windChat.value[item.wind].orEmpty().filterNot { it.kind == "queued" && it.ts == item.ts })
         sendWindMessage(item.wind, item.text, item.ts)
+    }
+}
+
+/** Un altre avís pot haver obert un fil diferent durant el tall. L'enviament
+ * conserva el destí original i no escriu ni fa steer al fil de la pantalla.
+ * La cua antiga sense session manté el destí per defecte del servidor. */
+private fun GregalViewModel.sendOutboxElsewhere(source: Conn, item: OutboxItem) {
+    val epoch = companionEpoch
+    val wind = item.wind
+    val target = "wind:$wind"
+    val origin = source.notificationOrigin().id
+    val name = _winds.value.firstOrNull { it.id == wind }?.name.orEmpty().ifBlank { "Vent" }
+    val automatic = wind in _windAutonomous.value
+    val model = _windChatModel.value[wind].orEmpty()
+    outboxElsewhere.add(wind)
+    viewModelScope.launch {
+        var retry = false
+        var answer: WindReply? = null
+        var error = ""
+        GregalNotifications.workStarted(appContext, target, name, origin, item.session)
+        try {
+            answer = withContext(Dispatchers.IO) {
+                source.api().windChatStream(wind, item.text, session = item.session, autonomous = automatic, model = model) { e ->
+                    if (isCompanionOrigin(source, epoch) && (e is GregalApi.WindStreamEvent.Ask || e is GregalApi.WindStreamEvent.AskResolved))
+                        handleWindAskEvent(e, wind)
+                }.also { reply ->
+                    if (isCompanionOrigin(source, epoch))
+                        NoticePage.rememberReply(appContext, origin, wind, item.session, reply)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: StreamLost) {
+            if (isCompanionOrigin(source, epoch)) unconfirmedWindTurn(source)
+        } catch (e: Exception) {
+            if (!isCompanionOrigin(source, epoch)) return@launch
+            if (neverSent(e)) {
+                retry = true
+                enqueueOffline(source, wind, item.text, item.ts, item.session)
+                goOffline(source)
+            } else {
+                error = e.message.orEmpty().ifBlank { "interrupted" }
+                companyError(e)
+            }
+        } finally {
+            val current = isCompanionOrigin(source, epoch)
+            val done = answer?.takeIf { current && !it.pending && it.text.isNotBlank() }
+            GregalNotifications.workFinished(appContext, done != null, item.text, done?.text.orEmpty(), target, name,
+                done?.parcial == true, if (current) error else "", origin,
+                session = done?.confirmedThread(wind, item.session) ?: item.session, messageId = done?.messageId.orEmpty())
+            if (current) {
+                outboxElsewhere.remove(wind)
+                if (!retry) {
+                    if (openWindThread(wind) == item.session) loadWindChat(wind)
+                    loadWindThreads()
+                    flushOutbox()
+                }
+            }
+        }
     }
 }
 
@@ -575,6 +639,7 @@ fun GregalViewModel.sendRotllanaMessage(rotllanaId: String, rawMessage: String, 
     viewModelScope.launch {
         var answered = false
         var answer = ""
+        var answerId = ""
         var partial = false
         var turnError = ""
         val target = "rot:$rotllanaId"
@@ -606,7 +671,8 @@ fun GregalViewModel.sendRotllanaMessage(rotllanaId: String, rawMessage: String, 
                                     // The shared status row identifies the speaker; do not add a fake reply bubble.
                                 } else {
                                     // Una eina pel mig no esborra el que ja s'ha llegit.
-                                    commitRotllanaStreamBubble(rotllanaId, buf.take(), streamSpeaker)
+                                    val text = buf.take()
+                                    if (e.phase != "refocusing") commitRotllanaStreamBubble(rotllanaId, text, streamSpeaker)
                                     live(rotllanaId) { it.copy(phase = e.phase, writing = false, receivedText = false, tool = "") }
                                     dropStreamingBubble(rotllanaId, rotllana = true)
                                 }
@@ -629,26 +695,22 @@ fun GregalViewModel.sendRotllanaMessage(rotllanaId: String, rawMessage: String, 
                 dropStreamingBubble(rotllanaId, rotllana = true)
                 _rotllanaChat.value = _rotllanaChat.value + (rotllanaId to ventsRecency.completed(source, "rot", rotllanaId,
                     hist.ifEmpty { sentHistory + if (replyText.isBlank()) emptyList() else listOf(PetMsg("pet", replyText)) }, System.currentTimeMillis(), sentHistory))
-                partial = hist.lastOrNull { it.isReply }?.parcial == true
-                replyText.let { if (it.isNotBlank()) { answered = true; answer = it } }
+                val speakerReply = hist.lastOrNull { it.isReply && it.kind !in setOf("progress", "error", "doc") }
+                partial = speakerReply?.parcial == true
+                answerId = speakerReply?.takeIf { replyText.isNotBlank() && it.text.endsWith(replyText) }?.id.orEmpty()
+                if (replyText.isNotBlank()) { answered = true; answer = replyText }
             } catch (_: StreamLost) {
-                val hist = awaitDetachedTurn(source, epoch, rotllanaId, true, "", message) ?: throw ApiException(appText("app.chat.turnFailed"))
+                val recovered = awaitDetachedTurn(source, epoch, rotllanaId, true, "", message) ?: return@launch
+                val hist = recovered.history
                 if (!isCompanionOrigin(source, epoch)) return@launch
                 _rotllanaChat.value = _rotllanaChat.value + (rotllanaId to ventsRecency.completed(source, "rot", rotllanaId, hist, System.currentTimeMillis(), sentHistory))
-                val last = hist.lastOrNull { it.isReply }
-                partial = last?.parcial == true
-                if (!last?.text.isNullOrBlank()) { answered = true; answer = last?.text.orEmpty() }
-                detachedNoticeSeen(last, target)
-            } catch (_: WindStreamUnavailable) {
-                dropStreamingBubble(rotllanaId, rotllana = true)
-                val (wind, text, hist) = withContext(Dispatchers.IO) { source.api().rotllanaChat(rotllanaId, message, wind) }
-                if (!isCompanionOrigin(source, epoch)) return@launch
-                val speaker = _winds.value.firstOrNull { it.id == wind }
-                _rotllanaChat.value = _rotllanaChat.value + (rotllanaId to ventsRecency.completed(source, "rot", rotllanaId, hist.ifEmpty {
-                    sentHistory + PetMsg("pet", text, wind, speaker?.name.orEmpty(), ts = System.currentTimeMillis())
-                }, System.currentTimeMillis(), sentHistory))
-                partial = hist.lastOrNull { it.isReply }?.parcial == true
-                text.let { if (it.isNotBlank()) { answered = true; answer = it } }
+                val last = recovered.message
+                answerId = last.id
+                partial = last.parcial && recovered.answered
+                if (recovered.failed) turnError = last.text else if (recovered.answered) {
+                    answered = true
+                    answer = last.text
+                }
             }
             // El torn pot haver programat avisos (remind): posa al dia
             // els jobs perquè l'alarma soni encara que tanquis l'app.
@@ -665,7 +727,7 @@ fun GregalViewModel.sendRotllanaMessage(rotllanaId: String, rawMessage: String, 
             }
             GregalNotifications.workFinished(appContext, answered && isCompanionOrigin(source, epoch), message, answer,
                 target, displayName, partial, if (isCompanionOrigin(source, epoch)) turnError else "", origin = notificationOrigin,
-                messageId = _rotllanaChat.value[rotllanaId].orEmpty().lastOrNull { it.isReply }?.id.orEmpty())
+                messageId = answerId)
         }
     }
 }

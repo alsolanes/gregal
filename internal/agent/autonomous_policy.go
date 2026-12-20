@@ -23,10 +23,8 @@ import (
 // l'únic que fa és programar o buscar webs o llegir fitxers de la carpeta
 // no cal que pregunti».
 //
-// Des del 2026-10-16 el mode autònom ja no pregunta ni pel perillós
-// (Policy.Decide converteix tot «ask» en «allow»): els «ask» d'aquí només
-// queden com a motiu, que el registre d'activitat pot mostrar. Els «deny»
-// continuen manant.
+// DecideAmbPersona aplica després les prohibicions i els casos que
+// requereixen confirmació personal, també amb autonomia total.
 
 // perillosa: patrons que en mode autònom sempre demanen confirmació.
 var perillosa = regexp.MustCompile(`(?i)` + strings.Join([]string{
@@ -61,13 +59,17 @@ var camiCandidat = regexp.MustCompile(`(?:^|[\s"'=>])((?:[A-Za-z]:[\\/]|/|~|\.\.
 var camiEntreCometes = regexp.MustCompile(`"((?:[A-Za-z]:[\\/]|/|~|\.\.[\\/])[^"]*)"|'((?:[A-Za-z]:[\\/]|/|~|\.\.[\\/])[^']*)'`)
 
 func (p *Policy) decideAutonomous(name, argsJSON string) (string, string, bool) {
-	if p != nil && name != "bash" && name != "bash_background" {
-		if d, why, ok := p.ruleDecision(name, argsJSON); ok {
+	if name == "bash" || name == "bash_background" {
+		d, why := p.shellDecision(name, argsJSON, true)
+		return d, why, true
+	}
+	if name == "app" && actionOf(argsJSON) == "start" {
+		if d, why := p.shellDecision("bash_background", argsJSON, true); d == "deny" {
 			return d, why, true
 		}
-		if d, ok := p.Tools[name]; ok && (d == "allow" || d == "ask" || d == "deny") {
-			return d, "permissions del config", true
-		}
+	}
+	if d, why, ok := p.ConfiguredTool(name, argsJSON); ok {
+		return d, why, true
 	}
 	projecte := ""
 	if p != nil {
@@ -81,33 +83,6 @@ func (p *Policy) decideAutonomous(name, argsJSON string) (string, string, bool) 
 			return "allow", "", true
 		}
 		return "ask", "autonomous: writing outside the project folder", true
-	case "bash", "bash_background":
-		var a struct {
-			Command string `json:"command"`
-		}
-		_ = json.Unmarshal([]byte(argsJSON), &a)
-		var allow, deny []string
-		if p != nil {
-			allow, deny = p.BashAllow, p.BashDeny
-		}
-		if d, reason := tools.ClassifyWith(a.Command, allow, deny); d == "deny" {
-			return d, reason, true
-		}
-		// Un permís explícit del config (el més estricte de bash i
-		// bash_background) mana, però mai relaxa un bloqueig dur.
-		if d, why, ok := p.ruleDecision(name, argsJSON); ok {
-			return d, why, true
-		}
-		if override := bashPermissionOverride(p); override != "" {
-			return override, "permissions del config", true
-		}
-		if perillosa.MatchString(a.Command) {
-			return "ask", "autonomous: potentially destructive command", true
-		}
-		if escriuFora(a.Command, projecte) {
-			return "ask", "autonomous: command writes outside the project folder", true
-		}
-		return "allow", "", true
 	case "browser":
 		var a struct {
 			Action string `json:"action"`
@@ -236,20 +211,21 @@ func (p *Policy) WindAutoAllow(name, argsJSON string) bool {
 			Command string `json:"command"`
 		}
 		_ = json.Unmarshal([]byte(argsJSON), &a)
-		if a.Action == "stop" || a.Action == "restart" {
+		if strings.TrimSpace(a.Action) == "stop" || strings.TrimSpace(a.Action) == "restart" {
 			// Atura o torna a engegar una app que ja hi és, amb la mateixa
 			// ordre i carpeta que es van acceptar en engegar-la.
 			return true
 		}
-		if p != nil && p.ServerPowers {
-			d, _ := tools.ClassifyServer(a.Command, p.ServerHome, deny)
-			return a.Command == "" || d == "allow"
-		}
-		// Sense dir, l'app va a la carpeta del torn (el projecte).
-		if projecte == "" || (a.Dir != "" && !InsideProject(projecte, a.Dir)) {
+		if strings.TrimSpace(a.Action) != "start" || strings.TrimSpace(a.Command) == "" {
 			return false
 		}
-		return a.Command == "" || ordreSegura(a.Command, projecte, allow, deny)
+		if p == nil || (!p.ServerPowers && (projecte == "" || (a.Dir != "" && !InsideProject(projecte, a.Dir)))) {
+			return false
+		}
+		if _, sensitive := p.hardGate("app", argsJSON); sensitive {
+			return false
+		}
+		return p.WindAutoAllow("bash_background", argsJSON)
 	case "publish":
 		// La persona ha demanat la web: publicar-la (un enllaç no
 		// endevinable, revocable) és la feina. Només carpetes del projecte.
@@ -279,13 +255,17 @@ func (p *Policy) WindAutoAllow(name, argsJSON string) bool {
 	return p != nil && p.ServerPowers
 }
 
-// tunnelActionReadOnly: consultar túnels (list, status, logs) no canvia res.
-func tunnelActionReadOnly(argsJSON string) bool {
+func actionOf(argsJSON string) string {
 	var a struct {
 		Action string `json:"action"`
 	}
 	_ = json.Unmarshal([]byte(argsJSON), &a)
-	switch strings.TrimSpace(a.Action) {
+	return strings.TrimSpace(a.Action)
+}
+
+// tunnelActionReadOnly: consultar túnels (list, status, logs) no canvia res.
+func tunnelActionReadOnly(argsJSON string) bool {
+	switch actionOf(argsJSON) {
 	case "list", "status", "logs":
 		return true
 	}
@@ -313,15 +293,7 @@ func ordreSegura(cmd, projecte string, allow, deny []string) bool {
 // appActionReadOnly: consultar una app (estat, registres, llista) no
 // canvia res.
 func appActionReadOnly(argsJSON string) bool {
-	var a struct {
-		Action string `json:"action"`
-	}
-	_ = json.Unmarshal([]byte(argsJSON), &a)
-	switch strings.TrimSpace(a.Action) {
-	case "status", "logs", "list":
-		return true
-	}
-	return false
+	return tunnelActionReadOnly(argsJSON)
 }
 
 // escriuFora diu si una ordre amb un verb d'escriptura apunta a un camí

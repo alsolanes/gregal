@@ -20,6 +20,10 @@ func MotiuRisc(r tools.Risk) string {
 		return "needs your approval: download — downloads a program or package from the internet (" + que + ")"
 	case "delete":
 		return "needs your approval: delete — deletes files outside the project folder (" + que + ")"
+	case "discard":
+		return "needs your approval: discard — local work may be lost (" + que + ")"
+	case "external":
+		return "needs your approval: external action — changes a remote resource (" + que + ")"
 	case "system":
 		return "needs your approval: system — changes a service or a system setting (" + que + ")"
 	case "public":

@@ -68,22 +68,35 @@ func TestCrewChatStreamProgressCancelAndHistory(t *testing.T) {
 	oldWork, oldCoord := crewWork, crewCoordinator
 	t.Cleanup(func() { waitBackground(); crewWork, crewCoordinator = oldWork, oldCoord })
 	started := make(chan struct{})
+	abort := make(chan struct{})
 
 	crewCoordinator = func(*Server, context.Context, string, string) (string, error) { return `{"action":"work"}`, nil }
 	crewWork = func(_ *Server, ctx context.Context, _ Rotllana, _ string, _ team.FlowSpec, _ bool) (string, error) {
 		close(started)
-		<-ctx.Done()
-		return "", ctx.Err()
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-abort:
+			return "", context.Canceled
+		}
 	}
 	rec := httptest.NewRecorder()
 	finished := make(chan struct{})
+	// A failure before the cancel request must also release the fixture.
+	// Join the handler before cleanup waits on its background workers.
+	defer func() {
+		close(abort)
+		<-finished
+	}()
 	go func() {
 		defer close(finished)
 		s.handleRotllanaChatStream(rec, httptest.NewRequest("POST", "/api/winds/rotllana/stream", strings.NewReader(`{"rotllana":"`+id+`","message":"Implementa una aplicació web de notes"}`)))
 	}()
 	select {
 	case <-started:
-	case <-time.After(3 * time.Second):
+	case <-finished:
+		t.Fatalf("crew exited before work started: %d %s", rec.Code, rec.Body.String())
+	case <-time.After(15 * time.Second):
 		t.Fatal("crew work did not start")
 	}
 	invalid := postJSON(t, s.handleRotllanaChat, `{"rotllana":"`+id+`","wind":"not-a-member","message":"Implementa una aplicació web"}`)

@@ -14,6 +14,28 @@ import java.net.SocketTimeoutException
 
 @RunWith(RobolectricTestRunner::class)
 class VentsOfflineTest {
+    @Test fun anErrorReportedByTheServerNeverProvesNonDelivery() {
+        assertFalse(neverSent(ApiException("failed to connect to the provider")))
+        assertFalse(neverSent(StreamLost(ConnectException("ECONNREFUSED"))))
+        assertFalse(neverSent(ApiException("HTTP 502: failed to connect")))
+        assertTrue(neverSent(ConnectException("ECONNREFUSED")))
+    }
+
+    @Test fun offlineMessagesAndPagesKeepTheirOriginalSession() {
+        val one = OutboxItem("xaloc", "first", 20, "company-xaloc-s1")
+        val two = one.copy(text = "second", session = "company-xaloc-s2")
+        val queue = OfflineLogic.decodeOutbox(OfflineLogic.encodeOutbox(OfflineLogic.enqueue(listOf(one), two)))
+        assertEquals(listOf(one, two), queue)
+        assertEquals(listOf("second"), OfflineLogic.withQueued(emptyList(), queue, two.wind, two.session).map { it.text })
+        val page = OfflineLogic.decodePage(OfflineLogic.encodeChat(listOf(msg("pet", "done")), two.session))
+        assertEquals(two.session, page?.first)
+        assertEquals("done", page?.second?.single()?.text)
+        assertEquals("", OfflineLogic.decodePage("""[{"from":"pet","text":"old"}]""")?.first)
+        val legacy = OfflineLogic.decodeOutbox("""[{"wind":"xaloc","text":"old","ts":20}]""")
+        assertEquals("", legacy.single().session)
+        assertTrue(OfflineLogic.withQueued(emptyList(), legacy, one.wind, two.session).isEmpty())
+    }
+
     @Test fun oneFailedCallDoesNotMeanOffline() {
         val now = 1_000_000L
         // El servidor respon: l'error era d'un moment i no es passa a la còpia del mòbil.

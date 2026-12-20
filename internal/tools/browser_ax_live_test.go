@@ -37,6 +37,7 @@ const fixtureHTML = `<!doctype html><html><head><title>Botiga de prova</title></
 <p id="cont"></p>
 <table><tr><th>Producte</th><th>Preu</th></tr><tr><td>Poma</td><td>1 €</td></tr><tr><td>Pera</td><td>2 €</td></tr></table>
 <button onclick="console.error('error de prova')">Fes un error</button>
+<button id="sensitive" onclick="document.title='unexpected action'">Confirma la transferència</button>
 <iframe src="/frame" title="Marc" width="400" height="120"></iframe>
 </main></body></html>`
 
@@ -51,6 +52,10 @@ func TestLiveBrowserEngine(t *testing.T) {
 	t.Setenv("GREGAL_BROWSER_PROFILE", t.TempDir())
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if r.URL.Path == "/redirect" {
+			http.Redirect(w, r, "http://"+strings.Replace(r.Host, "127.0.0.1", "localhost", 1)+"/", http.StatusFound)
+			return
+		}
 		if r.URL.Path == "/frame" {
 			fmt.Fprint(w, `<!doctype html><title>Marc</title><p>Contingut del marc</p><button onclick="document.getElementById('f').textContent='Clicat al marc'">Dins del marc</button><p id="f"></p>`)
 			return
@@ -99,8 +104,34 @@ func TestLiveBrowserEngine(t *testing.T) {
 	}
 
 	// Credencials: mai.
-	if _, _, err := BrowserActionFor(nil, scope, "type", map[string]any{"target": pw, "text": "secret"}); err == nil || !strings.Contains(err.Error(), "never types credentials") {
+	if _, _, err := BrowserActionFor(t.Context(), scope, "type", map[string]any{"target": pw, "text": "secret"}); err == nil || !strings.Contains(err.Error(), "never types credentials") {
 		t.Errorf("la contrasenya s'havia de bloquejar: %v", err)
+	}
+	if _, _, err := BrowserActionFor(t.Context(), scope, "fill", map[string]any{"target": "#pw", "text": "fixture"}); err != ErrCredentialField {
+		t.Errorf("credential input by selector: %v", err)
+	}
+	do("fill", map[string]any{"target": "#nom", "text": "Anna"})
+
+	// No consent for the whole site, a CSS selector or a keyboard shortcut
+	// may turn an action reserved for the person into a normal click.
+	button := refOf(t, page, `button "Confirma la transferència"`)
+	if d, _, _ := BrowserGate(scope, map[string]any{"action": "click", "target": button}, true); d != "deny" {
+		t.Fatalf("handoff by reference: %s", d)
+	}
+	for _, target := range []string{button, "#sensitive"} {
+		if _, _, err := BrowserActionFor(t.Context(), scope, "click", map[string]any{"target": target}); err != errPersonalControl {
+			t.Errorf("expected a handoff for %q, got %v", target, err)
+		}
+	}
+	b := sessionBrowser(scope)
+	if _, err := b.eval(`document.getElementById("sensitive").focus()`); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Press("Enter"); err != errPersonalControl {
+		t.Errorf("expected handoff from Enter, got %v", err)
+	}
+	if title, _ := b.evalString("document.title"); title == "unexpected action" {
+		t.Fatal("the test page received the action")
 	}
 
 	// Contingut que arriba tard: wait.
@@ -165,6 +196,29 @@ func TestLiveBrowserEngine(t *testing.T) {
 	// Captura i clic per coordenades.
 	if _, imgs, err := BrowserActionFor(nil, scope, "screenshot", map[string]any{}); err != nil || len(imgs) != 1 {
 		t.Fatalf("screenshot: %v", err)
+	}
+
+	// Review the local form, then navigate to another host on the same
+	// test server without refreshing the stored snapshot. Do not send text.
+	do("open", map[string]any{"url": srv.URL})
+	fill := map[string]any{"action": "fill", "target": "#nom", "text": "test"}
+	review := ReviewBrowser(scope, fill, false)
+	if _, _, err := AgentBrowserAction(review.WithContext(t.Context()), scope, "fill", fill); err != nil {
+		t.Fatalf("reviewed local form should run: %v", err)
+	}
+	if err := b.Navigate(srv.URL + "/redirect"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := AgentBrowserAction(review.WithContext(t.Context()), scope, "fill", fill); err != errBrowserDestinationChanged {
+		t.Fatalf("stale form approval: %v", err)
+	}
+	batch := map[string]any{"action": "batch", "steps": []any{map[string]any{"action": "open", "url": srv.URL + "/redirect"}, fill}}
+	batchCtx := ReviewBrowser(scope, batch, false).WithContext(t.Context())
+	if _, _, err := AgentBrowserAction(batchCtx, scope, "batch", batch); err == nil || !strings.Contains(err.Error(), "step 2 stopped") {
+		t.Fatalf("cross-host batch: %v", err)
+	}
+	if v, err := b.evalString(`document.getElementById("nom").value`); err != nil || v != "" {
+		t.Fatalf("unexpected text after redirect: %q, %v", v, err)
 	}
 }
 

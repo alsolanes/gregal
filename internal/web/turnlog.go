@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"gregal/internal/agent"
 	"gregal/internal/config"
 	"gregal/internal/llm"
 	"gregal/internal/runs"
@@ -27,25 +28,27 @@ import (
 // apostes, la síntesi, la compactació i els hooks no hi compten: queden a la
 // resta (total − model − eines − espera).
 type turnRecord struct {
-	Ts           string `json:"ts"`
-	Kind         string `json:"kind"` // agent, wind, wind-task (encàrrec de l'agent), rotllana (una línia per veu)
-	ID           string `json:"id,omitempty"`
-	Model        string `json:"model,omitempty"`
-	FirstTokenMs int64  `json:"first_token_ms,omitempty"`
-	TotalMs      int64  `json:"total_ms"`
-	Steps        int    `json:"steps,omitempty"`
-	ModelMs      int64  `json:"model_ms,omitempty"`
-	ToolsMs      int64  `json:"tools_ms,omitempty"`
+	Ts              string `json:"ts"`
+	Kind            string `json:"kind"` // agent, wind, wind-task (encàrrec de l'agent), rotllana (una línia per veu)
+	ID              string `json:"id,omitempty"`
+	Model           string `json:"model,omitempty"`
+	FirstTokenMs    int64  `json:"first_token_ms,omitempty"`
+	FirstProgressMs int64  `json:"first_progress_ms,omitempty"`
+	TotalMs         int64  `json:"total_ms"`
+	Steps           int    `json:"steps,omitempty"`
+	ModelMs         int64  `json:"model_ms,omitempty"`
+	ToolsMs         int64  `json:"tools_ms,omitempty"`
 	// ToolsByMs reparteix ToolsMs per eina (el navegador, per acció).
 	ToolsByMs   map[string]int64 `json:"tools_by_ms,omitempty"`
-	WaitMs      int64            `json:"wait_ms,omitempty"` // esperant la persona (permís o pregunta); només als torns d'agent
+	WaitMs      int64            `json:"wait_ms,omitempty"` // esperant la persona (permís o pregunta)
 	Prompt      int              `json:"prompt_tokens,omitempty"`
 	Completion  int              `json:"completion_tokens,omitempty"`
 	Cached      int              `json:"cached_prompt_tokens,omitempty"`
 	ModelCalls  int              `json:"model_calls,omitempty"`
 	UsageCalls  int              `json:"usage_calls,omitempty"`
 	UsageSource string           `json:"usage_source,omitempty"`
-	Outcome     string           `json:"outcome"` // ok, partial, stopped, waiting, error
+	Outcome     string           `json:"outcome"`          // ok, partial, stopped, waiting, background, discarded, error
+	Reason      string           `json:"reason,omitempty"` // codi estable, mai text del proveïdor
 	Error       string           `json:"error,omitempty"`
 }
 
@@ -62,6 +65,7 @@ type turnLog struct {
 	rec        turnRecord
 	start      time.Time
 	first      time.Time
+	progress   time.Time
 	steps      int
 	prompt     int
 	completion int
@@ -143,6 +147,22 @@ func (t *turnLog) token() {
 	t.mu.Lock()
 	if t.first.IsZero() {
 		t.first = time.Now()
+		if t.progress.IsZero() {
+			t.progress = t.first
+		}
+	}
+	t.mu.Unlock()
+}
+
+// A model delta or a tool actually starting counts as progress. Opening
+// the request, reporting a phase, and transport pings do not.
+func (t *turnLog) progressed() {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	if t.progress.IsZero() {
+		t.progress = time.Now()
 	}
 	t.mu.Unlock()
 }
@@ -168,6 +188,7 @@ func (t *turnLog) emitter(emit func(string, any)) func(string, any) {
 				t.mu.Unlock()
 			}
 		case "tool_call", "tool_result", "thinking", "assistant":
+			t.progressed()
 			// La crida al model ja ha tornat (el que ve després, fins a la
 			// fase següent, és revisió i feina entre passos), o les eines
 			// del pas ja han acabat.
@@ -204,6 +225,55 @@ func asInt(v any) int {
 	return 0
 }
 
+// Només codis d'una llista tancada. Motiu també pot contenir una URL o
+// una resposta arbitrària del proveïdor.
+func windTurnReason(reason string) string {
+	switch {
+	case reason == agent.MotiuPassos:
+		return "steps"
+	case reason == agent.MotiuEncallat:
+		return "repetition"
+	case strings.Contains(strings.ToLower(reason), "deadline exceeded"):
+		return "deadline"
+	case agent.EsErrorContext(reason):
+		return "context"
+	case motiuPassatger(reason):
+		return "transient"
+	default:
+		return "other"
+	}
+}
+
+// El model pot haver acabat i que encara falli desar la resposta. Registrem
+// el resultat conegut després del commit, inclòs el traspàs a segon pla.
+func (t *turnLog) finishWind(err error, res exploracio, parked, background, saved bool) {
+	t.mu.Lock()
+	switch {
+	case err != nil:
+		if !tornAparcat(err) && !tornAturat(err) {
+			t.rec.Reason = windTurnReason(err.Error())
+		}
+	case !saved:
+		t.rec.Outcome = "discarded"
+	case parked:
+		err = errWindParked
+	case background:
+		t.rec.Outcome = "background"
+		switch {
+		case res.esgotat:
+			t.rec.Reason = "steps"
+		case res.motiu != "":
+			t.rec.Reason = windTurnReason(res.motiu)
+		default:
+			t.rec.Reason = "verification"
+		}
+	case res.parcial:
+		t.rec.Reason = windTurnReason(res.motiu)
+	}
+	t.mu.Unlock()
+	t.finish(err, tornAturat(err), res.parcial, &res.temps)
+}
+
 // finish tanca el torn i l'escriu. tt (pot ser nil) porta els passos i el
 // temps de model i d'eines dels loops dels vents.
 func (t *turnLog) finish(err error, stopped, partial bool, tt *tempsTorn) {
@@ -217,6 +287,9 @@ func (t *turnLog) finish(err error, stopped, partial bool, tt *tempsTorn) {
 	rec.TotalMs = end.Sub(t.start).Milliseconds()
 	if !t.first.IsZero() {
 		rec.FirstTokenMs = t.first.Sub(t.start).Milliseconds()
+	}
+	if !t.progress.IsZero() {
+		rec.FirstProgressMs = max(1, t.progress.Sub(t.start).Milliseconds())
 	}
 	rec.Steps, rec.Prompt, rec.Completion = t.steps, t.prompt, t.completion
 	t.enter("")
@@ -259,6 +332,8 @@ func (t *turnLog) finish(err error, stopped, partial bool, tt *tempsTorn) {
 	case err != nil:
 		rec.Outcome = "error"
 		rec.Error = workshopText(redactError(err), 200)
+	case rec.Outcome == "background" || rec.Outcome == "discarded":
+		// El traspàs i l'esborrat del fil no són resultats parcials.
 	case partial:
 		rec.Outcome = "partial"
 	default:

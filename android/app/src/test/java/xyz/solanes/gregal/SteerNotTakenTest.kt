@@ -51,9 +51,11 @@ class SteerNotTakenTest {
                 assertEquals("Ara filtra", messages.first().text)
                 assertEquals(partial, messages.last())
                 assertEquals(2, withPendingReply(messages, true).size)
-                assertEquals(1, synchronized(server.requests) {
-                    server.requests.count { it.first.startsWith("POST /api/winds/steer ") }
-                })
+                val request = synchronized(server.requests) {
+                    server.requests.single { it.first.startsWith("POST /api/winds/steer") }
+                }
+                val query = if (group) "" else "?session=" + vm.shownWindThread(id)
+                assertEquals("/api/winds/steer$query", request.first.split(' ')[1])
                 val pending = GregalViewModel::class.java.getDeclaredField("lateSteer")
                     .apply { isAccessible = true }.get(vm) as Map<*, *>
                 val key = (if (group) "rot:" else "wind:") + id

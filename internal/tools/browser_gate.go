@@ -21,6 +21,8 @@ package tools
 // forçada.
 
 import (
+	"context"
+	"errors"
 	"net"
 	"net/url"
 	"regexp"
@@ -28,13 +30,20 @@ import (
 	"sync"
 )
 
+// A site allowed in Gregal's isolated browser does not grant access
+// to the same site in the user's signed-in Chrome profile.
+type browserSiteScope struct {
+	session string
+	chrome  bool
+}
+
 var (
 	sitesMu sync.Mutex
-	sites   = map[string]map[string]bool{} // sessió → host → permès
+	sites   = map[browserSiteScope]map[string]bool{}
 )
 
 // allowSite deixa actuar a host durant la sessió.
-func allowSite(scope, host string) {
+func allowSite(scope browserSiteScope, host string) {
 	host = strings.ToLower(strings.TrimSpace(host))
 	if host == "" {
 		return
@@ -47,9 +56,9 @@ func allowSite(scope, host string) {
 	sites[scope][host] = true
 }
 
-func siteAllowed(scope, host string) bool {
+func siteAllowed(scope browserSiteScope, host string) bool {
 	host = strings.ToLower(strings.TrimSpace(host))
-	if host == "" || loopbackHost(host) {
+	if !scope.chrome && (host == "" || loopbackHost(host)) {
 		return true
 	}
 	sitesMu.Lock()
@@ -60,7 +69,8 @@ func siteAllowed(scope, host string) bool {
 // ForgetBrowserSites oblida els llocs permesos (sessió nova o tancada).
 func ForgetBrowserSites(scope string) {
 	sitesMu.Lock()
-	delete(sites, scope)
+	delete(sites, browserSiteScope{session: scope})
+	delete(sites, browserSiteScope{session: scope, chrome: true})
 	sitesMu.Unlock()
 }
 
@@ -120,22 +130,67 @@ func callHosts(current string, args map[string]any) []string {
 		a := browserArgs(s)
 		switch strings.ToLower(a.str("action")) {
 		case "open", "goto", "navigate", "tab_new":
-			if h := hostOf(a.str("url")); h != "" {
-				cur = h
-			}
+			cur = browserDestination(a)
 		}
 		add(cur)
 	}
 	return out
 }
 
+func browserDestination(a browserArgs) string {
+	raw := a.str("url")
+	if strings.HasPrefix(raw, "project:") {
+		// windSiteChecks.prepare resolves these to a local, temporary server.
+		return "127.0.0.1"
+	}
+	return hostOf(raw)
+}
+
 // irreversibleRe: noms de botons i enllaços que fan alguna cosa que no es
 // desfà. Millor preguntar de més que pagar sense voler.
 var irreversibleRe = regexp.MustCompile(`(?i)(^|[^\pL])(send|submit|pay|pay now|buy|purchase|order now|place order|complete order|complete purchase|confirm|delete|remove|erase|publish|post|tweet|reply|transfer|withdraw|unsubscribe|book now|reserve|sign and|accept and|enviar|envia|envieu|pagar|paga|comprar|compra|confirmar|confirma|eliminar|elimina|esborrar|esborra|suprimir|suprimeix|publicar|publica|transferir|transfereix|reservar|reserva|tramitar|tramita|finalitzar|finalizar|borrar|darse de baja|donar-se de baixa)($|[^\pL])`)
 
+// A human needs to operate these controls personally. Recognize explicit
+// action labels, not arbitrary page text, search terms or documentation.
+var personalControl = regexp.MustCompile(`(?i)^(?:` +
+	`(?:change|set|save|reset|update) (?:(?:my|your|the|new|account) )*password|` +
+	`(?:canvia|canviar|desa|restableix|restablir|actualitza|cambia|cambiar|guardar|restablecer|actualizar) (?:(?:la|una|teva|meva|nueva|nova|mi|tu) )*(?:contrasenya|contraseña)|` +
+	`(?:send|transfer|wire) (?:money|funds)|(?:confirm|submit|authorize) (?:a |the )?(?:bank |wire )?transfer|` +
+	`(?:transfereix|transferir|envia|enviar|envía) (?:diners|dinero|fons|fondos)|(?:confirma|confirmar|autoritza|autorizar) (?:la )?transfer[eè]ncia` +
+	`)(?:$|[^\pL])`)
+
+var errPersonalControl = errors.New("browser: the user must complete a password change or money transfer personally. Use action handoff and wait for them. Do not retry with another input method")
+
+func needsHandoff(label string) bool {
+	return personalControl.MatchString(strings.Join(strings.Fields(label), " "))
+}
+
+func hasPersonalClick(b *Browser, steps []map[string]any) bool {
+	for _, step := range steps {
+		a := browserArgs(step)
+		switch strings.ToLower(a.str("action")) {
+		case "open", "goto", "navigate", "tab_new", "back", "forward", "tab_select", "tab_close":
+			b = nil // refs are local to the old document
+		case "click":
+			if needsHandoff(a.target()) {
+				return true
+			}
+			if b != nil {
+				if _, label, ok := b.RefInfo(a.target()); ok && needsHandoff(label) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+var grantsAccess = regexp.MustCompile(`(?i)^(?:grant access|allow access|give access|authorize app|accept permissions|concedeix accés|dona accés|permet l.accés|autoritza l.aplicació|conceder acceso|permitir acceso|autorizar aplicación)(?:$|[^\pL])`)
+
 // IrreversibleName diu si el nom d'un botó o enllaç sembla irreversible.
 func IrreversibleName(name string) bool {
-	return irreversibleRe.MatchString(strings.TrimSpace(name))
+	name = strings.TrimSpace(name)
+	return irreversibleRe.MatchString(name) || grantsAccess.MatchString(name)
 }
 
 // sessionBrowser és el navegador obert d'una sessió (nil si no n'hi ha).
@@ -175,49 +230,224 @@ func wantFromArgs(scope string, a browserArgs) string {
 // autonomous relaxa el permís de lloc al perfil propi del gregal (mai al
 // Chrome de l'usuari ni les accions irreversibles).
 func BrowserGate(scope string, args map[string]any, autonomous bool) (decision, reason string, force bool) {
+	r := ReviewBrowser(scope, args, autonomous)
+	return r.Decision, r.Reason, r.Force
+}
+
+// BrowserReview travels with a single proposed tool call. Neither a model
+// argument nor a site grant can replace it after the decision has been made.
+type BrowserReview struct {
+	Decision, Reason string
+	Force            bool
+	site             browserSiteScope
+	hosts, grant     string
+	autonomous       bool
+}
+
+type browserReviewKey struct{}
+
+func (r BrowserReview) WithContext(ctx context.Context) context.Context {
+	return context.WithValue(ctx, browserReviewKey{}, r)
+}
+
+// ThisAction removes any reusable grant when the prompt was about a rule
+// or a specific effect, even if a site prompt would also have been needed.
+func (r BrowserReview) ThisAction() BrowserReview {
+	r.grant = ""
+	return r
+}
+
+func ReviewBrowser(scope string, args map[string]any, autonomous bool) BrowserReview {
 	a := browserArgs(args)
 	chrome := wantFromArgs(scope, a) == BrowserModeChrome
 	b := sessionBrowser(scope)
+	current := ""
+	if b != nil && b.alive() && (b.want == BrowserModeChrome) == chrome {
+		current = b.host()
+	} else {
+		b = nil
+	}
+	return reviewBrowserAt(browserSiteScope{session: scope, chrome: chrome}, b, current, a, autonomous)
+}
+
+func reviewBrowserAt(site browserSiteScope, b *Browser, current string, args browserArgs, autonomous bool) BrowserReview {
+	r := BrowserReview{site: site, hosts: strings.Join(callHosts(current, args), "\x00"), autonomous: autonomous}
+	r.Decision, r.Reason, r.Force, r.grant = checkBrowserAction(site, b, current, args, autonomous)
+	return r
+}
+
+var errBrowserDestinationChanged = errors.New("browser: page, profile or required permission changed since review. No action taken. Check the current page and request a new decision")
+
+func (r BrowserReview) validate(now BrowserReview) error {
+	if now.Decision == "deny" {
+		return errPersonalControl
+	}
+	if r.site != now.site || r.hosts != now.hosts || (r.Decision != "allow" && r.Decision != "ask") {
+		return errBrowserDestinationChanged
+	}
+	if now.Decision == "ask" && (r.Decision != "ask" || r.Reason != now.Reason || r.Force != now.Force) {
+		return errBrowserDestinationChanged
+	}
+	return nil
+}
+
+// A tab may have navigated since the last accessibility snapshot or while
+// the approval card was open. Drop stale refs before the next decision.
+func (b *Browser) liveHost() (string, error) {
+	raw, err := b.evalString("location.href")
+	if err != nil {
+		return "", err
+	}
+	host := hostOf(raw)
+	b.mu.Lock()
+	if b.ax != nil && hostOf(b.ax.url) != host {
+		b.ax = nil
+	}
+	b.lastURL = raw
+	b.mu.Unlock()
+	return host, nil
+}
+
+func navigationTarget(action string) bool {
+	switch action {
+	case "open", "goto", "navigate", "tab_new":
+		return true
+	}
+	return false
+}
+
+func (b *Browser) confirmBrowserReview(approved BrowserReview, site browserSiteScope, args browserArgs) (string, error) {
+	host := b.host()
+	if !navigationTarget(strings.ToLower(args.str("action"))) && (site.chrome || !BrowserCallSegura(args)) {
+		var err error
+		if host, err = b.liveHost(); err != nil {
+			return "", err
+		}
+	}
+	now := reviewBrowserAt(site, b, host, args, approved.autonomous)
+	if err := approved.validate(now); err != nil {
+		return "", err
+	}
+	if approved.grant != now.grant {
+		return "", nil
+	}
+	return now.grant, nil
+}
+
+// The only reusable grant is the single host named in a site prompt.
+// Confirming a specific effect, or a batch across hosts, grants no site.
+func checkBrowserAction(site browserSiteScope, b *Browser, current string, args browserArgs, autonomous bool) (decision, reason string, force bool, grant string) {
+	chrome := site.chrome
 	steps := []map[string]any{args}
-	if strings.EqualFold(a.str("action"), "batch") {
+	if strings.EqualFold(args.str("action"), "batch") {
 		steps = batchSteps(args)
 	}
-	for _, s := range steps {
-		sa := browserArgs(s)
-		switch strings.ToLower(sa.str("action")) {
-		case "click":
-			if b == nil {
-				continue
-			}
-			if _, name, ok := b.RefInfo(sa.target()); ok && IrreversibleName(name) {
-				return "ask", "browser: irreversible action «" + axClip(name, 60) + "» — confirm it", true
-			}
-			if t := sa.target(); t != "" && IrreversibleName(t) {
-				return "ask", "browser: irreversible action «" + axClip(t, 60) + "» — confirm it", true
-			}
-		case "dialog":
-			if sa.boolean("accept") || sa.str("text") != "" {
-				return "ask", "browser: accept a page dialog (usually «are you sure?») — confirm it", true
-			}
-		}
+	// Review the whole batch before returning the first ordinary prompt.
+	if hasPersonalClick(b, steps) {
+		return "deny", errPersonalControl.Error(), false, ""
+	}
+	if why := browserStepApprovals(b, current, chrome, steps); why != "" {
+		return "ask", why, true, ""
 	}
 	needSite := chrome || !BrowserCallSegura(args)
 	if !needSite || (autonomous && !chrome) {
-		return "allow", "", false
+		return "allow", "", false, ""
 	}
-	cur := ""
-	if b != nil && b.alive() && (b.want == BrowserModeChrome) == chrome {
-		cur = b.host()
-	}
-	for _, h := range callHosts(cur, args) {
-		if !siteAllowed(scope, h) {
+	hosts := callHosts(current, args)
+	for _, h := range hosts {
+		if !siteAllowed(site, h) {
+			if len(hosts) > 1 {
+				return "ask", "browser: review this action across sites (" + strings.Join(hosts, ", ") + ")", true, ""
+			}
 			if chrome {
 				// Les sessions de l'usuari: es pregunta encara que hi hagi
 				// aprovació automàtica.
-				return "ask", "browser: use your Chrome on " + h + " (once allowed, Gregal can read and act there for this session)", true
+				return "ask", "browser: use your Chrome on " + h + " (once allowed, Gregal can read and act there for this session)", true, h
 			}
-			return "ask", "browser: act on " + h + " (once allowed, Gregal can click and type there for this session)", false
+			return "ask", "browser: act on " + h + " (once allowed, Gregal can click and type there for this session)", false, h
 		}
 	}
-	return "allow", "", false
+	return "allow", "", false, ""
+}
+
+func browserStepApprovals(b *Browser, cur string, chrome bool, steps []map[string]any) string {
+	for _, step := range steps {
+		a := browserArgs(step)
+		action := strings.ToLower(a.str("action"))
+		switch action {
+		case "open", "goto", "navigate", "tab_new":
+			cur, b = browserDestination(a), nil
+		case "back", "forward", "tab_select", "tab_close":
+			cur, b = "", nil
+		case "click":
+			if label := irreversibleClick(b, a.target()); label != "" {
+				return "browser: irreversible action «" + axClip(label, 60) + "» — confirm it"
+			}
+		case "dialog":
+			if a.boolean("accept") || a.str("text") != "" {
+				return "browser: accept a page dialog (usually «are you sure?») — confirm it"
+			}
+		}
+		if why := browserDestinationApproval(cur, chrome, action, a); why != "" {
+			return why
+		}
+	}
+	return ""
+}
+
+func browserDestinationApproval(host string, chrome bool, action string, a browserArgs) string {
+	if chrome && host == "" && action != "close" {
+		return "browser: use your signed-in Chrome without a known destination"
+	}
+	if !chrome && loopbackHost(host) {
+		return ""
+	}
+	why := browserRemoteEffect(action, a)
+	if why == "" {
+		return ""
+	}
+	if host != "" {
+		why += " on " + host
+	}
+	return "browser: " + why + " — confirm it"
+}
+
+func irreversibleClick(b *Browser, target string) string {
+	if IrreversibleName(target) {
+		return target
+	}
+	if b != nil {
+		if _, name, ok := b.RefInfo(target); ok && IrreversibleName(name) {
+			return name
+		}
+	}
+	return ""
+}
+
+// A site grant covers routine clicks and editing. Submitting, uploading
+// and running arbitrary JavaScript need a decision on the actual effect.
+func browserRemoteEffect(action string, a browserArgs) string {
+	switch action {
+	case "click":
+		if a.target() == "" && (a.has("x") || a.has("y")) {
+			return "click at a screen position without a named control"
+		}
+	case "type", "fill":
+		if a.boolean("enter") || a.boolean("submit") {
+			return "submit text"
+		}
+	case "press", "key":
+		combo := strings.ToLower(firstNonEmpty(a.str("key"), a.str("text")))
+		for _, key := range strings.Split(combo, "+") {
+			switch strings.TrimSpace(key) {
+			case "enter", "return", "numpadenter":
+				return "press Enter, which may submit a form"
+			}
+		}
+	case "eval", "js":
+		return "run JavaScript on the page"
+	case "upload":
+		return "upload files"
+	}
+	return ""
 }

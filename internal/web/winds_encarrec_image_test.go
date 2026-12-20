@@ -41,7 +41,7 @@ func TestUnloadableEncarrecReleasesTheWind(t *testing.T) {
 	if s.runningEncarrecFor(wind.ID) == nil {
 		t.Fatal("abans de provar-ho, l'encàrrec consta en marxa")
 	}
-	if run := s.startEncarrecRun(t.Context(), rec.ID); run != nil {
+	if run := s.startEncarrecRun(t.Context(), rec.ID, ""); run != nil {
 		t.Fatal("un encàrrec il·legible no ha de córrer")
 	}
 	if s.runningEncarrecFor(wind.ID) != nil {

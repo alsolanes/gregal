@@ -923,6 +923,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal var decisions = WindDecisionGate()
     internal val consultationParents = androidx.compose.runtime.mutableStateMapOf<Pair<String, String>, String>()
     internal val _deferredNotices = MutableStateFlow<List<NotificationDestination>>(emptyList())
+    internal var connectionAttempt: Job? = null
+    internal val openingNotice = MutableStateFlow<NotificationDestination?>(null)
     val deferredNotices = _deferredNotices.asStateFlow()
     internal val _windAsks = MutableStateFlow<List<GregalApi.WindAsk>>(emptyList())
     val windAsks: StateFlow<List<GregalApi.WindAsk>> = _windAsks.asStateFlow()
@@ -1268,6 +1270,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Quan es va desar la còpia que es mostra (ms). */
     val offlineCopyAt: StateFlow<Long> = _offlineCopyAt.asStateFlow()
     internal val _outbox = MutableStateFlow<List<OutboxItem>>(emptyList())
+    internal val outboxElsewhere = mutableSetOf<String>()
     /** Missatges escrits sense connexió que esperen el servidor. */
     val outbox: StateFlow<List<OutboxItem>> = _outbox.asStateFlow()
     internal var probeJob: Job? = null

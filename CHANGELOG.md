@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v2.1.31 - 2026-12-20 - Vents amb torns recuperables i permisos més precisos
+
+- **El xat de l’avís.** Android aprofita la descàrrega en curs quan toques una notificació de seguida. Si la resposta arriba en directe amb l’app en segon pla, desa una vista prèvia del fil. En obrir-la, pots llegir-la mentre es connecta al servidor.
+- **Torns recuperables.** Quan es talla la connexió, Vents comprova si el servidor ja ha desat la resposta abans de proposar un altre enviament. Pots redirigir una espera i reprendre una feina des del darrer punt segur.
+- **Menys repeticions.** Si es repeteixen els mateixos passos amb els mateixos resultats, el vent prova de canviar d’estratègia i, si continua encallat, deixa l’encàrrec en pausa. Comprova els passos disponibles abans de fer més peticions al model.
+- **Permisos concrets.** Cada aprovació queda vinculada a l’acció, el compte i el fil corresponents. Quan hi ha més d’una decisió pendent, el vent conserva les respostes anteriors i torna a comprovar els permisos abans d’actuar.
+- **Feina al web i al mòbil.** El tauler distingeix una pausa d’un error, explica si s’ha arribat al límit o si cal una decisió i obre la conversa de l’encàrrec.
+
 ## v2.1.30 - 2026-12-20 - Un inici més clar i permisos més entenedors a Vents
 
 - **Inici de Vents.** Les peticions pendents apareixen sota la salutació. Continua mostra fins a dues converses i Idees i especialistes agrupa les dreceres quan hi ha activitat.
