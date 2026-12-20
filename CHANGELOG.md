@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.29 - 2026-12-20 - Xats a punt en obrir els avisos de Vents
+
+- **Avisos de Vents a Android.** Quan arriba un avís amb el fil i el missatge identificats, el mòbil prova de descarregar els missatges recents en segon pla. Si ja els té quan toques l’avís, els mostra mentre actualitza la conversa. La còpia temporal queda separada per compte i fil.
+- **Processos en segon pla.** Si un procés continua en marxa després de l’espera, Gregal rep indicacions per comprovar si el servei ja respon o si la feina s’ha encallat abans de tornar a esperar.
+
 ## v2.1.28 - 2026-12-19 - Gregal Vents, xats i manteniment del PC
 
 - Gregal Vents obre el xat principal i agrupa la navegació en Gregal, Vents, Xats i Feines. Projectes continua al menú.

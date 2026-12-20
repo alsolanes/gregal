@@ -492,6 +492,10 @@ object WindNotifications {
         }
         try {
             NotificationNavigation.post(ctx, source, target, builder, n.session, n.id)
+            // FCM and the polling service both post on a worker thread. Ring first.
+            if (target == "wind:${n.wind}" && !AppVisibility.foreground) {
+                NoticePage.prefetch(ctx, source, n)
+            }
         } catch (_: Exception) {
         }
     }
