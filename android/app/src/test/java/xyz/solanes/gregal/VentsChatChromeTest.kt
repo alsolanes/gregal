@@ -26,6 +26,26 @@ import org.robolectric.annotation.LooperMode
 class VentsChatChromeTest {
     @get:Rule val ui = createComposeRule()
 
+    @Test fun historyRowShowsUnreadCountWithoutLiveMood() {
+        var opened = false
+        ui.setContent {
+            ConversationRow("Projecte", "Notes", Sea, WindStyle(), unreadCount = 3, onClick = { opened = true })
+        }
+        ui.onNodeWithText("3").assertIsDisplayed()
+        ui.onNodeWithText("Projecte").performClick()
+        ui.runOnIdle { assertTrue(opened) }
+    }
+
+    @Test fun replyActionsHaveRoomForTouch() {
+        ui.setContent {
+            WindBubble(GregalViewModel.PetMsg("pet", "Resposta"), Sea, onCopyText = {}, onCopy = {})
+        }
+        for (tag in listOf("copy-reply", "share-reply")) {
+            ui.onNodeWithTag(tag).assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        }
+    }
+
+
     /** El «+» només hi és amb el camp tocat: primer el focus, després el botó. */
     private fun openPlus() {
         ui.onNodeWithTag("vents-composer-field").performClick()

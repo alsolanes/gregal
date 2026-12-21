@@ -602,9 +602,25 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         val pickedModel = chatModels[wind.id].orEmpty()
         val modelRef = pickedModel.ifBlank { windsDefault.ifBlank { workModel } }
         val meta by vm.modelMeta.collectAsState()
-        val levels = if (tempestaOn) emptyList() else meta.windThinking[modelRef].orEmpty()
-        val thinking = remember(chatConn, wind.id, thread) { WindThinking(vm.appContext, chatConn, wind.id, thread) }
-        var level by remember(thinking) { mutableStateOf(thinking.read()) }
+        val available = if (tempestaOn) emptyList() else meta.windThinking[modelRef].orEmpty()
+        val thinking = remember(chatConn, wind.id, thread, modelRef) {
+            WindThinking(vm.appContext, chatConn, wind.id, thread, modelRef)
+        }
+        var levels by remember(thinking, available) { mutableStateOf(thinking.cycle(available)) }
+        var level by remember(thinking, available) {
+            mutableStateOf(if (available.isEmpty()) "default" else thinking.read())
+        }
+        var editLevels by remember(thinking, available) { mutableStateOf(false) }
+        if (editLevels) {
+            ThinkingCycleDialog(lang, prettyModelName(modelRef), available, levels,
+                onClose = { editLevels = false },
+                onSave = {
+                    thinking.saveCycle(available, it)
+                    levels = thinking.cycle(available)
+                    level = thinking.read()
+                    editLevels = false
+                })
+        }
         if (isBusy && canSend && !starting && threadAsks.isEmpty() && resolveMention(field.text, winds)?.let { it.id != wind.id } != true) {
             TextButton(onClick = {
                 val correction = field.text.trim()
@@ -626,6 +642,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             modelLabel = prettyModelName(modelRef),
             thinkOptions = levels, think = level.takeIf { it in levels } ?: "default",
             onThink = { thinking.set(it); level = it },
+            onEditThinking = if (available.size > 2) ({ editLevels = true }) else null,
             modelPicked = pickedModel.isNotBlank(), onModel = { modelPicker = true },
             onAttachDoc = { pickDocs.launch("*/*") },
             onAttachImage = { pickPhoto.launch("image/*") },
@@ -786,6 +803,10 @@ internal fun WindSessionsSheet(vm: GregalViewModel, lang: String, wind: Wind, on
     val list = sessions[wind.id].orEmpty()
     val selected = shownThread(wind.id, vm.openWindThread(wind.id), list)
     val conn by vm.conn.collectAsState()
+    var query by remember(conn, wind.id) { mutableStateOf("") }
+    val matches = remember(list, selected, query, bySession, lang) {
+        visibleWindSessions(list, selected, query, bySession, lang)
+    }
     var deletion by remember(conn, wind.id) { mutableStateOf<WindThread?>(null) }
     deletion?.let { DeleteThreadDialog(vm, lang, it) { deletion = null } }
     val isLoading = wind.id in loading
@@ -806,17 +827,33 @@ internal fun WindSessionsSheet(vm: GregalViewModel, lang: String, wind: Wind, on
                     Text(tr(lang, "nav.new"), color = accentInk, fontSize = GregalSize.small)
                 }
             }
+            if (list.size > 1 || query.isNotEmpty()) {
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("wind-sessions-search"),
+                    shape = RoundedCornerShape(18.dp),
+                    placeholder = { Text(tr(lang, "app.sess.search")) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    trailingIcon = if (query.isEmpty()) null else ({
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Rounded.Close, if (lang == "en") "Clear search" else "Esborra la cerca")
+                        }
+                    }),
+                )
+            }
             if (isLoading && list.isEmpty()) {
                 Text(tr(lang, "app.sess.loading"), color = Faint, fontSize = GregalSize.small, modifier = Modifier.padding(vertical = 12.dp))
             } else if (list.isEmpty()) {
                 Text(tr(lang, "app.wind.sessionsEmpty"), color = Faint, fontSize = GregalSize.small, modifier = Modifier.padding(vertical = 12.dp))
+            } else if (matches.isEmpty()) {
+                Text(tr(lang, "app.vents.searchEmpty"), color = Muted, modifier = Modifier.padding(vertical = 16.dp))
             } else {
-                LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(list.sortedByDescending { it.name == selected }, key = { it.name }) { s ->
+                LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(matches, key = { it.name }) { s ->
                         val opened = s.name == selected
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                .background(if (opened) accent.copy(alpha = 0.12f) else SuperficieAlta)
+                                .background(if (opened) accent.copy(alpha = 0.12f) else Color.Transparent)
                                 .clickable { if (!opened) vm.openWindSession(wind.id, s.name); onClose() }
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,

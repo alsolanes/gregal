@@ -1325,7 +1325,7 @@ internal fun ConversationRow(
     /** Un altre avatar en lloc de la cara del vent (les converses de codi, CodeChatAvatar). */
     avatar: (@Composable () -> Unit)? = null,
 ) {
-    val unread = mood == WindMood.NEWS
+    val unread = mood == WindMood.NEWS || (unreadCount > 0 && !busy && mood != WindMood.WAITING)
     val state = if (unread) null else windStateLabel(lang, mood ?: WindMood.IDLE, busy)
     val receipt = remember(timestamp, lang) {
         if (timestamp > 0L) inboxWhen(timestamp, lang) else ""
@@ -1333,6 +1333,7 @@ internal fun ConversationRow(
     val waiting = mood == WindMood.WAITING
     Row(
         Modifier.fillMaxWidth().heightIn(min = 76.dp)
+            .background(if (unread) Sea.copy(alpha = .065f) else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 14.dp, vertical = 6.dp).testTag("conversation-row"),
         verticalAlignment = Alignment.CenterVertically,
@@ -1342,25 +1343,25 @@ internal fun ConversationRow(
         else WindHalo(accent, style, size = if (faces.size > 1) 51 else 43, mood = mood ?: WindMood.IDLE, online = false, stacked = faces.drop(1))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold,
+                Text(title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = if (unread) FontWeight.Bold else FontWeight.Medium,
                     color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (receipt.isNotBlank()) Text(receipt, color = Muted, fontSize = GregalSize.label)
+                if (receipt.isNotBlank()) Text(receipt, color = if (unread) Sea else Muted, fontSize = GregalSize.label, maxLines = 1)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(state ?: subtitle, fontSize = 15.sp,
-                    color = if (waiting) WaitAmber else if (draft && state == null) Sea else Muted,
+                Text(state ?: subtitle, fontSize = 14.sp, lineHeight = 20.sp,
+                    color = if (waiting) WaitAmber else if (busy || (draft && state == null)) Sea else if (unread) Ink else Muted,
                     fontWeight = if (waiting) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (busy) TypingDots(Muted)
+                if (busy) TypingDots(Sea)
                 else if (waiting) Box(Modifier.size(8.dp).background(WaitAmber, CircleShape).testTag("row-waiting"))
                 else if (unread) {
                     // Amb el número: un «3» diu quants missatges t'esperen, un
                     // punt només deia que n'hi havia algun.
                     val badge = unreadBadge(unreadCount)
-                    if (badge.isEmpty()) Box(Modifier.size(8.dp).background(StudioTeal, CircleShape))
-                    else Surface(shape = CircleShape, color = StudioTeal) {
+                    if (badge.isEmpty()) Box(Modifier.size(8.dp).background(Sea, CircleShape))
+                    else Surface(shape = CircleShape, color = Sea) {
                         Text(
-                            badge, color = Color.White, fontSize = GregalSize.label, fontWeight = FontWeight.Bold,
+                            badge, color = OnSea, fontSize = GregalSize.label, fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                         )
                     }
@@ -1379,10 +1380,8 @@ internal fun ConversationRow(
         ) {
             Icon(
                 if (favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                // L'estrella apagada en gris quedava invisible: l'accent
-                // ple marca el favorit i el contorn fosc el desmarcat.
-                contentDescription = null, tint = if (favorite) Ink else Muted.copy(alpha = .6f),
-                modifier = Modifier.size(18.dp))
+                contentDescription = null, tint = if (favorite) Sea else Muted,
+                modifier = Modifier.size(20.dp))
         }
     }
     HorizontalDivider(Modifier.padding(start = 86.dp, end = 16.dp), color = Ink.copy(alpha = .09f))

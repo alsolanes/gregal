@@ -80,6 +80,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -553,12 +554,13 @@ private fun CenteredChatHeader(
 internal fun WorkStrip(lang: String, count: Int, onClick: () -> Unit) {
     val label = if (count == 1) threadCopy(lang, "workingOne") else tr(lang, "app.feines.runningLine", count)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = GregalChat.workStrip).padding(horizontal = 12.dp)
-            .clip(GregalShape.pill).clickable(onClickLabel = tr(lang, "app.vents.openWork"), role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp).testTag("work-strip"),
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+            .clip(GregalShape.pill).background(Sea.copy(alpha = .09f)).clickable(onClickLabel = tr(lang, "app.vents.openWork"), role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp).padding(horizontal = 14.dp).testTag("work-strip"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        CircularProgressIndicator(Modifier.size(12.dp), color = Sea, strokeWidth = 1.5.dp)
+        if (windMotionEnabled()) CircularProgressIndicator(Modifier.size(16.dp), color = Sea, strokeWidth = 2.dp)
+        else Box(Modifier.size(8.dp).background(Sea, CircleShape))
         Text(label, color = Ink, style = GregalType.chatMeta, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Muted, modifier = Modifier.size(18.dp))
     }
@@ -606,6 +608,7 @@ internal fun VentsComposer(
     thinkOptions: List<String> = emptyList(),
     think: String = "default",
     onThink: ((String) -> Unit)? = null,
+    onEditThinking: (() -> Unit)? = null,
     editorFocus: FocusRequester? = null,
     onSend: () -> Unit,
 ) {
@@ -665,11 +668,13 @@ internal fun VentsComposer(
         }
         val quickVoice = onVoiceTalk != null && !busy && field.text.isBlank() && !editing && !focused &&
             androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 340
+        val frame = RoundedCornerShape(if (editing) 24.dp else 28.dp)
         Box(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
-                .clip(RoundedCornerShape(if (editing) 22.dp else 28.dp)).background(SuperficieOpaca)
-                .border(1.dp, if (focused) androidx.compose.ui.graphics.lerp(LineHi, ringColor, .52f) else LineHi,
-                    RoundedCornerShape(if (editing) 22.dp else 28.dp))
+                .shadow(if (focused) 5.dp else 2.dp, frame)
+                .background(SuperficieOpaca)
+                .border(if (focused) 1.5.dp else 1.dp,
+                    if (focused) androidx.compose.ui.graphics.lerp(LineHi, ringColor, .72f) else Line, frame)
                 .padding(start = if (hasTools) 4.dp else 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                 .onGloballyPositioned { bar.centre = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }
                 .testTag("vents-composer-bar"),
@@ -688,7 +693,7 @@ internal fun VentsComposer(
                     onTextLayout = { multiline = it.lineCount >= 4 },
                     visualTransformation = ImageRefs.hide,
                     textStyle = GregalType.chatBody.copy(color = Ink),
-                    cursorBrush = SolidColor(Ink),
+                    cursorBrush = SolidColor(ringColor),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = true, keyboardType = KeyboardType.Text),
                     modifier = Modifier.fillMaxWidth().testTag("vents-composer-field")
                         .then(if (editorFocus != null) Modifier.focusRequester(editorFocus) else Modifier)
@@ -709,7 +714,9 @@ internal fun VentsComposer(
                             onClick = { showPlus = true },
                             modifier = Modifier.size(48.dp).clip(CircleShape),
                         ) {
-                            Icon(Icons.Rounded.Add, tr(lang, "app.mode.more"), tint = Muted, modifier = Modifier.size(23.dp))
+                            Box(Modifier.size(36.dp).background(SuperficieAlta, CircleShape), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Add, tr(lang, "app.mode.more"), tint = Ink, modifier = Modifier.size(22.dp))
+                            }
                         }
                         DropdownMenu(expanded = showPlus, onDismissRequest = { showPlus = false }) {
                             // El que va dins d'un missatge, i després on treballa i com.
@@ -735,25 +742,25 @@ internal fun VentsComposer(
                 }
                 if (!showModel) Spacer(Modifier.weight(1f))
                 if (showModel && onModel != null) {
-                    val tint = if (modelPicked) windNameColor(ringColor, Ink) else Muted
+                    val tint = if (modelPicked) windNameColor(ringColor, Ink) else Ink
                     Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
                         Row(Modifier.clip(RoundedCornerShape(50))
                             .background(if (modelPicked) androidx.compose.ui.graphics.lerp(Superficie, ringColor, .16f) else SuperficieAlta)
                             .clickable(onClick = onModel).padding(horizontal = 10.dp, vertical = 7.dp).testTag("vents-model-chip")
                             .semantics { contentDescription = tr(lang, if (modelPicked) "app.vents.chatModelPicked" else "app.vents.chatModelDefault", modelLabel) },
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(composerModelLabel(modelLabel), color = tint, fontSize = GregalSize.caption, fontWeight = if (modelPicked) FontWeight.SemiBold else FontWeight.Normal,
+                            Text(composerModelLabel(modelLabel), color = tint, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = if (modelPicked) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                             Icon(Icons.Rounded.ExpandMore, null, tint = tint, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
                 if (showModel && thinkOptions.isNotEmpty() && onThink != null) {
-                    ThinkingButton(lang, think, thinkOptions, windNameColor(ringColor, Ink), onThink)
+                    ThinkingButton(lang, think, thinkOptions, windNameColor(ringColor, Ink), onThink, onEditThinking)
                 }
                 if (editing && tallScreen && field.text.isNotBlank() && (multiline || expandedDraft)) {
                     IconButton(onClick = { expandedDraft = !expandedDraft },
-                        modifier = Modifier.size(42.dp).testTag("vents-draft-expand")) {
+                        modifier = Modifier.size(48.dp).testTag("vents-draft-expand")) {
                         val description = if (lang == "en") {
                             if (expandedDraft) "Collapse editor" else "Expand editor"
                         } else if (expandedDraft) "Redueix el camp de text" else "Amplia el camp de text"

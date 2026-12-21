@@ -128,9 +128,9 @@ internal fun ReadAloudButton(key: String, text: String, lang: String, tint: Colo
     val speaking by VentsSpeaker.speaking.collectAsState()
     val on = speaking == key
     IconButton(onClick = { if (on) VentsSpeaker.stop() else VentsSpeaker.speak(ctx, key, text, lang) },
-        modifier = Modifier.size(28.dp)) {
+        modifier = Modifier.size(48.dp)) {
         Icon(if (on) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
-            voiceCopy(lang, if (on) "stop" else "listen"), tint = tint, modifier = Modifier.size(16.dp))
+            voiceCopy(lang, if (on) "stop" else "listen"), tint = if (on) Sea else tint, modifier = Modifier.size(21.dp))
     }
 }
 

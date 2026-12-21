@@ -61,9 +61,10 @@ fun parseModelMeta(json: String): ModelMeta {
         val c = v as? JsonObject ?: return@mapNotNull null
         ref to ModelCaps(c["vision"].flag(), c["reasoning"].flag(), c["context"].count())
     }?.toMap().orEmpty()
+    val order = listOf("default", "auto", "no", "low", "medium", "high", "max")
     val thinking = (o["vents_think_options"] as? JsonObject)?.mapNotNull { (ref, raw) ->
         val levels = (raw as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }
-            ?.filter { it in setOf("default", "auto", "no", "low", "medium", "high", "max") }?.distinct()
+            ?.let { advertised -> order.filter { it in advertised } }
         if (levels == null || "default" !in levels || levels.size < 2) null else ref to levels
     }?.toMap().orEmpty()
     return ModelMeta(kinds, caps, thinking)

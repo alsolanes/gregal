@@ -4,20 +4,34 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -25,6 +39,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -45,21 +60,28 @@ internal fun thinkingRays(level: String) = when (level) {
 }
 
 @Composable
-internal fun ThinkingButton(lang: String, level: String, options: List<String>, tint: Color, onChange: (String) -> Unit) {
+internal fun ThinkingButton(lang: String, level: String, options: List<String>, tint: Color, onChange: (String) -> Unit, onEdit: (() -> Unit)? = null) {
     if (options.isEmpty()) return
     val title = tr(lang, "app.think.title")
     val label = tr(lang, "app.think.$level")
     var taps by remember(options) { mutableIntStateOf(0) }
     Box(contentAlignment = Alignment.Center) {
-        IconButton(
-            onClick = {
-                onChange(options[(options.indexOf(level) + 1) % options.size])
-                taps++
-            },
-            modifier = Modifier.size(48.dp).testTag("vents-thinking-chip").semantics {
-                contentDescription = title
-                stateDescription = label
-            },
+        Box(
+            modifier = Modifier.size(48.dp).clip(CircleShape).testTag("vents-thinking-chip")
+                .combinedClickable(
+                    role = Role.Button,
+                    onLongClickLabel = onEdit?.let { tr(lang, "app.think.customize") },
+                    onLongClick = onEdit?.let { edit -> { taps = 0; edit() } },
+                    onClick = {
+                        onChange(options[(options.indexOf(level) + 1) % options.size])
+                        taps++
+                    },
+                )
+                .semantics {
+                    contentDescription = title
+                    stateDescription = label
+                },
+            contentAlignment = Alignment.Center,
         ) {
             ThinkingBulb(level, if (level == "default" || level == "no") Muted else tint)
         }
@@ -108,4 +130,51 @@ private fun ThinkingBulb(level: String, tint: Color) {
         line(Offset(11f, 21.7f) * unit, Offset(13f, 21.7f) * unit)
         if (level == "no") line(Offset(4f, 4f) * unit, Offset(20f, 20f) * unit)
     }
+}
+
+@Composable
+internal fun ThinkingCycleDialog(
+    lang: String,
+    model: String,
+    available: List<String>,
+    visible: List<String>,
+    onClose: () -> Unit,
+    onSave: (Set<String>) -> Unit,
+) {
+    var selected by remember(available, visible) { mutableStateOf(visible.toSet()) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(tr(lang, "app.think.customize")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(model, color = Ink, fontSize = GregalSize.body)
+                Text(tr(lang, "app.think.cycleHint"), color = Muted, fontSize = GregalSize.caption,
+                    modifier = Modifier.padding(vertical = 8.dp))
+                available.filterNot { it == "default" }.forEach { option ->
+                    val checked = option in selected
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .testTag("thinking-option-$option")
+                            .toggleable(checked, role = Role.Checkbox) { enabled ->
+                                selected = if (enabled) selected + option else selected - option
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ThinkingBulb(option, if (checked) Sea else Muted)
+                        Spacer(Modifier.width(12.dp))
+                        Text(tr(lang, "app.think.$option"), Modifier.weight(1f))
+                        Checkbox(checked, onCheckedChange = null)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(selected) },
+                enabled = selected.any { it != "default" },
+                modifier = Modifier.testTag("thinking-save"),
+            ) { Text(tr(lang, "app.think.save")) }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(tr(lang, "app.think.cancel")) } },
+    )
 }

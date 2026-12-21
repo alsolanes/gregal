@@ -16,6 +16,21 @@ internal data class VentsInboxRow(
 internal fun topicKey(wind: String, thread: String) = "topic:${wind.length}:$wind:$thread"
 
 private val MARKS = Regex("\\p{M}+")
+private fun searchable(text: String): String = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+    .replace(MARKS, "").lowercase(java.util.Locale.ROOT)
+
+internal fun visibleWindSessions(
+    sessions: List<WindSessionInfo>, selected: String, query: String,
+    threads: Map<String, WindThread>, lang: String,
+): List<WindSessionInfo> {
+    val needle = searchable(query.trim())
+    val matches = if (needle.isEmpty()) sessions else sessions.filter { session ->
+        val detail = threads[session.name]?.let { threadDetail(lang, it) }.orEmpty()
+        needle in searchable(topicTitle(session.title) + " " + detail)
+    }
+    return matches.sortedByDescending { it.name == selected }
+}
+
 private val TABLE_RULE = Regex("^\\s*\\|?\\s*:?-{2,}")
 private val WHITESPACE = Regex("\\s+")
 private val TOPIC_LINK = Regex("""https?://[^\s<>"`]+""", RegexOption.IGNORE_CASE)
@@ -58,8 +73,6 @@ internal fun ventsInbox(
     /** Últim missatge de cada conversa (key → resum): la portada no carrega tots els fils. */
     summaries: Map<String, ConvoSummary> = emptyMap(),
 ): List<VentsInboxRow> {
-    fun searchable(text: String): String = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
-        .replace(MARKS, "").lowercase(java.util.Locale.ROOT)
     val needle = searchable(query.trim())
     val rows = mutableListOf<VentsInboxRow>()
     fun add(key: String, title: String, fallback: String, members: List<Wind>, messages: List<GregalViewModel.PetMsg>) {

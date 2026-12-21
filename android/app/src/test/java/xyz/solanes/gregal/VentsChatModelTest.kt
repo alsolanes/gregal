@@ -5,8 +5,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -54,6 +58,63 @@ class VentsChatModelTest {
         assertEquals("default", WindThinking(app, conn.copy(user = "b"), "gregal", "s1").read())
         choice.set("default")
         assertEquals("default", choice.read())
+    }
+
+    @Test fun cycleIsPerModelButLevelIsPerThread() {
+        val conn = Conn("example.org", "443", "demo", "alex")
+        val levels = listOf("default", "auto", "no", "low", "medium", "high", "max")
+        val visible = listOf("default", "low", "high", "max")
+        val one = WindThinking(app, conn, "gregal", "s1", "p/a")
+        val two = WindThinking(app, conn, "gregal", "s2", "p/a")
+        val other = WindThinking(app, conn, "gregal", "s1", "p/b")
+        val user = WindThinking(app, conn.copy(user = "b"), "gregal", "s1", "p/a")
+        one.set("medium")
+        other.set("high")
+        two.set("low")
+        one.saveCycle(levels, visible.toSet())
+        assertEquals(visible, two.cycle(levels))
+        assertEquals(levels, other.cycle(levels))
+        assertEquals(levels, user.cycle(levels))
+        assertEquals("default", one.read())
+        assertEquals("high", other.read())
+        assertEquals(listOf("default", "no"), one.cycle(listOf("default", "no")))
+        one.set("max")
+        one.clearThread()
+        assertEquals("default", one.read())
+        assertEquals("default", other.read())
+        assertEquals("low", two.read())
+        assertEquals(visible, one.cycle(levels))
+    }
+
+    @Test fun longPressEditsTheCycleWithoutAdvancing() {
+        val all = listOf("default", "low", "max")
+        var visible by mutableStateOf(all)
+        var level by mutableStateOf("default")
+        var edit by mutableStateOf(false)
+        show {
+            ThinkingButton("ca", level, visible, Sea, { level = it }, { edit = true })
+            if (edit) ThinkingCycleDialog("ca", "Model", all, visible, { edit = false }) { selected ->
+                visible = all.filter { it in selected }
+                edit = false
+            }
+        }
+        val bulb = ui.onNodeWithTag("vents-thinking-chip")
+        bulb.performTouchInput { longClick() }
+        ui.runOnIdle { assertEquals("default", level) }
+        ui.onNodeWithTag("thinking-option-low").performClick()
+        ui.onNodeWithTag("thinking-option-max").performClick()
+        ui.onNodeWithTag("thinking-save").assertIsNotEnabled()
+        ui.onNodeWithTag("thinking-option-max").performClick()
+        ui.onNodeWithTag("thinking-save").performClick()
+        bulb.performClick()
+        ui.runOnIdle { assertEquals("max", level) }
+        bulb.performClick()
+        ui.runOnIdle { assertEquals("default", level) }
+    }
+
+    @Test fun ordersAdvertisedEffortsWithoutAddingUnsupportedOnes() {
+        val meta = parseModelMeta("""{"vents_think_options":{"p/a":["max","unknown","default","high","low","low"]}}""")
+        assertEquals(listOf("default", "low", "high", "max"), meta.windThinking["p/a"])
     }
 
     @Test fun bulbOnlyShowsIncreasingEffortForExplicitLevels() {

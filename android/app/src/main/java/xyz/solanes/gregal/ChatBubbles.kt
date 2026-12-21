@@ -408,7 +408,7 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
     val bodyStyle = chatBodyStyle()
     val ownBackground = LocalPal.current.let { pal ->
         // El blau de la marca, suau: la conversa té color propi sense cridar (abans un vel gris de tinta).
-        val veil = pal.sea.copy(alpha = if (pal.dark) .16f else .10f)
+        val veil = pal.sea.copy(alpha = if (pal.dark) .22f else .13f)
         when {
             look.bubbles == "color" && accent != Color.Unspecified -> windBubbleColor(accent, if (onWall) pal.surface else pal.page)
             onWall -> veil.compositeOver(pal.surface)
@@ -428,7 +428,7 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
             // Ample màxim 78 %: el Box el limita i la bombolla s'hi arrauleix a la dreta.
             Box(Modifier.fillMaxWidth(GregalChat.userWidth), contentAlignment = Alignment.CenterEnd) {
             Surface(
-                shape = GregalShape.bubble,
+                shape = RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp),
                 color = ownBackground,
                 shadowElevation = 0.dp,
                 // Prémer llarg copia el missatge en text pla (sense marques).
@@ -601,15 +601,15 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
                         if (tsMillis > 0L) Text(receipt, style = GregalType.chatMeta, color = Muted)
                         Spacer(Modifier.weight(1f, fill = false).widthIn(min = 8.dp))
                         // Copia d'un toc, a la vista: abans només s'hi arribava prement llarg i triant-ho a Comparteix.
-                        if (onCopyText != null && !draftCard) IconButton(onClick = onCopyText, modifier = Modifier.size(36.dp).testTag("copy-reply")) {
+                        if (onCopyText != null && !draftCard) IconButton(onClick = onCopyText, modifier = Modifier.size(48.dp).testTag("copy-reply")) {
                             Icon(androidx.compose.material.icons.Icons.Rounded.ContentCopy, contentDescription = tr(lang, "app.vents.copy"),
-                                tint = Tinta.copy(alpha = 0.32f), modifier = Modifier.size(18.dp))
+                                tint = Muted, modifier = Modifier.size(20.dp))
                         }
-                        if (onCopyText != null && onCopy != null && !draftCard) IconButton(onClick = onCopy, modifier = Modifier.size(36.dp).testTag("share-reply")) {
+                        if (onCopyText != null && onCopy != null && !draftCard) IconButton(onClick = onCopy, modifier = Modifier.size(48.dp).testTag("share-reply")) {
                             Icon(androidx.compose.material.icons.Icons.Rounded.Share, contentDescription = tr(lang, "app.vents.share"),
-                                tint = Tinta.copy(alpha = 0.32f), modifier = Modifier.size(18.dp))
+                                tint = Muted, modifier = Modifier.size(20.dp))
                         }
-                        ReadAloudButton("msg:" + m.ts + ":" + m.text.hashCode(), m.text, lang, Tinta.copy(alpha = 0.32f))
+                        ReadAloudButton("msg:" + m.ts + ":" + m.text.hashCode(), m.text, lang, Muted)
                     }
                 }
             }
