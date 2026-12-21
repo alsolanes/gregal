@@ -48,7 +48,6 @@ import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Mic
@@ -737,7 +736,7 @@ internal fun VentsComposer(
                 if (!showModel) Spacer(Modifier.weight(1f))
                 if (showModel && onModel != null) {
                     val tint = if (modelPicked) windNameColor(ringColor, Ink) else Muted
-                    Box(Modifier.weight(1f, fill = thinkOptions.isEmpty()).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
                         Row(Modifier.clip(RoundedCornerShape(50))
                             .background(if (modelPicked) androidx.compose.ui.graphics.lerp(Superficie, ringColor, .16f) else SuperficieAlta)
                             .clickable(onClick = onModel).padding(horizontal = 10.dp, vertical = 7.dp).testTag("vents-model-chip")
@@ -750,35 +749,7 @@ internal fun VentsComposer(
                     }
                 }
                 if (showModel && thinkOptions.isNotEmpty() && onThink != null) {
-                    var menu by remember(thinkOptions) { mutableStateOf(false) }
-                    val title = tr(lang, "app.think.title")
-                    val label = tr(lang, "app.think.$think")
-                    val tone = if (think == "default") Muted else windNameColor(ringColor, Ink)
-                    Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-                        Row(Modifier.clip(CircleShape).background(SuperficieAlta)
-                            .clickable(role = Role.Button) { menu = true }
-                            .semantics { contentDescription = "$title · $label" }.testTag("vents-thinking-chip")
-                            .padding(horizontal = 8.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            ThinkingBulb(think, tone)
-                            Text(if (think == "default") title else label, color = tone, fontSize = GregalSize.caption,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            if (!multiline && !expandedDraft) Icon(Icons.Rounded.ExpandMore, null, tint = tone, modifier = Modifier.size(16.dp))
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            MenuLabel(title)
-                            thinkOptions.forEach { option ->
-                                DropdownMenuItem(text = {
-                                    Column {
-                                        Text(tr(lang, "app.think.$option"))
-                                        Text(tr(lang, "app.think.help.$option"), color = Muted, fontSize = GregalSize.label)
-                                    }
-                                }, leadingIcon = { ThinkingBulb(option, tone) }, trailingIcon = {
-                                    if (option == think) Icon(Icons.Rounded.Check, null, tint = Sea)
-                                }, onClick = { menu = false; onThink(option) }, modifier = Modifier.testTag("vents-think-$option"))
-                            }
-                        }
-                    }
+                    ThinkingButton(lang, think, thinkOptions, windNameColor(ringColor, Ink), onThink)
                 }
                 if (editing && tallScreen && field.text.isNotBlank() && (multiline || expandedDraft)) {
                     IconButton(onClick = { expandedDraft = !expandedDraft },

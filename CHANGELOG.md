@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.37 - 2026-12-21 - Vents amb control de raonament en un toc
+
+- **Raonament amb un toc.** La bombeta del xat de Vents ara és un botó sense text fix. Cada toc passa al següent nivell admès pel model i en mostra el nom un instant. La bombeta s’omple progressivament i torna al primer nivell després de l’últim.
+
 ## v2.1.36 - 2026-12-21 - Vents amb bombeta de raonament progressiva
 
 - **Raonament a Vents per a Android.** La bombeta del xat mostra més llum i més raigs quan apuges el nivell de raonament. Toca-la per triar entre els nivells que admet el model.
