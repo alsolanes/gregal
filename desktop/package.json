@@ -1,7 +1,7 @@
 {
   "name": "gregal-desktop",
   "productName": "Gregal",
-  "version": "2.1.38",
+  "version": "2.1.39",
   "description": "Gregal desktop application with an integrated local backend.",
   "license": "MIT",
   "main": "main.js",
@@ -115,6 +115,7 @@
     "electron-updater": "^6.3.0"
   },
   "overrides": {
-    "tar": "8.1.7"
+    "tar": "8.1.7",
+    "plist": "5.0.1"
   }
 }

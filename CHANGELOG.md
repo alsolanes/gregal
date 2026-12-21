@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v2.1.39 - 2026-12-21 - Vents amb nova navegació, xats i seguiment de feines
+
+- **Portada i navegació.** La pestanya activa es distingeix amb un fons arrodonit. La portada identifica qui treballa i dona prioritat a les peticions que esperen resposta.
+- **Feines.** Desplega una feina per veure els participants, el detall disponible, els fitxers i el fil. Les transicions respecten la preferència de moviment reduït.
+- **Xats.** Més contrast en mode fosc, botons de resposta més fàcils de tocar i cerca per títol o detall a les converses de cada vent.
+- **Raonament.** Mantén premuda la bombeta per triar els nivells que vols recórrer amb cada toc. Cada conversa recorda el nivell de cada model.
+- **Distribució.** Actualització de la dependència de compilació `plist` de l’aplicació d’escriptori. Aquesta versió inclou els canvis de la 2.1.38, que no es va arribar a publicar.
+
 ## v2.1.38 - 2026-12-21 - Vents amb nova navegació, xats i seguiment de feines
 
 - **Portada i navegació.** La pestanya activa es distingeix amb un fons arrodonit. La portada identifica qui treballa i dona prioritat a les peticions que esperen resposta.
