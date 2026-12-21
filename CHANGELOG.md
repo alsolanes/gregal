@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.36 - 2026-12-21 - Vents amb bombeta de raonament progressiva
+
+- **Raonament a Vents per a Android.** La bombeta del xat mostra més llum i més raigs quan apuges el nivell de raonament. Toca-la per triar entre els nivells que admet el model.
+
 ## v2.1.35 - 2026-12-20 - Nova icona i fons continu a la portada de Vents
 
 - **Nova icona de Vents a Android.** El símbol blau destaca sobre un degradat fosc de color indi.

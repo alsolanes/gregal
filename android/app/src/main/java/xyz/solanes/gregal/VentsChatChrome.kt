@@ -48,7 +48,6 @@ import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -761,7 +760,7 @@ internal fun VentsComposer(
                             .semantics { contentDescription = "$title · $label" }.testTag("vents-thinking-chip")
                             .padding(horizontal = 8.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            if (think != "default") Icon(Icons.Rounded.Psychology, null, tint = tone, modifier = Modifier.size(16.dp))
+                            ThinkingBulb(think, tone)
                             Text(if (think == "default") title else label, color = tone, fontSize = GregalSize.caption,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                             if (!multiline && !expandedDraft) Icon(Icons.Rounded.ExpandMore, null, tint = tone, modifier = Modifier.size(16.dp))
@@ -774,7 +773,7 @@ internal fun VentsComposer(
                                         Text(tr(lang, "app.think.$option"))
                                         Text(tr(lang, "app.think.help.$option"), color = Muted, fontSize = GregalSize.label)
                                     }
-                                }, trailingIcon = {
+                                }, leadingIcon = { ThinkingBulb(option, tone) }, trailingIcon = {
                                     if (option == think) Icon(Icons.Rounded.Check, null, tint = Sea)
                                 }, onClick = { menu = false; onThink(option) }, modifier = Modifier.testTag("vents-think-$option"))
                             }
