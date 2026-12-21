@@ -278,28 +278,53 @@ private fun FeinesSection(title: String, count: Int) {
 @Composable
 private fun FeinaCard(lang: String, t: WindTask, owner: Wind?, onFile: (String) -> Unit, onThread: () -> Unit) {
     var open by rememberSaveable(t.id) { mutableStateOf(false) }
-    val color = owner?.let { Color(it.argb) } ?: Muted
+    val color = owner?.let { Color(it.argb) } ?: Sea
     val shape = RoundedCornerShape(18.dp)
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(shape).background(color.copy(alpha = .10f))
-        .border(1.dp, color.copy(alpha = .45f), shape).animateContentSize().testTag("feina-card")) {
-        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(12.dp).testTag("feina-card-head"),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val motion = windMotionEnabled()
+    val participants = t.agents.distinct().filter(String::isNotBlank)
+    val detail = t.detail.trim()
+    val files = t.files.distinct()
+    val expandable = files.isNotEmpty() || t.thread.isNotBlank() || detail.isNotEmpty() || participants.size > 1
+    val expanded = expandable && open
+    val angle by androidx.compose.animation.core.animateFloatAsState(
+        if (expanded) 180f else 0f, androidx.compose.animation.core.tween(if (motion) 180 else 0), label = "task-expand")
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(shape).background(color.copy(alpha = .09f))
+        .border(1.dp, color.copy(alpha = .28f), shape)
+        .then(if (motion) Modifier.animateContentSize() else Modifier).testTag("feina-card")) {
+        val action = if (lang == "en") {
+            if (expanded) "Hide details" else "Show details"
+        } else if (expanded) "Amaga els detalls" else "Mostra els detalls"
+        Row(Modifier.fillMaxWidth().then(if (expandable) Modifier.clickable(
+            role = androidx.compose.ui.semantics.Role.Button, onClickLabel = action) { open = !open } else Modifier)
+            .padding(14.dp).testTag("feina-card-head"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             WindFace(size = 36, mood = WindMood.WORKING, accent = color, style = owner?.faceStyle ?: WindStyle())
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(t.task, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val updated = programatHora(java.time.Instant.ofEpochMilli(t.updated).toString(), lang = lang)
-                val detail = listOfNotNull(owner?.name, updated.takeIf { t.updated > 0 }).joinToString(" · ")
-                if (detail.isNotBlank()) Text(detail, color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(7.dp).background(Sea, RoundedCornerShape(50)))
+                    Text(tr(lang, "app.feines.st.running"), color = Sea, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold)
+                }
+                Text(t.task, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold,
+                    maxLines = if (expanded || !expandable) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
+                val updated = if (t.updated > 0) programatHora(java.time.Instant.ofEpochMilli(t.updated).toString(), lang = lang) else null
+                val who = if (expanded) participants.joinToString(" · ") else owner?.name ?: participants.firstOrNull()
+                val meta = listOfNotNull(who?.takeIf(String::isNotBlank), updated).joinToString(" · ")
+                if (meta.isNotBlank()) Text(meta, color = Muted, fontSize = GregalSize.caption,
+                    maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(tr(lang, "app.feines.st.running"), color = Muted, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold)
-            Icon(Icons.Rounded.ExpandMore, null, tint = Muted, modifier = Modifier.rotate(if (open) 180f else 0f))
+            if (expandable) Icon(Icons.Rounded.ExpandMore, null, tint = Muted, modifier = Modifier.rotate(angle))
         }
-        if (open) Row(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp).horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            t.files.distinct().take(4).forEach { f ->
-                AssistChip(onClick = { onFile(f) }, label = { Text(f.substringAfterLast('/'), fontSize = GregalSize.caption, maxLines = 1) })
+        if (expanded) {
+            if (detail.isNotEmpty()) Text(stripMdInline(detail), color = Ink, style = GregalType.chatBody,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+            if (files.isNotEmpty() || t.thread.isNotBlank()) Row(Modifier.padding(horizontal = 12.dp)
+                .padding(bottom = 10.dp).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (t.thread.isNotBlank()) AssistChip(onClick = onThread, label = { Text(tr(lang, "app.feines.thread"), fontSize = GregalSize.caption) })
+                files.forEach { f ->
+                    AssistChip(onClick = { onFile(f) }, label = { Text(f.substringAfterLast('/'), fontSize = GregalSize.caption, maxLines = 1) })
+                }
             }
-            if (t.thread.isNotBlank()) AssistChip(onClick = onThread, label = { Text(tr(lang, "app.feines.thread"), fontSize = GregalSize.caption) })
         }
     }
 }
