@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -70,10 +71,16 @@ class VentsChatModelTest {
                 modelLabel = "Model Pro", onModel = {}, onAttachDoc = {},
                 thinkOptions = meta.windThinking.getValue("p/a"), think = level, onThink = { level = it }) {}
         }
-        ui.onNodeWithTag("vents-thinking-chip").performClick()
-        ui.onNodeWithTag("vents-think-medium").assertDoesNotExist()
-        ui.onNodeWithTag("vents-think-high").performClick()
-        assertEquals("high", level)
+        val button = ui.onNodeWithTag("vents-thinking-chip")
+        val feedback = ui.onNodeWithTag("vents-thinking-feedback")
+        feedback.assertDoesNotExist()
+        for (next in listOf("auto", "high", "default")) {
+            button.performClick()
+            ui.runOnIdle { assertEquals(next, level) }
+            feedback.assertTextEquals(tr("ca", "app.think.$next"))
+        }
+        ui.mainClock.advanceTimeBy(1500)
+        feedback.assertDoesNotExist()
     }
 
     @Test fun `the chat request carries the picked model only when there is one`() {
