@@ -55,6 +55,11 @@ class VentsChatModelTest {
         assertEquals("default", choice.read())
     }
 
+    @Test fun bulbOnlyShowsIncreasingEffortForExplicitLevels() {
+        assertEquals(listOf(0, 1, 3, 5, 7), listOf("no", "low", "medium", "high", "max").map(::thinkingRays))
+        for (level in listOf("default", "auto", "unknown")) assertEquals(0, thinkingRays(level))
+    }
+
     @Test fun onlyAdvertisedThinkingLevelsAreOffered() {
         val meta = parseModelMeta("""{"vents_think_options":{"p/a":["default","auto","high"],"p/b":null}}""")
         assertTrue("p/b" !in meta.windThinking)
