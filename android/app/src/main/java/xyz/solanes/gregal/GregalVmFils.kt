@@ -214,7 +214,7 @@ internal fun GregalViewModel.deleteWindSession(windId: String, name: String, don
         try {
             withContext(Dispatchers.IO) {
                 source.api().windSessionDelete(windId, name)
-                WindThinking(appContext, source, windId, name).set("default")
+                WindThinking(appContext, source, windId, name).clearThread()
                 offlineStore(source)?.forgetChat(windId, name)
                 NoticePage.forget(appContext.cacheDir, source.notificationOrigin().id, name)
             }

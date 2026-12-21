@@ -21,6 +21,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.ui.draw.rotate
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Language
@@ -117,8 +120,11 @@ internal fun VentsStartPage(
     onWork: (() -> Unit)? = null,
 ) {
     val usual = startWinds(winds, threads)
-    val feed = startFeed(team.filterNot { (it.history?.wind ?: it.key.removePrefix("wind:")) in waiting }, 3)
-    val active = (working - waiting).size + workingGroups.size
+    // Waiting chats have a dedicated action above the feed. Keep unrelated past threads.
+    val feed = startFeed(team.filterNot { it.history == null && it.key.removePrefix("wind:") in waiting }, 3)
+    val activeWinds = working - waiting
+    val active = activeWinds.size + workingGroups.size
+    val motion = windMotionEnabled()
     VentsOpening(
         lang, name, text, onText, busy, onPhoto = null, onDoc = null, onSend = onSend,
         modifier = modifier, halo = false,
@@ -165,19 +171,33 @@ internal fun VentsStartPage(
                         .clickable(role = Role.Button, onClick = onWork).testTag("start-work")
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = Sea, strokeWidth = 2.dp)
-                        Text(if (active > 1) (if (lang == "en") "$active active chats" else "$active converses actives")
-                            else progress ?: (if (lang == "en") "View progress" else "Veure el progrés"),
-                            color = Ink, style = GregalType.heading, modifier = Modifier.weight(1f))
-                        Text("›", color = Sea, fontSize = 22.sp)
+                        if (motion) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = Sea, strokeWidth = 2.dp)
+                        else Box(Modifier.size(10.dp).background(Sea, CircleShape))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            val owner = winds.firstOrNull { it.id == activeWinds.singleOrNull() }
+                            val title = if (active > 1) (if (lang == "en") "$active active chats" else "$active converses actives")
+                                else owner?.name ?: tr(lang, "app.feines.st.running")
+                            Text(title, color = Ink, style = GregalType.heading, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(progress?.takeIf { active == 1 && it.isNotBlank() }
+                                ?: (if (lang == "en") "View progress" else "Veure el progrés"),
+                                color = Muted, fontSize = GregalSize.small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Sea)
                     }
                 }
                 var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
                 if (team.any { it.hasMessages }) {
-                    androidx.compose.material3.TextButton(onClick = { expanded = !expanded },
-                        modifier = Modifier.fillMaxWidth().testTag("start-options")) {
+                    val angle by androidx.compose.animation.core.animateFloatAsState(
+                        if (expanded) 180f else 0f, tween(if (motion) 180 else 0), label = "start-expand")
+                    Row(side.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp))
+                        .background(SuperficieAlta).clickable(role = Role.Button) { expanded = !expanded }
+                        .heightIn(min = 48.dp).padding(horizontal = 14.dp).testTag("start-options"),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Rounded.Lightbulb, null, tint = Sea, modifier = Modifier.size(20.dp))
                         Text(if (expanded) (if (lang == "en") "Show less" else "Mostra menys")
-                            else if (lang == "en") "Ideas and specialists" else "Idees i especialistes", color = Sea)
+                            else if (lang == "en") "Ideas and specialists" else "Idees i especialistes",
+                            color = Ink, fontSize = GregalSize.body, modifier = Modifier.weight(1f))
+                        Icon(Icons.Rounded.ExpandMore, null, tint = Muted, modifier = Modifier.rotate(angle))
                     }
                 }
                 if (expanded || team.none { it.hasMessages } || bounce != null) {
@@ -204,13 +224,14 @@ internal fun VentsStartPage(
                             val id = row.history?.wind ?: row.key.substringAfter(':')
                             val face = row.members.firstOrNull()
                             val group = row.key.startsWith("rot:")
-                            val unread = !group && (news[id] ?: 0) > 0
-                            val busyNow = if (group) id in workingGroups else id in working
+                            val live = row.history == null
+                            val busyNow = live && (if (group) id in workingGroups else id in activeWinds)
+                            val unread = live && !group && !busyNow && (news[id] ?: 0) > 0
                             Box(Modifier.testTag("start-news-" + id)) {
                                 ConversationRow(row.title, row.preview, face?.let { Color(it.argb) } ?: Sea,
                                     face?.faceStyle ?: WindStyle(), faces = if (group) row.members else emptyList(),
                                     busy = busyNow,
-                                    mood = when { busyNow -> null; unread -> WindMood.NEWS; !group && id in waiting -> WindMood.WAITING; else -> null },
+                                    mood = if (unread) WindMood.NEWS else null,
                                     unreadCount = if (unread) news[id] ?: 1 else 0,
                                     timestamp = row.timestamp, onClick = { onTeamRow(row) }, lang = lang,
                                     onLongClick = threadOf(row)?.let { t -> onDeleteThread?.let { delete -> { delete(t) } } })

@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VentsInboxTest {
+    @Test fun sessionSearchKeepsCurrentFirstOnlyWhenItMatches() {
+        val sessions = listOf("Revisió de comptes", "Disseny", "Revisió del pressupost")
+            .mapIndexed { i, title -> WindSessionInfo("id$i", title, 1, "", false) }
+        val threads = mapOf("id1" to WindThread("a", "id1", webTitle = "Guia gràfica"))
+        fun find(query: String) = visibleWindSessions(sessions, "id2", query, threads, "ca").map { it.name }
+        assertEquals(listOf("id2", "id0", "id1"), find("  "))
+        assertEquals(listOf("id2", "id0"), find(" REVISIO "))
+        assertEquals(listOf("id1"), find("grafica"))
+        assertTrue(find("id2").isEmpty())
+    }
+
     private val winds = listOf(
         Wind("a", "Marinada", "#EFC69A", "calma"),
         Wind("b", "Xaloc", "#EFA68F", "música"),

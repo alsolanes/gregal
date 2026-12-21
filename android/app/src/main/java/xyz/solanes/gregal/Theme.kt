@@ -233,7 +233,7 @@ object GregalType {
     val overline = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
     /** El cos dels missatges del fil (bombolles de l'assistent i teves). */
     /** 15/23: a 16/26 les respostes ocupaven massa pantalla al mòbil. */
-    val chatBody = TextStyle(fontSize = 15.sp, lineHeight = 23.sp)
+    val chatBody = TextStyle(fontSize = 16.sp, lineHeight = 24.sp)
     /** Hores, rebuts i separadors del fil. */
     val chatMeta = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
 }

@@ -66,7 +66,7 @@ class FeinaScreenTest {
         fun <T> flow(name: String) = GregalViewModel::class.java.getDeclaredField(name).apply { isAccessible = true }.get(vm) as kotlinx.coroutines.flow.MutableStateFlow<T>
         flow<List<Wind>>("_winds").value = listOf(xaloc)
         flow<List<WindTask>?>("_windTasks").value = listOf(WindTask("t1", "Prepara la llista de concerts", "/w", "rotllana-1", 0, 0, "running",
-            listOf("Xaloc"), listOf("concerts.md"), "", ""))
+            listOf("Xaloc", "Gregal"), listOf("concerts.md"), "Cercant sales", ""))
         ui.setContent {
             CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
                 MaterialTheme(colorScheme = LightPal.scheme()) { FeinaScreen(vm) {} }
@@ -79,6 +79,8 @@ class FeinaScreenTest {
         ui.onNodeWithText("concerts.md").assertDoesNotExist()
         ui.onNode(hasTestTag("feina-card-head")).performClick()
         ui.onNodeWithText("concerts.md").assertExists()
+        ui.onNodeWithText("Cercant sales").assertExists()
+        ui.onNodeWithText("Xaloc · Gregal").assertExists()
         ui.onNodeWithText("Obre el fil").performClick()
         assertEquals("rot:rotllana-1", vm.ventsOpen.value)
     }

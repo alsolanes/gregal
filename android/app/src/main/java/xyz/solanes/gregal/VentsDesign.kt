@@ -78,9 +78,10 @@ internal fun VentsInboxFilters(lang: String, selected: String, unread: Int = 0, 
             val filters = if (selected in extra) listOf("all", selected) else primary
             filters.forEach { key ->
                 val active = key == selected
-                FilterChip(selected = active, onClick = { onSelected(key) }, shape = RoundedCornerShape(50),
+                FilterChip(border = null, selected = active, onClick = { onSelected(key) }, shape = RoundedCornerShape(50),
                     colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = StudioTeal, selectedLabelColor = androidx.compose.ui.graphics.Color.White),
+                        containerColor = SuperficieAlta, labelColor = Muted,
+                        selectedContainerColor = Sea, selectedLabelColor = OnSea),
                     label = {
                         Text(label(key), fontSize = 14.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
                         if (key == "unread" && unread > 0) Text(" " + unreadBadge(unread), fontWeight = FontWeight.Bold)
