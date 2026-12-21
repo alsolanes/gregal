@@ -49,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -163,7 +162,7 @@ internal fun GregalBottomBar(
     if (publishToRail(NavBarArgs(current, onSelect, unread, today, work, windsName))) return
     val line = Line
     Row(
-        modifier.fillMaxWidth().background(StudioPaper)
+        modifier.fillMaxWidth().background(SuperficieOpaca)
             .drawBehind { drawLine(line, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }
             .navigationBarsPadding()
             .padding(horizontal = 6.dp, vertical = 6.dp)
@@ -174,16 +173,14 @@ internal fun GregalBottomBar(
             val on = dest == current
             val badge = when (dest) { NavDest.Chats -> unread; NavDest.Today -> today; NavDest.Work -> work; else -> 0 }
             val motion = windMotionEnabled()
-            val activeColor = if (contrastWith(Color(0xFF00776F), Pagina) >= 4.5) Color(0xFF00776F) else Color(0xFF62E1D2)
-            val tint by animateColorAsState(if (on) activeColor else Muted, label = "nav-tint")
-            val pill by animateColorAsState(if (on) activeColor else Color.Transparent, label = "nav-pill")
-            // La píndola s'eixampla des del centre (com l'indicador de Material 3) i la icona fa
-            // un saltet amb molla: el toc es nota a la barra, no només a la pantalla que canvia.
-            val pillWidth by animateDpAsState(if (on) 56.dp else 28.dp,
-                if (motion) spring(dampingRatio = .6f, stiffness = 500f) else snap(), label = "nav-pill-width")
+            val tint by animateColorAsState(if (on) Sea else Muted,
+                if (motion) tween(150) else snap(), label = "nav-tint")
+            val pillWidth by animateDpAsState(if (on) 58.dp else 0.dp,
+                if (motion) tween(180) else snap(), label = "nav-pill-width")
             val pop = remember { Animatable(1f) }
-            LaunchedEffect(on) {
-                if (on && motion) { pop.snapTo(.82f); pop.animateTo(1f, spring(dampingRatio = .38f, stiffness = 600f)) }
+            LaunchedEffect(on, motion) {
+                if (!motion || !on) pop.snapTo(1f)
+                if (on && motion) { pop.snapTo(.82f); pop.animateTo(1f, spring(dampingRatio = .72f, stiffness = 600f)) }
             }
             Column(
                 Modifier.weight(1f).clip(GregalShape.large)
@@ -195,7 +192,8 @@ internal fun GregalBottomBar(
                 verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(width = 56.dp, height = 30.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(width = 58.dp, height = 32.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(width = pillWidth, height = 32.dp).background(Sea.copy(alpha = .16f), RoundedCornerShape(50)))
                         Icon(navIcon(dest), null, tint = tint, modifier = Modifier.size(25.dp)
                             .graphicsLayer { scaleX = pop.value; scaleY = pop.value })
                     }
@@ -223,7 +221,6 @@ internal fun GregalBottomBar(
                 Text(label, color = tint,
                     style = GregalType.caption.copy(fontSize = 13.sp),
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
-                Box(Modifier.size(width = pillWidth, height = 3.dp).background(pill, RoundedCornerShape(50)))
             }
         }
     }

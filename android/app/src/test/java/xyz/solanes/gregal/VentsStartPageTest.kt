@@ -95,6 +95,36 @@ class VentsStartPageTest {
         VentsInboxRow("wind:gregal", "Gregal", "El viatge de divendres ja està reservat.", listOf(gregal), nowMs - 7_200_000),
     )
 
+    @Test fun waitingTakesPriorityAndOldThreadsStayIdle() {
+        var opened = false
+        val old = team.last().copy(key = "topic:old", history = WindThread("gregal", "old"))
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides DarkPal, LocalWindMotion provides false) {
+                MaterialTheme(colorScheme = DarkPal.scheme()) {
+                    GregalBg {
+                        androidx.compose.foundation.layout.Column {
+                            VentsStartPage("ca", "Anna", listOf(gregal, xaloc), threads, "", {}, false,
+                                onSend = {}, onWind = { _, _ -> }, onThread = {},
+                                modifier = androidx.compose.ui.Modifier.weight(1f),
+                                team = listOf(team.first(), old), working = setOf("gregal", "xaloc"),
+                                waiting = setOf("xaloc"), news = mapOf("xaloc" to 3, "gregal" to 2),
+                                progress = "Revisant el calendari", onWork = { opened = true })
+                            GregalBottomBar("ca", NavDest.Home, {}, unread = 3, work = 1)
+                        }
+                    }
+                }
+            }
+        }
+        ui.waitForIdle()
+        save("activity-dark")
+        ui.onNodeWithText("Cal la teva resposta").assertExists()
+        ui.onNodeWithTag("start-news-xaloc").assertDoesNotExist()
+        ui.onNodeWithText(old.preview).assertExists()
+        ui.onNodeWithText("Revisant el calendari").performClick()
+        assertEquals(true, opened)
+        ui.onNodeWithTag("nav-home").assertIsSelected()
+    }
+
     @Test fun `amb notícies, la portada diu què ha fet cada vent, una fila per vent`() {
         var opened: VentsInboxRow? = null
         show(LightPal, team = team, onTeamRow = { opened = it }, news = mapOf("xaloc" to 2))
