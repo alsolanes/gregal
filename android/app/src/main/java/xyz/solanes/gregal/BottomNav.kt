@@ -163,7 +163,7 @@ internal fun GregalBottomBar(
     Row(
         modifier.fillMaxWidth().navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 4.dp)
-            .glassPill().padding(horizontal = 6.dp, vertical = 2.dp)
+            .floatingPill().padding(horizontal = 6.dp, vertical = 2.dp)
             .testTag("bottom-bar"),
         verticalAlignment = Alignment.CenterVertically,
     ) {

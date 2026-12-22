@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.42 - 2026-12-22 - Vents amb pastilles opaques i el fons del xat visible
+
+- A l’inici i al xat de Vents, les pastilles de dalt i de baix són opaques. Al voltant de l’avatar i del camp d’escriptura es veu el fons que has triat, tant en tema clar com en fosc.
+
 ## v2.1.41 - 2026-12-22 - Vents reprèn la lectura del xat
 
 - En obrir un xat de Vents o un grup, pots reprendre la lectura on la vas deixar. Si eres al final, veuràs el començament de l’última resposta.

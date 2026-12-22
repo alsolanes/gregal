@@ -152,11 +152,11 @@ internal fun VentsChatHeader(
     // cara + nom, «…») tenen fons. Així el mòbil guanya l'alçada d'una franja.
     Row(modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp).testTag("chat-header"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        IconButton(onClick = onBack, modifier = Modifier.glassPill()) {
+        IconButton(onClick = onBack, modifier = Modifier.floatingPill()) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(lang, "app.vents.back"), tint = Ink)
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            Row(Modifier.glassPill().clickable(onClick = onProfile, role = Role.Button)
+            Row(Modifier.floatingPill().clickable(onClick = onProfile, role = Role.Button)
                 .padding(start = 6.dp, end = 14.dp, top = 3.dp, bottom = 3.dp).testTag("chat-header-pill"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(contentAlignment = Alignment.Center) {
@@ -188,7 +188,7 @@ internal fun VentsChatHeader(
             }
         }
         if (onTasks != null) {
-            IconButton(onClick = onTasks, modifier = Modifier.glassPill().testTag("chat-activity")) {
+            IconButton(onClick = onTasks, modifier = Modifier.floatingPill().testTag("chat-activity")) {
                 Icon(Icons.Rounded.History, if (lang == "en") "Activity and long tasks" else "Activitat i tasques llargues",
                     tint = Ink, modifier = Modifier.size(22.dp))
             }
@@ -196,7 +196,7 @@ internal fun VentsChatHeader(
         if (onCode != null || onWiki != null || onSessions != null || onTransfer != null || onComputer != null || onWallpaper != null || onAutonomy != null || onPerm != null) {
             var more by remember { mutableStateOf(false) }
             Box {
-                IconButton(onClick = { more = true }, modifier = Modifier.glassPill().testTag("chat-more")) {
+                IconButton(onClick = { more = true }, modifier = Modifier.floatingPill().testTag("chat-more")) {
                     Icon(Icons.Rounded.MoreHoriz, tr(lang, "app.vents.more"), tint = Ink)
                 }
                 ChatActionsMenu(lang, more, { more = false }, onProfile,
@@ -508,7 +508,7 @@ internal fun ChatCircleButton(icon: androidx.compose.ui.graphics.vector.ImageVec
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(ChatControlVisual).background(SuperficieAlta.copy(alpha = .7f), CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(ChatControlVisual).floatingPill(), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = Ink, modifier = Modifier.size(18.dp))
         }
     }
@@ -529,7 +529,7 @@ private fun CenteredChatHeader(
     compact: Boolean = false,
 ) {
     Row(
-        Modifier.fillMaxWidth().then(if (compact) Modifier else Modifier.background(Pagina))
+        Modifier.fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = if (compact) 2.dp else 4.dp).testTag("chat-header-centered"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -690,7 +690,7 @@ internal fun VentsComposer(
         val frame = RoundedCornerShape(if (editing) 24.dp else 28.dp)
         Box(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
-                .glassPill(frame, if (focused) androidx.compose.ui.graphics.lerp(LineHi, ringColor, .72f) else null)
+                .floatingPill(frame, if (focused) androidx.compose.ui.graphics.lerp(LineHi, ringColor, .72f) else null)
                 .padding(start = if (hasTools) 4.dp else 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                 .onGloballyPositioned { bar.centre = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }
                 .testTag("vents-composer-bar"),
@@ -849,7 +849,7 @@ internal fun GregalFloatingHeader(lang: String,
     onCode: (() -> Unit)? = null) {
     Box(modifier.fillMaxWidth().heightIn(min = 56.dp)
         .testTag("gregal-floating-header")) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).glassPill().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).floatingPill().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onMenu, modifier = Modifier.testTag("home-menu")) {
                 Icon(Icons.Rounded.Menu, tr(lang, "app.nav.menu"), tint = Ink)
             }
@@ -886,15 +886,10 @@ private fun Modifier.softBacking(bg: Color): Modifier = drawBehind {
 /** El que es veu d'un botó rodó de capçalera; el target tàctil continua sent sencer. */
 internal val ChatControlVisual = 36.dp
 
-/** El mateix fons semitransparent en forma de pastilla (cara + nom). */
-private fun Modifier.pillBacking(bg: Color): Modifier = drawBehind {
-    drawRoundRect(bg.copy(alpha = .9f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f))
-}
-
+// Només la pastilla és opaca. El marge exterior deixa veure el fons del xat.
 @Composable
-internal fun Modifier.glassPill(shape: androidx.compose.ui.graphics.Shape = CircleShape, focus: Color? = null): Modifier {
+internal fun Modifier.floatingPill(shape: androidx.compose.ui.graphics.Shape = CircleShape, focus: Color? = null): Modifier {
     val pal = LocalPal.current
-    val fill = pal.solidSurface.copy(alpha = if (pal.dark) .72f else .78f)
     val edge = focus ?: pal.ink.copy(alpha = if (pal.dark) .16f else .12f)
-    return clip(shape).background(fill).border(1.dp, edge, shape)
+    return clip(shape).background(pal.solidSurface).border(1.dp, edge, shape)
 }
