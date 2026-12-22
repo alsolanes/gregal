@@ -408,6 +408,11 @@ func Main(b Build) {
 		}
 		defer cleanupDescriptor()
 		shutdown := newServeShutdown(
+			func() {
+				if !*lifelineFlag {
+					srv.DrainWindTurns(45 * time.Second)
+				}
+			},
 			srv.Stop,
 			func() { time.Sleep(cancelGrace) },
 			tools.StopOwnedBrowsers,

@@ -85,13 +85,9 @@ type DoomTracker struct {
 	ultOutSig string
 }
 
-// normDoomLen és el tros comparat en mode difús: la plantilla de la
-// comanda, no el cos sencer (que varia a cada intent).
-const normDoomLen = 120
-
 var reDigitsDoom = regexp.MustCompile(`[0-9]+`)
 
-// normSig normalitza una signatura: dígits → # i tall a la plantilla.
+// Compare the entire command. Long scripts frequently share their setup.
 func normSig(sig string) string {
 	if strings.HasPrefix(sig, "read\x00") || strings.HasPrefix(sig, "mcp_") {
 		return sig
@@ -105,11 +101,7 @@ func normSig(sig string) string {
 			return sig
 		}
 	}
-	s := reDigitsDoom.ReplaceAllString(sig, "#")
-	if r := []rune(s); len(r) > normDoomLen {
-		return string(r[:normDoomLen])
-	}
-	return s
+	return reDigitsDoom.ReplaceAllString(sig, "#")
 }
 
 // Numbers identify distinct files, filters, pages and browser controls.

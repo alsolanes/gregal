@@ -9,6 +9,13 @@ class EncarrecsTest {
     private val now = System.currentTimeMillis()
     private fun iso(ms: Long) = java.time.Instant.ofEpochMilli(ms).toString()
 
+    @Test fun pausaTecnicaNoDemanaCapDecisio() {
+        val task = WindEncarrec(id = "a", state = "blocked", reason = "unverified", resumable = true)
+        assertTrue(EncarrecLogic.line(task, "ca").startsWith("En pausa · pendent de comprovar"))
+        assertTrue(EncarrecLogic.line(task.copy(reason = "stuck"), "ca").startsWith("En pausa · passos repetits"))
+        assertEquals("resume", EncarrecLogic.action(task))
+    }
+
     @Test fun esLlegeixDelServidor() {
         val dto = GregalJson.decodeFromString<EncarrecsDto>(
             """{"items":[{"id":"enc-1","wind":"xaloc","goal":"Fes-me un joc","state":"blocked","reason":"budget","steps":400,"legs":9,"active_s":28800,"created":"2026-12-09T10:00:00Z","updated":"2026-12-09T18:00:00Z","resumable":true}]}""",

@@ -77,6 +77,11 @@ func encarrecModel(t *testing.T) *httptest.Server {
 			}
 		}
 		if !always && tools >= want {
+			// PASSOS only reads files. Do not have this fixture invent a working app.
+			if tools > 0 {
+				final("He llegit els fitxers.")
+				return
+			}
 			final("Llest: l'app ja funciona.")
 			return
 		}
@@ -177,7 +182,7 @@ func TestEncarrecCarriesOnInTheBackgroundUntilDone(t *testing.T) {
 	if strings.Count(thread, "PASSOS=5") != 1 {
 		t.Fatalf("el missatge de la persona ha de sortir un cop:\n%s", thread)
 	}
-	if !strings.Contains(strings.ToLower(thread), s.tr("segueixo treballant-hi en segon pla", "carrying on in the background")) || !strings.Contains(thread, "Llest: l'app ja funciona.") {
+	if !strings.Contains(strings.ToLower(thread), s.tr("segueixo treballant-hi en segon pla", "carrying on in the background")) || !strings.Contains(thread, "He llegit els fitxers.") {
 		t.Fatalf("el fil ha de dir que continua i acabar amb la resposta:\n%s", thread)
 	}
 	if strings.Contains(thread, "TASK MODE") {
@@ -190,7 +195,7 @@ func TestEncarrecFinishedLiveLeavesNothingBehind(t *testing.T) {
 	recordTools(t)
 	s := decisionServer(t, encarrecModel(t))
 	raw := windChat(t, s, "Fes-me una web de receptes PASSOS=1")
-	if strings.Contains(raw, `"background"`) || !strings.Contains(raw, "Llest") {
+	if strings.Contains(raw, `"background"`) || !strings.Contains(raw, "He llegit els fitxers.") {
 		t.Fatalf("hi cabia en directe:\n%s", raw)
 	}
 	if list := s.listEncarrecs(); len(list) != 0 {
@@ -415,8 +420,8 @@ func TestEncarrecGivesUpAskingForChecksAfterTwice(t *testing.T) {
 
 	windChat(t, s, "Fes-me una app de notes EDITA NOPROVA")
 	rec := waitEncarrec(t, s, true)
-	if rec.State != encDone || rec.Checks != encarrecMaxChecks {
-		t.Fatalf("després de %d avisos acaba igualment: %+v", encarrecMaxChecks, rec)
+	if rec.State != encBlocked || rec.Reason != "unverified" || len(rec.Hist) == 0 || rec.Checks != encarrecMaxChecks {
+		t.Fatalf("després de %d avisos cal conservar el punt de represa: %+v", encarrecMaxChecks, rec)
 	}
 	if got := tools.commands(); len(got) != 1 {
 		t.Fatalf("crides: %q", got)
@@ -434,11 +439,15 @@ func TestEncarrecUncheckedEdits(t *testing.T) {
 	publica := encTC("7", "publish", `{"dir":"todo"}`)
 	ok := func(c llm.ToolCall) llm.Message { return agent.ToolMsg(c, "ok") }
 	list := encTC("8", "bash", `{"command":"ls -la"}`)
+	gradle := encTC("10", "bash", `{"command":"cd android && timeout 1200 ./gradlew :app:testDebugUnitTest"}`)
+	bad := agent.ToolMsg(gradle, "4 tests completed, 1 failed")
 	cases := []struct {
 		name string
 		h    []llm.Message
 		want bool
 	}{
+		{"failed shell test", []llm.Message{msg(gradle), bad, msg(build), ok(build)}, true},
+		{"passed retry", []llm.Message{msg(gradle), bad, msg(gradle), ok(gradle)}, false},
 		{"cap canvi", []llm.Message{msg(build), ok(build)}, false},
 		{"codi sense provar", []llm.Message{msg(build), ok(build), msg(code), ok(code)}, true},
 		{"codi i després build", []llm.Message{msg(code), ok(code), msg(build), ok(build)}, false},
@@ -554,7 +563,7 @@ func TestBlockedEncarrecResumesFromItsSafePoint(t *testing.T) {
 	if got.State != encDone || got.Hist != nil || got.Steps >= 400 {
 		t.Fatalf("havia de continuar fins acabar, amb el pressupost sencer: %+v", got)
 	}
-	if !strings.Contains(threadText(s), "Llest") {
+	if !strings.Contains(threadText(s), "He llegit els fitxers.") {
 		t.Fatalf("la resposta final va al fil:\n%s", threadText(s))
 	}
 	if w := post("resume"); w.Code != http.StatusConflict {
@@ -587,7 +596,7 @@ func TestLongTurnThatDidNotLookLikeWorkCarriesOnInTheBackground(t *testing.T) {
 	if n := len(tools.commands()); n != 7 {
 		t.Fatalf("crides fetes: %d, volia 7 (cap de repetida)", n)
 	}
-	if thread := threadText(s); !strings.Contains(thread, "Llest: l'app ja funciona.") {
+	if thread := threadText(s); !strings.Contains(thread, "He llegit els fitxers.") {
 		t.Fatalf("el fil ha d'acabar amb la resposta:\n%s", thread)
 	}
 }
@@ -601,10 +610,64 @@ func TestShortChatTurnLeavesNoEncarrec(t *testing.T) {
 	recordTools(t)
 	s := decisionServer(t, encarrecModel(t))
 	raw := windChat(t, s, "Ara posa-hi una secció de menús setmanals PASSOS=1")
-	if strings.Contains(raw, `"background"`) || !strings.Contains(raw, "Llest") {
+	if strings.Contains(raw, `"background"`) || !strings.Contains(raw, "He llegit els fitxers.") {
 		t.Fatalf("hi cabia en directe:\n%s", raw)
 	}
 	if list := s.listEncarrecs(); len(list) != 0 {
 		t.Fatalf("un torn curt no deixa encàrrec: %+v", list)
+	}
+}
+
+func TestWindConfirmingConcreteChangeRequiresAction(t *testing.T) {
+	prev := []llm.Message{{Role: "assistant", Content: "Hi ha quatre opcions. Vols que apliqui aquests quatre canvis i et torni a publicar la mostra?"}}
+	for _, msg := range []string{"Sí", "Si, anirem fent modificacions", "Fes-ho"} {
+		if acceptedWindChange(msg, prev) == "" {
+			t.Errorf("missed %q", msg)
+		}
+	}
+	for _, msg := range []string{"Sí, però no publiquis", "No", "Quins canvis?", "Sí, explica-ho"} {
+		if acceptedWindChange(msg, prev) != "" {
+			t.Errorf("treated %q as permission", msg)
+		}
+	}
+	if acceptedWindChange("Sí", []llm.Message{{Role: "assistant", Content: "Vols un exemple?"}}) != "" {
+		t.Fatal("unrelated followup")
+	}
+	if !windClaimsWork("Fet: la versió ja és publicada. Vols veure-la?") {
+		t.Fatal("missed a completion followed by a question")
+	}
+	call := encTC("a", "bash", `{"command":"go test ./..."}`)
+	for _, out := range []string{agent.DoomGuide, "INTERRUPTED: restart", "TOOL BLOCKED: no", "ERROR: exit 1"} {
+		if windActionEvidence([]llm.Message{{Role: "assistant", ToolCalls: []llm.ToolCall{call}}, agent.ToolMsg(call, out)}) {
+			t.Errorf("not evidence: %q", out)
+		}
+	}
+}
+
+func TestWindCannotStreamWorkClaimWithoutAction(t *testing.T) {
+	s := decisionServer(t, encarrecModel(t))
+	raw := windChat(t, s, "Fes-me una app de notes")
+	if strings.Contains(raw, "Llest:") || !strings.Contains(raw, s.windMissingAction()) {
+		t.Fatalf("unverified claim: %.600s", raw)
+	}
+}
+
+func TestWindRecoversFailedTestOnce(t *testing.T) {
+	s := decisionServer(t, encarrecModel(t))
+	call := encTC("t", "bash", `{"command":"cd android && timeout 1200 ./gradlew :app:testDebugUnitTest --tests Swipe"}`)
+	h := []llm.Message{{Role: "assistant", ToolCalls: []llm.ToolCall{call}}, agent.ToolMsg(call, "4 tests completed, 1 failed")}
+	e := &windEncarrec{s: s, r: &windEncarrecRec{ID: "enc-test-recovery", State: encRunning, Hist: h}}
+	if !e.recoverFailedTest() || e.recoverFailedTest() || len(e.takePending()) != 1 {
+		t.Fatal("expected a single repair attempt")
+	}
+	for _, tc := range []struct {
+		name    string
+		missing bool
+	}{{"Other", true}, {"Swipe", false}} {
+		retry := encTC("t2", "bash", fmt.Sprintf(`{"command":"./gradlew :app:testDebugUnitTest --tests %s"}`, tc.name))
+		round := append(h, llm.Message{Role: "assistant", ToolCalls: []llm.ToolCall{retry}}, agent.ToolMsg(retry, "BUILD SUCCESSFUL"))
+		if encarrecUnchecked(round) != tc.missing {
+			t.Errorf("verification for %s", tc.name)
+		}
 	}
 }

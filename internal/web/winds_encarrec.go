@@ -252,8 +252,8 @@ func (e *windEncarrec) failDelivery(reason string) {
 // Keep the verified part of the summary and tell the user why the task
 // paused. A loop without progress isn't a network error or a completed job.
 func (s *Server) windStuckReply(reply string) string {
-	note := s.tr("He aturat la repetició perquè els passos no aportaven cap resultat nou. Pots indicar-me un altre camí i continuo.",
-		"I stopped because repeating these steps produced no new results. You can give me another direction to continue.")
+	note := s.tr("He aturat la repetició. La feina ha quedat en pausa.",
+		"I stopped because the steps were repeating. The task is paused.")
 	reply = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(reply), "BLOCKED:"))
 	if reply == "" || esRespostaMecanica(reply) {
 		return note
@@ -285,7 +285,7 @@ var encarrecMaxChecks = 2
 
 // encarrecCheckPrompt torna el vent a la feina quan vol acabar sense haver
 // comprovat el que ha canviat.
-const encarrecCheckPrompt = "[TASK MODE] The last file changes still need a confirmed check. Collect pending checks first. Run the relevant tests now (for a website, open it and test the requested interactions), fix any failures and verify again. Preserve the requested visibility. Never publish without an explicit request or republish unchanged files. Use the existing verified link, if any. Report the result and any limits in two or three short sentences."
+const encarrecCheckPrompt = "[TASK MODE] The last file changes still need a confirmed check. Collect pending checks first. For failing tests, read the first failing assertion and the actual value, isolate its cause and try a different fix. Never weaken a test or repeat a denied action. Run the relevant tests now (for a website, open it and test the requested interactions), fix any failures and verify again. Preserve the requested visibility. Never publish without an explicit request or republish unchanged files. Use the existing verified link, if any. Report the result and any limits in two or three short sentences."
 
 // encarrecEdits: eines que canvien fitxers del projecte.
 var encarrecEdits = map[string]bool{"write": true, "edit": true, "patch": true}
@@ -301,13 +301,42 @@ var encarrecProse = map[string]bool{".md": true, ".txt": true, ".rst": true, ".a
 // i el missatge següent s'hi quedava enganxat.
 var encarrecChecks = map[string]bool{"browser": true, "screenshot": true, "app": true}
 
+var windTestCommand = regexp.MustCompile(`(?i)(?:^|[\s:])(?:test(?:[a-z0-9]*unittest)?|pytest|jest|vitest)(?:\s|$)`)
+
+// Distinguish suites, including the Gradle --tests selector. Prefixes and
+// log redirections can change between reruns of the same suite.
+var gradleSuite = regexp.MustCompile(`(?i)(?:^|\s)((?::[\w-]+:)?test\w*UnitTest)\b(?:\s+--tests[ =](\S+))?`)
+
+func outstandingWindTests(outcomes []agent.ToolOutcome) bool {
+	failed := map[string]int{}
+	for _, o := range outcomes {
+		if !o.IsCheck() {
+			continue
+		}
+		key := encarrecCommandKey(o.Call)
+		if !windTestCommand.MatchString(key) {
+			continue
+		}
+		if m := gradleSuite.FindStringSubmatch(key); m != nil {
+			key = m[1] + " " + m[2]
+		}
+		if o.Failed() {
+			failed[key] = o.Batch
+		} else if b, ok := failed[key]; ok && b < o.Batch && o.HasResult() {
+			delete(failed, key)
+		}
+	}
+	return len(failed) > 0
+}
+
 // encarrecUnchecked diu si l'historial té canvis de fitxers sense res que
 // els comprovi després (encarrecChecks): la feina no s'ha comprovat. Les
 // notes i els textos (.md, .txt) no compten.
 func encarrecUnchecked(h []llm.Message) bool {
 	// A check in the same parallel batch may have seen the old file.
 	edit, check := -1, -1
-	for _, outcome := range agent.ToolOutcomes(h) {
+	outcomes := agent.ToolOutcomes(h)
+	for _, outcome := range outcomes {
 		c := outcome.Call
 		name := c.Function.Name
 		switch {
@@ -324,7 +353,24 @@ func encarrecUnchecked(h []llm.Message) bool {
 			}
 		}
 	}
-	return edit >= 0 && check <= edit
+	return (edit >= 0 && check <= edit) || outstandingWindTests(outcomes)
+}
+
+// One targeted recovery per task, only when the checkpoint contains
+// an unresolved test. Never blindly replay a blocked command.
+func (e *windEncarrec) recoverFailedTest() bool {
+	if e == nil {
+		return false
+	}
+	snap := e.snapshot()
+	if snap.Checks != 0 || !outstandingWindTests(agent.ToolOutcomes(snap.Hist)) {
+		return false
+	}
+	if e.update(func(r *windEncarrecRec) { r.Checks++ }) != nil {
+		return false
+	}
+	e.addPending(encarrecCheckPrompt)
+	return true
 }
 
 // needsCheck: el vent vol acabar sense haver provat el que ha canviat. Si
@@ -553,7 +599,7 @@ func listOr(xs []string, empty string) string {
 }
 
 // encarrecContinuePrompt és el missatge amb què comença cada tram de fons.
-const encarrecContinuePrompt = "[TASK MODE] Continue the task from the last step with a fresh step budget. Do not repeat completed work or checks. Follow the latest instructions. When finished and checked, deliver the requested result now. Never publish unless explicitly requested. Preserve the requested visibility and report only confirmed links. If you need the user, start the final answer with BLOCKED:."
+const encarrecContinuePrompt = "[TASK MODE] Continue the task from the last step with a fresh step budget. Do not repeat completed work or checks. Follow the latest instructions. Before declaring success check the latest result of every relevant failing test. If a check fails, diagnose and repair it without asking the user to debug it. When finished and checked, deliver the requested result now. For a routine update give the user two or three sentences in their language. Lead with what they can use now and any outstanding limitation. Leave implementation details in the activity view unless requested. Never publish unless explicitly requested. Preserve the requested visibility and report only confirmed links. If you need the user, start the final answer with BLOCKED:."
 
 // encarrecInterrupted posa un resultat «interrompuda» a les crides que
 // esperaven al punt segur: després d'un reinici no se sap si s'havien fet, i
@@ -1134,6 +1180,9 @@ func (run *encarrecRun) outcome(leg encarrecLegOut) (bool, error) {
 		run.failed = true
 		return run.end(encFailed, "error", s.encarrecFailedNote(err), leg.shots)
 	case res.parcial && res.motiu == agent.MotiuEncallat:
+		if run.e.recoverFailedTest() {
+			return false, nil
+		}
 		return run.end(encBlocked, "stuck", s.windStuckReply(stripQuoteTrim(res.text)), leg.shots)
 	case res.esgotat || leg.deadline || (res.parcial && strings.TrimSpace(res.text) == ""):
 		return run.unfinished(leg)
@@ -1155,12 +1204,18 @@ func (run *encarrecRun) final(leg encarrecLegOut) (bool, error) {
 		}
 		return run.end(encFailed, "error", reply, leg.shots)
 	}
+	if reply == s.windMissingAction() {
+		return run.end(encBlocked, "unverified", reply, leg.shots)
+	}
 	if run.e.needsCheck(res.hist, reply) {
 		// Vol acabar sense haver provat el que ha canviat: un altre tram.
 		return false, nil
 	}
 	if rest, ok := strings.CutPrefix(strings.TrimSpace(reply), "BLOCKED:"); ok {
 		return run.end(encBlocked, "", capitalized(rest), leg.shots)
+	}
+	if encarrecUnchecked(res.hist) {
+		return run.end(encBlocked, "unverified", s.tr("He desat el progrés, però encara falten proves per confirmar el resultat. En reprendre la feina, cal revisar les proves pendents.", "Progress is saved but the result is still unverified. Resume to review the outstanding checks."), leg.shots)
 	}
 	reply += s.encarrecDeliver(leg.lctx, run.e, run.wind.ID, reply)
 	reply = s.windWebReply(run.e.snapshot().Created, reply, res.hist)
@@ -1209,14 +1264,14 @@ func (run *encarrecRun) unfinished(leg encarrecLegOut) (bool, error) {
 	}
 	s := run.s
 	text := run.closing("stuck", s.tr(
-		"M'he encallat: fa una bona estona que treballo sense avançar (no he canviat cap fitxer ni he provat res de nou, tampoc quan li he donat un altre enfocament). Mira el que hi ha i digues-me per on tiro.",
-		"I'm stuck: I have been working for a while without getting anywhere (no file changed and nothing new tried, not even after changing approach). Have a look and tell me which way to go."))
+		"He provat una altra via sense poder avançar. He desat el progrés per reprendre la feina.",
+		"I tried another approach without making progress. I saved the work so it can be resumed."))
 	return run.end(encBlocked, "stuck", text, leg.shots)
 }
 
 // encarrecClosingPrompt: l'últim missatge d'un encàrrec que s'atura sense
 // acabar. Sense eines: només explica com ho deixa.
-const encarrecClosingPrompt = "[TASK CLOSING] This task stops here: %s. Do not call tools. Write your last message to the user, short and in the language of the conversation: first what is done and where (paths, links), then what is not done and why, then what you need from the user to carry on. Do not start with BLOCKED:."
+const encarrecClosingPrompt = "[TASK CLOSING] This task stops here: %s. Do not call tools. Write your last message to the user, short and in the language of the conversation: lead with any unmet requirement and why, then state only verified progress. Do not claim completion if a test is failing. Skip filenames, commands and internal steps unless requested. Ask a question only for a specific decision or input the user must provide. Do not start with BLOCKED:."
 
 // closing: l'avís final d'un encàrrec que s'atura sense acabar, escrit pel
 // vent amb el que ha fet i el que no. Un «m'he encallat» sol amagava que la
@@ -1532,4 +1587,43 @@ func (s *Server) stopEncarrec(rec *windEncarrecRec) (string, error) {
 		return "", err
 	}
 	return rec.State, nil
+}
+
+// Recognising a follow-up schedules verification. It grants no permissions.
+var windAcceptance = regexp.MustCompile(`(?i)^(?:s[ií]|endavant|fes-ho|yes|go ahead|do it|adelante)(?:[.!, ]+(?:(?:anirem fent|fem|aplica|fes)(?: els| les| aquests| aquestes)? (?:canvis|modificacions)|fes-ho|endavant|go ahead|do it))?[.! ]*$`)
+var windProposal = regexp.MustCompile(`(?i)^(?:vols que|quieres que|shall i|should i|would you like me to) .*?(?:canvis|modifi|apliqui|canviï|arregli|corregeixi|implementi|actualitzi|cambios|arregle|changes?|modify|implement|fix |update )`)
+
+func acceptedWindChange(msg string, previous []llm.Message) string {
+	if !windAcceptance.MatchString(strings.TrimSpace(msg)) || len(previous) == 0 {
+		return ""
+	}
+	last := previous[len(previous)-1]
+	if last.Role != "assistant" || last.Kind != "" {
+		return ""
+	}
+	p := proposalOf(last.Content)
+	if !strings.HasSuffix(p, "?") || !windProposal.MatchString(p) {
+		return ""
+	}
+	return p
+}
+
+var windDoneClaim = regexp.MustCompile(`(?i)^(?:fet|llest|ja (?:està|ho he|és)|he (?:publicat|modificat|corregit|arreglat|canviat|aplicat|actualitzat|implementat)|hecho|listo|done|fixed|implemented|i(?:'ve| have) (?:published|fixed|changed|implemented|updated))(?:[^\pL]|$)`)
+
+func windClaimsWork(text string) bool {
+	return windDoneClaim.MatchString(strings.TrimLeft(text, " \t\r\n*_✅"))
+}
+
+func windActionEvidence(h []llm.Message) bool {
+	for _, o := range agent.ToolOutcomes(h) {
+		name := o.Call.Function.Name
+		if o.HasResult() && (encarrecWrites[name] || name == "bash" || name == "bash_output" || name == "browser" || name == "delegate") {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) windMissingAction() string {
+	return s.tr("No he pogut confirmar cap canvi en aquest torn.", "I could not confirm any changes in this turn.")
 }
