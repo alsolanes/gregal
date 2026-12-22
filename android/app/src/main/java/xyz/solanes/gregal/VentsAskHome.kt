@@ -314,7 +314,7 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
         modifier.fillMaxWidth().workingRing(busy, corner = 28.dp)
             .clip(shape)
             // La superfície, un graó per sobre del fons, i una vora fina que marca el focus: res de bloc gruixut.
-            .glassPill(shape, if (focused) Sea else null)
+            .floatingPill(shape, if (focused) Sea else null)
             .padding(start = if (onPhoto != null) 4.dp else 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp).testTag("ask-bar"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
