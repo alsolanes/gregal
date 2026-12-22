@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,7 +51,7 @@ class WindFlightTest {
     private fun scrollUp() = ui.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
     private fun scrollDown() = ui.onNode(hasScrollToIndexAction()).performTouchInput { repeat(20) { swipeUp() } }
 
-    @Test fun aWindChatShowsTheWindOnce() {
+    @Test fun aWindChatKeepsOneHeaderAndIdentifiesEachReplyRun() {
         val vm = vmWith(6)
         (vm.windBusy as MutableStateFlow<Set<String>>).value = setOf(xaloc.id)
         vm.handleWindAskEvent(GregalApi.WindStreamEvent.Ask(GregalApi.WindAsk("wa1", "approve", name = "write", what = "write a/b.txt", wind = "xaloc")))
@@ -58,7 +59,11 @@ class WindFlightTest {
         ui.waitForIdle()
         ui.onNodeWithTag("wind-typing").assertDoesNotExist()
         ui.onNodeWithTag("approve-card").assertExists()
-        facesOf(xaloc).assertCountEquals(1)
+        ui.onAllNodesWithTag("wind-presence", useUnmergedTree = true).assertCountEquals(1)
+        val replies = ui.onAllNodesWithTag("wind-byline", useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue(replies.isNotEmpty())
+        ui.onAllNodesWithTag("speaker-xaloc", useUnmergedTree = true).assertCountEquals(replies.size)
+        facesOf(xaloc).assertCountEquals(1 + replies.size)
     }
 
     @Test fun aRotllanaKeepsTheFaceInItsHeader() {

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.40 - 2026-12-22 - Vents amb Dots, activitat integrada i debat en equip
+
+- Vents estrena una òrbita animada per triar assistent, controls translúcids i el tema Dots en clar i fosc.
+- Al xat, cada intervenció mostra qui parla. L’activitat indica què fa el vent i permet desplegar els passos sense sortir del fil.
+- Quan demanes un debat, els vents llegeixen les aportacions anteriors abans de respondre. Les consultes habituals mantenen el treball en paral·lel.
+
 ## v2.1.39 - 2026-12-21 - Vents amb nova navegació, xats i seguiment de feines
 
 - **Portada i navegació.** La pestanya activa es distingeix amb un fons arrodonit. La portada identifica qui treballa i dona prioritat a les peticions que esperen resposta.

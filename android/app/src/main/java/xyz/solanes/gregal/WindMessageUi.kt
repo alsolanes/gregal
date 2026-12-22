@@ -1,14 +1,26 @@
 package xyz.solanes.gregal
 
+internal fun streamingReply(text: String, id: String, winds: List<Wind>) =
+    GregalViewModel.PetMsg("pet", text, id, winds.firstOrNull { it.id == id }?.name.orEmpty(), streaming = true)
+
+/** No atribuïm a l’amfitrió el missatge d’un convidat que ja no és a l’equip. */
+internal fun directSpeaker(message: GregalViewModel.PetMsg, host: Wind?, winds: List<Wind>): Wind? = when {
+    message.from == "user" || message.by != null -> null
+    message.speakerId.isNotBlank() -> winds.firstOrNull { it.id == message.speakerId }
+    message.speakerName.isNotBlank() -> winds.singleOrNull { it.name.equals(message.speakerName, ignoreCase = true) }
+    message.kind == "consult" || message.kind == "guest" -> null
+    else -> host
+}
+
 internal data class ResolvedWindMessage(val message: GregalViewModel.PetMsg, val wind: Wind?, val name: String)
 
 /** Only strip a legacy speaker prefix when it identifies a real member; URLs and ordinary colons survive. */
 internal fun resolveWindMessage(message: GregalViewModel.PetMsg, members: List<Wind>): ResolvedWindMessage {
     if (message.from == "user") return ResolvedWindMessage(message, null, "")
-    val explicit = members.firstOrNull { it.id == message.speakerId }
-        ?: members.firstOrNull { message.speakerName.isNotBlank() && it.name.equals(message.speakerName, ignoreCase = true) }
+    val explicit = directSpeaker(message, null, members)
     val legacyName = message.text.substringBefore(':', "").trim()
-    val legacy = members.firstOrNull { it.name.equals(legacyName, ignoreCase = true) }
+    val legacy = if (explicit == null && (message.speakerId.isNotBlank() || message.speakerName.isNotBlank())) null
+        else members.singleOrNull { it.name.equals(legacyName, ignoreCase = true) }
     val wind = explicit ?: legacy
     val text = if (legacy != null && (explicit == null || explicit.id == legacy.id)) message.text.substringAfter(':').trimStart() else message.text
     return ResolvedWindMessage(message.copy(text = text), wind, wind?.name ?: message.speakerName)
@@ -18,7 +30,7 @@ internal fun resolveWindMessage(message: GregalViewModel.PetMsg, members: List<W
  *  mateix parlant i comparteixen cara+nom (només el primer els mostra).
  *  Pura: testejable. */
 internal fun runKeyOf(r: ResolvedWindMessage): String =
-    (if (r.message.from == "user") "user" else "w") + "|" + (r.wind?.id ?: r.name)
+    (if (r.message.from == "user") "user" else "w") + "|" + (r.wind?.id ?: r.message.speakerId.ifBlank { r.name })
 
 /** L'@menció que s'està escrivint: posició de l'@, fragment i candidates. */
 internal data class MentionQuery(val at: Int, val frag: String, val cands: List<Wind>)
@@ -41,9 +53,13 @@ internal fun activeMention(text: String, cursor: Int, winds: List<Wind>): Mentio
  *  coincideixi, insensible a majúscules). La menció es queda visible
  *  al text: fa de testimoni del traspàs. Pura: testejable. */
 internal fun resolveMention(text: String, winds: List<Wind>): Wind? {
-    val re = Regex("@([\\p{L}][\\p{L}\\-']*)")
-    for (m in re.findAll(text)) {
-        winds.firstOrNull { it.name.equals(m.groupValues[1], ignoreCase = true) }?.let { return it }
-    }
-    return null
+    return mentionedWinds(text, winds).firstOrNull()
 }
+
+// Dues mencions en un grup han d'arribar al servidor sense forçar només la primera veu.
+private val windHandle = Regex("""(?:^|\s)@([\p{L}][\p{L}\p{M}\d_’'-]*)""")
+
+internal fun mentionedWinds(text: String, winds: List<Wind>): List<Wind> =
+    windHandle.findAll(text).mapNotNull { match ->
+        winds.singleOrNull { it.name.equals(match.groupValues[1], ignoreCase = true) }
+    }.distinctBy { it.id }.toList()

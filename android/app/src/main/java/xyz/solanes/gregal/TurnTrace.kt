@@ -34,7 +34,8 @@ import androidx.compose.material.icons.rounded.ForkRight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.OpenInBrowser
-import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Terminal
@@ -471,7 +472,7 @@ internal fun traceCopy(lang: String, key: String): String {
 }
 
 private fun traceIcon(item: TraceItem): ImageVector = when (item.kind) {
-    TraceKind.Thinking -> Icons.Rounded.Psychology
+    TraceKind.Thinking -> Icons.Rounded.Lightbulb
     TraceKind.Text -> Icons.Rounded.ChatBubbleOutline
     TraceKind.Tool -> when (TurnTraceLogic.family(item.tool, item.args)) {
         "read" -> Icons.Rounded.Description
@@ -509,6 +510,38 @@ internal fun WorkPulse(accent: Color, modifier: Modifier = Modifier, dot: Int = 
  * Mentre el vent treballa: el punt i, al costat, què fa ara. Un toc obre el
  * rastre a sota; un altre el tanca. Fa molt poc lloc i és on creixerà la resposta.
  */
+internal fun activityIcon(trace: TurnTrace?, live: WindLive?, fallbackTool: String = ""): ImageVector {
+    if (live?.writing == true) return Icons.Rounded.Edit
+    val current = trace?.running
+    if (current?.kind == TraceKind.Tool && current.args.isNotBlank()) return traceIcon(current)
+    return when (live?.phase) {
+        "responding" -> Icons.Rounded.Edit
+        "waiting", "queued", "scheduling" -> Icons.Rounded.Schedule
+        "searching" -> Icons.Rounded.Search
+        "browsing" -> Icons.Rounded.Language
+        "tool", "preparing_tool" -> traceIcon(TraceItem("", TraceKind.Tool, live.tool))
+        else -> when {
+            fallbackTool.isNotBlank() -> traceIcon(TraceItem("", TraceKind.Tool, fallbackTool))
+            current != null -> traceIcon(current)
+            else -> Icons.Rounded.Lightbulb
+        }
+    }
+}
+
+@Composable
+internal fun ActivityOrbit(accent: Color, icon: ImageVector) {
+    val thinking = icon == Icons.Rounded.Lightbulb
+    val tint = if (thinking) Color(0xFFFFBD52) else accent
+    Box(Modifier.size(46.dp).testTag("wind-work-dot"), contentAlignment = Alignment.Center) {
+        WindFlow(tint, Modifier.size(46.dp), compact = true, busy = true)
+        val ink = if (LocalPal.current.dark) androidx.compose.ui.graphics.lerp(tint, Ink, .16f) else windNameColor(tint, Ink)
+        androidx.compose.animation.Crossfade(icon, animationSpec = tween(if (windMotionEnabled()) 200 else 0),
+            label = "activity-icon") { symbol ->
+            Icon(symbol, null, tint = ink, modifier = Modifier.size(19.dp))
+        }
+    }
+}
+
 @Composable
 internal fun WindWorkDot(
     lang: String, wind: Wind, accent: Color, label: String, open: Boolean, onToggle: () -> Unit,
@@ -517,22 +550,21 @@ internal fun WindWorkDot(
     modifier: Modifier = Modifier,
     /** Al costat, discret: des de quan i quants passos («4m 10s · 12 passos»). */
     extra: String = "",
+    icon: ImageVector = Icons.Rounded.Lightbulb,
 ) {
     Row(
-        modifier.clip(RoundedCornerShape(16.dp))
-            .background(androidx.compose.ui.graphics.lerp(Superficie, accent, .07f))
-            .border(1.dp, androidx.compose.ui.graphics.lerp(Line, accent, .28f), RoundedCornerShape(16.dp))
+        modifier.clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onToggle)
             .semantics(mergeDescendants = true) {
                 contentDescription = listOf(wind.name, label, extra).filter { it.isNotBlank() }.joinToString(". ")
                 stateDescription = traceCopy(lang, if (open) "open" else "closed")
                 role = Role.Button
             }
-            .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 9.dp).testTag("wind-typing"),
+            .heightIn(min = 48.dp).padding(end = 8.dp, top = 3.dp, bottom = 3.dp).testTag("wind-typing"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        WorkPulse(accent, Modifier.testTag("wind-work-dot"))
+        ActivityOrbit(accent, icon)
         if (asking != null) WindFace(size = 32, accent = Color(asking.argb), style = asking.faceStyle, clay = true,
             modifier = Modifier.testTag("wind-asking-face"))
         Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
@@ -556,12 +588,12 @@ internal fun WindWorkDot(
 internal fun WindWorkingRow(
     lang: String, wind: Wind, accent: Color, label: String, startedAt: Long, steps: Int,
     open: Boolean, onToggle: () -> Unit, onStop: (() -> Unit)?, asking: Wind? = null,
-    draftChars: Int = 0,
+    draftChars: Int = 0, icon: ImageVector = Icons.Rounded.Lightbulb,
 ) {
     val now = quietNow(true)
     val extra = TurnTraceLogic.workingExtra(lang, now - startedAt, steps, draftChars)
     Row(Modifier.fillMaxWidth().testTag("wind-working"), verticalAlignment = Alignment.CenterVertically) {
-        WindWorkDot(lang, wind, accent, label, open, onToggle, asking = asking, extra = extra,
+        WindWorkDot(lang, wind, accent, label, open, onToggle, asking = asking, extra = extra, icon = icon,
             modifier = Modifier.weight(1f))
         if (onStop != null) {
             var sent by remember { mutableStateOf(false) }
@@ -610,9 +642,13 @@ internal fun TurnTracePanel(lang: String, accent: Color, trace: TurnTrace, live:
     if (live && !expanded) LaunchedEffect(actions.size) {
         if (openItems.isEmpty() && !scroll.isScrollInProgress) scroll.animateScrollTo(scroll.maxValue)
     }
+    val rail = windNameColor(accent, Ink).copy(alpha = .24f)
     Column(
-        modifier.padding(top = 4.dp, bottom = 2.dp).widthIn(max = 520.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp)).background(Superficie).border(1.dp, Line, RoundedCornerShape(14.dp))
+        modifier.padding(start = 22.dp, top = 4.dp, bottom = 2.dp).widthIn(max = 520.dp).fillMaxWidth()
+            .drawBehind {
+                val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) 0f else size.width
+                drawLine(rail, Offset(x, 0f), Offset(x, size.height), 1.5.dp.toPx())
+            }
             .heightIn(max = 340.dp).verticalScroll(scroll).animateContentSize()
             .padding(vertical = 6.dp).testTag("turn-trace"),
     ) {

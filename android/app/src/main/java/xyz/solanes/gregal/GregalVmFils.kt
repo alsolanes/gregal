@@ -81,7 +81,7 @@ internal fun GregalViewModel.newVentsChat(windId: String) {
  * s'ha pogut començar (el vent treballa); si falla, [onFailed] torna el text
  * perquè no es perdi.
  */
-fun GregalViewModel.startWindConversation(windId: String, text: String?, project: String = "", parentThread: String = "", onFailed: (String) -> Unit = {}): Boolean {
+fun GregalViewModel.startWindConversation(windId: String, text: String?, project: String = "", parentThread: String = "", initialThinking: String = "default", onFailed: (String) -> Unit = {}): Boolean {
     if (windId in _windBusy.value || startingThread(windId)) return false
     val source = _conn.value; val epoch = companionEpoch
     // Sense servidor no es pot crear la sessió: el missatge va a la cua del
@@ -118,6 +118,11 @@ fun GregalViewModel.startWindConversation(windId: String, text: String?, project
             if (!isCompanionOrigin(source, epoch)) return@launch
             // La sessió nova és buida: el fil passa a ser només el que has
             // escrit, sense l'esquelet ni el fil vell.
+            if (initialThinking != "default") {
+                val model = _windChatModel.value[windId].orEmpty().ifBlank { windsModel.value.ifBlank { workModel.value } }
+                if (initialThinking in modelMeta.value.windThinking[model].orEmpty())
+                    WindThinking(appContext, source, windId, name, model).set(initialThinking)
+            }
             selectWindThread(windId, name, emptyList())
             if (parentThread.isNotBlank()) consultationParents[windId to name] = parentThread
             windNewPending.remove(windId)
@@ -331,8 +336,8 @@ fun GregalViewModel.loadWindChat(windId: String, full: Boolean = false) {
  * Bombolla de directe: crea o actualitza l'últim missatge en streaming
  * del torn (fase o text parcial). El done la substitueix per la final.
  */
-internal fun GregalViewModel.setStreamingBubble(windId: String, text: String, rotllana: Boolean = false) {
-    val bubble = PetMsg("pet", text, streaming = true)
+internal fun GregalViewModel.setStreamingBubble(windId: String, text: String, rotllana: Boolean = false, speakerId: String = "") {
+    val bubble = if (rotllana) streamingReply(text, speakerId, _winds.value) else PetMsg("pet", text, streaming = true)
     val histories = if (rotllana) _rotllanaChat else _windChat
     histories.update { current ->
         val cur = current[windId].orEmpty()
@@ -891,7 +896,7 @@ fun GregalViewModel.sendRotllanaContinue(rotllanaId: String, wind: String = "") 
                             is GregalApi.WindStreamEvent.Token -> {
                                 buf.append(e.token)?.let { text ->
                                     live(rotllanaId) { it.copy(writing = true, receivedText = true) }
-                                    setStreamingBubble(rotllanaId, text, rotllana = true)
+                                    setStreamingBubble(rotllanaId, text, rotllana = true, speakerId = wind)
                                 }
                             }
                             else -> handleWindAskEvent(e, rotllanaId, true)

@@ -1219,7 +1219,8 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 	// fa SEMPRE una resposta conjunta. Abans parlaven d'una en una, la
 	// primera proposava i les altres només podien afegir «un risc» o callar,
 	// i la resposta conjunta només sortia si deies «debateu».
-	parallelVoices := len(speakers) >= 2 && !isContinue
+	debate := len(speakers) >= 2 && !isContinue && rotllanaVolDebat(msg)
+	parallelVoices := len(speakers) >= 2 && !isContinue && !debate
 	if parallelVoices {
 		agents := make([]tempestaAgent, len(speakers))
 		for i, sp := range speakers {
@@ -1422,7 +1423,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 		// La primera veu és la que pot fer canvis i, per tant, demanar permís:
 		// amb el termini de 3 minuts, un permís que contestaves des del mòbil
 		// al cap de més estona arribava tard i la veu es perdia.
-		writes := si == 0 && intent != "review"
+		writes := si == 0 && intent != "review" && !debate
 		limit := rotllanaTurnTimeout
 		if writes && rotllanaAskTimeout > limit {
 			limit = rotllanaAskTimeout
@@ -1533,7 +1534,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 			emit("reply", map[string]any{"wind": sp.ID, "history": s.rotllanaHistoryJSON(conversation)})
 		}
 	}
-	if !parallelVoices && len(veus) >= 2 && !parcial && lastErr == nil && !isContinue && rotllanaVolDebat(msg) {
+	if debate && len(veus) >= 2 && !parcial && lastErr == nil {
 		ctx, cancel := context.WithTimeout(turnCtx, rotllanaTurnTimeout)
 		emit("phase", map[string]string{"phase": "speaker:" + speakingWind.ID})
 		emit("activity", windActivity{Phase: "thinking"})

@@ -249,7 +249,7 @@ internal fun EncarrecsStrip(
                     // El torn en directe ja ensenya el seu punt i el seu rastre al fil.
                 } else if (nowLine != null && wind != null) {
                     // Treballa: el punt i què fa ara, com en un torn en directe.
-                    WindWorkDot(lang, wind, accent, label = nowLine, open = isOpen, onToggle = { onToggle(e) },
+                    WindWorkDot(lang, wind, accent, icon = activityIcon(trace, null, e.nowTool), label = nowLine, open = isOpen, onToggle = { onToggle(e) },
                         modifier = Modifier.padding(top = 4.dp).testTag("encarrec-now"))
                     if (isOpen) TurnTracePanel(lang, accent, trace ?: TurnTrace(e.id.hashCode().toLong()), live = true)
                 } else if (trace != null && trace.steps > 0) {
