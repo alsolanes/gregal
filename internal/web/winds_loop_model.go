@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"time"
 
@@ -10,6 +11,11 @@ import (
 	"gregal/internal/llm"
 	"gregal/internal/tools"
 )
+
+// Hold only openings that could claim a completed action. Other replies
+// still stream and can be retracted if the provider drops mid-sentence.
+var windClaimOpening = regexp.MustCompile(`(?i)^(?:fet|llest|ja|he|hecho|listo|done|fixed|implemented|i)(?:[^\pL]|$)`)
+var windCompleteWord = regexp.MustCompile(`^\pL+[^\pL]`)
 
 // windLoopModel owns the provider-facing part of a single Vents or Plan loop.
 // The loop retains the original history for evidence checks and persistence.
@@ -29,7 +35,8 @@ type windLoopModel struct {
 	fact       bool
 	retried    bool
 	// inboxRetried: ja se li ha demanat un cop que miri la bústia.
-	inboxRetried bool
+	inboxRetried                bool
+	work, workRetried, holdWork bool
 }
 
 // A local model that has just abandoned a long speculative draft was
@@ -72,6 +79,7 @@ func (m *windLoopModel) propose(ctx context.Context, history []llm.Message) (str
 	}
 	evidence := agent.StepEvidence(ctx, history)
 	m.siteEdit.observe(evidence)
+	m.holdWork = m.work && !windActionEvidence(evidence)
 	var lookup *windLookup
 	if m.fact {
 		lookup = lookupFor(evidence)
@@ -85,6 +93,18 @@ func (m *windLoopModel) propose(ctx context.Context, history []llm.Message) (str
 	}
 	if err == nil && len(calls) == 0 && m.server.inboxConnected() && inboxUnchecked(evidence) && inboxInvented(text) {
 		text, calls, err = m.verifyInbox(ctx, history, text)
+	}
+	if err == nil && len(calls) == 0 && m.holdWork && windClaimsWork(text) {
+		if !m.workRetried && ctx.Err() == nil {
+			m.workRetried = true
+			m.events.activity("refocusing", "")
+			note := "[TASK MODE] No successful action is recorded for this turn. Check the actual state first. Perform only the requested and permitted work, verify the result, and report it briefly. Do not repeat side effects or infer approval. If blocked explain the specific obstacle without claiming success."
+			retry := append(history[:len(history):len(history)], llm.Message{Role: "user", Content: note})
+			text, calls, err = m.request(ctx, retry, false, nil)
+		}
+		if err == nil && len(calls) == 0 && windClaimsWork(text) {
+			text = m.server.windMissingAction()
+		}
 	}
 	snapProjectesCalls(calls)
 	return text, calls, err
@@ -155,8 +175,13 @@ func (m *windLoopModel) verifyInbox(ctx context.Context, history []llm.Message, 
 
 // A final response never advertises tools or schedules another tool batch.
 func (m *windLoopModel) finalize(ctx context.Context, history []llm.Message) (string, error) {
-	m.siteEdit.observe(agent.StepEvidence(ctx, history))
+	evidence := agent.StepEvidence(ctx, history)
+	m.siteEdit.observe(evidence)
+	m.holdWork = m.work && !windActionEvidence(evidence)
 	text, _, err := m.request(ctx, history, true, nil)
+	if err == nil && m.holdWork && windClaimsWork(text) {
+		text = m.server.windMissingAction()
+	}
 	if gap := m.siteEdit.missing(""); gap != "" && err == nil && unconfirmedSiteClaim(text) {
 		text = m.server.siteEditPending(gap)
 	}
@@ -198,8 +223,20 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 		// Do not flash a speculative "published" answer in the UI when a
 		// change or check is still missing. Tool progress remains live.
 		hold := m.siteEdit.missing("") != "" || lookup != nil
+		screen := m.holdWork && !hold
+		var opening strings.Builder
 		shown := false
 		onToken = func(token string) {
+			if screen {
+				opening.WriteString(token)
+				start := strings.TrimLeft(opening.String(), " \t\r\n*_✅")
+				if !windCompleteWord.MatchString(start) && opening.Len() < 96 {
+					return
+				}
+				screen = false
+				hold = windClaimOpening.MatchString(start) || !windCompleteWord.MatchString(start)
+				token = opening.String()
+			}
 			if !hold {
 				shown = shown || token != ""
 				m.events.emit("token", token)

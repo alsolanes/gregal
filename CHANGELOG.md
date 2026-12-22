@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.45 - 2026-12-22 - Vents amb gestos i recuperació del xat
+
+- Vents permet canviar entre Inici, Vents, Xats i Feines lliscant el dit. Llisca cap a la dreta dins d’una conversa per tornar enrere.
+- Els missatges pendents es tornen a intentar en obrir l’app o escriure. També pots tornar-ho a provar des del xat.
+- Gregal distingeix millor les ordres llargues, torna a revisar proves fallides i conserva la feina pendent de verificació. El servidor dona temps als torns actius per acabar abans de reiniciar-se.
+
 ## v2.1.44 - 2026-12-22 - Vents manté l’idioma i tria imatges més pertinents
 
 - Vents manté l’idioma de l’app en les respostes curtes, les cerques i els grups. Si demanes un altre idioma, el recorda dins del fil.

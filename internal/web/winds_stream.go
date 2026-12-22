@@ -399,6 +399,13 @@ func (s *Server) handleWindChatStream(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream bool) {
+	turns := &s.Hub().windTurns
+	if !turns.begin() {
+		w.Header().Set("Retry-After", "5")
+		http.Error(w, "Server restarting", http.StatusServiceUnavailable)
+		return
+	}
+	defer turns.end()
 	var req struct {
 		Wind     string `json:"wind"`
 		Session  string `json:"session"`
@@ -655,9 +662,12 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		brief := windBriefFromSystem(joinPromptBlocks(blocks), previous, msg)
 		prompt := windTurnMessagesCtx(system, convCtx, previous, msg, turnStart)
 		setTurnLanguage(ctx, &prompt[len(prompt)-1], msg)
-		if !req.Tempesta && intent != "review" && windWantsEncarrec(intent, msg) {
+		proposal := acceptedWindChange(msg, previous)
+		if !req.Tempesta && intent != "review" && (windWantsEncarrec(intent, msg) || proposal != "") {
 			if n := len(prompt); n > 0 && prompt[n-1].Role == "user" {
-				if windWantsSiteEdit(msg) {
+				if proposal != "" {
+					prompt[n-1].Content += "\n\n[TASK MODE] This follows the previous proposal. Check the current files, make the requested changes and verify them. Use the user's exact reply to determine scope. Ask if ambiguous. Do not infer extra permissions or repeat a completed action. Only claim results supported by tools in this turn."
+				} else if windWantsSiteEdit(msg) {
 					prompt[n-1].Content += siteEditBrief(msg)
 				} else if ws, _ := s.ventWorkspace(); siteObject.MatchString(msg) && !windAnalysisRequest.MatchString(msg) && !windCodeProject(ws) {
 					prompt[n-1].Content += "\n\n[TASK MODE] For a static site, write the files directly and check interactions and layout with browser. Stop once verified. Leave it in preview unless publication was requested. Report just the result and what you checked in two short sentences. If blocked say what remains."
@@ -665,7 +675,11 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 					prompt[n-1].Content += encarrecBrief(s.cfg.Lang() == "ca")
 				}
 			}
-			enc = s.newWindEncarrec(ctx, wind, hist.name, encarrecGoal(msg, previous), prompt, req.Model, think, userSaved)
+			goal := encarrecGoal(msg, previous)
+			if proposal != "" {
+				goal = oneLine(proposal, 200)
+			}
+			enc = s.newWindEncarrec(ctx, wind, hist.name, goal, prompt, req.Model, think, userSaved)
 			ctx = withWindEncarrec(ctx, enc)
 			encLive = encarrecLiveFor(enc.id())
 			defer encLive.endLeg(encLive.startLeg(0))
@@ -722,8 +736,10 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	// continua en segon pla des de l'últim punt desat.
 	deadline := errors.Is(ctx.Err(), context.DeadlineExceeded)
 	stuck := err == nil && res.parcial && res.motiu == agent.MotiuEncallat
+	repair := stuck && enc.recoverFailedTest()
+	stuck = stuck && !repair
 	handoff := enc != nil && !stuck && !tornAturat(err) && !errors.Is(err, errWindParked) &&
-		(res.esgotat || (deadline && (err != nil || res.parcial)) || (err == nil && res.parcial && motiuPassatger(res.motiu)) ||
+		(repair || res.esgotat || (deadline && (err != nil || res.parcial)) || (err == nil && res.parcial && motiuPassatger(res.motiu)) ||
 			// Vol acabar sense haver provat el que ha canviat: continua fins que ho provi.
 			(err == nil && !res.parcial && enc.needsCheck(res.hist, res.text)))
 	defer func() { tl.finishWind(err, res, parkedTurn, handoff, savedReply) }()

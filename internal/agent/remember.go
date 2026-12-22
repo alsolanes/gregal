@@ -214,12 +214,12 @@ func DoomSig(name, argsJSON string) string {
 	}
 	switch name {
 	case "write":
-		return name + "\x00" + str("path") + "\x00" + capRunes(str("content"), 400)
+		return name + "\x00" + str("path") + "\x00" + str("content")
 	case "edit":
-		return name + "\x00" + str("path") + "\x00" + capRunes(str("old_string"), 200) + "\x00" + capRunes(str("new_string"), 200)
+		return name + "\x00" + str("path") + "\x00" + str("old_string") + "\x00" + str("new_string")
 	case "patch":
 		raw, _ := json.Marshal(m["edits"])
-		return name + "\x00" + str("path") + "\x00" + capRunes(string(raw), 400)
+		return name + "\x00" + str("path") + "\x00" + string(raw)
 	case "read":
 		return name + "\x00" + str("path") + "\x00" + strings.TrimSpace(argsJSON)
 	case "glob", "grep", "browser":

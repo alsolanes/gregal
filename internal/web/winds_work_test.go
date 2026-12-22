@@ -86,7 +86,7 @@ func TestWindTurnSavesItsWorkWithTheReply(t *testing.T) {
 	shortEncarrec(t)
 	recordTools(t)
 	s := decisionServer(t, encarrecModel(t))
-	if raw := windChat(t, s, "Ara posa-hi una secció de menús setmanals PASSOS=2"); !strings.Contains(raw, "Llest") {
+	if raw := windChat(t, s, "Ara posa-hi una secció de menús setmanals PASSOS=2"); !strings.Contains(raw, "He llegit els fitxers.") {
 		t.Fatalf("el torn no acaba:\n%s", raw)
 	}
 	rec := httptest.NewRecorder()

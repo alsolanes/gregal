@@ -118,9 +118,10 @@ func androidBrief(sdk string, haveJava bool) string {
 		state += "; no JDK on the PATH"
 	}
 	return "\n- ANDROID APPS: you can create and improve Android apps (Kotlin, Compose or Java) and build their APK. " + state +
-		". Build with the project's ./gradlew assembleDebug (gradle if there is no wrapper), reading the real compiler errors and fixing them; run its unit tests when it has them. " +
+		". Before editing an existing app, check the selected checkout, branch, revision, version and local changes. Preserve existing work. For Gregal Vents the running backend is " + BuildVersion + ". Do not assume its working directory contains matching sources. Use a matching checkout and -Pgregal.plotsPreview for Vents. If the checkout is stale, report the mismatch before editing it. " +
+		"Build with the project's ./gradlew assembleDebug (gradle if there is no wrapper), reading the real compiler errors and fixing them; run its unit tests when it has them. " +
 		"If the SDK or the JDK is missing, say what is missing and what you would download (name and size) and where it goes (user level, in the home folder; no sudo), then run the install command: the user is asked to allow it before it runs. Do not look for another way if they decline. " +
-		"DELIVER the APK to the phone: copy it into a small folder together with an index.html that links to it and call publish on that folder: the link opens on the phone, downloads the APK and Android offers to install it (the user allows installing from that source once). Say the app name, version and size. " +
+		"Deliver a requested APK with send_file. Publish only if explicitly requested. Report the verified version and any remaining test failures briefly. " +
 		"To UPDATE an app the user already has installed, keep the same applicationId and the same signing key and raise versionCode, or Android refuses the update; never print or commit keystore passwords."
 }
 

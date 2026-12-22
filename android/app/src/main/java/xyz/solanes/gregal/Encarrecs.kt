@@ -109,14 +109,18 @@ object EncarrecLogic {
             "running" -> if (en) "Working in the background" else "Treballant en segon pla"
             "waiting" -> if (en) "Waiting for you" else "Espera la teva resposta"
             "done" -> if (en) "Done" else "Fet"
-            "blocked" -> if (en) "Needs you" else "Et necessita"
+            "blocked" -> when (e.reason) {
+                "stuck", "unverified" -> if (en) "Paused" else "En pausa"
+                else -> if (en) "Needs you" else "Et necessita"
+            }
             "stopped" -> if (en) "Stopped" else "Aturat"
             "failed" -> if (en) "Could not finish" else "No ha pogut acabar"
             else -> e.state
         }
         val why = when (e.reason) {
             "budget" -> if (en) " · reached its time or step limit" else " · ha arribat al límit de temps o de passos"
-            "stuck" -> if (en) " · got stuck" else " · s’ha encallat"
+            "stuck" -> if (en) " · repeated steps" else " · passos repetits"
+            "unverified" -> if (en) " · pending verification" else " · pendent de comprovar"
             else -> ""
         }
         // Els passos són les crides a eines i els compta el rastre, com a la resposta acabada (i la web).

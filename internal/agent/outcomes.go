@@ -25,7 +25,7 @@ const (
 )
 
 func notExecuted(out string) bool {
-	for _, prefix := range []string{"NOT EXECUTED", "TOOL BLOCKED", "TOOL DENIED", "EINA BLOQUEJADA", "BLOCKED:", "DEFERRED:", "SKIPPED:", "CANCELLED:"} {
+	for _, prefix := range []string{"REPEATED TOOL CALL:", "INTERRUPTED:", "NOT EXECUTED", "TOOL BLOCKED", "TOOL DENIED", "EINA BLOQUEJADA", "BLOCKED:", "DEFERRED:", "SKIPPED:", "CANCELLED:"} {
 		if strings.HasPrefix(out, prefix) {
 			return true
 		}

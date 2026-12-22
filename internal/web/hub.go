@@ -34,6 +34,7 @@ import (
 // *Server que ja existia. Els clients antics (Android, VS Code, Telegram,
 // webapp 0.9.x) no s'assabenten del canvi.
 type Hub struct {
+	windTurns  windDrain
 	mu         sync.RWMutex
 	def        *Server
 	sess       map[string]*Server

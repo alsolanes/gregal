@@ -2,6 +2,7 @@ package agent
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -145,6 +146,19 @@ func TestTascaDeReparacio(t *testing.T) {
 	for _, s := range no {
 		if TascaDeReparacio(s) {
 			t.Fatalf("no hauria de ser reparació: %q", s)
+		}
+	}
+}
+
+func TestDoomCommonPrefixDoesNotBlockDistinctFixes(t *testing.T) {
+	for _, tc := range []struct{ tool, key string }{{"bash", "command"}, {"edit", "new_string"}, {"write", "content"}} {
+		var d DoomTracker
+		for _, suffix := range []string{"left", "right", "up", "down", "start", "stop"} {
+			args := fmt.Sprintf("{%q:%q}", tc.key, strings.Repeat("setup ", 100)+suffix)
+			sig := DoomSig(tc.tool, args)
+			if d.Note(sig) || d.NoteOutCall(sig, "one test failed") {
+				t.Fatalf("%s blocked %s", tc.tool, suffix)
+			}
 		}
 	}
 }

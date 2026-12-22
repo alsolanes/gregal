@@ -343,6 +343,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
         val motion = LocalWindMotion.current
         AnimatedContent(
             targetState = open,
+            modifier = Modifier.fillMaxSize().swipeSections(rightOnly = true) { vm.openVentsChat(null) },
             transitionSpec = {
                 if (motion) (fadeIn(tween(100), initialAlpha = .85f) + slideInHorizontally(tween(130)) { it / 24 })
                     .togetherWith(fadeOut(tween(75)))
@@ -375,7 +376,16 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
         // La barra de baix (BottomNav.kt): Inici, Avui, Xats, l'equip i Codi. Fora
         // mentre cerques o escrius, que el teclat ja ocupa aquest lloc.
         val typing = rememberKeyboardOpen()
+        val selected = if (manage) NavDest.Winds else if (tab == NavDest.Today) NavDest.Chats else tab
+        fun selectTab(dest: String) {
+            when (dest) {
+                NavDest.Winds -> { searching = false; exploreOpen = false; manage = true }
+                NavDest.Work, NavDest.Projects -> vm.openTab(dest)
+                else -> { manage = false; searching = false; query = ""; tab = dest }
+            }
+        }
         Scaffold(containerColor = StudioPaper,
+            modifier = Modifier.sectionNavigation(selected, bottomBarShown(typing, searching) && !exploreOpen, ::selectTab),
             floatingActionButton = {
                 if (!manage && tab == "chats" && !typing) Box {
                     FloatingActionButton(onClick = { menu = true }, containerColor = StudioTeal, contentColor = Color.White,
@@ -409,14 +419,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
             },
             bottomBar = {
                 if (bottomBarShown(typing, searching)) GregalBottomBar(
-                    lang, if (manage) NavDest.Winds else if (tab == NavDest.Today) NavDest.Chats else tab,
-                    onSelect = { dest ->
-                        when (dest) {
-                            NavDest.Winds -> { searching = false; exploreOpen = false; manage = true }
-                            NavDest.Work, NavDest.Projects -> vm.openTab(dest)
-                            else -> { manage = false; searching = false; query = ""; tab = dest }
-                        }
-                    },
+                    lang, selected, onSelect = ::selectTab,
                     unread = newsCount.values.sum(), today = avui?.now?.count { it.state == "open" } ?: 0,
                     work = feinaBadge(vm.windAsks.collectAsState().value.size, windTasks),
                     windsName = VentNom.plural.replaceFirstChar { it.uppercase() },
