@@ -239,6 +239,7 @@ var (
 	resultNumber    = regexp.MustCompile(`\[([1-9]\d?)\](?:\((https?://\S+)\))?([.!]?)$`)
 	fetchedPage     = regexp.MustCompile(`(?m)^(?:# ([^\n]*)\n)?(https?://\S+) · [^\n]*\n\n`)
 	fetchMeta       = regexp.MustCompile(`(?m)^\d+ de \d+ paràgrafs contenen .*|^\[¶\d+\] |^…\(retallat: .*`)
+	calendarDate    = regexp.MustCompile(`\b(0?[1-9]|[12]\d|3[01])\.(0?[1-9]|1[012])\.(\d{4})\b`)
 	webDate         = regexp.MustCompile(`\b(\d{1,4})-(\d{1,2})-(\d{1,4})\b`)
 	figure          = regexp.MustCompile(`\b(?:\d{1,3}(?:[., \x{00a0}\x{202f}]\d{3})+|\d{1,2} *(?:[-–:]| a ) *\d{1,2}|\d+(?:[.,]\d+)?)\b`)
 	normalizeFigure = strings.NewReplacer(" ", "", "\u00a0", "", "\u202f", "", "–", "-", ":", "-", "a", "-", ",", ".")
@@ -351,6 +352,7 @@ func WebAnswerIssue(turn []llm.Message, answer string) string {
 	known := map[string]bool{}
 	figures := func(text string) []string {
 		text = citedURL.ReplaceAllString(text, "")
+		text = calendarDate.ReplaceAllString(text, "$1/$2/$3")
 		// Avoid interpreting either half of a date as a score.
 		return figure.FindAllString(webDate.ReplaceAllString(text, "$1/$2/$3"), -1)
 	}

@@ -14,9 +14,9 @@ It never judges existing code, only the diff, so it can afford to be strict:
     uv run scripts/diff_guard.py --staged     staged changes only (pre-commit)
     uv run scripts/diff_guard.py --base REF   working tree vs the merge-base with REF (CI)
 
-The base branch is the current branch's upstream (origin/assistent-v2 for
-assistent-v2; task branches get the branch they started from as upstream),
-falling back to origin/main.
+A differently named upstream can be a task branch's base. A branch tracking
+its own published copy is compared with origin/main, not its last push.
+Use --base for a PR targeting a different integration branch.
 
 A human who has looked at a finding can let it through for one run with
 DIFF_GUARD_ALLOW=size,suppressions (comma-separated rule names).
@@ -37,7 +37,6 @@ ROOT = Path(__file__).resolve().parent.parent
 MAX_CODE_LINES = 400
 MAX_UNTRACKED_BYTES = 1_000_000
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
-DEFAULT_BRANCHES = ("@{upstream}", "origin/main", "main")
 SELF = {"scripts/diff_guard.py", "scripts/tests/test_diff_guard.py"}
 WARN_ONLY = {"gates"}
 
@@ -202,11 +201,21 @@ def git(*args: str) -> str | None:
     return proc.stdout if proc.returncode == 0 else None
 
 
+def default_branches() -> tuple[str, ...]:
+    branch = (git("branch", "--show-current") or "").strip()
+    upstream = (git("rev-parse", "--symbolic-full-name", "@{upstream}") or "").strip()
+    if branch and upstream.startswith("refs/remotes/"):
+        remote, _, target = upstream.removeprefix("refs/remotes/").partition("/")
+        if target == branch:
+            return ("origin/main", f"{remote}/main", "main", "@{upstream}")
+    return ("@{upstream}", "origin/main", "main")
+
+
 def resolve_base(ref: str | None) -> str | None:
     """Commit to compare the working tree against; None if `ref` cannot be found."""
     if git("rev-parse", "--verify", "--quiet", "HEAD") is None:
         return EMPTY_TREE
-    for candidate in [ref] if ref else DEFAULT_BRANCHES:
+    for candidate in [ref] if ref else default_branches():
         base = git("merge-base", candidate, "HEAD")
         if base:
             return base.strip()
@@ -220,7 +229,10 @@ def collect(staged: bool, ref: str | None) -> dict[str, Change] | None:
     base = resolve_base(ref)
     if base is None:
         return None
-    changes = parse_diff(git(*diff, base) or "")
+    patch = git(*diff, base)
+    if patch is None:
+        return None
+    changes = parse_diff(patch)
     for path in (git("ls-files", "--others", "--exclude-standard") or "").splitlines():
         file = ROOT / path
         if file.is_file() and file.stat().st_size <= MAX_UNTRACKED_BYTES:

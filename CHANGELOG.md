@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.46 - 2026-12-22 - Vents respon millor les preguntes quotidianes
+
+- Vents separa l’idioma dels exemples del de la conversa, concreta l’estalvi en comparar ofertes i centra les consultes de partits en el rival i l’horari.
+- El verificador reconeix les dates amb punts dels calendaris esportius.
+- La comprovació prèvia a la pujada revisa el conjunt dels canvis del PR.
+
 ## v2.1.45 - 2026-12-22 - Vents amb gestos i recuperació del xat
 
 - Vents permet canviar entre Inici, Vents, Xats i Feines lliscant el dit. Llisca cap a la dreta dins d’una conversa per tornar enrere.

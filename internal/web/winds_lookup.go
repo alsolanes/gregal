@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"regexp"
 	"slices"
 	"strings"
@@ -15,7 +16,7 @@ type windLookupKey struct{}
 const windResearchRule = "\nCheck uncertain, local or changing public facts unless browsing is prohibited. Use only public keywords. Prefer recent primary sources. Match the exact subject, period, measure and status. Distinguish conflicting data. Never report a forecast as a result."
 
 var windFactPattern = regexp.MustCompile(`(?i)(^|[^\pL])(habitants?|habitantes|poblaci[óo]n?|population|how many people live|quanta gent viu|com (ha |han |va |van )?qued(at|ar)|com va el partit|resultats? (de|del|dels|d['’])|resultado del|c[oó]mo (ha )?qued[óo]|marcador|score of|who won|qui (ha |va )?guanya[rt]|classificaci[oó] actual|preu actual|current price|[úu]ltimes not[ií]cies|latest news|quin temps (fa|far[àa])|weather in|previsi[oó] del temps)([^\pL]|$)`)
-var windSkipLookup = regexp.MustCompile(`(?i)(^|[^\pL])(no|sense|sin|without|offline|don't|do not|nom[eé]s|only|privat\pL*|meu|meva|nostr\pL*|my|tradueix|traduce|translate|resumeix|reescriu|inventa|imagina|simula|exemple|csv|excel|fitxer|document|taula|dades adjuntes)([^\pL]|$)`)
+var windSkipLookup = regexp.MustCompile(`(?i)(^|[^\pL])(no|sense|sin|without|offline|don't|do not|nom[eé]s|only|privat\pL*|meu|meva|nostr\pL*|my|our|mi|mis|nuestr\pL*|tradueix|traduce|translate|resumeix|reescriu|inventa|imagina|simula|exemple|csv|excel|fitxer|document|taula|dades adjuntes)([^\pL]|$)`)
 
 // A generic offer to look up the answer is not a request for missing
 // details. Keep real clarifications, choices and permission checks intact.
@@ -41,15 +42,20 @@ func windSearchOffer(calls []llm.ToolCall) bool {
 	return false
 }
 
+var fixtureQuestion = regexp.MustCompile(`(?i)(?:^|[^\pL])(?:quan (?:torna a )?juga|a quina hora (?:juga|[ée]s el partit)|(?:proper|pr[oòó]xim) partit|cu[aá]ndo juega|a qu[eé] hora juega|pr[oó]ximo partido|when (?:do|does|is) .{1,60}(?:play|match|game)|next (?:match|fixture|game))(?:[^\pL]|$)`)
+var dismissThenLookup = regexp.MustCompile(`(?i)^no cal[,!.]\s*(?:mira|busca|consulta|digues-me)\s+`)
+
 func windPublicFact(msg string) bool {
+	msg = dismissThenLookup.ReplaceAllString(strings.TrimSpace(msg), "")
 	return len(msg) <= 320 && !strings.ContainsAny(msg, "@\n") && !windSkipLookup.MatchString(msg) &&
-		windFactPattern.MatchString(msg) && !windAnalysisRequest.MatchString(msg) && !askedForImages(msg)
+		(windFactPattern.MatchString(msg) || fixtureQuestion.MatchString(msg)) && !windAnalysisRequest.MatchString(msg) && !askedForImages(msg)
 }
 
 // A short question needs a search and, at most, one batch of follow-ups.
 // Derive the budget from the transcript so retries and pruning cannot reset it.
 type windLookup struct {
 	turn    []llm.Message
+	fixture bool
 	rounds  int
 	seen    map[string]bool
 	blocked bool
@@ -70,6 +76,7 @@ func lookupFor(h []llm.Message) *windLookup {
 			if !windPublicFact(msg) || len(m.Images) > 0 {
 				return nil
 			}
+			l.fixture = fixtureQuestion.MatchString(msg)
 			l.turn = h[i+1:]
 			return l
 		case "assistant":
@@ -110,6 +117,13 @@ func (l *windLookup) prepare(messages []llm.Message, specs []llm.ToolSpec) ([]ll
 		}
 		if !l.done() {
 			note += " If no result shows the value, try different search terms once or open two relevant results together."
+		}
+	}
+	if l.fixture {
+		if l.rounds == 0 {
+			note += " Search the latest official schedule of the named team or competition. Preserve the actual team and sport. Use the date in the latest time tag as the reference."
+		} else {
+			note += " For the next fixture use the first confirmed future match. Include opponent, day, date and local kickoff time with time zone if confirmed. Prefer the competition page for the home country. Regional versions may display different hours. Copy the date and time exactly as printed. Do not infer the time zone or add round numbers, venues, broadcasters or other matches unless asked. If kickoff is pending, give the confirmed details and say which part is missing. If needed open the official fixture page before answering."
 		}
 	}
 	if l.retry != "" {
@@ -161,4 +175,26 @@ func (l *windLookup) distinct(calls []llm.ToolCall, available []llm.ToolSpec) []
 		}
 	}
 	return keep
+}
+
+func (l *windLookup) unverified(ctx context.Context, s *Server, issue string) string {
+	lang, _ := ctx.Value(replyLanguageKey{}).(string)
+	messages := [3]string{"No he pogut confirmar la dada amb les fonts disponibles.", "I could not verify this fact with the available sources.", "No he podido verificar el dato con las fuentes disponibles."}
+	switch {
+	case l.blocked:
+		messages = [3]string{"La cerca no s’ha pogut completar. No tinc una font actual per confirmar la resposta.", "The search could not be completed. I have no current source to confirm the answer.", "La búsqueda no se ha completado. No tengo una fuente actual para verificar el dato."}
+	case l.fixture:
+		messages = [3]string{"No he pogut confirmar l’horari del partit amb el calendari disponible.", "I could not verify the kickoff time against the available schedule.", "No he podido confirmar el horario del partido con el calendario disponible."}
+	case issue == agent.NoWebEvidence:
+		messages = [3]string{"La cerca no ha retornat cap font amb què pugui comprovar la dada.", "The search returned no usable source for this fact.", "La búsqueda no ha devuelto ninguna fuente que permita verificar el dato."}
+	}
+	switch lang {
+	case "Catalan":
+		return messages[0]
+	case "English":
+		return messages[1]
+	case "Spanish":
+		return messages[2]
+	}
+	return s.tr(messages[0], messages[1])
 }

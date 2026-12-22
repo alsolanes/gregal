@@ -1,11 +1,15 @@
 """Tests for the diff guard. Run: uv run python -m unittest discover -s scripts/tests"""
 
+import subprocess
 import sys
+import tempfile
+from unittest.mock import patch
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from diff_guard import MAX_CODE_LINES, Change, evaluate, parse_diff
+from check import test_env as isolated_env
+from diff_guard import MAX_CODE_LINES, Change, collect, evaluate, parse_diff, resolve_base
 
 DIFF = """\
 diff --git src/app.py src/app.py
@@ -32,6 +36,39 @@ new file mode 100644
 @@ -0,0 +1 @@
 +y = 2
 """
+
+
+class BranchDiffTest(unittest.TestCase):
+    def test_hook_does_not_redirect_temporary_repositories(self):
+        env = dict(PATH="bin", GIT_DIR="real", GIT_COMMON_DIR="common",
+                   GIT_WORK_TREE="real", GIT_INDEX_FILE="real/index")
+        self.assertEqual(isolated_env(env), {"PATH": "bin"})
+        self.assertIn("GIT_DIR", env)
+
+    def test_pushed_branch_keeps_earlier_changes_in_pr(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("diff_guard.ROOT", Path(tmp)):
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                     "-c", "commit.gpgsign=false", *args], cwd=tmp, text=True,
+                ).strip()
+
+            git("init", "-q", "-b", "main")
+            git("commit", "-q", "--allow-empty", "-m", "base")
+            git("remote", "add", "origin", ".")
+            git("update-ref", "refs/remotes/origin/main", "HEAD")
+            git("switch", "-q", "-c", "feature/chat")
+            Path(tmp, "first.go").write_text("line\n" * MAX_CODE_LINES)
+            git("add", "first.go")
+            git("commit", "-q", "-m", "first")
+            git("update-ref", "refs/remotes/origin/feature/chat", "HEAD")
+            git("branch", "-u", "origin/feature/chat")
+            Path(tmp, "second.go").write_text("another line\n")
+            git("add", "second.go")
+            self.assertEqual(resolve_base(None), git("rev-parse", "origin/main"))
+            self.assertIn("size", rules(collect(False, None)))
+            self.assertEqual(set(collect(True, None)), {"second.go"})
+            self.assertEqual(set(collect(False, "origin/feature/chat")), {"second.go"})
 
 
 def rules(changes: dict[str, Change]) -> list[str]:
