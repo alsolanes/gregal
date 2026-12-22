@@ -17,6 +17,11 @@ object DetachedTurn {
         else -> POLL_MS
     }
 
+    // Only an unanswered, ordinary user turn can trigger a read-only check.
+    fun unanswered(history: List<PetMsg>): PetMsg? =
+        history.lastOrNull { it.kind !in setOf("progress", "consult", "memory") }
+            ?.takeIf { it.from == "user" && it.kind.isEmpty() && it.speakerId.isBlank() && it.text.isNotBlank() }
+
     data class Result(val history: List<PetMsg>, val message: PetMsg) {
         val failed: Boolean get() = message.kind == "error"
         val answered: Boolean get() = !failed && message.kind != "pending"

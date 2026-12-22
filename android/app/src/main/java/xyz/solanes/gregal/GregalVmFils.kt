@@ -576,6 +576,41 @@ internal suspend fun GregalViewModel.awaitDetachedTurn(source: Conn, epoch: Long
     return null
 }
 
+// A final reply can be committed after detached polling stops. Read the
+// same thread again on foreground or manual refresh, never repeat the POST.
+internal suspend fun GregalViewModel.checkMissingReply(id: String, prompt: PetMsg): Boolean {
+    val source = _conn.value
+    val epoch = companionEpoch
+    val thread = openWindThread(id)
+    val revision = windHistoryRequests[id]
+    fun current() = isCompanionOrigin(source, epoch) && openWindThread(id) == thread &&
+        revision == windHistoryRequests[id] && id !in _windBusy.value &&
+        DetachedTurn.unanswered(_windChat.value[id].orEmpty()) == prompt
+    if (!current()) return false
+    val (history, busy) = try {
+        withContext(Dispatchers.IO) {
+            val api = source.api()
+            val page = api.windTurnState(id, thread)
+            if (!page.second && (page.first.firstOrNull()?.pageStart ?: 0) > 0 &&
+                page.first.none { it.from == "user" && it.text.trim() == prompt.text.trim() })
+                api.windTurnState(id, thread, full = true)
+            else page
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        return false
+    }
+    if (!current()) return false
+    val known = _windChat.value[id].orEmpty()
+    val found = DetachedTurn.result(history, known, prompt.text) ?: return busy
+    val merged = mergeChatPage(known, found.history)
+    _windChat.value = _windChat.value + (id to ventsRecency.completed(source, "wind", id,
+        OfflineLogic.withDocCards(known, merged), System.currentTimeMillis()))
+    cacheChat(source, id)
+    return false
+}
+
 internal fun GregalViewModel.unconfirmedWindTurn(source: Conn) {
     if (!source.local) WindWatch.schedule(appContext, WindWatch.SOON_MS)
     notify(if (_idioma.value == "en") "I couldn't confirm the result. The request hasn't been sent again."
