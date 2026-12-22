@@ -132,6 +132,20 @@ func TestQwenChecks(t *testing.T) {
 	check(h, "[source](https://site.test/ab)", true)
 }
 
+func TestNumberedSourceIsNotAScore(t *testing.T) {
+	turn := []llm.Message{{Role: "assistant"}, {Role: "tool", Name: "web_search", Content: MarcaExtern("web_search", "1. Partit\n   https://a.test/m\n   Local 3-2 Visitant")}}
+	for _, answer := range []string{"Local 3-2 Visitant [1](https://a.test/m)", "Local 3-2 Visitant [1]."} {
+		if issue := WebAnswerIssue(turn, CiteSearchResult(turn, answer)); issue != "" {
+			t.Errorf("%s: %s", answer, issue)
+		}
+	}
+	for _, answer := range []string{"Local 1-2 Visitant [1](https://a.test/m)", "Local 3-2 Visitant [1](https://other.test/m)", "Local 3-2 Visitant [99](https://a.test/m)", "Local 3-2 Visitant [1](https://a.test/m) i 777 espectadors"} {
+		if WebAnswerIssue(turn, CiteSearchResult(turn, answer)) == "" {
+			t.Errorf("accepted %s", answer)
+		}
+	}
+}
+
 func TestWebAnswerEvidence(t *testing.T) {
 	turn := []llm.Message{
 		{Role: "tool", Name: "web_search", Content: MarcaExtern("web_search", "2 resultats per «9999»\n1. Població\n   https://a.test/p · 2026-02-01\n   A 01-01-2025 hi havia 3.627 habitants. Vegeu https://other.test/x\n2. Partit\n   https://b.test/m\n   Local 0 – 2 Visitant")},
