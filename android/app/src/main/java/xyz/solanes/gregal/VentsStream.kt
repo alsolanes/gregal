@@ -235,7 +235,7 @@ internal fun FocusMessageEffect(target: String, listState: LazyListState, ids: L
     // L'última llista, també si canvia sense canviar de mida (un missatge que
     // en substitueix un altre): l'espera mira sempre el fil d'ara.
     val latest by rememberUpdatedState(ids)
-    LaunchedEffect(req, ids.size, target) {
+    LaunchedEffect(req, ids.size, target, listState) {
         val r = req ?: return@LaunchedEffect
         // El temps del servidor per connectar l'app no compta com a temps
         // que el fil ha tingut per pintar el missatge. El TTL global continua.
@@ -247,9 +247,9 @@ internal fun FocusMessageEffect(target: String, listState: LazyListState, ids: L
             if (r.target != target) return@LaunchedEffect
             val idx = MessageFocusLogic.indexFor(r, target, latest, now)
             if (idx != null) {
-                // Deixa passar el «segueix el final» de l'obertura del fil i després ves al missatge.
+                // Let a collapsed run enter composition before positioning the selected row.
                 latestReveal(idx)
-                delay(150)
+                androidx.compose.runtime.withFrameNanos { }
                 val current = MessageFocusLogic.indexFor(r, target, latest, System.currentTimeMillis()) ?: continue
                 listState.scrollToItem(current + offset)
                 MessageFocus.done(r)

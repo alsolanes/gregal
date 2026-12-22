@@ -206,7 +206,18 @@ internal class ChatFollowState(private val list: LazyListState, private val open
     /** El fil passa de la pantalla: surt el botó per anar al final. */
     val behind: Boolean get() = list.canScrollForward && !settling
 
-    fun send() { armed = true; settling = true; sends++ }
+    // A tall reply can grow again when Markdown, images or the footer finish measuring.
+    private var reading: ReadAnchor? = null
+
+    internal fun readAt(anchor: ReadAnchor) {
+        reading = anchor
+        stick = false
+        dragged = false
+    }
+
+    internal fun releaseReading() { reading = null }
+
+    fun send() { releaseReading(); armed = true; settling = true; sends++ }
 
     /** El que acabes d'enviar entra lliscant, un sol cop; seguir la resposta que creix és sec. */
     internal var glide = false
@@ -220,7 +231,7 @@ internal class ChatFollowState(private val list: LazyListState, private val open
      */
     internal fun resized(height: Int) {
         val was = tall.also { tall = height }
-        if (was == 0 || height >= was) return
+        if (was == 0 || height >= was || reading != null) return
         androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
             val total = list.layoutInfo.totalItemsCount
             if (total > 0 && !list.isScrollInProgress && !list.canScrollForward) list.requestScrollToItem(total - 1, Int.MAX_VALUE)
@@ -248,6 +259,7 @@ internal class ChatFollowState(private val list: LazyListState, private val open
     // [animate] és per a qui ha de saber on és quan torna (les proves): amb el
     // rellotge aturat, una animació no acaba mai.
     suspend fun toEnd(animate: Boolean = true) {
+        releaseReading()
         stick = true; dragged = false
         if (animate) list.animateToLatest() else list.scrollToLatest()
     }
@@ -272,6 +284,12 @@ internal class ChatFollowState(private val list: LazyListState, private val open
         previousOffset = list.firstVisibleItemScrollOffset
         // El teclat s'obre (o es plega) amb el final a la vista: l'últim missatge no queda tapat.
         if (list.isScrollInProgress) return
+        reading?.let { point ->
+            if (wasBottom && list.canScrollForward && !dragged && sameAnchor &&
+                point.index < info.totalItemsCount && list.firstVisibleItemIndex <= point.index)
+                list.scrollToItem(point.index, point.pixels)
+            return
+        }
         if (wasBottom && room < was && !dragged) return list.scrollToLatest()
         if (dragged) return
         if (!stick) {
@@ -295,7 +313,7 @@ internal fun rememberChatFollow(list: LazyListState, key: Any, lastSent: Any?, b
     val motion = windMotionEnabled()
     LaunchedEffect(list, follow) {
         list.interactionSource.interactions.collect {
-            if (it is androidx.compose.foundation.interaction.DragInteraction.Start) { follow.dragged = true; follow.stick = false }
+            if (it is androidx.compose.foundation.interaction.DragInteraction.Start) { follow.releaseReading(); follow.dragged = true; follow.stick = false }
         }
     }
     LaunchedEffect(follow, lastSent) {

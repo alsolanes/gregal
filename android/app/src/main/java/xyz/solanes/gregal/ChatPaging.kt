@@ -20,10 +20,10 @@ private fun LazyListState.nearStart() = layoutInfo.totalItemsCount > 0 && firstV
 
 // Absolute keys keep the visible row and its pixel offset when a page arrives.
 @Composable
-internal fun ChatPages(list: LazyListState, vm: GregalViewModel, group: Boolean, id: String, first: GregalViewModel.PetMsg?, lang: String) {
+internal fun ChatPages(list: LazyListState, vm: GregalViewModel, group: Boolean, id: String, first: GregalViewModel.PetMsg?, lang: String, restoreBefore: Int? = null) {
     if (first == null || first.pageStart <= 0) return
-    LaunchedEffect(list, first, id) {
-        snapshotFlow { list.nearStart() }.collect { near ->
+    LaunchedEffect(list, first, id, restoreBefore) {
+        snapshotFlow { list.nearStart() || (restoreBefore != null && first.pageStart > restoreBefore && !list.isScrollInProgress) }.collect { near ->
             if (near && !vm.loadEarlier(group, id, first)) {
                 vm.notify(when (lang) {
                     "en" -> "Could not load older messages. Scroll up again to retry."

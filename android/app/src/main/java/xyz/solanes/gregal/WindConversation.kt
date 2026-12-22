@@ -195,8 +195,8 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     val newMarks by vm.windNew.at.collectAsState()
     val newFrom = newMarks[wind.id]?.minus(pageBase)
     val ready = msgs.isNotEmpty() && !vm.windNew.pending(wind.id)
-    val listState = rememberChatList("wind:" + wind.id, ready, thread)
-    ChatPages(listState, vm, false, wind.id, msgs.firstOrNull(), lang)
+    val openConsults = remember(wind.id, thread) { mutableStateListOf<Int>() }
+    val (listState, follow) = rememberWindReading(vm, lang, false, wind.id, thread, msgs, openConsults, ready, wind.id in busy)
     val chatConn by vm.conn.collectAsState()
     val admin by vm.isAdmin.collectAsState()
     var maintenance by remember(chatConn, wind.id, thread) { mutableStateOf(false) }
@@ -204,13 +204,10 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     var shareTarget by remember { mutableStateOf<ShareTarget?>(null) }
     shareTarget?.let { t -> ShareSheet(vm, lang, t, onDismiss = { shareTarget = null }) }
     val pendingNotice by MessageFocus.request.collectAsState()
-    ChatMessageFocus("wind:${wind.id}", listState, msgs)
-    val follow = rememberChatFollow(listState, wind.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 }?.plus(pageBase), wind.id in busy && msgs.isNotEmpty())
     FollowChatJump(vm, "wind:" + wind.id, follow)
     var liveFrom by remember(wind.id) { mutableIntStateOf(Int.MAX_VALUE) }
     LaunchedEffect(wind.id, msgs.size) { if (msgs.isNotEmpty() && liveFrom == Int.MAX_VALUE) liveFrom = pageBase + msgs.size }
     // Tirades de respostes consultades obertes; clau: l'índex del primer missatge.
-    val openConsults = remember(wind.id, thread) { mutableStateListOf<Int>() }
     // Rastres oberts (el punt o «N passos»); clau: l'id del torn, que és el mateix en directe i acabat.
     val openTraces = remember(wind.id, thread) { mutableStateListOf<Long>() }
     val toggleTrace = { id: Long -> if (id in openTraces) openTraces.remove(id) else openTraces.add(id); Unit }
@@ -922,15 +919,14 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             field = TextFieldValue(txt, TextRange(txt.length))
         }
     }
-    val listState = rememberChatList("rot:" + rot.id, msgs.isNotEmpty())
-    ChatPages(listState, vm, true, rot.id, msgs.firstOrNull(), lang)
+    val openDebates = remember(rot.id) { mutableStateListOf<Int>() }
+    val (listState, follow) = rememberWindReading(vm, lang, true, rot.id, "", msgs, openDebates, msgs.isNotEmpty(), rot.id in busy)
     val faces = rot.members.mapNotNull { mid -> winds.firstOrNull { it.id == mid } }
     // Mencions @Nom: etiquetar un membre dirigeix el torn (només respon ell).
     val mention = activeMention(field.text, field.selection.start, faces)
     // Mentrestant la rotllana treballa, enviar = steer (el ViewModel decideix).
     val canSend = field.text.isNotBlank()
     LaunchedEffect(rot.id) { vm.loadRotllanaChat(rot.id) }
-    val follow = rememberChatFollow(listState, rot.id, msgs.indexOfLast { it.from == "user" }.takeIf { it >= 0 }?.plus(pageBase), rot.id in busy && msgs.isNotEmpty())
     FollowChatJump(vm, "rot:" + rot.id, follow)
     var liveFrom by remember(rot.id) { mutableIntStateOf(Int.MAX_VALUE) }
     LaunchedEffect(rot.id, msgs.size) { if (msgs.isNotEmpty() && liveFrom == Int.MAX_VALUE) liveFrom = pageBase + msgs.size }
@@ -939,12 +935,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     val rotAccent = faces.firstOrNull()?.let { Color(it.argb) } ?: Sea
     // El debat de la colla (discussió i progrés) es plega: cada tirada és una
     // línia que s'obre amb un toc. Clau: l'índex del primer missatge de la tirada.
-    val openDebates = remember(rot.id) { mutableStateListOf<Int>() }
     val pendingNotice by MessageFocus.request.collectAsState()
-    ChatMessageFocus("rot:${rot.id}", listState, msgs) { idx ->
-        val run = debateRunStart(msgs, idx)
-        if (run >= 0 && (pageBase + run) !in openDebates) openDebates.add(pageBase + run)
-    }
     Box(Modifier.fillMaxSize().background(Pagina)) {
         var footerPx by remember { mutableIntStateOf(0) }
         val footer = with(androidx.compose.ui.platform.LocalDensity.current) { footerPx.toDp() }
