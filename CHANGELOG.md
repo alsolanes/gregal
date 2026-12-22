@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.44 - 2026-12-22 - Vents manté l’idioma i tria imatges més pertinents
+
+- Vents manté l’idioma de l’app en les respostes curtes, les cerques i els grups. Si demanes un altre idioma, el recorda dins del fil.
+- Les fotos del xat es busquen en més fonts, prioritzant les oficials i especialitzades. Quan el model admet visió, comprova la imatge. Si no és prou rellevant, el xat la descarta.
+
 ## v2.1.43 - 2026-12-22 - Vents recupera respostes tardanes i verifica millor les citacions
 
 - Si es talla la connexió, Vents torna a buscar la resposta quan obres el xat individual. Amb «Torna a comprovar-ho» pots consultar el fil sense reenviar el missatge.

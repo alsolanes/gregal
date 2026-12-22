@@ -48,7 +48,7 @@ func (s *Server) windCardImages(reply string) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	find := cardFinder(ctx)
+	find := cardFinder(tools.WithImageSearch(ctx, s.searchPhotos))
 	if hasCard {
 		reply = cardBlockRe.ReplaceAllStringFunc(reply, func(block string) string {
 			m := cardBlockRe.FindStringSubmatch(block)
@@ -152,7 +152,7 @@ func (s *Server) codeCompareImages(reply string) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	find := cardFinder(ctx)
+	find := cardFinder(tools.WithImageSearch(ctx, s.searchPhotos))
 	return cardBlockRe.ReplaceAllStringFunc(reply, func(block string) string {
 		m := cardBlockRe.FindStringSubmatch(block)
 		if m[1] != "gregal-compare" {
@@ -380,7 +380,7 @@ func (s *Server) windSubjectPhoto(question, reply string) string {
 	// Si t'ha demanat imatges i la resposta no en té cap (el model ha fet un
 	// gràfic, una web o un dibuix), hi va la foto encara que hi hagi targetes.
 	asked := askedForImages(question)
-	if !asked && windPublicFact(question) {
+	if !asked && (windPublicFact(question) || !visualQuestion.MatchString(question)) {
 		return reply
 	}
 	// Les xifres clau (```gregal-facts) no porten foto: no la treuen.
@@ -397,7 +397,7 @@ func (s *Server) windSubjectPhoto(question, reply string) string {
 	if subject == "" || ctx.Err() != nil {
 		return reply
 	}
-	out, err := cardImageSearch(ctx, subject, 1)
+	out, err := cardImageSearch(tools.WithImageSearch(ctx, s.searchPhotos), subject, 1)
 	if err != nil {
 		return reply
 	}
