@@ -331,7 +331,7 @@ fun GregalViewModel.connect(retries: Int = 0, onOk: () -> Unit = {}) {
                 // tres temps d'espera seguits (45 s): una prova curta i, si res, la còpia.
                 val src = _conn.value
                 if (!src.local && offlineStore(src)?.windsRaw() != null &&
-                    !withContext(Dispatchers.IO) { serverAnswers(src.host, src.port) }) {
+                    !withContext(Dispatchers.IO) { src.api().forProbe().serverAnswers() }) {
                     if (!isCompanionOrigin(src, epoch)) return@launch
                     enterOffline(src, onOk)
                     return@launch
@@ -404,10 +404,10 @@ fun GregalViewModel.connect(retries: Int = 0, onOk: () -> Unit = {}) {
     }
 }
 
-internal suspend fun GregalViewModel.connectOnce() {
+internal suspend fun GregalViewModel.connectOnce(reconnecting: Boolean = false) {
     val source = _conn.value
     val epoch = companionEpoch
-    val api = source.api()
+    val api = source.api().let { if (reconnecting) it.forProbe() else it }
     // Health és només descoberta: un servidor antic pot no tenir
     // l'endpoint i això no ha d'impedir connectar per la via v1.
     // Les tres peticions són independents: en paral·lel, l'arrencada

@@ -1782,7 +1782,7 @@ val STR_APP_EN: Map<String, String> = mapOf(
     "app.offline.copyAt" to "You're seeing the copy saved on the phone (%s). What you write will go out by itself when it's back.",
     "app.offline.queued" to "Waiting to send: %d",
     "app.offline.retry" to "Try again",
-    "app.offline.pending" to "will send when the connection is back",
+    "app.offline.pending" to "Pending delivery",
     "app.offline.discard" to "Remove",
     "app.offline.back" to "The server is answering again.",
     "app.offline.backSending" to "The server is answering again: sending the %d waiting messages.",

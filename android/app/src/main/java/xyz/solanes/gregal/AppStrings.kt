@@ -1790,7 +1790,7 @@ val STR_APP_CA: Map<String, String> = mapOf(
     "app.offline.copyAt" to "Veus la còpia desada al mòbil (%s). El que escriguis s'enviarà sol quan torni.",
     "app.offline.queued" to "Per enviar: %d",
     "app.offline.retry" to "Torna-ho a provar",
-    "app.offline.pending" to "s'enviarà quan torni la connexió",
+    "app.offline.pending" to "Pendent d’enviament",
     "app.offline.discard" to "Treu",
     "app.offline.back" to "El servidor torna a respondre.",
     "app.offline.backSending" to "El servidor torna a respondre: envio els %d missatges pendents.",
