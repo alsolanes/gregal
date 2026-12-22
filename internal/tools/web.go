@@ -190,20 +190,7 @@ func WebSearchCtx(ctx context.Context, query string, count int) (string, error) 
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*SearchEngineTimeout+2*time.Second)
 	defer cancel()
-	var principals, reserves []searchEngine
-	for _, e := range engines {
-		if e.reserva {
-			reserves = append(reserves, e)
-		} else {
-			principals = append(principals, e)
-		}
-	}
-	results := cercaMotors(ctx, principals, query)
-	merged := fusiona(llistaHits(results), count)
-	if len(merged) == 0 && len(reserves) > 0 && ctx.Err() == nil {
-		results = append(results, cercaMotors(ctx, reserves, query)...)
-		merged = fusiona(llistaHits(results), count)
-	}
+	results, merged := searchHits(ctx, engines, query, count)
 	if len(merged) == 0 {
 		if err := ctx.Err(); err != nil && errors.Is(err, context.Canceled) {
 			return "", err
@@ -259,6 +246,30 @@ func WebSearchCtx(ctx context.Context, query string, count int) (string, error) 
 }
 
 // resMotor és la resposta d'un motor (pausa: ni s'ha consultat).
+func searchHits(ctx context.Context, engines []searchEngine, query string, count int) ([]resMotor, []SearchHit) {
+	var principals, reserves []searchEngine
+	for _, e := range engines {
+		if e.reserva {
+			reserves = append(reserves, e)
+		} else {
+			principals = append(principals, e)
+		}
+	}
+	results := cercaMotors(ctx, principals, query)
+	merged := fusiona(llistaHits(results), count)
+	if len(merged) == 0 && len(reserves) > 0 && ctx.Err() == nil {
+		results = append(results, cercaMotors(ctx, reserves, query)...)
+		merged = fusiona(llistaHits(results), count)
+	}
+	return results, merged
+}
+
+// PhotoPages returns structured search results without parsing model-facing text.
+func PhotoPages(ctx context.Context, query string) []SearchHit {
+	_, pages := searchHits(ctx, webEngines(), query, 6)
+	return pages
+}
+
 type resMotor struct {
 	name  string
 	hits  []SearchHit
@@ -1346,30 +1357,25 @@ type ImageHit struct {
 	Img   string
 }
 
-// WebImages busca imatges i en torna les primeres en text per al model: títol,
-// pàgina d'origen i URL de la imatge, a punt per incrustar com a ![títol](img).
-// Amb SearXNG configurat cerca a tot el web (categories=images); sense, o si no
-// en troba cap, cau a Wikimedia Commons, que no demana clau i té llicències
-// lliures: el vent pot ensenyar fotos de llocs, persones, obres o objectes
-// també en un mòbil sense cap servei propi.
-func WebImages(ctx context.Context, query string, count int) (string, error) {
-	if count <= 0 || count > 12 {
-		count = 6
-	}
+type imageSearchKey struct{}
+type ImageSearch func(context.Context, string, int) []ImageHit
+
+func WithImageSearch(ctx context.Context, search ImageSearch) context.Context {
+	return context.WithValue(ctx, imageSearchKey{}, search)
+}
+
+// ImageCandidates collects the configured image engine and encyclopedic options.
+func ImageCandidates(ctx context.Context, query string, count int) ([]ImageHit, error) {
 	var hits []ImageHit
 	var searxErr error
-	// Primer, la foto principal de l'article de la Viquipèdia: és la que
-	// representa la cosa (la basílica, el plat, la persona, la coberta del
-	// llibre). La cerca de Commons sola torna sovint una foto qualsevol que
-	// només passa allà («un home dormint a la plaça del Diamant»).
 	lead, leadOK := wikiLeadImage(ctx, wikiLeadAPI, query)
 	if base := SearXNGBase(); base != "" {
 		hits, searxErr = searxImages(ctx, base, query)
 	}
 	if len(hits) == 0 {
 		commons, err := commonsImages(ctx, commonsAPI, query, count)
-		if err != nil && searxErr != nil {
-			return "", fmt.Errorf("%v; Wikimedia Commons: %v", searxErr, err)
+		if err != nil && searxErr != nil && !leadOK {
+			return nil, fmt.Errorf("%v; Wikimedia Commons: %v", searxErr, err)
 		}
 		hits = commons
 	}
@@ -1381,6 +1387,29 @@ func WebImages(ctx context.Context, query string, count int) (string, error) {
 			}
 		}
 		hits = rest
+	}
+	return hits, nil
+}
+
+// WebImages busca imatges i en torna les primeres en text per al model: títol,
+// pàgina d'origen i URL de la imatge, a punt per incrustar com a ![títol](img).
+// Amb SearXNG configurat cerca a tot el web (categories=images); sense, o si no
+// en troba cap, cau a Wikimedia Commons, que no demana clau i té llicències
+// lliures: el vent pot ensenyar fotos de llocs, persones, obres o objectes
+// també en un mòbil sense cap servei propi.
+func WebImages(ctx context.Context, query string, count int) (string, error) {
+	if count <= 0 || count > 12 {
+		count = 6
+	}
+	var hits []ImageHit
+	if search, _ := ctx.Value(imageSearchKey{}).(ImageSearch); search != nil {
+		hits = search(ctx, query, count)
+	} else {
+		var err error
+		hits, err = ImageCandidates(ctx, query, count)
+		if err != nil {
+			return "", err
+		}
 	}
 	if len(hits) == 0 {
 		return "", fmt.Errorf("cap imatge per a %q", query)

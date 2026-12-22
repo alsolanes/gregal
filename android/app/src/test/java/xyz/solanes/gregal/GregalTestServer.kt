@@ -7,6 +7,7 @@ import kotlin.concurrent.thread
 /** Servidor de proves: apunta cada petició («POST /api/… » + cos) i respon el que digui `reply`. */
 internal class GregalTestServer(val status: (String, String) -> Int = { _, _ -> 200 }, val reply: (String, String) -> String) : java.io.Closeable {
     val requests: MutableList<Pair<String, String>> = Collections.synchronizedList(mutableListOf())
+    @Volatile var replyLanguage = ""
     @Volatile var retryImmediately = false
     // Simulate a proxy advertising keep-alive and dropping an idle route.
     @Volatile var expireKeepAlive = false
@@ -26,6 +27,7 @@ internal class GregalTestServer(val status: (String, String) -> Int = { _, _ -> 
                 while (true) {
                     val h = line()
                     if (h.isEmpty()) break
+                    if (h.startsWith("X-Gregal-Language:", true)) replyLanguage = h.substringAfter(':').trim()
                     if (h.startsWith("Content-Length:", true)) length = h.substringAfter(':').trim().toInt()
                 }
                 val body = String(input.readNBytes(length), Charsets.UTF_8)

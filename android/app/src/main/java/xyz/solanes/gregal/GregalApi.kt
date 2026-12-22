@@ -89,7 +89,7 @@ fun officeEditPayload(id: String, op: String, sheet: String = "", cell: String =
 @Volatile
 var sessioApp: String = "mobil"
 
-class GregalApi(val base: String, val token: String) {
+class GregalApi(val base: String, val token: String, private val replyLanguage: String = "") {
 
     private fun request(path: String, method: String, body: String? = null): Request {
         val rb = when {
@@ -104,6 +104,8 @@ class GregalApi(val base: String, val token: String) {
     private fun request(path: String, method: String, rb: RequestBody?): Request {
         val b = Request.Builder().url(base + path)
         if (token.isNotBlank()) b.header("Authorization", "Bearer $token")
+        if (replyLanguage == "ca" || replyLanguage == "en")
+            b.header("X-Gregal-Language", replyLanguage)
         // Cada dispositiu, la seva conversa.
         if (sessioApp.isNotBlank()) b.header("X-Gregal-Session", sessioApp)
         if (rb != null) b.header("Content-Type", rb.contentType().toString())

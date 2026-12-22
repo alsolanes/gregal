@@ -48,7 +48,7 @@ func (s *Server) windCardImages(reply string) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	find := cardFinder(ctx)
+	find := cardFinder(tools.WithImageSearch(ctx, s.searchPhotos))
 	if hasCard {
 		reply = cardBlockRe.ReplaceAllStringFunc(reply, func(block string) string {
 			m := cardBlockRe.FindStringSubmatch(block)
@@ -82,7 +82,7 @@ func (s *Server) windCardImages(reply string) string {
 				image = ""
 			}
 			// A les opcions, la foto només si el vent l'ha demanada (image_query).
-			if image == "" && (kind != "gregal-result" || query != "") {
+			if image == "" && (kind == "gregal-recipe" || query != "") {
 				for _, q := range []string{query, cardString(card, "title")} {
 					if u := find(q); u != "" {
 						card["image"] = u
@@ -123,7 +123,7 @@ func cardFinder(ctx context.Context) func(string) string {
 			return ""
 		}
 		searches++
-		out, err := cardImageSearch(ctx, q, 3)
+		out, err := cardImageSearch(ctx, q, 1)
 		if err != nil {
 			return ""
 		}
@@ -152,7 +152,7 @@ func (s *Server) codeCompareImages(reply string) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	find := cardFinder(ctx)
+	find := cardFinder(tools.WithImageSearch(ctx, s.searchPhotos))
 	return cardBlockRe.ReplaceAllStringFunc(reply, func(block string) string {
 		m := cardBlockRe.FindStringSubmatch(block)
 		if m[1] != "gregal-compare" {
@@ -335,12 +335,12 @@ var subjectPicker = func(s *Server, ctx context.Context, question, reply string,
 	return cleanSubject(out)
 }
 
-const subjectPickerPrompt = "You choose the photo for a chat answer. Reply with ONLY 2-4 English words naming the one specific place, building, dish, artwork, animal, plant, product, organ or body part, or well-known person the answer is mainly about, as you would search for it on Wikimedia Commons (for example: Sagrada Familia Barcelona, pa amb tomaquet, Merce Rodoreda). If the answer is not mainly about one such thing (advice, code, feelings, small talk, plans, general prices, abstract topics), reply NONE. Software, AI models, apps, websites, companies, chips and other computer parts, news about technology and anything whose name is also an ordinary word for something else: reply NONE, a photo there is always the wrong one."
+const subjectPickerPrompt = "You choose the photo for a chat answer. Reply with ONLY 2-4 precise words naming the one specific place, building, dish, artwork, animal, plant, product, organ or body part, or well-known person the answer is mainly about, only when seeing it helps identification or explains appearance (for example: Sagrada Familia Barcelona, pa amb tomaquet, Merce Rodoreda). If the answer is not mainly about one such thing (advice, code, feelings, small talk, plans, general prices, abstract topics), reply NONE. Software, AI models, apps, websites, companies, chips and other computer parts, news about technology and anything whose name is also an ordinary word for something else: reply NONE, a photo there is always the wrong one."
 
 // subjectPickerAskedPrompt: la persona ha demanat imatges; val tot el que es
 // pot veure en una foto real de la Viquipèdia o Commons (també anatomia o
 // objectes), no només llocs i plats.
-const subjectPickerAskedPrompt = "The user asked to SEE images. Reply with ONLY 2-4 English words naming the one thing to show in a real photo or illustration from Wikipedia / Wikimedia Commons: a place, building, dish, artwork, animal, plant, product, person, object, body part or anatomical structure, as the Wikipedia article would title it (for example: Abdominal external oblique muscle, Sagrada Familia, Golden retriever). Reply NONE only if nothing in the answer can be pictured."
+const subjectPickerAskedPrompt = "The user asked to SEE images. Reply with ONLY 2-4 precise words naming the one thing to show in a real photo or illustration from a reliable source: a place, building, dish, artwork, animal, plant, product, person, object, body part or anatomical structure, preserving proper names (for example: Abdominal external oblique muscle, Sagrada Familia, Golden retriever). Reply NONE only if nothing in the answer can be pictured."
 
 // askedForImages: la pregunta demana veure imatges o fotos.
 func askedForImages(question string) bool {
@@ -380,11 +380,11 @@ func (s *Server) windSubjectPhoto(question, reply string) string {
 	// Si t'ha demanat imatges i la resposta no en té cap (el model ha fet un
 	// gràfic, una web o un dibuix), hi va la foto encara que hi hagi targetes.
 	asked := askedForImages(question)
-	if !asked && windPublicFact(question) {
+	if !asked && (windPublicFact(question) || !visualQuestion.MatchString(question)) {
 		return reply
 	}
 	// Les xifres clau (```gregal-facts) no porten foto: no la treuen.
-	if len(reply) < 160 || strings.Contains(reply, "![") || (!asked && (photoCardRe.MatchString(reply) || strings.Contains(reply, "```chart"))) {
+	if (!asked && len(reply) < 160) || strings.Contains(reply, "![") || (!asked && (photoCardRe.MatchString(reply) || strings.Contains(reply, "```chart"))) {
 		return reply
 	}
 	if asked && replyHasImage(reply) {
@@ -397,7 +397,7 @@ func (s *Server) windSubjectPhoto(question, reply string) string {
 	if subject == "" || ctx.Err() != nil {
 		return reply
 	}
-	out, err := cardImageSearch(ctx, subject, 3)
+	out, err := cardImageSearch(tools.WithImageSearch(ctx, s.searchPhotos), subject, 1)
 	if err != nil {
 		return reply
 	}
@@ -426,16 +426,8 @@ func (s *Server) windSubjectPhoto(question, reply string) string {
 	return reply + "\n\n" + line
 }
 
-// relevantImage tria, d'entre els resultats de web_images, la primera foto que
-// es diu com el que s'ha buscat (el títol o el nom del fitxer). Abans es posava
-// la primera que sortia, i una recepta de sípia amb pèsols acabava amb una foto
-// de farcellets de col. Millor cap foto que una que enganya.
-//
-// La foto principal d'un article de la Viquipèdia (la «page:» és un /wiki/
-// d'article, no un fitxer) ja és el que la Viquipèdia creu que hi correspon:
-// n'hi ha prou que el títol digui la paraula clau. Les altres (Commons, el
-// web) són fotos qualsevol que només passen allà: han de dir la paraula clau
-// i, si la consulta en té dues o més, dues paraules.
+// The provider ranks and optionally inspects candidates. Check metadata
+// again for legacy providers returning the web_images text format.
 func relevantImage(query, out string) string {
 	words := imageQueryWords(query)
 	if len(words) == 0 {
@@ -468,7 +460,7 @@ func relevantImage(query, out string) string {
 		if article && otherMeaning(words, h.title) {
 			continue
 		}
-		if strings.HasPrefix(h.img, "http") && imageMatches(words, h.title+" "+imageFileName(h.img), article) {
+		if strings.HasPrefix(h.img, "http") && imageMatches(words, h.title+" "+imageFileName(h.img)) {
 			return h.img
 		}
 	}
@@ -485,7 +477,7 @@ func otherMeaning(words []string, title string) bool {
 		return false
 	}
 	for _, w := range imageQueryWords(title[open:]) {
-		if imageMatches([]string{w}, strings.Join(words, " "), true) {
+		if imageMatches([]string{w}, strings.Join(words, " ")) {
 			return false
 		}
 	}
@@ -539,21 +531,12 @@ func imageQueryWords(q string) []string {
 	return out
 }
 
-// imageMatches: la foto és del que s'ha buscat si al títol o al nom del
-// fitxer hi surt la paraula clau: la més llarga, sense comptar l'última quan
-// n'hi ha tres o més («Park Guell Barcelona»: el lloc del final és un
-// qualificatiu, i qualsevol foto de Barcelona no és el parc Güell). Una foto
-// que no és d'un article ha de dir, a més, dues paraules si la consulta en té
-// dues («cuttlefish with peas»: pèsols sols, o sípia sola, no). Es compara el
-// començament de cada paraula, per plurals («pesols»/«pesol»), i a l'inici de
-// les paraules del títol: «art» no és a «Barcelona part 2».
-func imageMatches(words []string, hay string, article bool) bool {
+// Require whole words (or a plural), including the main term. A location
+// alone is insufficient even for an encyclopedia's lead photo.
+func imageMatches(words []string, hay string) bool {
 	toks := strings.FieldsFunc(imageNorm(hay), func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') })
 	has := func(w string) bool {
-		if len(w) > 5 {
-			w = w[:5]
-		}
-		return slices.ContainsFunc(toks, func(t string) bool { return strings.HasPrefix(t, w) })
+		return slices.ContainsFunc(toks, func(t string) bool { return t == w || t == w+"s" || w == t+"s" })
 	}
 	key := imageKeyWord(words)
 	hits := 0
@@ -561,9 +544,6 @@ func imageMatches(words []string, hay string, article bool) bool {
 		if has(w) {
 			hits++
 		}
-	}
-	if article {
-		return has(key) || hits >= 2
 	}
 	return has(key) && hits >= min(len(words), 2)
 }

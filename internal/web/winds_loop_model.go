@@ -191,6 +191,7 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 	var text string
 	var calls []llm.ToolCall
 	var err error
+	messages = applyReplyLanguage(ctx, messages)
 	var onToken func(string)
 	switch {
 	case m.events.send != nil:
