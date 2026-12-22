@@ -1465,13 +1465,13 @@ class GregalApi(val base: String, val token: String) {
         val path = windThreadPath("/api/winds/chat?wind=$windId", session)
         val o = getAs<HistoryDto>(if (full) path else "$path&limit=$ChatPageSize")
         verifyThread(o, session)
-        return o.messages() to o.busy
+        return o.messages() to (o.busy || o.inflight)
     }
 
     fun rotllanaTurnState(rotllanaId: String, full: Boolean = false): Pair<List<GregalViewModel.PetMsg>, Boolean> {
         val path = "/api/winds/rotllana?rotlla=$rotllanaId"
         val o = getAs<HistoryDto>(if (full) path else "$path&limit=$ChatPageSize")
-        return o.messages() to o.busy
+        return o.messages() to (o.busy || o.inflight)
     }
 
     private fun verifyThread(page: HistoryDto, session: String) {
@@ -2080,7 +2080,7 @@ internal class PetMsgDto(
 @Serializable
 internal class MsgShotDto(val id: String = "", val title: String = "", val url: String = "", val shotUrl: String = "")
 
-@Serializable internal class HistoryDto(val history: List<PetMsgDto> = emptyList(), val session: String = "", val busy: Boolean = false, val start: Int = 0) {
+@Serializable internal class HistoryDto(val history: List<PetMsgDto> = emptyList(), val session: String = "", val busy: Boolean = false, val start: Int = 0, val inflight: Boolean = false) {
     fun messages() = history.mapIndexed { i, dto ->
         val msg = dto.toPetMsg()
         if (i == 0 && start > 0) msg.copy(pageStart = start) else msg

@@ -262,7 +262,23 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     val stopped by vm.stoppedWind.collectAsState()
     val stoppedHere = !isBusy && stopped?.matches(wind.id, thread, msgs) == true
     val threadAsks = asksForThread(asks, thread)
-    val chatState = windChatState(wind.id, busy, threadAsks, done && !stoppedHere && msgs.isNotEmpty(),
+    val missing = if (!starting && !isBusy && !stoppedHere && here == null && threadAsks.isEmpty() &&
+        wind.id !in loadingChat) DetachedTurn.unanswered(msgs) else null
+    var checks by remember(wind.id, thread, missing) { mutableIntStateOf(0) }
+    var checking by remember(wind.id, thread, missing) { mutableStateOf(false) }
+    LifecyclePoll(wind.id, thread, missing, checks) {
+        if (missing != null) {
+            checking = true
+            try {
+                for (n in 0..5) {
+                    val running = vm.checkMissingReply(wind.id, missing)
+                    if ((!running && n >= 1) || n == 5) break
+                    kotlinx.coroutines.delay(DetachedTurn.delayMs(n, 0))
+                }
+            } finally { checking = false }
+        }
+    }
+    val chatState = windChatState(wind.id, busy, threadAsks, missing == null && done && !stoppedHere && msgs.isNotEmpty(),
         failed = msgs.lastOrNull()?.kind == "error", background = here?.state == "running")
     // El vent present a la cantonada; amb el fil buit ja hi ha la cara gran de benvinguda.
     val present = msgs.isNotEmpty()
@@ -486,6 +502,18 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                             if (here.id in openEncarrecs) openEncarrecs.remove(here.id) else { openEncarrecs.add(here.id); vm.loadEncarrecTrace(here.id) }
                         })
                     if (here.id in openEncarrecs) TurnTracePanel(lang, accent, t ?: TurnTrace(here.id.hashCode().toLong()), live = true)
+                }
+            }
+            if (missing != null) item(key = "missing-reply") {
+                Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                    Text(if (checking) {
+                        if (lang == "en") "Checking for the reply…" else "Buscant la resposta…"
+                    } else if (lang == "en") "No reply found yet. Your message hasn’t been resent."
+                    else "Encara no he trobat la resposta. No he reenviat el missatge.",
+                        color = Muted, style = GregalType.bodySmall)
+                    if (!checking) TextButton(onClick = { checks++ }, modifier = Modifier.testTag("check-reply")) {
+                        Text(if (lang == "en") "Check again" else "Torna a comprovar-ho")
+                    }
                 }
             }
             // Respostes ràpides que el vent proposa al final del seu missatge.

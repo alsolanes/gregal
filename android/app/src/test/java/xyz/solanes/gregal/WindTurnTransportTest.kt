@@ -7,6 +7,33 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class WindTurnTransportTest {
+    @Test fun lostStreamRecoversFromTheSameThreadWithoutRepeatingThePost() {
+        val prompt = "No cal, mira quan juga el Barça"
+        val sent = GregalViewModel.PetMsg("user", prompt)
+        val waiting = listOf(sent, GregalViewModel.PetMsg("pet", "Buscant", kind = "progress"))
+        assertEquals(sent, DetachedTurn.unanswered(waiting))
+        assertNull(DetachedTurn.unanswered(listOf(sent.copy(kind = "queued"))))
+        assertNull(DetachedTurn.unanswered(waiting + sent.copy(from = "pet", kind = "error")))
+        var reads = 0
+        GregalTestServer { path, _ ->
+            when {
+                "/stream" in path -> ""
+                ++reads == 1 -> """{"session":"one","busy":false,"inflight":true,"history":[]}"""
+                else -> """{"session":"one","history":[{"from":"user","text":"$prompt"},{"from":"pet","text":"Resposta","id":"r"}]}"""
+            }
+        }.use { server ->
+            val api = server.conn().api()
+            assertTrue(runCatching { api.windChatStream("gregal", prompt, session = "one") {} }.exceptionOrNull() is StreamLost)
+            assertTrue(api.windTurnState("gregal", "one").second)
+            val (hist, busy) = api.windTurnState("gregal", "one")
+            assertFalse(busy)
+            assertEquals("r", DetachedTurn.result(hist, waiting, prompt)?.message?.id)
+            assertNull(DetachedTurn.unanswered(hist))
+            assertEquals(1, server.requests.count { "/stream" in it.first })
+            assertTrue(server.requests.all { "session=one" in it.first })
+        }
+    }
+
     @Test fun onlyExplicitRedirectionInterruptsTheCurrentProposal() {
         GregalTestServer { _, _ -> """{"ok":true}""" }.use { server ->
             val api = server.conn().api()
