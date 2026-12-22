@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"gregal/internal/companion"
 	"gregal/internal/llm"
@@ -20,7 +21,7 @@ func TestWindVocabularyLanguage(t *testing.T) {
 	if got := requestedLanguage(q + " Respon en castellà."); got != "Spanish" {
 		t.Fatal(got)
 	}
-	messages := termMessages(q, "Catalan", "")
+	messages := termMessages(q, "Catalan", "", nil)
 	if len(messages) != 2 || messages[1].Content != q || !strings.Contains(messages[0].Content, "Catalan") {
 		t.Fatal(messages)
 	}
@@ -59,5 +60,98 @@ func TestWindFixtureLookup(t *testing.T) {
 	ctx := context.WithValue(context.Background(), replyLanguageKey{}, "Spanish")
 	if !strings.Contains(l.unverified(ctx, nil, "missing"), "horario") {
 		t.Error("wrong language")
+	}
+}
+
+func TestVocabularyFollowUpScope(t *testing.T) {
+	w := companion.Wind{ID: gregalWindID}
+	h := []llm.Message{
+		{Role: "user", Content: "Un altre tema"},
+		{Role: "assistant", Content: "No es pot reutilitzar"},
+		{Role: "user", Content: "Com es diu taula en castellà?"},
+		{Role: "assistant", Content: "mesa"},
+	}
+	for _, q := range []string{"I en anglès?", "Em refereixo a una sola peça, no al moble. I en anglès?", "En anglès."} {
+		if vocabularyStart(q, h) != 2 || !windDraftTurn(w, q, h) {
+			t.Error(q)
+		}
+	}
+	h = append(h, llm.Message{Role: "user", Content: "En anglès."}, llm.Message{Role: "assistant", Content: "table"})
+	if vocabularyStart("I en plural? Només el terme.", h) != 2 {
+		t.Fatal("lost term")
+	}
+	if lang := turnLanguage("ca", "ca", "Canvi de tema", h); lang != "Catalan" {
+		t.Error(lang)
+	}
+	for _, q := range []string{"En anglès, envia el missatge", "En plural, busca exemples", "Què vol dir això?", "Em refereixo a un document. I en anglès?"} {
+		if windDraftTurn(w, q, h) {
+			t.Error(q)
+		}
+	}
+	out := windDraftMessages("I en plural?", h, "", "Catalan")
+	if len(out) != 6 || out[1].Content != h[2].Content || out[4].Content != "table" || !out[5].ExactOutput {
+		t.Fatal(out)
+	}
+	h[len(h)-1].Kind = windPendingKind
+	if windDraftTurn(w, "I en plural?", h) {
+		t.Error("pending turn was skipped")
+	}
+}
+
+func TestWindCountedReplyKeepsLanguage(t *testing.T) {
+	for _, q := range []string{"Adapta-ho en dues línies.", "Explica-ho en 3 passos.", "En dos pasos", "In one sentence"} {
+		m := llm.Message{Role: "user", Content: q + windTurnTag(time.Unix(1, 0), q)}
+		setTurnLanguage(context.WithValue(context.Background(), replyLanguageKey{}, "Catalan"), &m, q)
+		if !strings.Contains(m.Content, "Output constraint") || !strings.HasSuffix(m.Content, "reply in Catalan]") {
+			t.Error(m.Content)
+		}
+	}
+	if countedReply.MatchString("Recull la roba en 8 minuts.") {
+		t.Fatal("duration is not an output limit")
+	}
+}
+
+func TestShortDraftUsesPreviousLength(t *testing.T) {
+	h := []llm.Message{{Role: "user", Content: "Escriu un avís."}, {Role: "assistant", Kind: windDraftKind, Content: "Famílies, la sortida és divendres a les nou."}}
+	for _, q := range []string{"Més curt, només el text per copiar.", "Més curt, 25 paraules.", "Ara en anglès."} {
+		out := windDraftMessages(q, h, "", "Catalan")
+		if strings.Contains(out[len(out)-1].Content, "at most 6 words") != strings.Contains(q, "copiar") {
+			t.Fatal(out)
+		}
+	}
+}
+
+func TestDraftToneIsNotCopy(t *testing.T) {
+	brief := "Escriu un avís per a les famílies. Sortida a les 9. To proper."
+	got := windDraftMessages(brief, nil, "", "Catalan")
+	if !strings.HasPrefix(got[1].Content, "Escriu un avís per a les famílies. Sortida a les 9.\n\n[Writing style") || !strings.Contains(got[1].Content, "proper") {
+		t.Fatal(got)
+	}
+	for _, literal := range []string{"El títol és «To proper».", "Escriu un avís. El to formal és important."} {
+		if draftBrief(literal) != literal {
+			t.Fatal(literal)
+		}
+	}
+}
+
+func TestDraftCorrectionsStayInDraft(t *testing.T) {
+	w := companion.Wind{ID: gregalWindID}
+	h := []llm.Message{{Role: "user", Content: "Escriu un avís per dimarts."}, {Role: "assistant", Kind: windDraftKind, Content: "Ens veiem dimarts!"}}
+	for _, q := range []string{"Rectifico, dimecres.", "Ara en castellà.", "Més breu"} {
+		if !windDraftTurn(w, q, h) || windDraftTurn(w, q, nil) {
+			t.Error(q)
+		}
+	}
+	for _, q := range []string{"Rectifico, envia el missatge.", "M’he equivocat, quin dia és?", "Ara en castellà, consulta la web."} {
+		if windDraftTurn(w, q, h) {
+			t.Error(q)
+		}
+	}
+	h = append(h, llm.Message{Role: "user", Content: "Ara en castellà."}, llm.Message{Role: "assistant", Kind: windDraftKind, Content: "Nos vemos el martes."})
+	if lang := turnLanguage("ca", "ca", "I ara?", h); lang != "Catalan" {
+		t.Error(lang)
+	}
+	if lang := turnLanguage("ca", "ca", "Respon sempre en anglès", h); lang != "English" {
+		t.Error(lang)
 	}
 }

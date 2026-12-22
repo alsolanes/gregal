@@ -62,6 +62,12 @@ func windTurnTag(t time.Time, msg string) string {
 		// turns. The model must separate calculations from advice.
 		tag = strings.TrimSuffix(tag, "]") + windAnalysisTag + " Verify units and totals. No rows means no data, not zero. If recommending a change, propose one test and what to measure, without inventing spending or duration. No arbitrary percentages. Keep the requested format and finish.]"
 	}
+	if len(msg) <= 400 && quantityQuestion.MatchString(msg) && !windDataRequest.MatchString(msg) {
+		tag = strings.TrimSuffix(tag, "]") + " · For simple calculations use the latest corrected quantities, carry over unchanged inputs, and check units. Use one complete expression per total with a single equals sign. Keep intermediate amounts separate. Give just the result and calculation unless asked for detail. For choices, print the totals before naming the cheaper option and give the net difference. Omit break-even estimates unless asked. If an input is missing, give the formula and ask for the input without inventing examples. Stop after the calculation. If asked for a shopping list based on quantities, output one line per missing item with its exact shortfall. Subtract supplies first. Omit alternatives, estimated pack sizes, extras and cards unless requested.]"
+	}
+	if format := countedReply.FindString(msg); format != "" {
+		tag = strings.TrimSuffix(tag, "]") + " · Output constraint: " + format + ". Give exactly the requested count in plain text, one item per line. No introduction, closing, cards, buttons or offers. For a timed plan allocate only the remaining time to unfinished tasks. Do not assume a specific layout, possessions or personal details.]"
+	}
 	if lang := companion.DetectLangName(msg); lang != "" {
 		tag = strings.TrimSuffix(tag, "]") + " · reply in " + lang + "]"
 	}
@@ -69,6 +75,8 @@ func windTurnTag(t time.Time, msg string) string {
 }
 
 var (
+	countedReply        = regexp.MustCompile(`(?i)\b(?:en|in|amb|nom[ée]s|solo|only)\s+(?:[1-9]\d?|un|una|dos|dues|tres|quatre|cuatro|cinc|cinco|one|two|three|four|five)\s+(?:l[ií]ni(?:es|as)|l[ií]neas?|lines?|frases?|sentences?|passos|pasos|steps?|punts|puntos|bullet points?)\b`)
+	quantityQuestion    = regexp.MustCompile(`(?i)(?:\d\s*(?:[€$£]|(?:kg|g|ml|l|euros?|mesos|months|meses|persones|personas|people)(?:$|[^\pL]))|(?:recalcula|quants? grams|per persona|por persona|per person|al mes|per month))`)
 	windAnalysisRequest = regexp.MustCompile(`(?i)(^|[^\pL])(?:analitz\pL*|an[aàá]lisi[s]?|analy[sz]\pL*|analiza\pL*|calcul\pL*|compar(?:a\pL*|es?|ed|ing|isons?)|recoman\pL*|recommend\pL*)(?:$|[^\pL])`)
 	windDataRequest     = regexp.MustCompile(`(?i)(^|[^\pL])(?:dades|datos|data|dataset|taula|tabla|table|csv|m[eèé]triques|metrics?|taxa|tasa|rate|conversi[oó]\pL*|costs?|percentatges?|porcentajes?|percentages?)(?:$|[^\pL])`)
 )

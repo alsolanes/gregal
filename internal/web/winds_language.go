@@ -42,6 +42,13 @@ func turnLanguage(preference, fallback, msg string, history []llm.Message) strin
 		if m.Role != "user" || m.SpeakerID != "" {
 			continue
 		}
+		// Translating a draft or a single term does not change how we
+		// address the writer on the next unrelated turn.
+		if i+1 < len(history) && history[i+1].Role == "assistant" &&
+			(history[i+1].Kind == windDraftKind && draftTranslation.MatchString(foldText(strings.TrimSpace(m.Content))) ||
+				termFollow.MatchString(foldText(strings.TrimSpace(m.Content))) && vocabularyStart(m.Content, history[:i]) >= 0) {
+			continue
+		}
 		if l := requestedLanguage(m.Content); l != "" {
 			return l
 		}
@@ -94,7 +101,7 @@ func replyRule(ctx context.Context) string {
 	if lang == "" {
 		return ""
 	}
-	return "\n\nReply in " + lang + ". Keep all user-facing text in this language, including after tools and search results. Preserve proper names, quotations and requested translations."
+	return "\n\nReply in " + lang + ". Keep all user-facing text in this language, including after tools and search results. Preserve proper names, quotations and requested translations. In language explanations, label foreign terms clearly. Keep each example sentence entirely in its intended language."
 }
 
 // Keep tool-call/result pairs intact and leave the persisted transcript untouched.

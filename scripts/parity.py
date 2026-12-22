@@ -155,44 +155,56 @@ def gregal(binary, mode, work, prompt, start):
                 ).raise_for_status()
                 winds = requests.get(url + "/api/winds", timeout=20).json()["winds"]
             body.update(wind=winds[0]["id"], model="bench/" + model)
-        reply, tools, events, kind = "", [], set(), ""
-        with requests.post(url + endpoint, json=body, stream=True, timeout=150) as res:
-            if res.status_code != 200:
-                return "", [], [res.text[:90]], res.status_code
-            for raw in res.iter_lines(chunk_size=1):
-                line = raw.decode()
-                if line.startswith("event:"):
-                    kind = line[6:].strip()
-                    events.add(kind)
-                if not line.startswith("data:"):
-                    continue
-                d = json.loads(line[5:])
-                if not isinstance(d, dict):
-                    continue
-                if kind in ("tool", "tool_start", "tool_call", "trace", "call"):
-                    if kind == "trace" and d.get("kind") != "tool":
-                        continue
-                    name = d.get("name") or d.get("tool") or d.get("kind")
-                    if name:
-                        tools.append(name)
-                    elif kind == "trace":
-                        events.add("trace:" + ",".join(d.keys()))
-                if kind == "done":
-                    reply = d.get("reply", "")
-                if time.monotonic() - start > 300:
-                    return "", tools, sorted(events), 124
-                if kind in ("ask", "permission", "confirm", "error"):
-                    return "", tools, sorted(events), 1
-        if args.halogen:
-            link = re.search(r"/api/winds/image\?id=[a-f0-9]{24}\.png", reply)
-            if link:
-                img = requests.get(url + link.group(0), timeout=10)
-                if img.ok and img.content.startswith(b"\x89PNG\r\n\x1a\n"):
-                    (root / "received.png").write_bytes(img.content)
-        return reply, tools, sorted(events), 0 if "done" in events else 1
+        if isinstance(prompt, list):
+            turns = []
+            for question in prompt:
+                result = chat_turn(url, endpoint, dict(body, message=question), start, root)
+                turns.append(result)
+                if result[3]:
+                    break
+            return turns
+        return chat_turn(url, endpoint, body, start, root)
     finally:
         proc.terminate()
         proc.wait(timeout=10)
+
+
+def chat_turn(url, endpoint, body, start, root):
+    reply, tools, events, kind = "", [], set(), ""
+    with requests.post(url + endpoint, json=body, stream=True, timeout=150) as res:
+        if res.status_code != 200:
+            return "", [], [res.text[:90]], res.status_code
+        for raw in res.iter_lines(chunk_size=1):
+            line = raw.decode()
+            if line.startswith("event:"):
+                kind = line[6:].strip()
+                events.add(kind)
+            if not line.startswith("data:"):
+                continue
+            d = json.loads(line[5:])
+            if not isinstance(d, dict):
+                continue
+            if kind in ("tool", "tool_start", "tool_call", "trace", "call"):
+                if kind == "trace" and d.get("kind") != "tool":
+                    continue
+                name = d.get("name") or d.get("tool") or d.get("kind")
+                if name:
+                    tools.append(name)
+                elif kind == "trace":
+                    events.add("trace:" + ",".join(d.keys()))
+            if kind == "done":
+                reply = d.get("reply", "")
+            if time.monotonic() - start > 300:
+                return "", tools, sorted(events), 124
+            if kind in ("ask", "permission", "confirm", "error"):
+                return "", tools, sorted(events), 1
+    if args.halogen:
+        link = re.search(r"/api/winds/image\?id=[a-f0-9]{24}\.png", reply)
+        if link:
+            img = requests.get(url + link.group(0), timeout=10)
+            if img.ok and img.content.startswith(b"\x89PNG\r\n\x1a\n"):
+                (root / "received.png").write_bytes(img.content)
+    return reply, tools, sorted(events), 0 if "done" in events else 1
 
 
 def check(work, cmd):
