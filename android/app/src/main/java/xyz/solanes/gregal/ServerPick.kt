@@ -165,6 +165,10 @@ internal object ServerPick {
         snapKey = ""
     }
 
+    fun networkChanged() {
+        ipsAt = 0L
+    }
+
     /** Les IPv4 d'aquest mòbil a la xarxa on és ara (WiFi o dades). */
     fun deviceIps(): List<String> = try {
         NetworkInterface.getNetworkInterfaces().toList()

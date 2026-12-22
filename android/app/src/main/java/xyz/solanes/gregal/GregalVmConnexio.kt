@@ -80,6 +80,12 @@ internal fun GregalViewModel.resetServerState() {
     _offline.value = false
     probeJob?.cancel()
     probeJob = null
+    probeWake = Channel(Channel.CONFLATED)
+    _probing.value = false
+    offlineCheck?.cancel()
+    offlineCheck = null
+    falseAlarms = emptyList()
+    offlineSince = 0L
     _outbox.value = emptyList()
     outboxElsewhere.clear()
     _windChatLoading.value = emptySet()
@@ -203,6 +209,7 @@ fun GregalViewModel.onForegrounded() {
     // Un torn que s'ha quedat sense xarxa en segon pla segueix al servidor.
     if (_connected.value && !_sending.value) attachToRunning()
     if (_connected.value && !_conn.value.local) {
+        retryServerNow()
         // The look of the winds (theme, pack, face) may have changed on the desktop meanwhile.
         loadWinds()
         loadWindTasks()
@@ -853,22 +860,6 @@ fun GregalViewModel.hasSavedServer(): Boolean = prefsOrNull?.let { it.host.isNot
 
 /** El nom curt del servidor desat («vents.exemple.cat»), per al selector. */
 fun GregalViewModel.savedServerName(): String = displayServerName(prefsOrNull?.host.orEmpty())
-
-/** El servidor contesta alguna cosa (encara que sigui un 401) en pocs segons. */
-internal fun GregalViewModel.serverAnswers(host: String, port: String): Boolean = try {
-    val c = java.net.URL(baseUrlOf(host, port) + "/api/health").openConnection() as java.net.HttpURLConnection
-    c.connectTimeout = 4_000
-    c.readTimeout = 4_000
-    try { c.responseCode !in setOf(502, 503, 504) } finally { c.disconnect() }
-} catch (_: Exception) { false }
-
-internal fun GregalViewModel.pingServer(host: String, port: String, token: String): Boolean = try {
-    val c = java.net.URL(baseUrlOf(host, port) + "/api/me").openConnection() as java.net.HttpURLConnection
-    c.connectTimeout = 4_000
-    c.readTimeout = 4_000
-    c.setRequestProperty("Authorization", "Bearer $token")
-    try { c.responseCode == 200 } finally { c.disconnect() }
-} catch (_: Exception) { false }
 
 /** Engega (o reaprofita) el backend local i hi apunta la connexió. */
 internal suspend fun GregalViewModel.ensureLocal() {

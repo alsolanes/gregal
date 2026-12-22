@@ -1277,6 +1277,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     /** Missatges escrits sense connexió que esperen el servidor. */
     val outbox: StateFlow<List<OutboxItem>> = _outbox.asStateFlow()
     internal var probeJob: Job? = null
+    internal val _probing = MutableStateFlow(false)
+    internal var probeWake = Channel<Unit>(Channel.CONFLATED)
     internal var netCallback: android.net.ConnectivityManager.NetworkCallback? = null
     /** Quan es va entrar en la còpia del mòbil (ms); 0 si no hi som. */
     internal var offlineSince = 0L

@@ -467,7 +467,13 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
                 // Escrit sense connexió: surt sol quan el servidor torni.
                 Row(Modifier.padding(top = 2.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("⏳ " + tr(lang, "app.offline.pending"), fontSize = GregalSize.label, color = Sand)
+                    val checking = vm?._probing?.collectAsState()?.value == true
+                    Text(tr(lang, if (checking) "app.work.reconnecting" else "app.offline.pending"),
+                        modifier = Modifier.weight(1f, fill = false), fontSize = GregalSize.label, color = Sand)
+                    if (vm != null && !checking) TextButton(onClick = { vm.retryServerNow() },
+                        modifier = Modifier.testTag("retry-queued"), contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Text(tr(lang, "app.offline.retry"), fontSize = GregalSize.caption)
+                    }
                     // Un toc de debò (abans era la mida de la lletra, uns 16 dp).
                     if (onDiscard != null) Text(tr(lang, "app.offline.discard"), fontSize = GregalSize.caption, color = Ink.copy(alpha = 0.7f),
                         fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(GregalShape.xs).clickable(onClick = onDiscard)

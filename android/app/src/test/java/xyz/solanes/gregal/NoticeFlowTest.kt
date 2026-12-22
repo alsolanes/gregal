@@ -243,6 +243,59 @@ class NoticeFlowTest {
         }
     }
 
+    @Test fun newMessageWakesRetryWithoutManualAction() {
+        GregalTestServer { path, _ ->
+            if (path.startsWith("POST /api/winds/chat/stream")) "event: done\ndata: {\"reply\":\"fet\",\"messageId\":\"m3\"}\n\n" else "{}"
+        }.use { server ->
+            connect(server)
+            vm.sendWindMessage(wind, "pendent")
+            shadowOf(Looper.getMainLooper()).idleFor(600, TimeUnit.MILLISECONDS)
+            eventually { !vm.offline.value && vm.outbox.value.isEmpty() && wind !in vm.windBusy.value }
+            assertEquals(1, synchronized(server.requests) { server.requests.count { it.first.startsWith("POST /api/winds/chat") } })
+        }
+    }
+
+    @Test fun foregroundAndRepeatedRetrySendThePendingMessageOnlyOnce() {
+        GregalTestServer(status = { path, _ -> if (path.startsWith("GET /api/me ")) 404 else 200 }) { path, _ ->
+            when {
+                path.startsWith("GET /api/state ") -> """{"mode":"chat"}"""
+                path.startsWith("POST /api/winds/chat/stream") -> "event: done\ndata: {\"reply\":\"fet\",\"messageId\":\"m3\"}\n\n"
+                else -> "{}"
+            }
+        }.use { server ->
+            connect(server)
+            vm.sendWindMessage(wind, "pendent")
+            vm.onForegrounded()
+            repeat(3) { vm.retryServerNow() }
+            eventually { !vm.offline.value && vm.outbox.value.isEmpty() && wind !in vm.windBusy.value }
+            val posts = synchronized(server.requests) { server.requests.filter { it.first.startsWith("POST /api/winds/chat") } }
+            assertEquals(1, posts.size)
+            assertTrue(posts.single().first.contains("session=$first"))
+            assertTrue(posts.single().second.contains("pendent"))
+            assertTrue(vm.offlineStore()!!.outbox().isEmpty())
+        }
+    }
+
+    @Test fun unavailableStateKeepsTheQueueAndDiscardCancelsDelivery() {
+        val available = java.util.concurrent.atomic.AtomicBoolean(false)
+        GregalTestServer(status = { path, _ ->
+            if (path.startsWith("GET /api/state ") && !available.get()) 503 else 200
+        }) { _, _ -> "{}" }.use { server ->
+            connect(server)
+            vm.sendWindMessage(wind, "espera")
+            vm.retryServerNow()
+            eventually { synchronized(server.requests) { server.requests.any { it.first.startsWith("GET /api/state ") } } && !vm._probing.value }
+            assertTrue(vm.offline.value)
+            val queued = vm.outbox.value.single()
+            vm.discardQueued(wind, queued.ts)
+            available.set(true)
+            vm.retryServerNow()
+            eventually { !vm.offline.value }
+            assertTrue(vm.outbox.value.isEmpty())
+            assertFalse(synchronized(server.requests) { server.requests.any { it.first.startsWith("POST /api/winds/chat") } })
+        }
+    }
+
     @Test fun offlineQueueCannotFollowTheNextNotificationToADifferentThread() {
         GregalTestServer { path, _ ->
             if (path.startsWith("POST /api/winds/chat/stream")) "event: done\ndata: {\"reply\":\"done\",\"messageId\":\"m3\"}\n\n" else "{}"

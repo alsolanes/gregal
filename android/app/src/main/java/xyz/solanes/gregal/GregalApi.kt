@@ -89,7 +89,14 @@ fun officeEditPayload(id: String, op: String, sheet: String = "", cell: String =
 @Volatile
 var sessioApp: String = "mobil"
 
-class GregalApi(val base: String, val token: String, private val replyLanguage: String = "") {
+class GregalApi(val base: String, val token: String, private val replyLanguage: String = "", private val probe: Boolean = false) {
+
+    /** Mateixa ruta i autenticació que el xat, amb un límit curt només per a les comprovacions. */
+    internal fun forProbe() = GregalApi(base, token, replyLanguage, probe = true)
+
+    internal fun serverAnswers(): Boolean = try {
+        exec("/api/health", "GET").use { it.code !in setOf(502, 503, 504) }
+    } catch (_: IOException) { false }
 
     private fun request(path: String, method: String, body: String? = null): Request {
         val rb = when {
@@ -114,7 +121,9 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
 
     /** Executa la petició; qui la crida tanca la resposta (`use`). */
     private fun exec(path: String, method: String, body: String? = null): Response =
-        http.newCall(request(path, method, body)).execute()
+        http.newCall(request(path, method, body)).apply {
+            if (probe) timeout().timeout(5, TimeUnit.SECONDS)
+        }.execute()
 
     private fun bodyText(r: Response): String =
         try { String(r.body.bytes(), StandardCharsets.UTF_8) } catch (_: Exception) { "" }

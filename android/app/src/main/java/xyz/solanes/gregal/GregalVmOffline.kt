@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import android.util.Base64
@@ -86,10 +87,14 @@ internal fun GregalViewModel.goOffline(source: Conn) {
     if (_offline.value) { startProbe(source); return }
     if (offlineCheck?.isActive == true) return
     offlineCheck = viewModelScope.launch {
-        val ok = withContext(Dispatchers.IO) { pingServer(source.host, source.port, source.token) }
+        val ok = withContext(Dispatchers.IO) {
+            try { source.api().forProbe().getState(); true } catch (_: Exception) { false }
+        }
         if (_conn.value != source) return@launch
         // Si respon però les crides segueixen fallant (tres cops en un minut), no s'insisteix a cegues.
         val now = System.currentTimeMillis()
+        // Les lectures auxiliars fallides no han de bloquejar un xat accessible.
+        if (_outbox.value.isEmpty() && ok) return@launch
         falseAlarms = falseAlarms.filter { now - it < OfflineLogic.ALARM_WINDOW_MS } + now
         if (OfflineLogic.staysOnline(ok, falseAlarms, now)) { reloadOutbox(source); flushOutbox() } else markOffline(source)
     }
@@ -106,32 +111,41 @@ private fun GregalViewModel.markOffline(source: Conn) {
     startProbe(source)
 }
 
-/** Reprova el servidor: de seguida i després cada cop més espaiat (fins a 1 min). */
+/** Comprova el servidor cada cop més espaiadament, amb un màxim d’un minut. */
 private fun GregalViewModel.startProbe(source: Conn) {
     if (probeJob?.isActive == true) return
     watchNetwork()
+    val wake = probeWake
     probeJob = viewModelScope.launch {
         var wait = 3_000L
         while (_offline.value && _conn.value == source) {
-            delay(wait)
-            val ok = withContext(Dispatchers.IO) { pingServer(source.host, source.port, source.token) }
-            if (ok && backOnline(source)) return@launch
-            wait = minOf(wait * 2, 60_000L)
+            // Un toc o un canvi de xarxa interromp l'espera, mai una comprovació activa.
+            val requested = withTimeoutOrNull(wait) { wake.receive() } != null
+            if (!_offline.value || _conn.value != source) return@launch
+            _probing.value = true
+            try {
+                if (backOnline(source)) {
+                    wake.tryReceive()
+                    return@launch
+                }
+            } finally {
+                if (wake === probeWake) _probing.value = false
+            }
+            wait = if (requested) 3_000L else minOf(wait * 2, 60_000L)
         }
     }
 }
 
-/** «Torna-ho a provar» o la xarxa ha tornat: prova ara, sense esperar la propera passada. */
+/** Només es poden enviar elements que encara siguin a la cua. */
 fun GregalViewModel.retryServerNow() {
     val source = _conn.value
-    if (source.local || !_offline.value) return
-    probeJob?.cancel()
-    probeJob = viewModelScope.launch {
-        val ok = withContext(Dispatchers.IO) { pingServer(source.host, source.port, source.token) }
-        if (ok && backOnline(source)) return@launch
-        probeJob = null
-        startProbe(source)
+    if (source.local || !_connected.value) return
+    if (!_offline.value) {
+        if (_outbox.value.isNotEmpty() && offlineCheck?.isActive != true) flushOutbox()
+        return
     }
+    startProbe(source)
+    probeWake.trySend(Unit)
 }
 
 private fun GregalViewModel.watchNetwork() {
@@ -139,7 +153,11 @@ private fun GregalViewModel.watchNetwork() {
     val cm = appContext.getSystemService(android.net.ConnectivityManager::class.java) ?: return
     val cb = object : android.net.ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: android.net.Network) {
-            viewModelScope.launch { delay(1_500); retryServerNow() }
+            viewModelScope.launch {
+                delay(1_500)
+                ServerPick.networkChanged()
+                retryServerNow()
+            }
         }
     }
     try { cm.registerDefaultNetworkCallback(cb); netCallback = cb } catch (_: Exception) {}
@@ -148,7 +166,8 @@ private fun GregalViewModel.watchNetwork() {
 /** El servidor torna: estat fresc, la llista, el xat obert i la cua surt. */
 internal suspend fun GregalViewModel.backOnline(source: Conn): Boolean {
     if (_conn.value != source) return true
-    try { connectOnce() } catch (e: CancellationException) { throw e } catch (_: Exception) { return false }
+    try { connectOnce(reconnecting = true) } catch (e: CancellationException) { throw e } catch (_: Exception) { return false }
+    if (_conn.value != source || !_offline.value) return true
     _offline.value = false
     _serverReach.value = true
     // Un tall de dos segons no és cap notícia: el popup només surt si de
@@ -159,11 +178,11 @@ internal suspend fun GregalViewModel.backOnline(source: Conn): Boolean {
     syncJobAlarms()
     loadWinds()
     loadRotllanes()
-    _ventsOpen.value?.takeIf { it.startsWith("wind:") }?.let { loadWindChat(it.substringAfter(':')) }
     loadAutomations("")
     reloadOutbox(source)
     val waiting = _outbox.value.size
     flushOutbox()
+    _ventsOpen.value?.takeIf { it.startsWith("wind:") }?.let { loadWindChat(it.substringAfter(':')) }
     if (OfflineLogic.announceBack(waiting, away)) notify(if (waiting > 0) appText("app.offline.backSending", waiting) else appText("app.offline.back"))
     return true
 }

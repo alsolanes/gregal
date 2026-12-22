@@ -646,6 +646,11 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
     // Sense servidor: a la cua, i surt sol quan torni (en l'ordre en què l'has escrit).
     if (!source.local && (_offline.value || windId in outboxElsewhere)) {
         enqueueOffline(source, windId, msg, if (queuedTs > 0) queuedTs else System.currentTimeMillis())
+        if (_offline.value && queuedTs == 0L) viewModelScope.launch {
+            // Coalesce messages typed together. Never wake another account's queue.
+            delay(500)
+            if (isCompanionOrigin(source, epoch) && _offline.value && _outbox.value.isNotEmpty()) retryServerNow()
+        }
         return
     }
     var reached = false
