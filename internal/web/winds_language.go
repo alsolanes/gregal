@@ -15,6 +15,9 @@ type replyLanguageKey struct{}
 var languageRequest = regexp.MustCompile(`(?i)(?:^|[.!?,]\s*|\b(?:si us plau|a partir d[’']ara|ara|from now on|please|per favor|por favor)\s+)(?:(?:respon(?:-me)?|respond|contesta(?:'m|’m)?|parla(?:'m|’m)?|escriu|responde|háblame|reply|answer|speak|write)(?:\s+(?:sempre|només|always|only|me|to me|siempre))?\s+)?(?:en|in)\s+(català|catalan|catalán|anglès|inglés|english|castellà|castellano|español|spanish)(?:$|[^\pL])`)
 
 func requestedLanguage(text string) string {
+	if target := termQuestion.FindString(strings.TrimSpace(text)); target != "" {
+		text = strings.TrimPrefix(strings.TrimSpace(text), target)
+	}
 	match := languageRequest.FindStringSubmatch(strings.TrimSpace(text))
 	if match == nil {
 		return ""

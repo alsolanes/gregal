@@ -102,6 +102,15 @@ jobs:
           go-version-file: go.mod
       # Els runners Linux de GitHub ja porten l'SDK d'Android (ANDROID_HOME);
       # l'acció setup-android fallava instal·lant el paquet obsolet «tools».
+      # Reuse downloaded plugin and library artifacts if Maven Central
+      # rate-limits a cold runner. Only cache dependencies, not build outputs.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: android-deps-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: android-deps-${{ runner.os }}-
       # Robolectric baixa l'Android de prova de Maven Central mentre corren
       # els tests, i quan la xarxa del runner falla tot el job cau sense que
       # el codi hi tingui res a veure. Es desa entre execucions i, si encara
@@ -114,7 +123,15 @@ jobs:
       - name: Tests i APK de prova
         run: |
           task="testDebugUnitTest assembleDebug -Pgregal.plotsPreview"
-          bash ./gradlew $task || { echo "::warning::Primer intent fallit; es torna a provar"; bash ./gradlew $task; }
+          set -o pipefail
+          log="$RUNNER_TEMP/gradle.log"
+          if ! bash ./gradlew $task 2>&1 | tee "$log"; then
+            if grep -Eiq 'status code 429|Too Many Requests' "$log"; then
+              echo "::warning::Maven ha limitat les descàrregues. Esperem un minut."
+              sleep 60
+            fi
+            bash ./gradlew $task
+          fi
         working-directory: android
 
   required:

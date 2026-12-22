@@ -16,8 +16,8 @@ repos:
         pass_filenames: false
         always_run: true
       - id: project-checks-full
-        name: project checks (everything not pushed yet)
-        entry: uv run scripts/check.py
+        name: project checks (full PR diff)
+        entry: uv run scripts/check.py --base origin/main
         language: system
         pass_filenames: false
         always_run: true

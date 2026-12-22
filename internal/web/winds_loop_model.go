@@ -123,7 +123,7 @@ func (m *windLoopModel) verifyLookup(ctx context.Context, history []llm.Message,
 	}
 	if err == nil && len(calls) == 0 {
 		if issue != "" {
-			text = m.server.tr("No he pogut confirmar la dada amb les fonts disponibles.", "I could not verify this fact with the available sources.")
+			text = lookup.unverified(ctx, m.server, issue)
 		}
 		m.events.emit("token", text)
 	}

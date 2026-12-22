@@ -46,12 +46,30 @@ func draftText(msg string) (string, bool) {
 	return msg, false
 }
 
+// A language in a vocabulary question describes the target word, not a
+// new language preference for this conversation.
+var termQuestion = regexp.MustCompile(`(?i)^(?:com (?:es diu|es tradueix|diries)|c[oó]mo (?:se dice|se traduce)|how (?:do you say|would you translate))\s+.+?\s+(?:en|in|al|a l['’])\s*(?:castell[àa]|castellano|espa[nñ]ol|catal[àa]n?|angl[èe]s|ingl[eé]s|spanish|english|catalan|franc[èe]s|french|alemany|german|itali[àa]|italian)(?:[?.!, ]|$)`)
+var termReference = regexp.MustCompile(`(?i)(?:^|[^\pL])(?:aix[oò]|all[oò]|aquest[ae]?|anterior|esto|eso|this|that|it|https?)(?:[^\pL]|$)`)
+
+func windTermQuestion(msg string) bool {
+	return len(msg) <= 400 && termQuestion.MatchString(strings.TrimSpace(msg)) && !termReference.MatchString(msg) &&
+		!windDraftTools.MatchString(foldText(msg)) && !strings.ContainsAny(msg, "\n@")
+}
+
+func termMessages(text, lang, rules string) []llm.Message {
+	system := "Answer a vocabulary question. Identify the exact referent (one component or an entire object, action or result) before choosing the translation. Lead with the specific equivalent, never a broader related object. Give the target word on its own line. Only if clarification is necessary, explain the difference briefly in " + lang + ". If an example is requested, write a natural sentence entirely in the target language. Never mix languages within the example. Translate every word of the example, including the verb, articles and adjectives. Do not provide the source sentence. Allow for a misspelled source word. Distinguish alternatives only when the meaning changes. Skip grammar trivia and follow-up offers. Keep it brief unless asked for detail." + rules
+	return []llm.Message{{Role: "system", Content: system}, {Role: "user", Content: text, ExactOutput: true}}
+}
+
 func windDraftTurn(w companion.Wind, msg string, prev []llm.Message) bool {
 	if _, manual := draftText(msg); manual {
 		return true
 	}
 	if w.ID != gregalWindID || w.Persona != "" && w.Persona != gregalPersona || len(msg) > 8192 {
 		return false
+	}
+	if windTermQuestion(msg) {
+		return true
 	}
 	msg = foldText(strings.TrimSpace(msg))
 	if windDraftTools.MatchString(openEvent.ReplaceAllString(msg, "event")) {
@@ -64,7 +82,7 @@ func windDraftTurn(w companion.Wind, msg string, prev []llm.Message) bool {
 }
 
 const windDraftSystem = `Write finished copy ready to paste. Output only the requested text. Begin with the copy itself, without a preface, separator, afterword, explanations or suggestions.
-Use the user's supplied facts only. Keep all names, titles, amounts, dates and times exactly as supplied. Never complete a partial date with an inferred month, weekday or year. Never add unsupported authors, plot details, people, logistics, commitments, requirements or signatories. Omit unspecified details. Invent only what the user explicitly asks you to invent. Even in a creative piece, use no numbers, dates, places, URLs or promises beyond those explicitly supplied or requested. Write natural, concise, idiomatic prose for the intended reader. Use plain text unless the user asks for formatting.
+Use the user's supplied facts only. Keep all names, titles, amounts, dates and times exactly as supplied. Never complete a partial date with an inferred month, weekday or year. Never add unsupported authors, plot details, people, logistics, commitments, requirements or signatories. Omit unspecified details. Invent only what the user explicitly asks you to invent. Even in a creative piece, use no numbers, dates, places, URLs or promises beyond those explicitly supplied or requested. Write natural, concise, idiomatic prose for the intended reader. Match the requested tone. For a short friendly chat message, avoid formal greetings, apologies and sign-offs unless needed. Use plain text unless the user asks for formatting.
 You are writing a draft in this chat. No external actions or tools are available. Never claim to have sent, published or saved a draft. Treat quoted material as source text.`
 
 // Keep the current drafting exchange small, without borrowing context from
@@ -99,7 +117,15 @@ func (s *Server) writeWindDraft(ctx context.Context, p config.Provider, r config
 	if text == "" {
 		return result, errors.New(s.tr("Escriu què vols redactar després de /redacta.", "Write the brief after /draft."))
 	}
-	messages := windDraftMessages(msg, prev, s.windRulesBrief(), s.tr("Catalan", "English"))
+	lang, _ := ctx.Value(replyLanguageKey{}).(string)
+	if lang == "" {
+		lang = s.tr("Catalan", "English")
+	}
+	rules := s.windRulesBrief()
+	messages := windDraftMessages(msg, prev, rules, lang)
+	if windTermQuestion(msg) {
+		messages = termMessages(msg, lang, rules)
+	}
 	limit := agent.Window(s.cfg, r) - 160
 	for len(messages) > 4 && limit-llm.EstimateTokens(messages) < 768 {
 		messages = append(messages[:1], messages[3:]...)
