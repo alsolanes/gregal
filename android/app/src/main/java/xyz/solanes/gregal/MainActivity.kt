@@ -386,7 +386,9 @@ class MainActivity : ComponentActivity() {
             val glass by vm.glass.collectAsState()
             val accent by vm.accent.collectAsState()
             // Tota l'app (Codi i Vents inclosos) fa servir la paleta de casa amb l'accent triat.
-            val pal = paletteFor(temaApp, tema, foscSistema).withAccent(accent).let { if (glass) it.glassy() else it }
+            val pal = paletteFor(temaApp, tema, foscSistema).let { base ->
+                if (temaApp != TemaPerDefecte) base else if (base.dark) DotsDark else DotsLight
+            }.withAccent(accent).let { if (glass) it.glassy() else it }
             val scheme = pal.scheme()
             val dark = esFosc(tema, foscSistema)
             val view = LocalView.current

@@ -53,3 +53,15 @@ val Hover @Composable @ReadOnlyComposable get() = LocalPal.current.hover
 /** La caixa del compositor i la bombolla del teu missatge. */
 val CodiComposerShape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
 val CodiBubbleShape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+
+internal val DotsLime = Color(0xFFCEFA58)
+internal val DotsDark = CodiFosc.copy(
+    sea = DotsLime, seaClara = Color(0xFFE0FF96), onSea = Color(0xFF111508),
+    deepTop = Color(0xFF0B0C0D), deepBottom = Color(0xFF101113), abyss = Color(0xFF101113),
+    surface = Color(0xFF1B1C1E), surfaceHi = Color(0xFF242628),
+)
+internal val DotsLight = CodiClar.copy(
+    sea = Color(0xFF386509), seaClara = Color(0xFF30580B), onSea = Color.White,
+    surface = Color.White, surfaceHi = Color(0xFFF1F3EF),
+)
+internal val GregalPalette.dots: Boolean get() = sea == DotsLime || sea == DotsLight.sea

@@ -1,0 +1,37 @@
+<!-- Gregal lettering from the Brisa alphabet in android/brisa.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="62dp" android:height="22dp"
+    android:viewportWidth="2830" android:viewportHeight="1000">
+    <group android:scaleY="-1" android:translateY="770">
+        <group android:translateX="45">
+            <path android:strokeColor="#FFFFFFFF" android:strokeWidth="100"
+                android:strokeLineCap="round" android:strokeLineJoin="round"
+                android:pathData="M480 572 Q415 655 284 655 Q50 655 50 350 Q50 45 284 45 Q416 45 490 134 V315H314" />
+        </group>
+        <group android:translateX="663">
+            <path android:strokeColor="#FFFFFFFF" android:strokeWidth="100"
+                android:strokeLineCap="round" android:strokeLineJoin="round"
+                android:pathData="M50 50V470 M50 248 Q50 475 264 475" />
+        </group>
+        <group android:translateX="1019">
+            <path android:strokeColor="#FFFFFFFF" android:strokeWidth="100"
+                android:strokeLineCap="round" android:strokeLineJoin="round"
+                android:pathData="M55 252L403 275 Q403 475 233 475 Q50 475 50 260 Q50 45 249 45 Q336 45 390 97" />
+        </group>
+        <group android:translateX="1560">
+            <path android:strokeColor="#FFFFFFFF" android:strokeWidth="100"
+                android:strokeLineCap="round" android:strokeLineJoin="round"
+                android:pathData="M410 260 Q410 475 230 475 Q50 475 50 260 Q50 45 230 45 Q410 45 410 260Z M410 470V22 Q410 -230 95 -126" />
+        </group>
+        <group android:translateX="2108">
+            <path android:strokeColor="#FFFFFFFF" android:strokeWidth="100"
+                android:strokeLineCap="round" android:strokeLineJoin="round"
+                android:pathData="M410 260 Q410 475 230 475 Q50 475 50 260 Q50 45 230 45 Q410 45 410 260Z M410 470V50" />
+        </group>
+        <group android:translateX="2650">
+            <path android:strokeColor="#FFFFFFFF" android:strokeWidth="100"
+                android:strokeLineCap="round" android:strokeLineJoin="round"
+                android:pathData="M50 650V145 Q50 45 138 50" />
+        </group>
+    </group>
+</vector>
