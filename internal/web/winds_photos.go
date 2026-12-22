@@ -60,7 +60,7 @@ func photoRead(ctx context.Context, raw string, limit int64) ([]byte, *url.URL) 
 	if err != nil {
 		return nil, nil
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return nil, nil
 	}
@@ -69,6 +69,19 @@ func photoRead(ctx context.Context, raw string, limit int64) ([]byte, *url.URL) 
 		return nil, nil
 	}
 	return data, resp.Request.URL
+}
+
+func photoMeta(t html.Token) (string, string) {
+	var prop, val string
+	for _, a := range t.Attr {
+		switch a.Key {
+		case "property", "name":
+			prop = strings.ToLower(a.Val)
+		case "content":
+			val = strings.Join(strings.Fields(a.Val), " ")
+		}
+	}
+	return prop, val
 }
 
 func pagePhoto(base *url.URL, data []byte) tools.ImageHit {
@@ -89,15 +102,7 @@ func pagePhoto(base *url.URL, data []byte) tools.ImageHit {
 		if t.Data != "meta" {
 			continue
 		}
-		var prop, val string
-		for _, a := range t.Attr {
-			switch a.Key {
-			case "property", "name":
-				prop = strings.ToLower(a.Val)
-			case "content":
-				val = strings.Join(strings.Fields(a.Val), " ")
-			}
-		}
+		prop, val := photoMeta(t)
 		switch prop {
 		case "og:title", "twitter:title":
 			if title == "" {
@@ -113,6 +118,10 @@ func pagePhoto(base *url.URL, data []byte) tools.ImageHit {
 			}
 		}
 	}
+	return resolvedPhoto(base, src, title, alt)
+}
+
+func resolvedPhoto(base *url.URL, src, title, alt string) tools.ImageHit {
 	if src == "" || base == nil {
 		return tools.ImageHit{}
 	}
@@ -146,29 +155,31 @@ func photoRank(query string, h tools.ImageHit) int {
 	if score*3 < len(words)*2 {
 		return 0
 	}
-	score *= 10
-	host := strings.ToLower(page.Hostname())
+	return score*10 + photoSourceScore(strings.ToLower(page.Hostname()), words)
+}
+
+func photoSourceScore(host string, words []string) int {
 	if strings.HasSuffix(host, ".wikimedia.org") {
-		return score
+		return 0
 	}
 	if strings.HasSuffix(host, ".wikipedia.org") {
-		return score + 1
+		return 1
 	}
 	domain := strings.Join(strings.FieldsFunc(host, func(r rune) bool { return r == '.' || r == '-' }), "")
 	for _, w := range words {
 		if len(w) >= 5 && strings.Contains(domain, w) {
-			return score + 7
+			return 7
 		}
 	}
 	for _, suffix := range []string{".gov", ".edu", ".museum", ".gencat.cat", ".ac.uk", ".edu.au", ".gov.uk", ".int"} {
 		if strings.HasSuffix(host, suffix) {
-			return score + 6
+			return 6
 		}
 	}
 	if strings.Contains(host, "museum") || strings.Contains(host, "museu") || strings.Contains(host, "unesco.org") {
-		return score + 5
+		return 5
 	}
-	return score + 2
+	return 2
 }
 
 func photoPages(ctx context.Context, q string) []tools.ImageHit {
@@ -254,6 +265,23 @@ func choosePhotos(ctx context.Context, q string, hits []tools.ImageHit, count in
 	return out
 }
 
+func photoInput(ctx context.Context, raw string) string {
+	const limit = 3 << 20
+	data, _ := photoRead(ctx, raw, limit+1)
+	if len(data) == 0 || len(data) > limit {
+		return ""
+	}
+	size, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || size.Width < 160 || size.Height < 100 || size.Width > 8192 || size.Height > 8192 {
+		return ""
+	}
+	encoded, err := tools.DataURLForBytes(data, "photo")
+	if err != nil {
+		return ""
+	}
+	return encoded
+}
+
 func (s *Server) photoReview() photoCheck {
 	if s == nil || s.cfg == nil || s.client == nil {
 		return nil
@@ -272,17 +300,8 @@ func (s *Server) photoReview() photoCheck {
 	return func(ctx context.Context, subject, raw string) bool {
 		ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 		defer cancel()
-		const limit = 3 << 20
-		data, _ := photoRead(ctx, raw, limit+1)
-		if len(data) == 0 || len(data) > limit {
-			return false
-		}
-		size, _, err := image.DecodeConfig(bytes.NewReader(data))
-		if err != nil || size.Width < 160 || size.Height < 100 || size.Width > 8192 || size.Height > 8192 {
-			return false
-		}
-		encoded, err := tools.DataURLForBytes(data, "photo")
-		if err != nil {
+		encoded := photoInput(ctx, raw)
+		if encoded == "" {
 			return false
 		}
 		msgs := []llm.Message{
