@@ -678,7 +678,7 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
                 // El client gestiona la compatibilitat amb servidors sense flux.
                 val buf = WindStreamText()
                 val r = withContext(Dispatchers.IO) {
-                    source.api().windChatStream(windId, msg, session = thread, tempesta = !maintenance && _tempesta.value, autonomous = automatic, model = model, think = think) { e ->
+                    source.api(_idioma.value).windChatStream(windId, msg, session = thread, tempesta = !maintenance && _tempesta.value, autonomous = automatic, model = model, think = think) { e ->
                         reached = true
                         if (!isCompanionOrigin(source, epoch)) return@windChatStream
                         when (e) {
@@ -804,7 +804,7 @@ fun GregalViewModel.sendWindContinue(windId: String) {
             try {
                 val buf = WindStreamText()
                 val r = withContext(Dispatchers.IO) {
-                    source.api().windChatStream(windId, "", cont = true, session = thread, autonomous = windId in _windAutonomous.value, model = model, think = think) { e ->
+                    source.api(_idioma.value).windChatStream(windId, "", cont = true, session = thread, autonomous = windId in _windAutonomous.value, model = model, think = think) { e ->
                         if (!isCompanionOrigin(source, epoch)) return@windChatStream
                         when (e) {
                             // Batec del transport: el servidor és viu, no és progrés.
@@ -913,7 +913,7 @@ fun GregalViewModel.sendRotllanaContinue(rotllanaId: String, wind: String = "") 
             try {
                 val buf = WindStreamText()
                 val (_, replyText, hist) = withContext(Dispatchers.IO) {
-                    source.api().rotllanaChatStream(rotllanaId, "", wind, cont = true) { e ->
+                    source.api(_idioma.value).rotllanaChatStream(rotllanaId, "", wind, cont = true) { e ->
                         if (!isCompanionOrigin(source, epoch)) return@rotllanaChatStream
                         when (e) {
                             // Batec del transport: el servidor és viu, no és progrés.

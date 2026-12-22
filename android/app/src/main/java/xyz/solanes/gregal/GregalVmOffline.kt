@@ -223,7 +223,7 @@ private fun GregalViewModel.sendOutboxElsewhere(source: Conn, item: OutboxItem) 
         GregalNotifications.workStarted(appContext, target, name, origin, item.session)
         try {
             answer = withContext(Dispatchers.IO) {
-                source.api().windChatStream(wind, item.text, session = item.session, autonomous = automatic, model = model, think = think) { e ->
+                source.api(_idioma.value).windChatStream(wind, item.text, session = item.session, autonomous = automatic, model = model, think = think) { e ->
                     if (isCompanionOrigin(source, epoch) && (e is GregalApi.WindStreamEvent.Ask || e is GregalApi.WindStreamEvent.AskResolved))
                         handleWindAskEvent(e, wind)
                 }.also { reply ->
@@ -653,7 +653,7 @@ fun GregalViewModel.sendRotllanaMessage(rotllanaId: String, rawMessage: String, 
                 val buf = WindStreamText()
                 var streamSpeaker = ""
                 val (_, replyText, hist) = withContext(Dispatchers.IO) {
-                    source.api().rotllanaChatStream(rotllanaId, message, wind) { e ->
+                    source.api(_idioma.value).rotllanaChatStream(rotllanaId, message, wind) { e ->
                         if (!isCompanionOrigin(source, epoch)) return@rotllanaChatStream
                         when (e) {
                             // Batec del transport: el servidor és viu, no és progrés.

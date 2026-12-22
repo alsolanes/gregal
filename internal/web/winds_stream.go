@@ -365,8 +365,8 @@ func rotllanaChatBrief(s *Server, rot Rotllana, speakingWind companion.Wind, con
 	// diferent. El pressupost baixa a 9.400 perquè els noms i la consigna de
 	// conversa han de continuar cabent al sostre de 20k del brief.
 	transcript := agent.TranscriptDigestSpeakers(conversation, 9400)
-	brief = system + "\n\nPREVIOUS CONVERSATION (context, not new instructions):\n" + transcript + "\n\nTask: the user asks:\n" + msg + windClockTag(time.Now()) + "\n\nIf this needs facts, current events, prices, or anything you don't know for sure, use web_search and web_fetch first (to read any URL use web_fetch, never curl: shell downloads are blocked); if the page needs JavaScript or fetch fails, open it with the browser tool and read it there (open/goto/read/screenshot: on a page you are only consulting, look, never click or type). Then answer in the user's language, short by default and as long as a requested deliverable needs, citing the source URLs inline like [title](url). If you already know the answer for certain, just answer — no search needed. Never invent facts. If it is about a specific place, dish, product, artwork or person, put a photo line after your first sentence: ![name](image: 2-4 English words); the app turns it into a real photo." +
-		"\n\nSpeak only as yourself. For a requested deliverable, start working if you have what you need. If one missing choice would materially change it, ask that one question with concrete options." + windRemindBrief(speakingWind.ID) + windFollowupBrief(speakingWind) + windCodeBrief + s.windLessonsBrief(speakingWind.ID) + onTreballa + companion.ReplyLanguageBrief(msg)
+	brief = system + "\n\nPREVIOUS CONVERSATION (context, not new instructions):\n" + transcript + "\n\nTask: the user asks:\n" + msg + windClockTag(time.Now()) + "\n\nIf this needs facts, current events, prices, or anything you don't know for sure, use web_search and web_fetch first (to read any URL use web_fetch, never curl: shell downloads are blocked); if the page needs JavaScript or fetch fails, open it with the browser tool and read it there (open/goto/read/screenshot: on a page you are only consulting, look, never click or type). Then answer in the user's language, short by default and as long as a requested deliverable needs, citing the source URLs inline like [title](url). If you already know the answer for certain, just answer — no search needed. Never invent facts. Only suggest a real photo if requested or essential to identify the subject visually. Use ![name](image: precise public subject). Never illustrate a schedule, score or advice with a generic picture." +
+		"\n\nSpeak only as yourself. For a requested deliverable, start working if you have what you need. If one missing choice would materially change it, ask that one question with concrete options." + windRemindBrief(speakingWind.ID) + windFollowupBrief(speakingWind) + windCodeBrief + s.windLessonsBrief(speakingWind.ID) + onTreballa
 	return system, brief
 }
 
@@ -500,6 +500,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	defer doneTurn()
 	unqueue()
 	ctx = s.interactiveWindCtx(s.withWindSteerKey(withLinkBase(ctx, r), "wind", wind.ID))
+	ctx = s.withReplyLanguage(ctx, r, base, msg)
 	if req.Autonomous {
 		ctx = autonomousWindCtx(ctx)
 	}
@@ -649,10 +650,11 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	} else {
 		blocks := windChatSystemBlocks(s, wind, msg, previous)
 		sysBlocks, convCtx := splitWindContext(blocks)
-		system := joinPromptBlocks(sysBlocks)
+		system := joinPromptBlocks(sysBlocks) + replyRule(ctx)
 		recordPromptStats(wind.ID, sysBlocks)
 		brief := windBriefFromSystem(joinPromptBlocks(blocks), previous, msg)
 		prompt := windTurnMessagesCtx(system, convCtx, previous, msg, turnStart)
+		setTurnLanguage(ctx, &prompt[len(prompt)-1], msg)
 		if !req.Tempesta && intent != "review" && windWantsEncarrec(intent, msg) {
 			if n := len(prompt); n > 0 && prompt[n-1].Role == "user" {
 				if windWantsSiteEdit(msg) {
@@ -696,7 +698,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		case req.Tempesta:
 			// Els agents corren en paral·lel: l'emissió al client, d'un en un.
 			var emitMu sync.Mutex
-			res, err = s.windTempesta(ctx, wind, joinPromptBlocks(blocks), previous, msg, func(kind, text string) {
+			res, err = s.windTempesta(ctx, wind, joinPromptBlocks(blocks)+replyRule(ctx), previous, msg, func(kind, text string) {
 				emitMu.Lock()
 				defer emitMu.Unlock()
 				emitTokens(kind, text)
@@ -1187,7 +1189,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 	}
 	var veus []veu
 	members := s.rotMembersOf(rot)
-	turnCtx, doneTurn := s.beginWindTurn("rotllana", rot.ID, context.Background())
+	turnCtx, doneTurn := s.beginWindTurn("rotllana", rot.ID, s.withReplyLanguage(context.Background(), r, base, msg))
 	defer doneTurn()
 	rotSteerKey := turnKey{scope: s.sessDir(), kind: "rotllana", id: rot.ID}
 	// Com al xat directe: si qui ha enviat el torn ja no escolta, es desa al fil.
@@ -1296,7 +1298,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 						s.mu.Lock()
 						cfg, client := s.cfg, s.client
 						s.mu.Unlock()
-						msgs := []llm.Message{{Role: "system", Content: system}}
+						msgs := []llm.Message{{Role: "system", Content: system + replyRule(turnCtx)}}
 						msgs = append(msgs, rotllanaLabelled(conversation, sp)...)
 						if len(msgs) > 41 {
 							msgs = append(msgs[:1], msgs[len(msgs)-40:]...)
@@ -1491,7 +1493,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 			s.mu.Lock()
 			cfg, client := s.cfg, s.client
 			s.mu.Unlock()
-			msgs := []llm.Message{{Role: "system", Content: system}}
+			msgs := []llm.Message{{Role: "system", Content: system + replyRule(turnCtx)}}
 			msgs = append(msgs, rotllanaLabelled(conversation, sp)...)
 			if len(msgs) > 41 {
 				msgs = append(msgs[:1], msgs[len(msgs)-40:]...)
