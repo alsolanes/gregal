@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from check import test_env as isolated_env
 from diff_guard import MAX_CODE_LINES, Change, collect, evaluate, parse_diff, resolve_base
 
 DIFF = """\
@@ -38,6 +39,12 @@ new file mode 100644
 
 
 class BranchDiffTest(unittest.TestCase):
+    def test_hook_does_not_redirect_temporary_repositories(self):
+        env = dict(PATH="bin", GIT_DIR="real", GIT_COMMON_DIR="common",
+                   GIT_WORK_TREE="real", GIT_INDEX_FILE="real/index")
+        self.assertEqual(isolated_env(env), {"PATH": "bin"})
+        self.assertIn("GIT_DIR", env)
+
     def test_pushed_branch_keeps_earlier_changes_in_pr(self):
         with tempfile.TemporaryDirectory() as tmp, patch("diff_guard.ROOT", Path(tmp)):
             def git(*args):

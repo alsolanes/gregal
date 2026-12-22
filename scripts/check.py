@@ -148,6 +148,17 @@ def find_steps(staged: bool, ref: str | None) -> list[Step]:
     ]
 
 
+def test_env(env: dict[str, str]) -> dict[str, str]:
+    # Hooks inherit paths to the real checkout. A test running git init or
+    # git config in a temporary directory must never use those paths.
+    local = {
+        "GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE",
+        "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_PREFIX", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_CONFIG",
+    }
+    return {k: v for k, v in env.items() if k not in local}
+
+
 def execute(step: Step) -> tuple[bool, str]:
     if step.check:
         return step.check()
@@ -157,7 +168,7 @@ def execute(step: Step) -> tuple[bool, str]:
     proc = subprocess.run(
         [executable, *step.cmd[1:]],
         cwd=step.cwd,
-        env=ENV,
+        env=test_env(ENV) if step.slow else ENV,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -177,7 +188,8 @@ def run(step: Step) -> bool:
         lines = output.strip().splitlines()
         if len(lines) > MAX_OUTPUT_LINES:
             cut = len(lines) - MAX_OUTPUT_LINES
-            lines = [f"... {cut} lines cut ...", *lines[-MAX_OUTPUT_LINES:]]
+            failures = [line for line in lines[:cut] if "--- FAIL:" in line or "panic:" in line]
+            lines = [*failures[:20], f"... {cut} lines cut ...", *lines[-MAX_OUTPUT_LINES:]]
         print("".join(f"    {line}\n" for line in lines), end="")
     return passed
 
