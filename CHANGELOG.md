@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.43 - 2026-12-22 - Vents recupera respostes tardanes i verifica millor les citacions
+
+- Si es talla la connexió, Vents torna a buscar la resposta quan obres el xat individual. Amb «Torna a comprovar-ho» pots consultar el fil sense reenviar el missatge.
+- En verificar una dada, Gregal distingeix el número de la citació de les xifres de la resposta quan la referència coincideix amb l’enllaç de la font.
+
 ## v2.1.42 - 2026-12-22 - Vents amb pastilles opaques i el fons del xat visible
 
 - A l’inici i al xat de Vents, les pastilles de dalt i de baix són opaques. Al voltant de l’avatar i del camp d’escriptura es veu el fons que has triat, tant en tema clar com en fosc.
