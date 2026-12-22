@@ -4,8 +4,10 @@ import "testing"
 
 func TestWindDrainWaitsForEveryAcceptedTurn(t *testing.T) {
 	var d windDrain
-	if !d.begin() || !d.begin() {
-		t.Fatal("turn rejected")
+	for i := 0; i < 2; i++ {
+		if !d.begin() {
+			t.Fatalf("turn %d rejected", i+1)
+		}
 	}
 	idle := d.drain()
 	if d.begin() {
