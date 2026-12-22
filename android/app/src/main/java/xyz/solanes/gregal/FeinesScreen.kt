@@ -145,6 +145,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     fun openThread(task: WindTask) = vm.openTaskResult(task)
     val typing = rememberKeyboardOpen()
     Scaffold(containerColor = Pagina, snackbarHost = { NoticeHost(vm) },
+        modifier = Modifier.sectionNavigation(NavDest.Work, bottomBarShown(typing), vm::openTab),
         topBar = {
             GregalTopBar(tr(lang, "app.feines.title"), lang, onMenu = onMenu, actions = {
                 // El que es repeteix (rutines, feines programades i grafs) i el que han fet els vents.
