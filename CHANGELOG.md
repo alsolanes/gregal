@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.41 - 2026-12-22 - Vents reprèn la lectura del xat
+
+- En obrir un xat de Vents o un grup, pots reprendre la lectura on la vas deixar. Si eres al final, veuràs el començament de l’última resposta.
+- Quan toques una notificació amb un missatge concret, el xat t’hi porta directament, fins i tot si forma part d’un debat plegat.
+
 ## v2.1.40 - 2026-12-22 - Vents amb Dots, activitat integrada i debat en equip
 
 - Vents estrena una òrbita animada per triar assistent, controls translúcids i el tema Dots en clar i fosc.
