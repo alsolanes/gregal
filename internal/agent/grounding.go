@@ -236,7 +236,7 @@ func checkSearchLinks(turn []llm.Message, text string, note func(string, string)
 // metadata, outgoing links and errors are not evidence for an answer.
 var (
 	searchEntry     = regexp.MustCompile(`(?m)^\d+\. ([^\n]*)\n   (https?://\S+)[^\n]*(?:\n   ([^\n]*))?`)
-	resultNumber    = regexp.MustCompile(`\[([1-9]\d?)\]([.!]?)$`)
+	resultNumber    = regexp.MustCompile(`\[([1-9]\d?)\](?:\((https?://\S+)\))?([.!]?)$`)
 	fetchedPage     = regexp.MustCompile(`(?m)^(?:# ([^\n]*)\n)?(https?://\S+) · [^\n]*\n\n`)
 	fetchMeta       = regexp.MustCompile(`(?m)^\d+ de \d+ paràgrafs contenen .*|^\[¶\d+\] |^…\(retallat: .*`)
 	webDate         = regexp.MustCompile(`\b(\d{1,4})-(\d{1,2})-(\d{1,4})\b`)
@@ -247,9 +247,10 @@ var (
 // Expand a final [n] only for a single list. The normal link and figure
 // checks still apply. The model never has to transcribe a long URL.
 func CiteSearchResult(turn []llm.Message, answer string) string {
-	ref := resultNumber.FindStringSubmatch(strings.TrimSpace(answer))
+	answerTrimmed := strings.TrimSpace(answer)
+	ref := resultNumber.FindStringSubmatch(answerTrimmed)
 	// Only the first batch (one assistant call, one result) is numbered.
-	if ref == nil || citedURL.MatchString(answer) || len(turn) != 2 || turn[1].Role != "tool" || turn[1].Name != "web_search" {
+	if ref == nil || len(turn) != 2 || turn[1].Role != "tool" || turn[1].Name != "web_search" {
 		return answer
 	}
 	n, _ := strconv.Atoi(ref[1])
@@ -258,11 +259,17 @@ func CiteSearchResult(turn []llm.Message, answer string) string {
 		return answer
 	}
 	raw := results[n-1][2]
+	// A linked [n] is a source label, not a figure in the answer. Only
+	// normalise it when both the index and the exact search URL agree.
+	prefix := strings.TrimSuffix(answerTrimmed, ref[0])
+	if citedURL.MatchString(prefix) || (ref[2] != "" && ref[2] != raw) {
+		return answer
+	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Hostname() == "" || u.User != nil {
 		return answer
 	}
-	return strings.TrimSuffix(strings.TrimSpace(answer), ref[0]) + "[" + strings.TrimPrefix(u.Hostname(), "www.") + "](" + raw + ")" + ref[2]
+	return prefix + "[" + strings.TrimPrefix(u.Hostname(), "www.") + "](" + raw + ")" + ref[3]
 }
 
 func usableWebResult(body string) bool {
