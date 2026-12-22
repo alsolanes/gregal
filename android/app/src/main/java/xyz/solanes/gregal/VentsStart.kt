@@ -118,8 +118,12 @@ internal fun VentsStartPage(
     onDeleteThread: ((WindThread) -> Unit)? = null,
     progress: String? = null,
     onWork: (() -> Unit)? = null,
+    thinking: @Composable () -> Unit = {},
+    selectedId: String = "gregal",
+    onSelect: ((Wind) -> Unit)? = null,
 ) {
     val usual = startWinds(winds, threads)
+    val selected = usual.firstOrNull { it.id == selectedId } ?: usual.firstOrNull()
     // Waiting chats have a dedicated action above the feed. Keep unrelated past threads.
     val feed = startFeed(team.filterNot { it.history == null && it.key.removePrefix("wind:") in waiting }, 3)
     val activeWinds = working - waiting
@@ -128,6 +132,7 @@ internal fun VentsStartPage(
     VentsOpening(
         lang, name, text, onText, busy, onPhoto = null, onDoc = null, onSend = onSend,
         modifier = modifier, halo = false,
+        thinking = thinking, composerHint = selected?.let { tr(lang, "app.company.windChatHint", it.name) },
         aboveComposer = {},
         intro = { prefill ->
             val hello = askGreeting(lang, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), name)
@@ -137,25 +142,24 @@ internal fun VentsStartPage(
                     .padding(vertical = 8.dp).testTag("start-home"),
             ) {
                 val side = Modifier.padding(horizontal = 20.dp)
-                val host = usual.firstOrNull { it.id == "gregal" }
-                val solo = winds.size == 1 && host != null && bounce == null
-                Row(side.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    if (host != null) {
+                var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                val showTeam = expanded || team.none { it.hasMessages } || bounce != null || selected?.id != "gregal" || onSelect != null
+                if (selected != null && showTeam) {
+                    WindOrbit(lang, usual, selected, news, bounce, working, waiting, { onSelect?.invoke(it) }, onWind, onSelect != null)
+                }
+                Row(side.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (!showTeam && selected != null) {
                         var face by remember { mutableStateOf(Rect.Zero) }
-                        Box(Modifier.testTag(if (solo) "start-wind-gregal" else "start-host")
-                            .clip(CircleShape).clickable(role = Role.Button) { onWind(host, face) }
-                            .semantics { contentDescription = host.name }
-                            .onGloballyPositioned { face = it.boundsInRoot() }) {
-                            WindHalo(Color(host.argb), host.faceStyle, size = 56, online = false, showKit = false,
-                                clay = true, mood = when (host.id) {
-                                    in waiting -> WindMood.WAITING
-                                    in working -> WindMood.THINKING
-                                    else -> WindMood.HAPPY
-                                })
+                        Box(Modifier.testTag("start-host").clip(CircleShape).clickable { onWind(selected, face) }
+                            .onGloballyPositioned { face = it.boundsInRoot() }, contentAlignment = Alignment.Center) {
+                            WindFlow(DotsLime, Modifier.size(66.dp), compact = true, busy = selected.id in working)
+                            WindHalo(Color(selected.argb), selected.faceStyle, size = 40, online = false, showKit = false)
                         }
+                        Spacer(Modifier.width(10.dp))
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(horizontalAlignment = if (showTeam) Alignment.CenterHorizontally else Alignment.Start,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(hello, color = Ink, style = GregalType.hero.copy(fontSize = GregalSize.display, lineHeight = 34.sp),
                             modifier = Modifier.testTag("start-greeting"))
                         Text(when {
@@ -185,7 +189,6 @@ internal fun VentsStartPage(
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Sea)
                     }
                 }
-                var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
                 if (team.any { it.hasMessages }) {
                     val angle by androidx.compose.animation.core.animateFloatAsState(
                         if (expanded) 180f else 0f, tween(if (motion) 180 else 0), label = "start-expand")
@@ -203,7 +206,7 @@ internal fun VentsStartPage(
                 if (expanded || team.none { it.hasMessages } || bounce != null) {
                     StartActions(lang, text, remote, prefill)
                 }
-                if (!solo && usual.isNotEmpty() && (expanded || team.none { it.hasMessages } || bounce != null)) {
+                if (showTeam && onAllWinds != null && winds.size > usual.size) {
                     Spacer(Modifier.height(18.dp))
                     Box(side) {
                         StartSection(startCopy(lang, "team"),
@@ -211,7 +214,6 @@ internal fun VentsStartPage(
                                 ((if (lang == "en") "All winds · " else "Tots els vents · ") + winds.size + " ›") to onAllWinds else null,
                             actionTag = "start-all-winds")
                     }
-                    StartFaces(lang, usual, news, bounce, working, waiting, onWind)
                 }
                 if (feed.isNotEmpty()) {
                     Spacer(Modifier.height(14.dp))
@@ -390,59 +392,6 @@ internal fun startFaceBreath(t: Float, index: Int): Float =
     1f + .018f * sin(2f * PI.toFloat() * (t / StartFaceBreathPeriod + index * .382f))
 
 internal const val StartFaceBreathPeriod = 3.6f
-
-@Composable
-private fun StartFaces(lang: String, winds: List<Wind>, news: Map<String, Int>, bounce: WindArrival?, working: Set<String>,
-    waiting: Set<String>, onWind: (Wind, Rect) -> Unit) {
-    val clock = if (windMotionEnabled()) rememberInfiniteTransition(label = "start-breath").animateFloat(0f, StartFaceBreathPeriod,
-        infiniteRepeatable(tween((StartFaceBreathPeriod * 1000).toInt(), easing = LinearEasing)), label = "t") else null
-    val list = rememberLazyListState()
-    LazyRow(
-        Modifier.fillMaxWidth().testTag("start-faces")
-            // Les vores s'esvaeixen només cap on queden cares: així se sap que la fila continua.
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-                drawContent()
-                val edge = 28.dp.toPx() / size.width
-                val left = if (list.canScrollBackward) Color.Transparent else Color.Black
-                val right = if (list.canScrollForward) Color.Transparent else Color.Black
-                drawRect(Brush.horizontalGradient(0f to left, edge to Color.Black, 1f - edge to Color.Black, 1f to right),
-                    blendMode = BlendMode.DstIn)
-            },
-        state = list,
-        flingBehavior = rememberSnapFlingBehavior(list, SnapPosition.Start),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-        // Cinc cares de 64 dp han de cabre a 360 dp sense lliscar.
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-    ) {
-        itemsIndexed(winds, key = { _, w -> w.id }) { i, w ->
-            var face by remember { mutableStateOf(Rect.Zero) }
-            val busy = w.id in working
-            val waits = w.id in waiting
-            val state = if (waits) tr(lang, "winds.state.waiting") else if (busy) tr(lang, "winds.state.working") else ""
-            Column(
-                // Sense la pastilla de l'ofici: el nom sol, i l'ofici per al lector de pantalla.
-                Modifier.widthIn(min = 64.dp, max = 84.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { onWind(w, face) }
-                    .semantics { stateDescription = state; if (w.role.isNotBlank()) contentDescription = w.name + " · " + w.role }
-                    .padding(vertical = 4.dp).testTag("start-wind-" + w.id),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                NewsBounce(bounce?.takeIf { it.wind == w.id }) {
-                    Box(Modifier.onGloballyPositioned { face = it.boundsInRoot() }.graphicsLayer {
-                        clock?.let { c -> startFaceBreath(c.value, i).let { scaleX = it; scaleY = it } }
-                    }) {
-                        WindHalo(Color(w.argb), w.faceStyle, size = 46, mood = if (waits) WindMood.WAITING else WindMood.IDLE, online = false, showKit = false, clay = true)
-                        NewsBadge(news[w.id] ?: 0, Modifier.align(Alignment.TopEnd).testTag("start-wind-badge-" + w.id))
-                        if (busy) Box(Modifier.align(Alignment.BottomEnd).padding(4.dp).size(12.dp)
-                            .border(2.dp, Superficie, CircleShape).padding(2.dp).background(Color(w.argb), CircleShape)
-                            .testTag("start-wind-busy-" + w.id))
-                    }
-                }
-                Text(w.name, color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
 
 /**
  * La cara tocada a la portada vola de [from] (a l'arrel) al forat de la cara de

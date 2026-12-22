@@ -684,7 +684,7 @@ fun GregalViewModel.sendRotllanaMessage(rotllanaId: String, rawMessage: String, 
                             is GregalApi.WindStreamEvent.Token -> {
                                 buf.append(e.token)?.let { text ->
                                     live(rotllanaId) { it.copy(writing = true, receivedText = true) }
-                                    setStreamingBubble(rotllanaId, text, rotllana = true)
+                                    setStreamingBubble(rotllanaId, text, rotllana = true, speakerId = streamSpeaker)
                                 }
                             }
                             is GregalApi.WindStreamEvent.Tempesta -> live(rotllanaId) { it.copy(tempesta = e.agents) }

@@ -160,12 +160,10 @@ internal fun GregalBottomBar(
 ) {
     // En ample, la barra d'icones de l'esquerra (NavRail.kt) en fa les vegades.
     if (publishToRail(NavBarArgs(current, onSelect, unread, today, work, windsName))) return
-    val line = Line
     Row(
-        modifier.fillMaxWidth().background(SuperficieOpaca)
-            .drawBehind { drawLine(line, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }
-            .navigationBarsPadding()
-            .padding(horizontal = 6.dp, vertical = 6.dp)
+        modifier.fillMaxWidth().navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .glassPill().padding(horizontal = 6.dp, vertical = 2.dp)
             .testTag("bottom-bar"),
         verticalAlignment = Alignment.CenterVertically,
     ) {

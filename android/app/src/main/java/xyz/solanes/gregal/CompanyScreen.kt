@@ -470,6 +470,19 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 // Portada d'inici (tasca 027): cada tema és una conversa nova i els
                 // vents es veuen d'entrada. Abans era el fil de Gregal, que no s'acabava.
                 val windBusy = busy
+                var selectedId by remember { mutableStateOf("gregal") }
+                val homeWind = startWinds(winds, threads).firstOrNull { it.id == selectedId } ?: gregalWind
+                val homeModels by vm.windChatModel.collectAsState()
+                val defaultWindModel by vm.windsModel.collectAsState()
+                val workModel by vm.workModel.collectAsState()
+                val meta by vm.modelMeta.collectAsState()
+                LaunchedEffect(conn) { vm.loadModels() }
+                val homeModel = homeModels[homeWind.id].orEmpty().ifBlank { defaultWindModel.ifBlank { workModel } }
+                val choice = remember(conn, homeWind.id, homeModel) {
+                    WindThinking(vm.appContext, conn, homeWind.id, "home-draft", homeModel)
+                }
+                val options = choice.cycle(meta.windThinking[homeModel].orEmpty())
+                var level by remember(choice, options) { mutableStateOf(choice.read().takeIf { it in options } ?: "default") }
                 var gregalProfile by remember { mutableStateOf(false) }
                 val arrival by vm.windArrival.collectAsState()
                 val asks by vm.windAsks.collectAsState()
@@ -487,9 +500,13 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     }
                     VentsStartPage(
                         // El quadre de la portada comença una conversa nova: només el bloqueja un torn d'aquest mòbil.
-                        lang, userName, winds, threads, askText.value, { askText.value = it }, busy = gregalWind.id in localBusy,
+                        lang, userName, winds, threads, askText.value, { askText.value = it }, busy = homeWind.id in localBusy,
+                        thinking = {
+                            ThinkingButton(lang, level, options, Sand, { choice.set(it); level = it })
+                        },
+                        selectedId = homeWind.id, onSelect = { selectedId = it.id },
                         onSend = { text ->
-                            if (vm.startWindConversation(gregalWind.id, text) { askText.value = it }) askText.value = ""
+                            if (vm.startWindConversation(homeWind.id, text, initialThinking = level) { askText.value = it }) askText.value = ""
                         },
                         onWind = { w, face -> landing = w.id to face; vm.openWindFromHome(w.id) },
                         onThread = { t -> vm.resumeWindThread(t.wind, t.name) },

@@ -82,6 +82,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -147,17 +152,19 @@ internal fun VentsChatHeader(
     // cara + nom, «…») tenen fons. Així el mòbil guanya l'alçada d'una franja.
     Row(modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp).testTag("chat-header"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        IconButton(onClick = onBack, modifier = Modifier.softBacking(SuperficieAlta)) {
+        IconButton(onClick = onBack, modifier = Modifier.glassPill()) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(lang, "app.vents.back"), tint = Ink)
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            Row(Modifier.clip(CircleShape).background(SuperficieOpaca)
-                .border(1.dp, Line, CircleShape).clickable(onClick = onProfile, role = Role.Button)
+            Row(Modifier.glassPill().clickable(onClick = onProfile, role = Role.Button)
                 .padding(start = 6.dp, end = 14.dp, top = 3.dp, bottom = 3.dp).testTag("chat-header-pill"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (faceSlot != null) Box(faceSlot.height(44.dp).testTag("chat-header-face"))
-                else if (wind != null) WindFace(size = 42, accent = accent, style = style, mood = mood, clay = true)
-                else WindHalo(accent, style, size = 30, mood = mood, stacked = faces.drop(1), online = false, showKit = faces.size <= 1)
+                Box(contentAlignment = Alignment.Center) {
+                    WindFlow(if (wind?.id == "gregal") DotsLime else accent, Modifier.width(58.dp).height(44.dp), compact = true, busy = mood == WindMood.THINKING)
+                    if (faceSlot != null) Box(faceSlot.height(44.dp).testTag("chat-header-face"))
+                    else if (wind != null) WindFace(size = 42, accent = accent, style = style, mood = mood, clay = true)
+                    else WindHalo(accent, style, size = 30, mood = mood, stacked = faces.drop(1), online = false, showKit = faces.size <= 1)
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     // El nom es mesura primer: la pastilla es queda amb el que sobra.
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -181,7 +188,7 @@ internal fun VentsChatHeader(
             }
         }
         if (onTasks != null) {
-            IconButton(onClick = onTasks, modifier = Modifier.softBacking(SuperficieAlta).testTag("chat-activity")) {
+            IconButton(onClick = onTasks, modifier = Modifier.glassPill().testTag("chat-activity")) {
                 Icon(Icons.Rounded.History, if (lang == "en") "Activity and long tasks" else "Activitat i tasques llargues",
                     tint = Ink, modifier = Modifier.size(22.dp))
             }
@@ -189,7 +196,7 @@ internal fun VentsChatHeader(
         if (onCode != null || onWiki != null || onSessions != null || onTransfer != null || onComputer != null || onWallpaper != null || onAutonomy != null || onPerm != null) {
             var more by remember { mutableStateOf(false) }
             Box {
-                IconButton(onClick = { more = true }, modifier = Modifier.softBacking(SuperficieAlta).testTag("chat-more")) {
+                IconButton(onClick = { more = true }, modifier = Modifier.glassPill().testTag("chat-more")) {
                     Icon(Icons.Rounded.MoreHoriz, tr(lang, "app.vents.more"), tint = Ink)
                 }
                 ChatActionsMenu(lang, more, { more = false }, onProfile,
@@ -289,6 +296,17 @@ internal fun ChatActionsItems(
 /** Alçada de la capçalera flotant del xat: el fil hi deixa aquest marge a dalt. */
 internal val ChatHeaderInset = 62.dp
 
+internal fun Modifier.fadeUnderChatHeader(): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val end = ChatHeaderInset.toPx()
+        drawRect(
+            // Buit fins a sota dels botons (54 dp) i el fil reapareix just després.
+            Brush.verticalGradient(0f to Color.Transparent, 0.87f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = end),
+            size = Size(size.width, end), blendMode = BlendMode.DstIn,
+        )
+    }
+
 /** El fons de la conversa d'un vent: la superfície amb un vel suau del seu color. */
 internal fun windWash(accent: Color, surface: Color): Color = accent.copy(alpha = 0.06f).compositeOver(surface)
 
@@ -313,7 +331,7 @@ internal fun WindByline(name: String, accent: Color, face: Wind? = null, onClick
         .then(if (onClick != null) Modifier.heightIn(min = 32.dp).clickable(onClick = onClick) else Modifier)
         .testTag("wind-byline"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (face != null) WindFace(size = 24, accent = Color(face.argb), style = face.faceStyle)
+        if (face != null) WindFace(size = 24, accent = Color(face.argb), style = face.faceStyle, modifier = Modifier.testTag("speaker-" + face.id))
         Text(name, color = windNameColor(accent, Ink), style = GregalType.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
     }
@@ -666,15 +684,13 @@ internal fun VentsComposer(
             val t = appendDictated(field.text, said)
             onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length)))
         }
+        val bulb = thinkOptions.isNotEmpty() && onThink != null
         val quickVoice = onVoiceTalk != null && !busy && field.text.isBlank() && !editing && !focused &&
-            androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 340
+            androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= (if (bulb) 388 else 340)
         val frame = RoundedCornerShape(if (editing) 24.dp else 28.dp)
         Box(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
-                .shadow(if (focused) 5.dp else 2.dp, frame)
-                .background(SuperficieOpaca)
-                .border(if (focused) 1.5.dp else 1.dp,
-                    if (focused) androidx.compose.ui.graphics.lerp(LineHi, ringColor, .72f) else Line, frame)
+                .glassPill(frame, if (focused) androidx.compose.ui.graphics.lerp(LineHi, ringColor, .72f) else null)
                 .padding(start = if (hasTools) 4.dp else 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                 .onGloballyPositioned { bar.centre = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }
                 .testTag("vents-composer-bar"),
@@ -683,7 +699,7 @@ internal fun VentsComposer(
             val left = if (hasTools) 48.dp else 0.dp
             Box(Modifier.fillMaxWidth()
                     .padding(start = if (editing && hasTools) 12.dp else left,
-                        end = if (editing) 12.dp else if (quickVoice) 100.dp else 52.dp, top = if (editing) 8.dp else 0.dp,
+                        end = if (editing) 12.dp else (if (quickVoice) 100.dp else 52.dp) + (if (bulb) 52.dp else 0.dp), top = if (editing) 8.dp else 0.dp,
                         bottom = if (editing) 48.dp else 0.dp)
                     .heightIn(min = if (editing) 34.dp else 48.dp), contentAlignment = Alignment.CenterStart) {
                 // La pista va dins del camp (decorationBox): així el camp i la pista són un sol node.
@@ -755,7 +771,7 @@ internal fun VentsComposer(
                         }
                     }
                 }
-                if (showModel && thinkOptions.isNotEmpty() && onThink != null) {
+                if (thinkOptions.isNotEmpty() && onThink != null) {
                     ThinkingButton(lang, think, thinkOptions, windNameColor(ringColor, Ink), onThink, onEditThinking)
                 }
                 if (editing && tallScreen && field.text.isNotBlank() && (multiline || expandedDraft)) {
@@ -833,19 +849,20 @@ internal fun GregalFloatingHeader(lang: String,
     onCode: (() -> Unit)? = null) {
     Box(modifier.fillMaxWidth().heightIn(min = 56.dp)
         .testTag("gregal-floating-header")) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.Top) {
-            IconButton(onClick = onMenu, modifier = Modifier.softBacking(SuperficieAlta).testTag("home-menu")) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).glassPill().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onMenu, modifier = Modifier.testTag("home-menu")) {
                 Icon(Icons.Rounded.Menu, tr(lang, "app.nav.menu"), tint = Ink)
             }
             if (onCode != null) {
-                IconButton(onClick = onCode, modifier = Modifier.softBacking(SuperficieAlta).testTag("home-code")) {
+                IconButton(onClick = onCode, modifier = Modifier.testTag("home-code")) {
                     Icon(Icons.Rounded.Code, tr(lang, "app.mode.code"), tint = Ink)
                 }
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Row(Modifier.clip(CircleShape).clickable(onClick = onProfile, role = Role.Button)
                     .heightIn(min = 48.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Gregal", color = Ink, style = GregalType.heading, maxLines = 1)
+                    Icon(androidx.compose.ui.res.painterResource(R.drawable.brisa_gregal), "Gregal",
+                        tint = Ink, modifier = Modifier.width(62.dp).height(22.dp))
                     Icon(Icons.Rounded.ExpandMore, null, tint = Muted, modifier = Modifier.size(18.dp))
                 }
             }
@@ -872,4 +889,12 @@ internal val ChatControlVisual = 36.dp
 /** El mateix fons semitransparent en forma de pastilla (cara + nom). */
 private fun Modifier.pillBacking(bg: Color): Modifier = drawBehind {
     drawRoundRect(bg.copy(alpha = .9f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f))
+}
+
+@Composable
+internal fun Modifier.glassPill(shape: androidx.compose.ui.graphics.Shape = CircleShape, focus: Color? = null): Modifier {
+    val pal = LocalPal.current
+    val fill = pal.solidSurface.copy(alpha = if (pal.dark) .72f else .78f)
+    val edge = focus ?: pal.ink.copy(alpha = if (pal.dark) .16f else .12f)
+    return clip(shape).background(fill).border(1.dp, edge, shape)
 }

@@ -202,6 +202,8 @@ internal fun VentsOpening(
     top: @Composable () -> Unit = {},
     /** Qui es presenta al fil buit. */
     assistant: String = "Gregal",
+    composerHint: String? = null,
+    thinking: @Composable () -> Unit = {},
     below: @Composable ColumnScope.() -> Unit = {},
     /** La lluïssor de fons (la portada nova és un fil net, sense). */
     halo: Boolean = true,
@@ -234,7 +236,7 @@ internal fun VentsOpening(
             aboveComposer()
             AskComposer(
                 lang, text, onText, busy, onPhoto = onPhoto, onDoc = onDoc, onSend = { send() },
-                onFocus = { focused = it }, focus = focus,
+                onFocus = { focused = it }, focus = focus, hint = composerHint, thinking = thinking,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp, top = 4.dp),
             )
         }
@@ -296,6 +298,8 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
     modifier: Modifier = Modifier,
     /** Per posar-hi el cursor des de fora (les accions de la portada). */
     focus: FocusRequester? = null,
+    hint: String? = null,
+    thinking: @Composable () -> Unit = {},
     onSend: () -> Unit) {
     val can = text.isNotBlank() && !busy
     val dictate = rememberDictation(lang) { onText(appendDictated(text, it)) }
@@ -310,7 +314,7 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
         modifier.fillMaxWidth().workingRing(busy, corner = 28.dp)
             .clip(shape)
             // La superfície, un graó per sobre del fons, i una vora fina que marca el focus: res de bloc gruixut.
-            .background(Superficie).border(1.dp, if (focused) Sea else LineHi, shape)
+            .glassPill(shape, if (focused) Sea else null)
             .padding(start = if (onPhoto != null) 4.dp else 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp).testTag("ask-bar"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -342,12 +346,13 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
                     .onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) },
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
-                        if (ImageRefs.visibleEmpty(text)) Text(askCopy(lang, "hint"), color = Muted, fontSize = GregalSize.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (ImageRefs.visibleEmpty(text)) Text(hint ?: askCopy(lang, "hint"), color = Muted, fontSize = GregalSize.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         inner()
                     }
                 },
             )
         }
+        thinking()
         // Camp buit: el micròfon (dictar); amb text: enviar.
         val mic = !busy && text.isBlank() && dictate != null
         Box(

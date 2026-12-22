@@ -308,7 +308,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         }
         val keyboardUp = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
         LazyColumn(
-            Modifier.fillMaxSize().keepChatEnd(follow, footerPx),
+            Modifier.fillMaxSize().keepChatEnd(follow, footerPx).fadeUnderChatHeader(),
             state = listState,
             // El vent viu a la capçalera: el fil arriba fins al camp sense cap franja reservada a sota.
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = ChatHeaderInset, bottom = footer + 10.dp),
@@ -378,7 +378,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     } else DebateHeader(lang, rows, idx, winds, open, toggle)
                     if (!open) return@items
                 }
-                val consulted = if (m.kind == "consult") winds.firstOrNull { it.id == m.speakerId } else null
+                val consulted = if (m.kind == "error") null else directSpeaker(m, wind, winds)
                 // Aire segons bàndol: juntes les del mateix, separades en canviar. Un encàrrec
                 // d'un altre vent és del vent que el demana, no teu.
                 val side = { r: GregalViewModel.PetMsg -> r.by?.let { "by:" + it.id } ?: r.from }
@@ -412,14 +412,14 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     if (m.kind == "guest" && m.speakerName.isNotBlank()) GuestJoinsLine(lang, m.speakerName)
                     val cap = rememberBubbleCapture()
                     // Un torn que no ha arribat també el diu el vent (WindBubble).
-                    if (firstOfRun && (m.kind == "error" || (m.kind != "consult" && m.speakerName.isNotBlank() && m.speakerName != wind.name)))
+                    if (firstOfRun && (m.kind == "error" || (consulted == null && m.kind != "consult" && m.speakerName.isNotBlank() && m.speakerName != wind.name)))
                         WindByline(m.speakerName.ifBlank { wind.name }, accent, modifier = Modifier.padding(start = 6.dp))
                     BubbleIn("dm#${pageBase + idx}", animate = pageBase + idx >= liveFrom, mine = m.from == "user") {
                         // Abans del primer fragment, el punt i què fa, a la mateixa fila on creixerà el text.
                         if (m.streaming && m.text.isBlank()) Column {
                             if (awaitingDecision) return@Column
                             val traceId = traceNow?.id ?: 0L
-                            WindWorkingRow(lang, wind, accent,
+                            WindWorkingRow(lang, wind, accent, icon = activityIcon(traceNow, liveNow),
                                 label = TurnTraceLogic.nowLabel(lang, traceNow, liveNow, quietNow(true)),
                                 startedAt = minOf(liveNow?.startedAt ?: System.currentTimeMillis(), hereAt ?: Long.MAX_VALUE),
                                 steps = traceNow?.tools ?: 0,
@@ -466,7 +466,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     // Mentre escriu, el punt es queda sota el text si el torn ja ha fet passos (en acabar
                     // hi va «N passos», de la mateixa alçada: el fil no salta).
                     if (!awaitingDecision && m.streaming && m.text.isNotBlank() && traceNow != null && (traceNow.steps > 0 || traceNow.id in openTraces)) {
-                        WindWorkDot(lang, wind, accent, label = TurnTraceLogic.nowLabel(lang, traceNow, liveNow),
+                        WindWorkDot(lang, wind, accent, icon = activityIcon(traceNow, liveNow), label = TurnTraceLogic.nowLabel(lang, traceNow, liveNow),
                             open = traceNow.id in openTraces, onToggle = { toggleTrace(traceNow.id) },
                             modifier = Modifier.padding(start = 4.dp, top = 2.dp))
                         if (traceNow.id in openTraces) TurnTracePanel(lang, accent, traceNow, live = true)
@@ -483,7 +483,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             if (!awaitingDecision && here != null && followingTask) item(key = "working") {
                 val t = encarrecTraces[here.id]?.trace
                 Column(Modifier.padding(start = 4.dp, top = 6.dp)) {
-                    WindWorkingRow(lang, wind, accent, label = EncarrecLogic.nowLabel(here, lang) ?: traceCopy(lang, "thinking"),
+                    WindWorkingRow(lang, wind, accent, icon = activityIcon(t, null, here.nowTool), label = EncarrecLogic.nowLabel(here, lang) ?: traceCopy(lang, "thinking"),
                         startedAt = hereAt ?: System.currentTimeMillis(), steps = t?.tools ?: 0,
                         open = here.id in openEncarrecs, onStop = if (isBusy) null else stopHere, onToggle = {
                             if (here.id in openEncarrecs) openEncarrecs.remove(here.id) else { openEncarrecs.add(here.id); vm.loadEncarrecTrace(here.id) }
@@ -954,7 +954,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
         val scope = rememberCoroutineScope()
         Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier.fillMaxSize().keepChatEnd(follow, footerPx),
+            Modifier.fillMaxSize().keepChatEnd(follow, footerPx).fadeUnderChatHeader(),
             state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = ChatHeaderInset, bottom = footer + 10.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -1048,8 +1048,11 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TypingDots(rotAccent)
-                        if (what != null) Text("  " + what, fontSize = GregalSize.caption, color = rotAccent)
+                        val speaking = faces.firstOrNull { it.name == liveRot?.speaker }
+                        if (speaking != null) WindByline(speaking.name, Color(speaking.argb), speaking)
+                        ActivityOrbit(speaking?.let { Color(it.argb) } ?: rotAccent, activityIcon(null, liveRot))
+                        Text(what ?: traceCopy(lang, "thinking"), modifier = Modifier.padding(start = 6.dp),
+                            style = GregalType.bodySmall, color = Ink)
                     }
                     // El grup treballa alhora: què fa cada vent (winds_stream.go).
                     // Capçalera de progrés (volta, temps, silenci, fitxers) si el servidor ho ha dit per sondeig.
@@ -1084,7 +1087,12 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
         }
         }
         val waitingAnswer = msgs.lastOrNull()?.kind == "question"
+        var directed by remember(rot.id) { mutableStateOf("") }
+        val recipient = faces.firstOrNull { it.id == directed }
+        if (!waitingAnswer && !rotBusy && faces.size > 1)
+            TeamTurnPicker(lang, faces, recipient?.id.orEmpty()) { directed = it }
         val hint = when {
+            recipient != null && !waitingAnswer && !rotBusy -> tr(lang, "app.company.windChatHint", recipient.name)
             waitingAnswer -> tr(lang, "app.crew.answerHint")
             rot.members.size == 1 -> tr(lang, "app.company.windChatHint", faces.firstOrNull()?.name ?: rot.name)
             else -> tr(lang, "app.company.rotllanaHint")
@@ -1096,7 +1104,9 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             onWorkspace = { vm.go(Screen.Carpeta) },
             onStop = if (busy.contains(rot.id)) ({ vm.cancelRotllanaTurn(rot.id) }) else null) {
             val body = field.text
-            val target = resolveMention(body, faces)
+            val mentions = mentionedWinds(body, faces)
+            val target = if (mentions.isEmpty()) recipient?.takeUnless { waitingAnswer || rotBusy } else mentions.singleOrNull()
+            directed = ""
             follow.send(); vm.sendRotllanaMessage(rot.id, body, target?.id.orEmpty()); field = TextFieldValue("")
         }
         }
