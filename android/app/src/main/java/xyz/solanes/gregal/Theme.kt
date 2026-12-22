@@ -475,6 +475,32 @@ val AtmosferaClar = paleta(
 )
 
 /** Un tema amb nom i les dues cares. L'id viu a les preferències. */
+// Garbí: lli, tinta d’ultramar i terracota.
+val GarbiClar = paleta(
+    dark = false,
+    accent = Color(0xFF304DA5), accentSoft = Color(0xFF263D87),
+    aqua = Color(0xFF006D69), sand = Color(0xFFA23F21),
+    bg = Color(0xFFFAF7EF), abyss = Color(0xFFF2EFE6),
+    surface = Color(0xFFFFFCF5), surfaceHi = Color(0xFFEAE9E3),
+    ink = Color(0xFF162647), text = Color(0xFF293650),
+    muted = Color(0xFF525D71), faint = Color(0xFF606777),
+    green = Color(0xFF266449), red = Color(0xFFAC293B),
+    lila = Color(0xFF694590), lilaFons = Color(0xFFF0E8F7), onAccent = Color.White,
+)
+
+val GarbiFosc = paleta(
+    dark = true,
+    accent = Color(0xFFA9BFFF), accentSoft = Color(0xFFC9D7FF),
+    aqua = Color(0xFF7ED7C7), sand = Color(0xFFFFAA84),
+    bg = Color(0xFF10182C), abyss = Color(0xFF0D1425),
+    surface = Color(0xFF19243D), surfaceHi = Color(0xFF24304B),
+    ink = Color(0xFFFFF8E9), text = Color(0xFFE0E6F3),
+    muted = Color(0xFFAEBAD2), faint = Color(0xFF9CAAC4),
+    green = Color(0xFF88D6AC), red = Color(0xFFFF9E9B),
+    lila = Color(0xFFD3B8FA), lilaFons = Color(0xFF352C50), onAccent = Color(0xFF10182C),
+)
+
+/** Un tema amb nom i les dues cares. L'id viu a les preferències. */
 data class GregalTema(val id: String, val clar: GregalPalette, val fosc: GregalPalette) {
     fun perMode(fosc_: Boolean): GregalPalette = if (fosc_) fosc else clar
 }
@@ -487,6 +513,7 @@ const val TemaPerDefecte = "gregal"
 /** Tots els temes, el per defecte primer. */
 val GregalTemes: List<GregalTema> = listOf(
     GregalTema("gregal", LightPal, DarkPal),
+    GregalTema("garbi", GarbiClar, GarbiFosc),
     GregalTema("atmosfera", AtmosferaClar, AtmosferaFosc),
     GregalTema("nit", NitClar, NitFosc),
     GregalTema("calma", CalmaClar, CalmaFosc),

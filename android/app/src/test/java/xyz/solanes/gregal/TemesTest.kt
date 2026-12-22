@@ -31,7 +31,7 @@ class TemesTest {
         assertEquals("gregal", temaPerId("no-existeix").id)
         // Qui la va triar s'hi queda: l'id no canvia.
         assertEquals("atmosfera", temaPerId("atmosfera").id)
-        assertEquals(6, GregalTemes.size)
+        assertEquals(7, GregalTemes.size)
         assertEquals(GregalTemes.size, GregalTemes.map { it.id }.toSet().size)
     }
 

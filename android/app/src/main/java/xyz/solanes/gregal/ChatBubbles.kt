@@ -406,16 +406,18 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
     val look = LocalChatLook.current
     val onWall = LocalChatOnWallpaper.current
     val bodyStyle = chatBodyStyle()
+    val lime = LocalPal.current.dots && look.bubbles == "suau" && !onWall
     val ownBackground = LocalPal.current.let { pal ->
         // El blau de la marca, suau: la conversa té color propi sense cridar (abans un vel gris de tinta).
         val veil = pal.sea.copy(alpha = if (pal.dark) .22f else .13f)
         when {
+            lime -> DotsLime
             look.bubbles == "color" && accent != Color.Unspecified -> windBubbleColor(accent, if (onWall) pal.surface else pal.page)
             onWall -> veil.compositeOver(pal.surface)
             else -> veil
         }
     }
-    val ownText = Ink
+    val ownText = if (lime) DotsDark.onSea else Ink
     // L'hora arriba del backend en segons Unix; els missatges creats en aquesta
     // sessió (enviats per l'app) són en millis. Unificat a millis una sola volta.
     val tsMillis = remember(m.ts) { if (m.ts > 10_000_000_000L) m.ts else m.ts * 1000L }
