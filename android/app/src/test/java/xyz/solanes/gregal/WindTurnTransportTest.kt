@@ -7,6 +7,17 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class WindTurnTransportTest {
+    @Test fun languageTravelsWithTheTurnAndFallback() {
+        GregalTestServer(status = { path, _ -> if ("/stream" in path) 404 else 200 }) { _, _ ->
+            """{"reply":"Fet"}"""
+        }.use { server ->
+            server.conn().api("ca").windChatStream("gregal", "Sí") {}
+            assertEquals("ca", server.replyLanguage)
+            server.conn().api("en").windChatStream("gregal", "OK") {}
+            assertEquals("en", server.replyLanguage)
+        }
+    }
+
     @Test fun lostStreamRecoversFromTheSameThreadWithoutRepeatingThePost() {
         val prompt = "No cal, mira quan juga el Barça"
         val sent = GregalViewModel.PetMsg("user", prompt)

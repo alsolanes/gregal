@@ -40,9 +40,10 @@ data class Conn(val host: String, val port: String, val token: String, val user:
      * L'API d'aquesta connexió, a l'adreça que toca: a casa la LAN, fora el
      * domini del túnel (vegeu ServerPick).
      */
-    fun api() = GregalApi(
+    fun api() = api("")
+    fun api(language: String) = GregalApi(
         ServerPick.base(host, port, ServerNet.lanIp, ServerNet.exteriorHost, ServerPick.deviceIpsCached()),
-        token,
+        token, language,
     )
 }
 
