@@ -444,3 +444,40 @@ func TestErrorQueNoEsDelLimitNoElDesactiva(t *testing.T) {
 		t.Fatalf("s'ha recordat un límit per un error que no en parlava (%d)", recordats)
 	}
 }
+
+// Un pas que raona té l'espai que queda a la finestra, no només el max_tokens
+// de la resposta. Sense raonament, o si el proveïdor el rebutja, mana el rol.
+func TestPasQueRaonaTeEspaiPerPensar(t *testing.T) {
+	limitsAcceptats = sync.Map{}
+	refusa := false
+	srv := nouServidorTall(t, func(w http.ResponseWriter, n int) {
+		if refusa {
+			refusa = false
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":{"message":"bad request"}}`))
+			return
+		}
+		sse(w, deltaCall("good", "write", `{"path":"a.txt","content":"abc"}`), fi("tool_calls"))
+	})
+	demana := func(think string) int {
+		t.Helper()
+		ctx := WithReasoningRoom(WithThink(context.Background(), think), 60000)
+		if _, _, err := New().ChatStreamWithTools(ctx, srv.URL, "", "m", []Message{{Role: "user", Content: "fes un joc"}}, 0, 16384, specsProva, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		return srv.req(srv.n() - 1).MaxTokens
+	}
+	if got := demana("auto"); got != 60000 {
+		t.Fatalf("raonant: max_tokens = %d", got)
+	}
+	if got := demana("no"); got != 16384 {
+		t.Fatalf("sense raonar: max_tokens = %d", got)
+	}
+	refusa = true
+	if got := demana("auto"); got != 16384 {
+		t.Fatalf("després d'un rebuig: max_tokens = %d", got)
+	}
+	if got := demana("auto"); got != 16384 {
+		t.Fatalf("el rebuig s'ha de recordar: max_tokens = %d", got)
+	}
+}

@@ -908,6 +908,11 @@ func (s *Server) registerEncarrec(ctx context.Context, rec *windEncarrecRec, win
 		// El mateix encàrrec que acaba de passar a segon pla: conserva el
 		// que la persona hi hagi escrit mentrestant.
 		e.pending = prior.takePending()
+		// El raonament dels passos no es desa a disc. Sense ell, el model
+		// tornava a pensar des de zero el que ja havia decidit.
+		if h := prior.snapshot().Hist; len(h) == len(rec.Hist) {
+			rec.Hist = h
+		}
 	}
 	windEncarrecsLive.Store(key, e)
 

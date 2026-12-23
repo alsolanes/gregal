@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -711,5 +712,52 @@ func TestWindRecoversFailedTestOnce(t *testing.T) {
 		if outstandingWindTests(agent.ToolOutcomes(round)) != tc.missing {
 			t.Errorf("verification for %s", tc.name)
 		}
+	}
+}
+
+// El pas que corre quan s'acaba el temps del torn en directe s'acaba, i el
+// tram de fons continua amb el que el model ja havia pensat.
+func TestEncarrecHandoffKeepsTheStepAndItsReasoning(t *testing.T) {
+	shortEncarrec(t)
+	windTurnSteps, encarrecLegSteps = 20, 20
+	withFastWindClock(t, 2*time.Second)
+	recordTools(t)
+	var mu sync.Mutex
+	var kept []bool
+	designs := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if !strings.Contains(string(body), `"stream":true`) {
+			_, _ = io.WriteString(w, `{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		if !strings.Contains(string(body), `"role":"tool"`) {
+			mu.Lock()
+			designs++
+			mu.Unlock()
+			time.Sleep(2500 * time.Millisecond) // més que la ronda, menys que el tall
+			_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"EL-DISSENY\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c0\",\"function\":{\"name\":\"read\",\"arguments\":\"{\\\"path\\\":\\\"a.txt\\\"}\"}}]},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n")
+			return
+		}
+		mu.Lock()
+		kept = append(kept, strings.Contains(string(body), "EL-DISSENY"))
+		mu.Unlock()
+		_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"He llegit el fitxer.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+	}))
+	t.Cleanup(srv.Close)
+	s := decisionServer(t, srv)
+
+	raw := windChat(t, s, "Fes-me una app per comptar passos")
+	if !strings.Contains(raw, `"kind":"pending"`) {
+		t.Fatalf("el torn havia de passar a segon pla:\n%s", raw)
+	}
+	if rec := waitEncarrec(t, s, true); rec.State != encDone {
+		t.Fatalf("encàrrec: %+v", rec)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if designs != 1 || len(kept) != 1 || !kept[0] {
+		t.Fatalf("el pas s'ha perdut o s'ha tornat a pensar: %d dissenys, %v", designs, kept)
 	}
 }

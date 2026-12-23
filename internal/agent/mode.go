@@ -131,7 +131,7 @@ DELIVERY FORMAT
 ` + VerifiedDeliveryRules + `
 `
 
-const ReviewDeliveryRules = `For research the user wants to read or compare, use a structured answer. For a collection they need to navigate, compare or score repeatedly (such as applications against a rubric), default to one local HTML tool with the records, criteria, source links and scoring together when a writable workspace is available. Collect repeated records in batches and keep the page self-contained and compact. Use the available browser for one focused check of the key interaction, or check the data and script once if no browser tool is available. Avoid installing a browser or starting a server just to check a standalone file. Save locally without publishing or submitting scores unless requested.`
+const ReviewDeliveryRules = `For research the user wants to read or compare, use a structured answer. For a collection they need to navigate, compare or score repeatedly (such as applications against a rubric), default to one local HTML tool with the records, criteria, source links and scoring together when a writable workspace is available. Collect repeated records in batches. Save locally without publishing or submitting scores unless requested.`
 
 const VerifiedDeliveryRules = `In the final answer, deliver the result first. Respect the requested format and keep simple answers short. For research, cite only sources you inspected next to the claims they support. Check facts and calculations. For actions, distinguish attempts from confirmed outcomes. Give the usable link or path when relevant. Report the scope of checks after the last edit and any material gap. A passing subset is not the whole suite. Never invent results or links.`
 

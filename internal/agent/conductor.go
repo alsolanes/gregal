@@ -113,6 +113,7 @@ func (c *Conductor) pasModel(ctx context.Context, p Pas, specs []llm.ToolSpec, o
 	raonament := &llm.ReasoningCapture{}
 	pctx := llm.WithReasoningCapture(llm.WithThink(stepCtx, ThinkPerPas(r.Think, p)), raonament)
 	pctx = QwenContext(pctx, pp.BaseURL, r, p.Hist, false)
+	pctx = WithReasoningRoom(pctx, c.Cfg, pp, r, p.Hist)
 	messages := PrepareModelMessages(pp.BaseURL, r.Model, p.Hist)
 	content, calls, _, err = c.Client.ChatStreamWithToolsFO(pctx, c.Cfg.PrimTarget(pp, r), c.Cfg.FallbackTarget(r), messages,
 		r.Temperature, stepOutputLimit(c.Cfg, r, p.promptSize), specs, onText, onReason, c.OnFallback)

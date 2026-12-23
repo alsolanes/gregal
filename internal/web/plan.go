@@ -86,50 +86,6 @@ func (t *loopTemps) addEina(name string, d time.Duration) {
 	t.perEina[name] += d
 }
 
-// shotBudget compta les captures de pantalla d'un torn. Amb el navegador
-// funcionant, un vent comprovava una web de cafeteria amb quinze captures
-// (cada menú, cada secció, mòbil i escriptori): quinze passos i imatges que
-// pesaven a cada pas. A partir de la quarta, el resultat li recorda que ja
-// ha vist la pàgina; no se li prohibeix, perquè pot estar comprovant un arreglament.
-//
-// El mateix amb les crides al navegador de qualsevol mena: una web de
-// cafeteria acabava amb deu crides de clicar pestanyes i omplir el formulari
-// tres i quatre vegades (62 passos; un altre agent la feia en 14). A partir
-// de la setena, el resultat li recorda que la pàgina ja està provada.
-type shotBudget struct {
-	mu    sync.Mutex
-	n     int
-	calls int
-}
-
-const (
-	shotBudgetFree    = 3
-	browserBudgetFree = 6
-)
-
-func (b *shotBudget) wrap(run func(context.Context, string, string) (string, []string, error)) func(context.Context, string, string) (string, []string, error) {
-	return func(ctx context.Context, name, argsJSON string) (string, []string, error) {
-		out, imgs, err := run(ctx, name, argsJSON)
-		if err != nil || (name != "browser" && name != "screenshot") {
-			return out, imgs, err
-		}
-		b.mu.Lock()
-		b.n += len(imgs)
-		if name == "browser" {
-			b.calls++
-		}
-		n, calls := b.n, b.calls
-		b.mu.Unlock()
-		switch {
-		case calls > browserBudgetFree:
-			out += fmt.Sprintf("\n\n[Browser call %d of this turn. The page has been tested enough: use the browser again only to check one specific fix you just made, otherwise stop testing and give your answer.]", calls)
-		case len(imgs) > 0 && n > shotBudgetFree:
-			out += fmt.Sprintf("\n\n[Screenshot %d of this turn. You have already seen the page: take another only to check one specific fix, otherwise stop checking and give your answer.]", n)
-		}
-		return out, imgs, err
-	}
-}
-
 // toolTimeKey és el nom amb què es compta el temps d'una crida: el de l'eina,
 // i per al navegador també l'acció (un valor de la llista, mai text lliure).
 func toolTimeKey(name, argsJSON string) string {
@@ -269,7 +225,6 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	events := &windLoopEvents{send: emit}
 
 	tracer := events.trace(traceOn)
-	shots := &shotBudget{}
 	// Es pot preguntar a la persona? Un torn interactiu amb flux (xat o grup) la
 	// té al davant: les aprovacions i preguntes s'hi publiquen i el torn
 	// s'atura fins que respon (winds_ask.go). Sense flux (cor, plans, crides
@@ -316,7 +271,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		Finestra: agent.PromptBudget(agent.Window(s.cfg, role), role.MaxTokens),
 		Step:     model.step,
 		Finalize: model.finalize,
-		RunTool:  tracer.wrapRunTool(work.wrap(shots.wrap(runner.run))),
+		RunTool:  tracer.wrapRunTool(work.wrap(runner.run)),
 		Decide: func(name, args string) (string, string) {
 			return permissions.decide(ctx, name, args)
 		},
@@ -362,7 +317,17 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		enc = nil
 	}
 	if interactive && loop.MaxSteps > 0 {
+		clock, _ := ctx.Value(windClockKey{}).(*windTurnClock)
+		if enc == nil {
+			clock = nil
+		}
+		if clock != nil {
+			clock.yieldBetweenSteps()
+		}
 		model.outOfSteps = func() bool {
+			if clock != nil && clock.roundOver() {
+				return true
+			}
 			temps.mu.Lock()
 			defer temps.mu.Unlock()
 			return temps.passos >= loop.MaxSteps
