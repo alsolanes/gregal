@@ -13,6 +13,8 @@ La bateria avalua el xat de Vents amb dades fictícies. Cada situació comença 
 
 La segona bateria afegeix 120 situacions independents, 36 amb JSON exacte. Selecciona-la amb `python evals/vents/run.py --suite scope` i les mateixes opcions. Els identificadors van del 21 al 40 a cada grup.
 
+La tercera bateria (`--suite latency`) cobreix consultes i operacions amb eines. Inclou 120 casos nous, del 41 al 60 per grup, amb 36 resultats JSON exactes i 10 cerques en directe. Per comparar latència, fixa el model i la concurrència i mesura des de l’arrencada fins al resultat, inclosos els torns interromputs.
+
 ## Proves locals
 
 Des de l'arrel amb Python 3.10 o superior, sense proveïdor ni xarxa.
@@ -35,6 +37,14 @@ uv run --with requests python -X utf8 evals/vents/run.py --run ./gregal --out be
 uv run --with requests python -X utf8 evals/vents/run.py --run ./gregal --out bench/results/fonts --web search-11
 ```
 
+Per comparar versions, repeteix --run amb un executable per versió (el d'OpenCode també val). S'executen d'un en un i alternant l'ordre, perquè la càrrega del proveïdor no afavoreixi cap versió. El resum final dona els encerts i les medianes de temps, passos i tokens de cadascuna. --sample tria casos a l'atzar amb --seed, --repeat els repeteix i --used-profile comença amb notes velles, contradictòries i d'altres temes, com les d'un vent usat durant mesos.
+
+```sh
+uv run --with requests python -X utf8 evals/vents/run.py --suite latency --exact --run ./gregal-nou --run ./gregal-vell --run /camí/opencode --used-profile --sample 20 --seed 7 --out bench/results/comparativa web review search app apk ops
+```
+
+Valida un canvi amb casos i llavors que no hagis mirat mentre el feies.
+
 Per repetir només els 20 casos amb resultat JSON exacte, afegeix --exact a la segona ordre.
 
 La segona ordre executa 110 situacions amb dades locals. Afegir --web inclou les deu de cerca en directe. Les consultes al model poden consumir quota fins i tot sense --web. Aquesta opció selecciona casos, no talla la connexió. El perfil temporal tampoc aïlla el sistema operatiu. Utilitza un entorn descartable sense comptes personals, claus de signatura ni dispositius reals. L'avaluador no accepta permisos automàticament.
@@ -51,7 +61,7 @@ Cada directori conté el projecte resultant i result.json amb els torns, model, 
 Per provar una funció després d'inspeccionar el codi generat, executa el comprovador en un entorn descartable. Aquesta ordre executa el cart.py del projecte. Es pot substituir quote per recent, add_note o groups segons la tasca.
 
 ```sh
-python -I evals/vents/tests/cart_contracts.py bench/results/mostra/review-04/project quote
+python -I evals/vents/tests/cart_contracts.py bench/results/mostra/gregal/review-04/project quote
 ```
 
 El cart.py inicial té errors deliberats, inclòs un argument mutable compartit. Les dades d'APK són una simulació documental. Les proves de compilació, signatura i instal·lació reals continuen al circuit de publicació.

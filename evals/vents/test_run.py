@@ -10,7 +10,7 @@ from run import FIXTURES, ask, assess, catalog, snapshot
 
 class SuiteTests(unittest.TestCase):
     def setUp(self):
-        self.rows = [*catalog(), *catalog("scope")]
+        self.rows = [*catalog(), *catalog("scope"), *catalog("latency")]
         self.cases = {row["id"]: row for row in self.rows}
 
     def test_catalog(self):

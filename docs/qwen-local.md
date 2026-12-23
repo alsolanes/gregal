@@ -1,16 +1,12 @@
 # Verificació del Qwen local
 
-Gregal aplica una instrucció curta a Qwen 3.8 i 4 locals en els torns de Codi i Vents. Elimina còpies idèntiques de resultats llargs només a la petició. Conserva íntegra la primera còpia dins de cada torn. Les repeticions apunten al resultat anterior i mantenen els identificadors. El control de proves i enllaços utilitza sempre l’historial original.
+Gregal aplica una instrucció curta a Qwen 3.8 i 4 locals en els torns de Codi i Vents. Elimina còpies idèntiques de resultats llargs només a la petició. Conserva íntegra la primera còpia dins de cada torn. Les repeticions apunten al resultat anterior i mantenen els identificadors. El control de proves i fitxers utilitza sempre l’historial original.
 
-El control final pot afegir un avís a certes afirmacions sobre proves, fitxers i enllaços. Compara els enllaços amb els resultats web del torn sense visitar-los. Comprova l’existència de fitxers dins el projecte. Aquestes comprovacions són parcials i no validen el contingut de les fonts. La cerca continua subjecta a les eines i els permisos del torn.
+El control final només afegeix un avís quan la resposta afirma proves que no han passat o fitxers que no existeixen dins el projecte. No valida enllaços ni xifres, i no canvia el text del model.
 
 ## Raonament adaptatiu
 
 En mode automàtic, Gregal tria l’esforç segons la petició i el resultat de les últimes eines. Les salutacions curtes i les síntesis poden prescindir de raonament. Les consultes breus reben un nivell baix, les de programació un nivell mitjà i els errors un nivell alt. Les tasques d’arquitectura poden usar `xhigh` a Halogen. La detecció és heurística. Una tria explícita té prioritat. Els models locals amb identificador `halogen-qwen` també fan servir aquest perfil quan el rol no especifica cap nivell.
-
-## Revisió opcional
-
-Per defecte el control no envia res a cap revisor. La variable d’entorn GREGAL_GROUNDING_REVIEWER activa la segona opinió si coincideix exactament amb proveïdor/model del rol reviewer. Quan hi ha avisos, es pot enviar el text complet de la resposta de fins a 4.000 bytes i els avisos a aquest proveïdor. La resposta pot contenir dades privades. El límit de temps és de vuit segons. El revisor no pot autoritzar accions ni eliminar avisos.
 
 ## Prova sintètica local amb PowerShell
 
