@@ -6,8 +6,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,7 +33,8 @@ import kotlinx.serialization.Serializable
  * Encàrrecs d'un vent dins del seu xat (/api/winds/encarrecs): la feina
  * llarga que continua sola, fins a hores. Al final del fil, els que treballen
  * o esperen i els últims acabats, amb l'estat, el temps de feina, «Atura» i,
- * si es van quedar a mitges, «Reprèn». El mateix que la web (winds-encarrecs.js).
+ * si es van quedar a mitges, «Reprèn». Els que ja no treballen es poden
+ * eliminar per sempre. El mateix que la web (winds-encarrecs.js).
  */
 @Serializable
 data class WindEncarrec(
@@ -197,6 +208,9 @@ object EncarrecLogic {
         e.resumable -> "resume"
         else -> null
     }
+
+    /** Es pot eliminar: ja no treballa ni espera (el que corre s'atura primer; el servidor respon 409). */
+    fun removable(e: WindEncarrec): Boolean = !active(e.state)
 }
 
 /**
@@ -215,9 +229,24 @@ internal fun EncarrecsStrip(
     open: List<String> = emptyList(),
     onToggle: (WindEncarrec) -> Unit = {},
     streamShown: Boolean = false,
+    onRemove: (WindEncarrec) -> Unit = {},
     onAct: (WindEncarrec, String) -> Unit,
 ) {
     if (items.isEmpty()) return
+    var removing by remember { mutableStateOf<WindEncarrec?>(null) }
+    removing?.let { e ->
+        AlertDialog(
+            onDismissRequest = { removing = null }, containerColor = SuperficieOpaca,
+            title = { Text(tr(lang, "app.encarrec.removeTitle"), color = Ink) },
+            text = { Text(tr(lang, "app.encarrec.removeAsk", oneLine(e.goal, 80)), color = Muted) },
+            confirmButton = {
+                TextButton(onClick = { removing = null; onRemove(e) }, modifier = Modifier.testTag("encarrec-remove-confirm")) {
+                    Text(tr(lang, "app.encarrec.remove"), color = Red)
+                }
+            },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(tr(lang, "act.cancel"), color = Muted) } },
+        )
+    }
     // L'estona («des de fa 40 s») avança sola només mentre n'hi ha un que treballa.
     val now = quietNow(items.any { EncarrecLogic.active(it.state) })
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("encarrecs"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -246,6 +275,9 @@ internal fun EncarrecsStrip(
                         Text(label, color = accent, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.clip(RoundedCornerShape(50)).background(SuperficieAlta).clickable { onAct(e, act) }
                                 .padding(horizontal = 12.dp, vertical = 6.dp).testTag("encarrec-$act"))
+                    }
+                    if (EncarrecLogic.removable(e)) IconButton(onClick = { removing = e }, modifier = Modifier.testTag("encarrec-remove")) {
+                        Icon(Icons.Rounded.Close, tr(lang, "app.encarrec.remove") + ": " + e.goal, tint = Muted, modifier = Modifier.size(18.dp))
                     }
                 }
                 val nowLine = EncarrecLogic.nowLine(e, lang, now)

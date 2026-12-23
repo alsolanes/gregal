@@ -531,6 +531,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                         else { openEncarrecs.add(e.id); vm.loadEncarrecTrace(e.id, last = !EncarrecLogic.active(e.state)) }
                     },
                     streamShown = isBusy && traces[wind.id] != null,
+                    onRemove = { vm.removeEncarrec(wind.id, it.id) },
                 ) { e, act -> vm.encarrecAction(wind.id, e.id, act) }
             }
             // Prova del que el vent ha programat de debò en aquest torn, amb «Desfés».

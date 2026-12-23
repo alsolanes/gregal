@@ -400,6 +400,22 @@ fun GregalViewModel.encarrecAction(wind: String, id: String, action: String) {
     }
 }
 
+/** Elimina per sempre un encàrrec que ja no treballa; si falla, la targeta torna i es diu per què. */
+fun GregalViewModel.removeEncarrec(wind: String, id: String) {
+    val c = _conn.value; val epoch = companionEpoch
+    _encarrecs.update { all -> all + (wind to all[wind].orEmpty().filterNot { it.id == id }) }
+    viewModelScope.launch {
+        try {
+            withContext(Dispatchers.IO) { c.api().deleteWindTask(id) }
+            if (isCompanionOrigin(c, epoch)) _encarrecTraces.update { it - id }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            if (isCompanionOrigin(c, epoch)) notify(appText("app.encarrec.removeFailed", e.message.orEmpty().take(120)))
+        }
+        if (isCompanionOrigin(c, epoch)) loadEncarrecs(wind)
+    }
+}
+
 /** Respon: aprovar o rebutjar, o triar una opció (o escriure-la). Desbloqueja el torn. */
 fun GregalViewModel.answerWindAsk(ask: GregalApi.WindAsk, approve: Boolean = false, answer: String = "", secret: String = "",
     remember: Boolean = false, onConfirmed: () -> Unit = {}) {
