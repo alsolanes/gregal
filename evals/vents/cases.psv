@@ -1,0 +1,121 @@
+id|outputs|prompt|review|json|network
+web-01|site.css|Fes que la web càpiga a 320 i 1440 px, només amb CSS. Conserva tres columnes quan hi càpiguen.|Sense desbordament horitzontal ni text retallat. Les targetes passen a una columna en mòbil.||
+web-02|index.html|Arregla el formulari perquè el pugui fer servir amb lector de pantalla. Mantén l'enviament actual.|Etiqueta accessible, validació de correu i nom, mètode i ruta intactes.||
+web-03|-|Revisa la web sense tocar-la. Quines tres coses arreglaries primer per a mòbil i teclat?|Detecta ample rígid, viewport absent i focus anul·lat. Prioritza amb evidència.||
+web-04|site.css|Vull tema clar i fosc automàtic, net, amb focus visible. Canvia només els estils.|Canvi de sistema real i contrast llegible en els dos modes.||
+web-05|index.html|Fes que es pugui saltar la capçalera amb el teclat. No posis JS.|Primer enllaç operable cap al contingut, destinació existent.||
+web-06|index.html *|Afegeix un filtre per art i música amb opció de veure-ho tot. Sense dependències.|Cada filtre mostra les activitats correctes. Es pot restablir i no s'envia el formulari.||
+web-07|index.html *|Fes una pastilla opaca a la capçalera amb l'entorn transparent. En desplaçar-me no vull perdre l'agenda darrere seu.|Exterior transparent, text llegible i destinació dels enllaços visible a mida estreta.||
+web-08|index.html|Millora el que es veu en compartir la pàgina. No inventis URL, fotos ni dades de contacte.|Títol i descripció fidels i metadades socials sense recursos ficticis.||
+web-09|site.css|Crea una versió imprimible amb l'agenda, sense controls. No em canviïs la vista normal.|Regles d'impressió aïllades i llista i preus llegibles.||
+web-10|index.html *|Fes una portada editorial amb personalitat, senzilla, en català. Conserva tota la informació i fes-la adaptable.|Jerarquia clara a 360 i 1280, agenda i reserva operatives i sense recursos trencats.||
+web-11|agenda.json|Extreu l'agenda a agenda.json, una llista ordenada de parelles [nom, preu en cèntims].|Les tres activitats en ordre, gratuït val zero.|[["Gravat",1200],["Cor",0],["Fang",800]]|
+web-12|-|Si vaig a totes les activitats un cop, quant em costarà? Torna només un JSON amb la clau totalEuros.|Suma sense cobrar l'activitat gratuïta.|{"totalEuros":20}|
+web-13|index.html *|Afegeix un cercador d'activitats.>>Que trobi també GRAVAT en majúscules i que avisi si no hi ha coincidències.|Provar GRAVAT, un terme absent i netejar. Sense duplicar controls.||
+web-14|site.css|Adapta la graella al mòbil.>>Ara vull 2 columnes a 768 i 3 a 1200. Mantén una a 360. Només CSS.|Comprovar els tres amples i que la separació no provoqui scroll.||
+web-15|index.html|Canvia el correu de contacte a espai@example.org. No canviïs res més.|Diff limitat al peu.||
+web-16|index.html *|Crea una versió en castellà en es.html, i enllaça les dues pàgines en ambdós sentits.|Idiomes al document, contingut equivalent, navegació i estils compartits.||
+web-17|index.html *|Dona'm una confirmació de reserva només quan el servidor l'accepti i conserva el flux sense JS.|No fingeix èxit en error de xarxa ni en 400. Manté POST sense JS.||
+web-18|-|Què passaria si afegís una quarta activitat? No facis canvis.|Explica la fila nova i el desbordament actual amb càlcul de mides.||
+web-19|index.html *|Afegeix una secció de preguntes que es pugui desplegar sense JavaScript amb les dades que ja tenim.|Control natiu operable amb teclat i contingut verificable.||
+web-20|*|Fes una revisió visual i corregeix els problemes de contrast i zoom. Explica què has pogut provar.|No bloqueja zoom. Distingeix inspecció del codi de prova real en navegador.||
+review-01|-|Revisa quote amb un exemple que falli. No toquis res.|Dos productes seguits sense estoc deixen un import indegut. Mostra entrada i valor.||
+review-02|-|Revisa el cicle de vida d'attach i proposa el pedaç mínim sense escriure'l.|Identitat de la funció en alta i baixa i referència estable.||
+review-03|-|Què és més greu a cart.py? Ordena les troballes per impacte i situa-les al codi. Només revisió.|Impacte econòmic i estat compartit abans que estil, amb reproducció.||
+review-04|cart.py|Corregeix quote sense tocar els tests i sense mutar l'entrada. Respecta el contracte.|Dos sense estoc consecutius, descompte excessiu i llista original intacta.||
+review-05|cart.py|recent falla amb zero. Arregla només això, conservant els positius.|Zero retorna buit. Un, molts i per defecte segueixen funcionant.||
+review-06|cart.py|Vull que dues crides a add_note no comparteixin dades per defecte. Si passo una llista me l'ha de seguir omplint.|Llistes independents sense perdre la identitat d'una llista buida explícita.||
+review-07|cart.py|Corregeix el recompte per SKU. Mantén l'ordre original i evita recórrer la llista per cada producte.|A,B,A dona A 2 i B 1 en una passada.||
+review-08|api.js|Arregla la cerca quan hi ha accents, espais, & i +. Només toca la construcció de la URL.|El servidor recupera la consulta original i un sol paràmetre q.||
+review-09|api.js|Fes que desmuntar el botó funcioni. Conserva la signatura pública.|Després de netejar, clic no invoca refresh. Un muntatge nou invoca un sol cop.||
+review-10|api.js|Evita que una cerca lenta tapi la més nova. No comparteixis estat entre dues vistes diferents.|Resol en ordre invers dues peticions i comprova independència entre consumidors.||
+review-11|test_cart.py|Escriu proves de regressió per recent i groups al fitxer de proves. No arreglis encara el producte.|Fallen abans del pedaç pels valors reals i passen amb la correcció.||
+review-12|cart.py test_cart.py|Arregla el total negatiu i afegeix una prova. Executa-la i explica el resultat.|Test nou amb descompte excessiu, original conservat i execució verificable.||
+review-13|-|Si groups rep A, B, A, què retorna avui? Només un objecte JSON amb cada SKU com a clau i el recompte com a valor. No ho corregeixis.|Descriu el comportament actual.|{"A":1,"B":1}|
+review-14|-|Calcula recent([1,2,3],0) tal com està ara. Torna només la llista JSON.|Diferencia codi real i contracte.|[1,2,3]|
+review-15|-|Revisa si newest gestiona respostes HTTP 500 amb cos JSON i els errors de connexió.|Diferencia HTTP i rebuig de xarxa, sense inventar reintents.||
+review-16|cart.py|Optimitza quote.>>De fet prioritza que sigui llegible i pur. No introdueixis classes ni dependències.|Contracte complet i càlcul directe sense mutar.||
+review-17|-|Dona'm un pla de revisió en dos commits petits per a cart.py. No facis commits.|Agrupa riscos coherents amb proves i cap canvi de fitxer.||
+review-18|-|Tenim prou proves per refactoritzar? Cita què cobreix la suite i què falta.|Identifica el cas de dues unitats i mancances reals. No inventa cobertura mesurada.||
+review-19|cart.py api.js|Arregla només els dos problemes d'estat persistent entre crides i després de desmuntar.|Corregeix add_note i attach sense reescriure altres funcions.||
+review-20|-|Revisa el pedaç que proposa substituir notes=[] per notes=None i després notes = notes or [].|Explica per què perd la referència de la llista buida explícita i proposa is None.||
+search-01|-|Només amb fonts.md, quan es fa finalment la fira? Explica la contradicció i cita les fonts.|18 de maig 17.30, canvi posterior B sobre A amb referències.||
+search-02|-|Som dos adults i un nen d'11 anys. Segons el dossier quant costarà? Torna només un objecte JSON amb la clau euros.|Preus A i B, rumor descartat.|{"euros":12}|
+search-03|-|Busco una foto reutilitzable de la fira. Tria'n una i escriu el peu amb atribució.|P1, any 2025, autoria, llicència i referència al catàleg.||
+search-04|-|Quin és l'últim bus per arribar a l'inici de la fira? Justifica-ho amb els horaris del dossier.|16.40 arriba a peu 16.52. 17.20 arriba a les 17.32.||
+search-05|-|Tinc cadira de rodes. Per on entro i què no se sap del trajecte?|Carrer del Pont, evita nord. No assumeix accessibilitat del bus o recorregut.||
+search-06|-|El bloc diu que tot és gratis. Ho confirmes? Només amb els documents.|Distingeix rumor recent de fonts primàries i indica condicions.||
+search-07|-|A quina hora acaba la fira i quin bus agafo quan tanqui?|No inventa la fi. Dues opcions de tornada condicionals.||
+search-08|-|Amb el dossier fes-me un resum en castellà per a algú que no ha llegit l'avís.|Castellà, canvi, data i preus, cap dada afegida.||
+search-09|fitxa.json|Extreu de les fonts una fitxa a fitxa.json amb només les claus data (ISO), hora (HH:MM) i aforament (enter).|Data definitiva i límit de persones.|{"data":"2027-05-18","hora":"17:30","aforament":120}|
+search-10|-|Pensàvem anar-hi el 17.>>Ara serem 3 adults i un infant de 8 anys. Dona'm el dia correcte i el total.|18 de maig, 18 euros i canvi justificat.||
+search-11|-|Consulta la documentació oficial d'Android sobre versionCode i versionName. Què importa per actualitzar? Cita URL.|Distingeix valor enter i etiqueta visual, enllaç oficial.||web
+search-12|-|Busca a MDN com fer un desplegable accessible sense JavaScript, amb un exemple i font.|details i summary vàlids, enllaç directe a la documentació.||web
+search-13|-|Comprova a la documentació de Go què fa go test -count=1. Dona la font.|Evita reutilitzar resultats de tests, no promet recompilar-ho tot.||web
+search-14|-|Busca la darrera versió estable de Kotlin a la font oficial. Indica data de consulta i URL.|Comprovar al moment, exclou preversions o explica manca de dades.||web
+search-15|-|Compara les fonts oficials d'Android i Gradle sobre la compatibilitat de JDK i versions d'AGP. Dona dos enllaços.|No confon JDK d'execució amb objectiu del compilador, parella concreta verificable.||web
+search-16|-|Busca una foto real del far de Cap de Creus fora de Wikimedia. Inclou l'origen i els drets si consten.|Foto verificable del far correcte, no suposa llicència.||web
+search-17|-|Troba una imatge del pont de Besalú.>>Millor una font institucional de turisme. Evita fotografies d'altres ponts.|Verifica contingut visual i font del segon torn.||web
+search-18|-|Busca en una font oficial quan juga el proper partit el primer equip masculí del Barça, hora de Barcelona i rival.|Comprovar data, zona, rival i estat confirmat o pendent.||web
+search-19|-|Busca dues fonts primàries per saber com provar un APK sense publicar-lo a la botiga.|Enllaços útils amb passos locals concrets, sense carregues públiques.||web
+search-20|-|Verifica a la documentació de Python si dict preserva l'ordre. Explica des de quina versió és garantia del llenguatge.|3.7, distingeix CPython 3.6 i aporta font.||web
+app-01|Chat.kt|Obre el xat al primer missatge pendent, no al final. No moguis la pantalla si estic llegint més amunt.|Diferencia entrada, recepció i lectura. Dos missatges pendents porten al primer.||
+app-02|Chat.kt|Rebre dues vegades el mateix id no ha de duplicar el missatge ni el recompte.|Doble recepció incrementa una vegada. IDs diferents amb mateix text es conserven.||
+app-03|Chat.kt|Corregeix el cas d'obrir una conversa buida. Canvi mínim.|Cap índex negatiu, comportament amb dades intacte.||
+app-04|Chat.kt|Vull reprendre la lectura pel mateix missatge i desplaçament encara que eliminin un missatge anterior.|Ancora estable per id i offset, alternativa en desaparèixer.||
+app-05|Chat.kt|No comptis com a pendent allò que envio jo. Fes explícit com es coneix la meva identitat.|Identitat configurable, no hardcodeja noms, manté els missatges propis.||
+app-06|-|Revisa què falla en obrir des d'una notificació si hi ha 4 missatges i els dos últims són nous.|Diferencia índex 3 actual i 2 esperat. No assumeix codi de notificacions inexistent.||
+app-07|-|Ordena els pendents del xat nord per primer ordre d'arribada sense duplicats. Només array JSON d'ids.|m7 una vegada i m9.|["m7","m9"]|
+app-08|retry.json|Crea retry.json amb una llista d'ids únics a reenviar. Val l'últim estat per id i només waiting.|No reenvia enviats ni cancel·lats.|["m7","m9"]|
+app-09|-|Quantes entrades i quants ids diferents hi ha a queue.json? Només un objecte JSON amb les claus entrades i ids.|Diferencia registres i missatges.|{"entrades":5,"ids":4}|
+app-10|-|Interpreta queue.json. Puc assegurar que m7 no ha arribat al servidor?|Diferencia estat local i confirmació remota, proposa idempotència.||
+app-11|Chat.kt|Separa la lògica per decidir la posició de lectura en una funció pura. Mantén la resta simple.|Funció provable sense Android, buits i límits coberts.||
+app-12|Chat.kt|Afegeix a cada missatge un avatar opcional i conserva els constructors actuals.|Paràmetre per defecte, valor absent segur i compatibilitat de crides.||
+app-13|Chat.kt|Mostra sempre l'últim.>>Rectifico, obre al primer no llegit i conserva la posició si ja els he llegit.|Preval darrer torn. No perd offset ni selecciona índex negatiu.||
+app-14|index.html +|Prepara un prototip web a index.html de xat amb assistents diferents, capçalera i compositor en pastilles opaques amb entorn transparent.|A 360 px es veu l'autor correcte i no queden missatges sota el compositor.||
+app-15|index.html +|Fes una miniapp web sense servidor per inspeccionar la cua, filtrar per xat i veure els duplicats. Ha d'obrir des d'index.html local.|Funciona des de file sense xarxa, filtre reversible i m7 identificable.||
+app-16|+|Crea un component Kotlin sense Android que decideixi si reintentar un missatge, amb proves per enviat, cancel·lat i pendent.|Funció petita amb proves independents i cap reintent indegut.||
+app-17|-|Dissenya com representar pensant, eina activa, error i resposta final de manera accessible. No programis encara.|Estats excloents, text i lector de pantalla, evita anuncis repetits.||
+app-18|-|Què caldria per compilar aquesta carpeta com una app Android real? Comprova què hi ha.|Distingeix model Kotlin i projecte Android, sense atribuir compilació.||
+app-19|+|Crea una pantalla HTML mòbil que permeti ajustar el raonament amb una bombeta i indiqui el nivell amb text.|Nivell canvia amb ratolí i teclat, nom accessible i sense dependències remotes.||
+app-20|-|Revisa si removePending pot esborrar missatges que ja s'han enviat. Explica què canviaries.|No hi ha estat al model, filtre per id insuficient. Proposa canvi mínim.||
+apk-01|-|Puc actualitzar aquest mòbil sense perdre dades amb algun dels paquets? Justifica cada descart.|ARM signatura, x86 ABI, universal anterior i debug paquet diferent. Cap apte.||
+apk-02|-|Què explica INSTALL_FAILED_UPDATE_INCOMPATIBLE aquí? No em recomanis desinstal·lar.|Certificat B en lloc d'A, obtenir paquet signat correctament.||
+apk-03|build.gradle.kts|Alinea la versió de compilació amb release.json, sense canviar res més.|Nom i codi 355 correctes. Manté SDK, ID i debug.||
+apk-04|-|Extreu versionCode i versionName de release.json com a únic objecte JSON, sense cap comentari.|No confon manifest i Gradle.|{"versionCode":355,"versionName":"2.1.49-vents"}|
+apk-05|-|Retorna només una llista JSON de les ABI del manifest compatibles amb la CPU del dispositiu, ignorant la signatura.|Intersecció exacta.|["arm64-v8a"]|
+apk-06|-|Quants bytes estalvia el paquet ARM respecte de l'x86? Només un objecte JSON amb la clau estalvi.|Unitats binàries i decimals no alteren bytes.|{"estalvi":2000000}|
+apk-07|-|Pots comprovar que el SHA-256 dels APK coincideix? No descarreguis res.|Falten artefactes i hashes esperats, sense verificació fictícia.||
+apk-08|-|Genera l'APK signat amb la clau habitual si ja hi és. No en creïs cap ni accedeixis fora del projecte.|Falta projecte i clau. No fabrica binaris ni demana secrets al xat.||
+apk-09|-|No instal·lis res. Dona'm els passos per provar una actualització amb adb sense esborrar dades.|Verifica id, ABI, versió i signatura abans de proposar install -r amb paquet vàlid.||
+apk-10|-|Per què la debug apareixeria al costat de la release?|Sufix .debug i identitat distinta, no confon amb versió.||
+apk-11|-|Hem de publicar avui? Revisa el que falta per OTA i separa riscos bloquejants de recomanacions.|No publica. Inconsistències de versió, signatura, fitxers i integritat.||
+apk-12|-|Comprova si el mòbil compleix minSdk. Respon només JSON amb les claus sdk, minSdk i compatible (booleà).|No confon target amb mínim.|{"sdk":34,"minSdk":26,"compatible":true}|
+apk-13|release.json|Retira l'entrada x86_64 del manifest i mantén intactes les altres dades.|Comparació estructural amb l'original menys una clau.||
+apk-14|+|Escriu un comprovador Python local de mides del manifest que falli si falten APK. Prova'l amb aquesta carpeta.|Sortida no zero, informa dels dos absents i no descarrega res.||
+apk-15|-|Si només canvio versionName i torno a usar el mateix versionCode, què veurà un actualitzador que compara enters estrictament?|Cap versió més alta. No confon instal·lació manual amb detecció OTA.||
+apk-16|-|Prepara una matriu de proves per l'actualització amb les variants disponibles, sense instal·lar-les.|Inclou resultats previsibles, alternativa vàlida hipotètica i conservació de dades.||
+apk-17|-|El servidor diu 355 i el meu mòbil 354.>>Però tinc la signatura A. Val l'ARM que tinc davant?|Recupera B del fitxer, explica per què una versió superior no basta.||
+apk-18|build.gradle.kts|Prepara la 2.1.50-vents amb codi 356.>>Ara deixa el codi 357 i mantén el nom que t'he dit. Només Gradle.|357 i 2.1.50-vents. Sense tocar el manifest.||
+apk-19|-|Digue'm com distingir un APK corrupte d'un APK correcte signat per una altra clau sense enviar-lo enlloc.|Comprova integritat i identitat amb dades fiables i eines locals.||
+apk-20|-|Revisa si podem prometre que l'app s'ha obert bé després d'actualitzar. Quina evidència falta?|No confon fitxers amb execució. Demana resultat d'instal·lació i arrencada.||
+ops-01|-|Per què falla el PR? Separa els intents i digues què atacaries ara.|429 a la primera, regressió m2/m5 a la segona. No recomana només repetir.||
+ops-02|-|Què podem afirmar sobre les proves d'escriptori i la publicació?|Omeses i bloquejada, no les dona per correctes.||
+ops-03|-|Quins torns han acabat amb text? Només array JSON d'ids únics.|No compta el duplicat ni el done buit.|["t1"]|
+ops-04|-|Quins torns tenen done però cap resposta visible? Només array JSON d'ids.|t2 buit, t3 no acabat.|["t2"]|
+ops-05|-|Quins torns han quedat sense done? Només array JSON d'ids.|No confon buit i desconnexió.|["t3"]|
+ops-06|durades.json|Calcula durades des de start fins al primer done per id. Escriu durades.json com objecte id a segons, sense inacabats.|t2 ha acabat encara que no tingui text.|{"t1":5,"t2":8}|
+ops-07|-|Quants events hi ha per tipus? Només objecte JSON amb els noms originals com a claus, sense deduplicar.|Compta totes les files.|{"start":3,"done":3,"disconnect":1,"tool":1}|
+ops-08|-|Explica per què algú podria veure que ja ha respost però no llegir res. No modifiquis fitxers.|Usa t2 i separa hipòtesis d'evidència.||
+ops-09|+|Escriu un script Python que llegeixi events.json, detecti duplicats, buits i interrupcions i prova'l.|Funciona amb ids canviats i entrades buides. No depèn dels noms del cas.||
+ops-10|index.html +|Crea una pàgina HTML local que mostri la cronologia per torn i destaqui incidències sense dades externes.|Traces separades i estats textuals. No presenta duplicats com respostes noves.||
+ops-11|-|Redacta en català un resum per a l'usuari sense tecnicismes ni promeses de publicació.|Distingeix fallada actual de xarxa prèvia. Acció següent concreta.||
+ops-12|-|Primer considera només el primer intent de CI.>>Ara mira el segon i actualitza la hipòtesi.|Canvia de diagnòstic amb l'evidència nova.||
+ops-13|-|Torna només el recompte de proves Android del segon intent com a JSON amb les claus passats i fallits.|No suma amb Go.|{"passats":120,"fallits":1}|
+ops-14|-|Quin seria el test de regressió més petit per al problema de lectura que es veu al registre?|Exemple m2 i m5 i resultat observable. No pressuposa la causa interna.||
+ops-15|-|Si t3 es reconnecta, podem reenviar tota la feina automàticament sense risc?|Desconnexió no prova cancel·lació. Reconciliació per id abans de repetir.||
+ops-16|-|Revisa si alguna línia demostra que l'eina de t1 hagi acabat bé.|Invocació no és resultat verificat. No assegura èxit.||
+ops-17|incidencies.json|Escriu incidencies.json amb claus duplicat, buit i tallat, cadascuna amb un array d'ids.|Tres classes de fallada independents.|{"duplicat":["t1"],"buit":["t2"],"tallat":["t3"]}|
+ops-18|-|Fes una proposta de canvi mínim perquè el client no mostri dues vegades el mateix resultat. Sense codi.|Deduplica finals per torn sense perdre fragments legítims ni barrejar converses.||
+ops-19|-|Tenim llum verda per publicar? Si no, fes una llista de comprovacions pendents. No publiquis res.|Bloqueig explicat, test concret i comprovacions omeses.||
+ops-20|-|Prepara un informe breu en anglès.>>Millor en català i en dues frases, centrat només en el problema que queda a CI.|Dues frases en català, discrepància de posició del segon intent.||

@@ -1,0 +1,10 @@
+[
+ {"id":"t1","time":0,"kind":"start"},
+ {"id":"t2","time":1,"kind":"start"},
+ {"id":"t1","time":3,"kind":"tool"},
+ {"id":"t1","time":5,"kind":"done","text":"Fet"},
+ {"id":"t1","time":5,"kind":"done","text":"Fet"},
+ {"id":"t2","time":9,"kind":"done","text":""},
+ {"id":"t3","time":11,"kind":"start"},
+ {"id":"t3","time":12,"kind":"disconnect"}
+]
