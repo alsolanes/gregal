@@ -599,6 +599,20 @@ func directImageURL(u string) string {
 	return u
 }
 
+// A Commons attribution, a thumbnail and the original refer to one photo.
+// Keep all source links but avoid adding more previews for the same file.
+var commonsPhoto = regexp.MustCompile(`(?i)^https://(?:upload\.wikimedia\.org/wikipedia/commons/(?:thumb/)?[a-f0-9]/[a-f0-9]{2}/|commons\.wikimedia\.org/wiki/(?:File:|Special:FilePath/))([^/?#]+)`)
+
+func photoIdentity(raw string) string {
+	if m := commonsPhoto.FindStringSubmatch(raw); m != nil {
+		name, err := url.PathUnescape(m[1])
+		if err == nil {
+			return "commons:" + strings.ReplaceAll(name, " ", "_")
+		}
+	}
+	return raw
+}
+
 func embedImageLinks(reply string) string {
 	if !strings.Contains(reply, "http") {
 		return reply
@@ -614,14 +628,14 @@ func embedImageLinks(reply string) string {
 		// Les que ja hi són com a foto no es repeteixen.
 		shown := map[string]bool{}
 		for _, m := range embeddedImageRe.FindAllStringSubmatch(p, -1) {
-			shown[m[2]] = true
+			shown[photoIdentity(m[2])] = true
 		}
 		lines := strings.Split(p, "\n")
 		for k, line := range lines {
 			var fotos []string
 			for _, m := range inlineImageRe.FindAllStringSubmatch(line, -1) {
-				if !shown[m[3]] {
-					shown[m[3]] = true
+				if key := photoIdentity(m[3]); !shown[key] {
+					shown[key] = true
 					fotos = append(fotos, "!["+imageAlt(m[2])+"]("+m[3]+")")
 				}
 			}

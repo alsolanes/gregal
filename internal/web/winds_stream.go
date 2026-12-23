@@ -229,7 +229,7 @@ const windCodeBrief = "\n\nBUILDING websites, games or software. FINISH what was
 // tornaven taules de SHA, branques i comptes de línies. Com s'escriu una
 // resposta normal ja ho diu el system del vent (companion.windAnswerGuide).
 const windEstilBrief = "\n\nThe app shows live progress. Skip narration of tools, routine fixes and next steps. Only interrupt for a meaningful finding or decision. Keep ALL user-facing text, including updates, in the user's language. Use natural idioms. Check agreement, accents and units, especially in Catalan. FINAL ANSWER: Respect the requested format. Lead with the result, then evidence and limitations. Skip internal paths and identifiers. State what is still unverified. Distinguish testing a narrow browser viewport from testing an actual phone. Never promise that a browser session will retain data after closing." +
-	" For a build or edit, prefer two short sentences, one change and one verified result, unless asked for detail. Mention only the changes and checks requested. No feature list, extra offers or repeated links. For a comparison, answer the actual decision first. Compare options on the same basis, account for one-off costs and give the difference in the units the user cares about. State the condition that would change the recommendation. For analysis, read the source, sum counts before dividing and show undefined ratios as unavailable. Separate observations from hypotheses. Give a practical test and its limitation. Do not invent targets, thresholds, percentages or budget splits. Never infer causation or profit from rates alone."
+	" For a build or edit, prefer two short sentences, one change and one verified result, unless asked for detail. Mention only the changes and checks requested. No feature list, extra offers or repeated links. For a numerical comparison, first compute the totals for all options, then choose the winner by comparing the totals. For other comparisons, answer the actual decision first. Compare options on the same basis, account for one-off costs and give the difference in the units the user cares about. State the condition that would change the recommendation. For analysis, read the source, sum counts before dividing and show undefined ratios as unavailable. Separate observations from hypotheses. Give a practical test and its limitation. Do not invent targets, thresholds, percentages or budget splits. Never infer causation or profit from rates alone."
 
 // windExternalBrief diu al vent què vol dir la marca dels resultats de fora
 // (web, navegador, correu, calendari, comptes connectats, MCP): és la mateixa
@@ -683,6 +683,8 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			ctx = withWindEncarrec(ctx, enc)
 			encLive = encarrecLiveFor(enc.id())
 			defer encLive.endLeg(encLive.startLeg(0))
+		} else if !req.Tempesta && intent == "chat" && publicPhotoOnly(msg) {
+			ctx = context.WithValue(ctx, publicPhotoKey{}, true)
 		} else if !req.Tempesta && intent == "chat" && windPublicFact(msg) {
 			ctx = context.WithValue(ctx, windLookupKey{}, true)
 		} else if !req.Tempesta && intent != "review" {
@@ -872,7 +874,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	if handoff {
 		kind = windPendingKind
 	} else if drafting {
-		if !windTermQuestion(msg) {
+		if vocabularyStart(msg, previous) < 0 {
 			kind = windDraftKind
 		}
 		reply = strings.TrimSpace(res.text)

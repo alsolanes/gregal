@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -29,6 +30,41 @@ func TestFailedBrowserBatchRetainsMarkedState(t *testing.T) {
 	h, err := l.lot(context.Background(), []llm.Message{{Role: "assistant", ToolCalls: calls}}, calls, &DoomTracker{})
 	if err != nil || len(h) != 2 || !ToolOutcomes(h)[0].Failed() || !strings.Contains(h[1].Content, capExtern+"\npage after click") {
 		t.Fatalf("lost browser failure or evidence: %v %#v", err, h)
+	}
+}
+
+func TestSilentScriptCheckRequiresSuccessfulExecution(t *testing.T) {
+	for _, tc := range []struct {
+		command         string
+		runErr          error
+		check, verified bool
+	}{
+		{"python -m taller.prova_temps", nil, true, true},
+		{"python -m taller.temps", nil, false, false},
+		{"python taller/test_calc.py", nil, true, true},
+		{"python taller/test_calc.py", errors.New("exit 1"), true, false},
+		{"node ./test.js", nil, true, true},
+		{"python3 -c \"import csv; rows=list(csv.reader(f)); assert rows\"", nil, true, true},
+		{"python -c \"import json; json.load(open('f.json'))\"", nil, true, true},
+		{"python -c \"print('ok')\"", nil, false, false},
+		{"python app.py test_calc.py", nil, false, false},
+		{"python -c \"print('assert ok')\"", nil, false, false},
+		{"echo python test.py", nil, false, false},
+	} {
+		c := mkCall("t", "bash", `{"command":`+strconv.Quote(tc.command)+`}`)
+		calls := []llm.ToolCall{c}
+		l := &Loop{Decide: allowAll, RunTool: func(context.Context, string, string) (string, []string, error) { return "", nil, tc.runErr }}
+		h, err := l.lot(t.Context(), []llm.Message{{Role: "assistant", ToolCalls: calls}}, calls, &DoomTracker{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := ToolOutcomes(h)[0]
+		if o.IsCheck() != tc.check || o.HasResult() != tc.verified {
+			t.Errorf("%s: %+v", tc.command, o)
+		}
+		if ToolOutcomes(h[:1])[0].HasResult() {
+			t.Fatal("missing tool was counted")
+		}
 	}
 }
 

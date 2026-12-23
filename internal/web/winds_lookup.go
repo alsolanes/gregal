@@ -45,13 +45,18 @@ func windSearchOffer(calls []llm.ToolCall) bool {
 var fixtureQuestion = regexp.MustCompile(`(?i)(?:^|[^\pL])(?:quan (?:torna a )?juga|a quina hora (?:juga|[ée]s el partit)|(?:proper|pr[oòó]xim) partit|cu[aá]ndo juega|a qu[eé] hora juega|pr[oó]ximo partido|when (?:do|does|is) .{1,60}(?:play|match|game)|next (?:match|fixture|game))(?:[^\pL]|$)`)
 var dismissThenLookup = regexp.MustCompile(`(?i)^no cal[,!.]\s*(?:mira|busca|consulta|digues-me)\s+`)
 
+var officialQuestion = regexp.MustCompile(`(?i)^(?:mira|cerca|consulta|busca|check|search|look up) (?:al |el |la |a la |en (?:el |la )?|the )?(?:web oficial|p[àáa]gina oficial|official (?:site|website))\b`)
+var idescatURL = regexp.MustCompile(`(?i)https?://(?:www\.)?idescat\.cat/`)
+var officialAction = regexp.MustCompile(`(?i)\b(?:reserva|compra|buy|book|envia|send|obre|open|descarrega|download|omple|emplena|fill|inscriu|registra|apunta|crea|create|login|inicia|privat)\b`)
+
 func windPublicFact(msg string) bool {
 	msg = dismissThenLookup.ReplaceAllString(strings.TrimSpace(msg), "")
+	msg = strings.ReplaceAll(msg, "sense confondre ", "distingint ")
 	return len(msg) <= 320 && !strings.ContainsAny(msg, "@\n") && !windSkipLookup.MatchString(msg) &&
-		(windFactPattern.MatchString(msg) || fixtureQuestion.MatchString(msg)) && !windAnalysisRequest.MatchString(msg) && !askedForImages(msg)
+		(windFactPattern.MatchString(msg) || fixtureQuestion.MatchString(msg) || officialQuestion.MatchString(msg) && !officialAction.MatchString(msg)) && !windAnalysisRequest.MatchString(msg) && !askedForImages(msg)
 }
 
-// A short question needs a search and, at most, one batch of follow-ups.
+// Allow an extra follow-up to locate the requested primary source.
 // Derive the budget from the transcript so retries and pruning cannot reset it.
 type windLookup struct {
 	turn    []llm.Message
@@ -60,6 +65,9 @@ type windLookup struct {
 	seen    map[string]bool
 	blocked bool
 	retry   string
+
+	official bool
+	idescat  bool
 }
 
 func lookupFor(h []llm.Message) *windLookup {
@@ -76,6 +84,8 @@ func lookupFor(h []llm.Message) *windLookup {
 			if !windPublicFact(msg) || len(m.Images) > 0 {
 				return nil
 			}
+			l.idescat = strings.Contains(strings.ToLower(msg), "idescat")
+			l.official = l.idescat || officialQuestion.MatchString(msg)
 			l.fixture = fixtureQuestion.MatchString(msg)
 			l.turn = h[i+1:]
 			return l
@@ -97,27 +107,33 @@ func lookupFor(h []llm.Message) *windLookup {
 	return nil
 }
 
-func (l *windLookup) done() bool { return l.blocked || l.rounds >= 2 }
+func (l *windLookup) done() bool { return l.blocked || l.rounds >= 3 || (!l.official && l.rounds >= 2) }
 
 func (l *windLookup) issue(answer string) string {
 	if l.rounds == 0 {
 		return "Call web_search now instead of offering to search."
 	}
+	if l.idescat && !idescatURL.MatchString(answer) {
+		return "Use site:idescat.cat and cite the exact Idescat URL. Do not rely on third-party references."
+	}
 	return agent.WebAnswerIssue(l.turn, answer)
 }
 
 func (l *windLookup) prepare(messages []llm.Message, specs []llm.ToolSpec) ([]llm.Message, []llm.ToolSpec) {
-	note := "Run web_search once with 8 results. Use the subject and requested fact in the original language, without guessing the answer, date or website. Clarify only missing essentials."
+	note := "If the exact official page is known, read it directly using web_fetch with max_chars=24000. Otherwise run web_search once with 8 results. Use the subject and requested fact in the original language, include the requested year and named source if given. For population use a census table by municipality and year. For Idescat use site:idescat.cat/codis with the municipality, Població and date 01-01-YYYY. Never use a different publisher. Do not guess missing values. Clarify only missing essentials."
 	if l.rounds > 0 {
-		note = "Use the latest primary result showing the requested value. Reply briefly in the user's language. Keep teams and scores in source order. For statistics give the reference year and preserve the measure and provisional status. Never substitute another event or a prediction."
-		if l.rounds == 1 {
-			note += " Give only the requested value followed by the matching result number in brackets, e.g. [3]. The app supplies its URL."
+		note = "Honor the named source, scope and year. For historical data read the intersection of the correct row and column. Never combine numbers from different results. Do not substitute estimates, nearby years or jurisdictions. Use the latest primary result showing the requested value. Reply briefly in the user's language. Keep teams and scores in source order. For statistics give the reference year and preserve the measure and provisional status. Never substitute another event or a prediction."
+		if l.rounds == 1 && !l.official {
+			note += " Include the requested year and units when relevant. Give only the requested value followed by the matching result number in brackets, e.g. [3]. The app supplies its URL."
 		} else {
-			note += " Cite [source](exact URL)."
+			note += " Cite the exact URL on its own line."
 		}
 		if !l.done() {
 			note += " If no result shows the value, try different search terms once or open two relevant results together."
 		}
+	}
+	if l.official {
+		note += " Search for the relevant terms on the official domain with site:domain. Give a brief direct answer citing the exact URL on its own line without Markdown or punctuation. If search is unavailable or returns no results, open the relevant official page directly via web_fetch (max_chars=24000). For truncated pages, use find or a larger max_chars. If the requested fact is missing, search again. Never include a trailing period on a URL. Avoid numbered references or extra numbers such as versions, street numbers, dates and prices unless requested. If the page lacks the answer, search site:domain for the relevant subpage. When citing, copy the exact URL from the result, including the language path, without changing any characters."
 	}
 	if l.fixture {
 		if l.rounds == 0 {
@@ -129,7 +145,7 @@ func (l *windLookup) prepare(messages []llm.Message, specs []llm.ToolSpec) ([]ll
 	if l.retry != "" {
 		note += " " + l.retry
 		if l.rounds > 0 {
-			note += " Use one matching result, omit unsupported details. If the value is missing, search with different words while tools are available."
+			note += " Return the smallest supported answer with one exact source URL. Copy the original numeric format and omit unnecessary figures and metadata. If the value is missing, search with different words while tools are available."
 		}
 	}
 	var available []llm.ToolSpec

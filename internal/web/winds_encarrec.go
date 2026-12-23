@@ -301,7 +301,7 @@ var encarrecProse = map[string]bool{".md": true, ".txt": true, ".rst": true, ".a
 // i el missatge següent s'hi quedava enganxat.
 var encarrecChecks = map[string]bool{"browser": true, "screenshot": true, "app": true}
 
-var windTestCommand = regexp.MustCompile(`(?i)(?:^|[\s:])(?:test(?:[a-z0-9]*unittest)?|pytest|jest|vitest)(?:\s|$)`)
+var windTestCommand = regexp.MustCompile(`(?i)(?:^|[\s:])(?:test(?:[a-z0-9]*unittest)?|pytest|unittest|jest|vitest)(?:\s|$)|(?:(?:test|prova|prueba)[\w.-]*|[\w.-]+[._-](?:test|spec))\.(?:py|[cm]?js)\b`)
 
 // Distinguish suites, including the Gradle --tests selector. Prefixes and
 // log redirections can change between reruns of the same suite.
