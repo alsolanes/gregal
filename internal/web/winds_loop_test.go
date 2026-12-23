@@ -76,33 +76,44 @@ func TestWindLookupRecovery(t *testing.T) {
 	}
 }
 
-func TestWindClosingOfferKeepsDecisions(t *testing.T) {
-	const answer = "He comprovat el filtre de la biblioteca i he publicat la web a la xarxa local. Ja la pots obrir."
-	h := []llm.Message{{Role: "user", Content: "Crea i publica una web"}, {Role: "tool", Content: "Publicat"}}
-	q := llm.ToolCall{}
-	q.Function.Name = "question"
-	q.Function.Arguments = `{"query":"Vols que hi faci alguna cosa més?","options":["Ampliar les dades", "Acabat"]}`
-	if !windClosingOffer(answer, []llm.ToolCall{q}, h) {
-		t.Fatal("optional closing offer would block a finished task")
+// Do not accept a decision based on its wording, answer length or options.
+func TestWindModelPreservesQuestionsAfterWork(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"choices":[{"message":{"content":"The requested change is implemented and verified. Please confirm the next step.","tool_calls":[{"id":"q","type":"function","function":{"name":"question","arguments":"{\"query\":\"Anything else?\",\"options\":[\"Publish\",\"Done\"]}"}}]}}]}`)
+	}))
+	defer srv.Close()
+	s := goalTestServer(t)
+	p := config.Provider{BaseURL: srv.URL + "/v1"}
+	s.cfg.Providers["p"] = p
+	m := windLoopModel{server: s, provider: p, role: s.cfg.Roles["chat"], events: &windLoopEvents{}, times: &loopTemps{}, specs: func() []llm.ToolSpec {
+		return []llm.ToolSpec{{Name: "question", Parameters: map[string]any{"type": "object"}}}
+	}}
+	h := []llm.Message{{Role: "user", Content: "Edit the site"}, {Role: "tool", Content: "Success"}}
+	_, calls, err := m.step(t.Context(), h)
+	if err != nil || len(calls) != 1 || calls[0].Function.Name != "question" {
+		t.Fatalf("lost user decision: %+v %v", calls, err)
 	}
-	for _, args := range []string{
-		`{"query":"La vols pública o privada?", "options":["Pública","Privada","Acabat"]}`,
-		`{"query":"Vols que hi faci alguna cosa més?", "options":["Publica","Esborra"]}`,
-		`{"query":"Vols que hi faci alguna cosa més? Cal el teu permís.", "options":["Sí","No"]}`,
-		`{}`,
-	} {
-		c := q
-		c.Function.Arguments = args
-		if windClosingOffer(answer, []llm.ToolCall{c}, h) {
-			t.Errorf("dropped decision %s", args)
+}
+
+func TestWindOneEvidenceRetryAndNoFalseCompletion(t *testing.T) {
+	var n atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"choices":[{"message":{"content":"Fet: ja ho he publicat."}}]}`)
+	}))
+	defer srv.Close()
+	s := goalTestServer(t)
+	p := config.Provider{BaseURL: srv.URL + "/v1"}
+	s.cfg.Providers["p"] = p
+	m := windLoopModel{server: s, provider: p, role: s.cfg.Roles["chat"], events: &windLoopEvents{}, times: &loopTemps{}, work: true, specs: func() []llm.ToolSpec { return nil }}
+	h := []llm.Message{{Role: "user", Content: "Canvia el títol"}}
+	for i := 1; i <= 2; i++ {
+		answer, _, err := m.step(t.Context(), h)
+		if err != nil || answer != s.windMissingAction() || n.Load() != int32(i+1) {
+			t.Fatalf("attempt %d: %s %d %v", i, answer, n.Load(), err)
 		}
-	}
-	other := q
-	other.Function.Name = "secret"
-	if windClosingOffer(answer, []llm.ToolCall{q, q}, h) || windClosingOffer(answer, []llm.ToolCall{other}, h) ||
-		windClosingOffer("", []llm.ToolCall{q}, h) || windClosingOffer(answer, []llm.ToolCall{q}, h[:1]) ||
-		windClosingOffer(answer, []llm.ToolCall{q}, append(h, llm.Message{Role: "tool", Content: "ERROR: failed"})) {
-		t.Fatal("only a standalone extra offer with a substantive result may close")
 	}
 }
 

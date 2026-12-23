@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.49 - 2026-12-23 - Vents amb torns acotats i verificació compartida
+
+- El xat tanca el torn amb una resposta parcial quan esgota el pressupost. La conversa no es converteix en un encàrrec per haver consumit els passos.
+- Les esperes al xat retornen el control sense matar el procés. Es detecten consultes repetides sense novetats i es conserva el progrés dels encàrrecs.
+- Una sola oportunitat per corregir afirmacions sense prou evidència. Els avisos pendents passen a l’historial de progrés quan arriba el resultat.
+
 ## v2.1.48 - 2026-12-23 - Vents amb més autonomia i menys regles específiques
 
 - Vents interpreta les peticions amb instruccions comunes i conserva el context en traduccions i correccions.

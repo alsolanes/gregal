@@ -22,6 +22,16 @@ func TestEncarrecProgressCountsNewCommandsNotRepeats(t *testing.T) {
 		{"an edit", []llm.Message{{Role: "assistant", ToolCalls: []llm.ToolCall{encTC("5", "edit", `{"path":"a.kt"}`)}}}, true},
 	}
 	for _, c := range cases {
+		if encarrecProgress(prior, c.fresh) {
+			t.Fatalf("missing result: %s", c.name)
+		}
+		call := c.fresh[0].ToolCalls[0]
+		for _, output := range []string{"ERROR: failed", "NOT RUN"} {
+			if encarrecProgress(prior, append(c.fresh, llm.Message{Role: "tool", ToolCallID: call.ID, Content: output})) {
+				t.Fatalf("false progress: %s", output)
+			}
+		}
+		c.fresh = append(c.fresh, llm.Message{Role: "tool", ToolCallID: call.ID, Content: "ok"})
 		if got := encarrecProgress(prior, c.fresh); got != c.want {
 			t.Errorf("%s: progrés %v, volia %v", c.name, got, c.want)
 		}

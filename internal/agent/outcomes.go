@@ -25,7 +25,7 @@ const (
 )
 
 func notExecuted(out string) bool {
-	for _, prefix := range []string{"REPEATED TOOL CALL:", "INTERRUPTED:", "NOT EXECUTED", "TOOL BLOCKED", "TOOL DENIED", "EINA BLOQUEJADA", "BLOCKED:", "DEFERRED:", "SKIPPED:", "CANCELLED:"} {
+	for _, prefix := range []string{"REPEATED TOOL CALL:", "INTERRUPTED:", "NOT EXECUTED", "NOT RUN", "TOOL NOT RUN:", "TOOL BLOCKED", "TOOL DENIED", "EINA BLOQUEJADA", "BLOCKED:", "DEFERRED:", "SKIPPED:", "CANCELLED:"} {
 		if strings.HasPrefix(out, prefix) {
 			return true
 		}
@@ -196,7 +196,7 @@ func (item *ToolOutcome) record(m llm.Message) {
 	switch {
 	case notExecuted(text):
 		item.state = notRun
-	case item.Call.Function.Name == "bash" && unfinishedCommand(text):
+	case (item.Call.Function.Name == "bash" || item.Call.Function.Name == "bash_output") && unfinishedCommand(text):
 		item.state = noResult
 	case item.Call.Function.Name == "app" && strings.Contains(text, "did NOT come up"):
 		item.state = toolFailed

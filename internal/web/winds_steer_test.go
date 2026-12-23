@@ -106,9 +106,9 @@ func TestWindInterruptedDraftIsDiscardedBeforeRetry(t *testing.T) {
 	defer model.Close()
 	s := decisionServer(t, model)
 	raw := windChat(t, s, "Fes una web de prova")
-	draft, reset, final := strings.Index(raw, "DRAFT_WITHOUT_END"), strings.Index(raw, `"phase":"refocusing"`), strings.Index(raw, "Resposta recuperada.")
-	if attempts.Load() != 2 || draft < 0 || reset <= draft || final <= reset {
-		t.Fatalf("stream did not rewind before retry, attempts=%d: %s", attempts.Load(), raw)
+	draft, final := strings.Index(raw, "DRAFT_WITHOUT_END"), strings.Index(raw, "Resposta recuperada.")
+	if attempts.Load() != 2 || final < 0 || draft >= 0 {
+		t.Fatalf("unverified draft leaked or retry failed, attempts=%d: %s", attempts.Load(), raw)
 	}
 	if saved := threadText(s); strings.Contains(saved, "DRAFT_WITHOUT_END") || strings.Count(saved, "Resposta recuperada.") != 1 {
 		t.Fatalf("incomplete or duplicated text persisted: %q", saved)

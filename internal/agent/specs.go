@@ -226,7 +226,7 @@ func Specs() []llm.ToolSpec {
 				"page_numbers": map[string]any{"type": "boolean"},
 				"overwrite":    map[string]any{"type": "boolean"},
 			}, "required": []string{"path", "content"}}},
-		{Name: "question", Description: "Ask the user when you need a decision to continue (at most 4 short options; free text is also allowed). Use it instead of guessing ambiguous requirements.",
+		{Name: "question", Description: "Ask the user when you need a decision to continue (at most 4 short options; free text is also allowed). Use it instead of guessing ambiguous requirements. Only ask for a decision blocking unfinished work. Never ask an optional closing question after delivering the result.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"query": str,
 				"options": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{

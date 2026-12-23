@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 
+	"gregal/internal/agent"
 	"gregal/internal/llm"
 )
 
@@ -36,16 +37,12 @@ func inboxLastAsk(history []llm.Message) (string, []llm.Message) {
 	return "", nil
 }
 
-// checkedInbox diu si en aquest torn s'ha cridat el correu o el calendari
-// (o una eina de connector, que també pot llegir-los).
+// A proposed or denied call is not a read.
 func checkedInbox(turn []llm.Message) bool {
-	for _, m := range turn {
-		for _, c := range m.ToolCalls {
-			name := c.Function.Name
-			if inboxTools[name] || strings.HasPrefix(name, "connector") || strings.HasPrefix(name, "mcp") {
-				return true
-			}
-			// load_tool amb mail o calendar encara no és haver mirat res.
+	for _, o := range agent.ToolOutcomes(turn) {
+		name := o.Call.Function.Name
+		if o.HasResult() && (inboxTools[name] || strings.HasPrefix(name, "connector") || strings.HasPrefix(name, "mcp")) {
+			return true
 		}
 	}
 	return false
