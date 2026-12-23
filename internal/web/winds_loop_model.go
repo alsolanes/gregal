@@ -208,6 +208,15 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 	var specs []llm.ToolSpec
 	if !final {
 		specs = m.specs()
+		if ctx.Value(publicPhotoKey{}) == true {
+			var web []llm.ToolSpec
+			for _, tool := range specs {
+				if sharedWebTool(tool.Name) || tool.Name == "question" {
+					web = append(web, tool)
+				}
+			}
+			specs = web
+		}
 		if lookup != nil {
 			messages, specs = lookup.prepare(messages, specs)
 		}

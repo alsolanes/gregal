@@ -388,6 +388,32 @@ func SemblaFracas(out string) bool {
 	return strings.HasSuffix(strings.TrimRight(t, " \r\n"), "\nfail")
 }
 
+// Direct invocation of a test file is common in small projects without
+// a package manager. Inspect the script operand, never arbitrary arguments.
+var testScript = regexp.MustCompile(`^(?:(?:test|prova|prueba)(?:[._-][\w.-]+)?|[\w.-]+[._-](?:test|spec))\.(?:py|[cm]?js)$`)
+
+func runsTestFile(fields []string) bool {
+	interpreter := strings.TrimSuffix(fields[0], ".exe")
+	python := interpreter == "python" || interpreter == "python3" || interpreter == "py"
+	if !python && interpreter != "node" {
+		return false
+	}
+	for _, arg := range fields[1:] {
+		if python && (arg == "-3" || arg == "-b" || arg == "-u") {
+			continue
+		}
+		file := strings.Trim(arg, "\"'")
+		file = file[strings.LastIndexAny(file, "/\\")+1:]
+		return testScript.MatchString(file) && strings.HasSuffix(file, ".py") == python
+	}
+	return false
+}
+
+// Validators embedded in python -c or a here-document must actually
+// parse the file or assert a condition. Printing a success string is not a test.
+var inlinePython = regexp.MustCompile(`(?im)(?:^|&&|;)\s*(?:python3?|py)\s+(?:-c\s+["']|(?:-\s*)?<<)`)
+var validationStep = regexp.MustCompile(`(?m)(?:^|[;\n])\s*(?:assert\s+|(?:\w+\s*=\s*)?(?:json\.loads?|csv\.(?:dict)?reader)\s*\()`)
+
 // EsComprovacio diu si una ordre de bash és una comprovació (test, build,
 // vet, lint): les úniques que compten per a la ratxa de vermelles. Sense
 // aquest filtre, tres `grep` sense coincidències (exit 1 → «ERROR:»)
@@ -397,6 +423,9 @@ func SemblaFracas(out string) bool {
 // Es mira el cap de cada tros de la canonada (|, &&, ;), saltant
 // variables d'entorn i envoltoris com timeout.
 func EsComprovacio(cmd string) bool {
+	if loc := inlinePython.FindStringIndex(cmd); loc != nil && validationStep.MatchString(strings.ToLower(cmd[loc[1]:])) {
+		return true
+	}
 	subs := map[string][]string{
 		"go":     {"test", "vet", "build"},
 		"cargo":  {"test", "check", "build", "clippy"},
@@ -404,7 +433,7 @@ func EsComprovacio(cmd string) bool {
 		"npm":    {"test", "t"},
 		"pnpm":   {"test", "lint", "build"},
 		"yarn":   {"test", "lint", "build"},
-		"node":   {"--test"},
+		"node":   {"--test", "--check"},
 		"bun":    {"test", "build"},
 		"deno":   {"test", "check"},
 	}
@@ -441,7 +470,7 @@ func EsComprovacio(cmd string) bool {
 		if len(f) == 0 {
 			continue
 		}
-		if sols[f[0]] {
+		if sols[f[0]] || len(f) > 1 && runsTestFile(f) {
 			return true
 		}
 		// L'intèrpret amb opcions abans del mòdul: py -3 -m pytest, python
@@ -451,8 +480,11 @@ func EsComprovacio(cmd string) bool {
 		if f[0] == "python" || f[0] == "python3" || f[0] == "py" {
 			for i, a := range f[1:] {
 				if a == "-m" && i+2 < len(f) {
+					if mod := f[i+2]; testScript.MatchString(mod[strings.LastIndexByte(mod, '.')+1:] + ".py") {
+						return true
+					}
 					switch f[i+2] {
-					case "pytest", "unittest", "doctest", "tox", "ruff", "mypy", "pylint", "flake8", "py_compile", "compileall", "build":
+					case "pytest", "unittest", "doctest", "tox", "ruff", "mypy", "pylint", "flake8", "py_compile", "compileall", "build", "json.tool":
 						return true
 					}
 					break

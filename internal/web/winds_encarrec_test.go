@@ -440,12 +440,19 @@ func TestEncarrecUncheckedEdits(t *testing.T) {
 	ok := func(c llm.ToolCall) llm.Message { return agent.ToolMsg(c, "ok") }
 	list := encTC("8", "bash", `{"command":"ls -la"}`)
 	gradle := encTC("10", "bash", `{"command":"cd android && timeout 1200 ./gradlew :app:testDebugUnitTest"}`)
+	py := encTC("11", "bash", `{"command":"python taller/test_calc.py"}`)
+	js := encTC("12", "bash", `{"command":"node ./test.js"}`)
+	fail := agent.ToolMsg(py, "ERROR: exit status 1")
 	bad := agent.ToolMsg(gradle, "4 tests completed, 1 failed")
 	cases := []struct {
 		name string
 		h    []llm.Message
 		want bool
 	}{
+		{"direct Python", []llm.Message{msg(code), ok(code), msg(py), agent.ToolMsg(py, "(sense sortida)")}, false},
+		{"direct node", []llm.Message{msg(code), ok(code), msg(js), ok(js)}, false},
+		{"other test cannot clear failure", []llm.Message{msg(py), fail, msg(js), ok(js)}, true},
+		{"fixed test", []llm.Message{msg(py), fail, msg(code), ok(code), msg(py), ok(py)}, false},
 		{"failed shell test", []llm.Message{msg(gradle), bad, msg(build), ok(build)}, true},
 		{"passed retry", []llm.Message{msg(gradle), bad, msg(gradle), ok(gradle)}, false},
 		{"cap canvi", []llm.Message{msg(build), ok(build)}, false},

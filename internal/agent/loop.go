@@ -440,6 +440,11 @@ func (l *Loop) lot(ctx context.Context, hist []llm.Message, calls []llm.ToolCall
 			}
 			return resultat{out: "ERROR: " + rerr.Error()}
 		}
+		// A successful silent test has a result. Do not infer this from an
+		// empty transcript, where a missing or interrupted tool looks identical.
+		if c.Function.Name == "bash" && ctx.Err() == nil && strings.TrimSpace(r) == "" && esComprovacioCrida(c) {
+			r = "(sense sortida)"
+		}
 		return resultat{out: r, imgs: ri}
 	})
 	for i, c := range calls {

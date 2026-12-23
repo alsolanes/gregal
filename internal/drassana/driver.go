@@ -536,6 +536,10 @@ func (d *Driver) Dismiss(ctx context.Context, root string, n int) error {
 // deixa l'estat «running» a disc: en tornar a arrencar es reprèn.
 func (d *Driver) Run(ctx context.Context) error {
 	if d.st == nil {
+		// Avoid opening the state file while a live driver replaces it on Windows.
+		if Alive(d.Dir) {
+			return ErrBusy
+		}
 		if err := d.Load(); err != nil {
 			return err
 		}

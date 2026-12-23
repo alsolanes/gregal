@@ -683,6 +683,8 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			ctx = withWindEncarrec(ctx, enc)
 			encLive = encarrecLiveFor(enc.id())
 			defer encLive.endLeg(encLive.startLeg(0))
+		} else if !req.Tempesta && intent == "chat" && publicPhotoOnly(msg) {
+			ctx = context.WithValue(ctx, publicPhotoKey{}, true)
 		} else if !req.Tempesta && intent == "chat" && windPublicFact(msg) {
 			ctx = context.WithValue(ctx, windLookupKey{}, true)
 		} else if !req.Tempesta && intent != "review" {

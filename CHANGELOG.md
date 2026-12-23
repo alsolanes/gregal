@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.47 - 2026-12-23 - Vents manté el fil i verifica millor les tasques
+
+- Vents manté millor el fil quan corregeixes dades o canvies les instruccions i respecta millor el format demanat.
+- Reconeix comprovacions de fitxers i proves silencioses de Python i JavaScript, i recorda les proves que encara fallen.
+- Millora les cerques en webs oficials i evita repetir fotos quan en mostra els crèdits.
+
 ## v2.1.46 - 2026-12-22 - Vents respon millor les preguntes quotidianes
 
 - Vents separa l’idioma dels exemples del de la conversa, concreta l’estalvi en comparar ofertes i centra les consultes de partits en el rival i l’horari.

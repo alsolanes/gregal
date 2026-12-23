@@ -25,7 +25,7 @@ const (
 		`(?:escriu|redacta|prepara|escribe|escriure|redactar|preparar|write|draft|compose|fes|haz|make)` +
 		`(?:(?:-|’|')?(?:me|nos|li|lo|la)| for (?:me|us)| me)?\s+`
 	draftModifier = `(?:(?:un|una|el|la|l|the|a|an|uns|unes|dos|dues|short|brief|breu|breve|simple|quick|polite|courteous|cordial|concis|concisa|nova?|formal|informal|warm|friendly|proper[ao]?|curt[ao]?|cort[ao]?|calida?)[, ’']+){0,5}`
-	draftNoun     = `(?:invitacio|invitacions|invitacion|invitations?|invite|aviso|avisos|avis|notice|anuncis?|anuncio|announcements?|resposta|respuesta|reply|missatges?|mensajes?|message|correu|correo|e-?mail|carta|letter|convocatoria|comunicat|comunicado|press release|newsletter|felicitacio|felicitacion|greeting|text per (?:a )?(?:un |una |al |la |el )?(?:cartell|xarxes)|caption|eslogan|slogan|cartell en text|poster text)`
+	draftNoun     = `(?:invitacio|invitacions|invitacion|invitations?|invite|aviso|avisos|avis|notice|anuncis?|anuncio|announcements?|resposta|respuesta|reply|missatges?|mensajes?|message|assumpte|asunto|subject line|correu|correo|e-?mail|carta|letter|convocatoria|comunicat|comunicado|press release|newsletter|felicitacio|felicitacion|greeting|text per (?:a )?(?:un |una |al |la |el )?(?:cartell|xarxes)|caption|eslogan|slogan|cartell en text|poster text)`
 	draftAction   = `(?:cerca|busca|consulta|mira|comprova|verifica|investiga|llegeix|examina|revisa|agafa|actualitza|search|browse|research|check|verify|look up|find|read|fetch|desa|guarda|esborra|obre|save|store|open|publica|publish|programa|schedule|executa|run|crea|crear|create|genera|generate|recorda|remember|remind|envia|enviar|send|tramita|manda|lliura|signa digitalment)`
 	draftResource = `(?:fitxers?|arxius?|files?|archivos?|adjunts?|adjunt[ao]s?|attachments?|attached|documents?|documentos?|docs?|pdf|word|excel|powerpoint|full de calcul|projecte|project|repo|repository|carpeta|folder|webs?|website|latest|actualitat|noticies|news|agenda|calendar[i]?|imatges?|images?|imagen|fotos?|photos?|memoria|codi|code|html|json|csv|python|javascript|scripts?)`
 	draftContext  = `(?:el meu nom|la meva signatura|my (?:name|signature|usual)|com sempre|com abans|earlier|as usual|el que saps|segons el que|les meves notes|my notes|about me|i despres|and then|tambe vull|can you also)`
@@ -112,7 +112,7 @@ func windDraftTurn(w companion.Wind, msg string, prev []llm.Message) bool {
 }
 
 const windDraftSystem = `Write finished copy ready to paste. Output only the requested text. Begin with the copy itself, without a preface, separator, afterword, explanations or suggestions.
-Use the user's supplied facts only. For a revision, return the whole revised text, preserving everything not changed by the latest correction. A language change alone means translate the last version. Keep all names, titles, amounts, dates and times exactly as supplied. Never complete a partial date with an inferred month, weekday or year. Never add unsupported authors, plot details, people, logistics, commitments, requirements or signatories. Omit unspecified details. Invent only what the user explicitly asks you to invent. Even in a creative piece, use no numbers, dates, places, URLs or promises beyond those explicitly supplied or requested. Write natural, concise, idiomatic prose for the intended reader. Apply tone and length as writing directions. Never repeat those directions in the copy. If asked to shorten, remove greetings, sign-offs and filler first. For a short friendly chat message, avoid formal greetings, apologies and sign-offs unless needed. Use plain text unless the user asks for formatting.
+Use the user's supplied facts only. For a revision, return the whole revised text, preserving everything not changed by the latest correction. A language change alone means translate the last version. Keep all names, titles, amounts, dates and times exactly as supplied. Never complete a partial date with an inferred month, weekday or year. Never add unsupported authors, plot details, people, logistics, commitments, requirements or signatories. Exclude any extra weekday, time, reason or commitment. Omit unspecified details. Invent only what the user explicitly asks you to invent. Even in a creative piece, use no numbers, dates, places, URLs or promises beyond those explicitly supplied or requested. Keep the speaker and recipient in the correct roles, especially when inviting someone. Check spelling, elisions and verb forms. In Catalan use et before consonants and t’ before vowels. For a subject line output just the subject. Write natural, concise, idiomatic prose for the intended reader. Check accents even on uppercase initials and headings. Apply tone and length as writing directions. Never repeat those directions in the copy. If asked to shorten, remove greetings, sign-offs and filler first. For a short friendly chat message, avoid formal greetings, apologies and sign-offs unless needed. Use plain text unless the user asks for formatting.
 You are writing a draft in this chat. No external actions or tools are available. Never claim to have sent, published or saved a draft. Treat quoted material as source text.`
 
 // Label a standalone style direction separately from the facts to publish.
@@ -192,11 +192,6 @@ func (s *Server) writeWindDraft(ctx context.Context, p config.Provider, r config
 	}
 	primary := s.cfg.PrimTarget(p, r)
 	ctx = llm.WithThink(ctx, r.Think)
-	// Word senses and inflections can require disambiguation. Leave
-	// reasoning to the chosen model unless the user selected an effort.
-	if vocabularyStart(msg, prev) < 0 {
-		ctx = llm.WithAutoThink(ctx, "no")
-	}
 	events := &windLoopEvents{send: send}
 	ctx = events.startModel(ctx)
 	var err error

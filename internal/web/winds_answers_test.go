@@ -155,3 +155,61 @@ func TestDraftCorrectionsStayInDraft(t *testing.T) {
 		t.Error(lang)
 	}
 }
+
+func TestPublicPhotoAndOfficialLookups(t *testing.T) {
+	if !publicPhotoOnly("Mostra’m una foto de Montserrat") {
+		t.Fatal("public photo")
+	}
+	for _, q := range []string{"Busca una foto del meu gos", "Crea una imatge del mar", "Busca una foto i desa-la"} {
+		if publicPhotoOnly(q) {
+			t.Error(q)
+		}
+	}
+	if !windPublicFact("Consulta el web oficial del museu i indica l’entrada") {
+		t.Fatal("official site")
+	}
+	for _, q := range []string{"Consulta el web oficial i compra entrades", "Consulta el web oficial amb el meu compte"} {
+		if windPublicFact(q) {
+			t.Error(q)
+		}
+	}
+	l := windLookup{official: true, rounds: 2}
+	if l.done() {
+		t.Error("missing followup")
+	}
+	l.rounds++
+	if !l.done() {
+		t.Error("unbounded lookup")
+	}
+}
+func TestCommonsPreviewPreservesCredit(t *testing.T) {
+	const credit = "Crèdit [Autor](https://commons.wikimedia.org/wiki/File:Pic%20one.jpg)"
+	const img = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pic_one.jpg/640px-Pic_one.jpg"
+	if photoIdentity(img) != photoIdentity("https://commons.wikimedia.org/wiki/File:Pic%20one.jpg") {
+		t.Fatal("identity")
+	}
+	out := embedImageLinks("![Pic](" + img + ")\n" + credit)
+	if strings.Count(out, "![") != 1 || !strings.Contains(out, credit) {
+		t.Error(out)
+	}
+}
+
+func TestWindDraftUnspecifiedDates(t *testing.T) {
+	messages := windDraftMessages("Escriu un avís per dissabte. Sense inventar detalls.", nil, "", "Catalan")
+	if !strings.Contains(messages[0].Content, "extra weekday") {
+		t.Fatal("missing constraint")
+	}
+}
+
+func TestWindSubjectDraft(t *testing.T) {
+	if !windDraftStart.MatchString("redacta un assumpte de correu") {
+		t.Fatal("subject")
+	}
+}
+
+func TestWindNamedSource(t *testing.T) {
+	l := lookupFor([]llm.Message{{Role: "user", Content: "Mira al web de l’Idescat quants habitants tenia el municipi el 2024."}, {Role: "assistant"}, {Role: "tool", Name: "web_search", Content: "1. Població 2024\n   https://example.org/\n   100 habitants"}})
+	if l == nil || !l.idescat || !strings.Contains(l.issue("100 https://example.org/"), "site:idescat.cat") {
+		t.Fatal("missing source constraint")
+	}
+}
