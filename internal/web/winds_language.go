@@ -12,12 +12,13 @@ import (
 
 type replyLanguageKey struct{}
 
-var languageRequest = regexp.MustCompile(`(?i)(?:^|[.!?,]\s*|\b(?:si us plau|a partir d[’']ara|ara|from now on|please|per favor|por favor)\s+)(?:(?:respon(?:-me)?|respond|contesta(?:'m|’m)?|parla(?:'m|’m)?|escriu|responde|háblame|reply|answer|speak|write)(?:\s+(?:sempre|només|always|only|me|to me|siempre))?\s+)?(?:en|in)\s+(català|catalan|catalán|anglès|inglés|english|castellà|castellano|español|spanish)(?:$|[^\pL])`)
+// A language mentioned after a comma can qualify the text being translated.
+// Require an instruction verb there, while allowing a standalone direction.
+const languageVerb = `(?:respon(?:-me)?|respond|contesta(?:'m|’m)?|parla(?:'m|’m)?|escriu|responde|háblame|reply|answer|speak|write)(?:\s+(?:sempre|només|always|only|me|to me|siempre))?\s+`
+
+var languageRequest = regexp.MustCompile(`(?i)(?:(?:^|[.!?]\s*|\b(?:si us plau|a partir d[’']ara|ara|from now on|please|per favor|por favor)\s+)(?:` + languageVerb + `)?|,\s*` + languageVerb + `)(?:en|in)\s+(català|catalan|catalán|anglès|inglés|english|castellà|castellano|español|spanish)(?:$|[^\pL])`)
 
 func requestedLanguage(text string) string {
-	if target := termQuestion.FindString(strings.TrimSpace(text)); target != "" {
-		text = strings.TrimPrefix(strings.TrimSpace(text), target)
-	}
 	match := languageRequest.FindStringSubmatch(strings.TrimSpace(text))
 	if match == nil {
 		return ""
@@ -42,11 +43,8 @@ func turnLanguage(preference, fallback, msg string, history []llm.Message) strin
 		if m.Role != "user" || m.SpeakerID != "" {
 			continue
 		}
-		// Translating a draft or a single term does not change how we
-		// address the writer on the next unrelated turn.
-		if i+1 < len(history) && history[i+1].Role == "assistant" &&
-			(history[i+1].Kind == windDraftKind && draftTranslation.MatchString(foldText(strings.TrimSpace(m.Content))) ||
-				termFollow.MatchString(foldText(strings.TrimSpace(m.Content))) && vocabularyStart(m.Content, history[:i]) >= 0) {
+		// A standalone translation direction applies to that turn only.
+		if draftTranslation.MatchString(foldText(strings.TrimSpace(m.Content))) {
 			continue
 		}
 		if l := requestedLanguage(m.Content); l != "" {

@@ -293,13 +293,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		server: s, provider: p, role: role, workspace: scope.workspace,
 		specs: specsNow, events: events, trace: tracer, times: &temps,
 	}
-	if lookup, _ := ctx.Value(windLookupKey{}).(bool); lookup && interactive && !planTurn {
-		for _, spec := range specsNow() {
-			if spec.Name == "web_search" {
-				model.fact = true
-			}
-		}
-	}
+	model.checkSources = interactive && !planTurn && windEncarrecOf(ctx) == nil
 	runner := windLoopTools{
 		server: s, workspace: scope.workspace, events: events, times: &temps,
 		loader: toolLoader, sudo: sudo, canAsk: canAsk, plan: planTurn, bashDetach: bashDetach,

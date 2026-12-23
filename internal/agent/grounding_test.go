@@ -193,3 +193,11 @@ func TestQwenReviewOptIn(t *testing.T) {
 		t.Fatal("missing review")
 	}
 }
+
+func TestCitationHintUsesOnlyEvidence(t *testing.T) {
+	sources := map[string]string{"https://b.test/path": "excerpt", "https://a.test": "title", "https://c.test": " ", "https://d.test/" + strings.Repeat("x", 450): "excerpt"}
+	hint := citationHint(sources)
+	if !strings.Contains(hint, "https://b.test/path") || !strings.Contains(hint, "https://a.test") || strings.Contains(hint, "c.test") || strings.Contains(hint, "d.test") || citationHint(sources) != hint {
+		t.Fatal(hint)
+	}
+}

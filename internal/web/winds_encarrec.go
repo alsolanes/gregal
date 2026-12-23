@@ -285,7 +285,7 @@ var encarrecMaxChecks = 2
 
 // encarrecCheckPrompt torna el vent a la feina quan vol acabar sense haver
 // comprovat el que ha canviat.
-const encarrecCheckPrompt = "[TASK MODE] The last file changes still need a confirmed check. Collect pending checks first. For failing tests, read the first failing assertion and the actual value, isolate its cause and try a different fix. Never weaken a test or repeat a denied action. Run the relevant tests now (for a website, open it and test the requested interactions), fix any failures and verify again. Preserve the requested visibility. Never publish without an explicit request or republish unchanged files. Use the existing verified link, if any. Report the result and any limits in two or three short sentences."
+const encarrecCheckPrompt = "[TASK MODE] The last file changes still need a confirmed check. Check the tool results after the last edit. If a custom check was not recognized, use the project test runner or a standalone test file with assertions and a conventional test name. Run the check separately from edits. For failing tests, read the first failing assertion and the actual value, isolate its cause and try a different fix. Never weaken a test or repeat a denied action. Run the relevant tests now (for a website, open it and test the requested interactions), fix any failures and verify again. Preserve the requested visibility. Never publish without an explicit request or republish unchanged files. Use the existing verified link, if any. Report the result and any limits in two or three short sentences."
 
 // encarrecEdits: eines que canvien fitxers del projecte.
 var encarrecEdits = map[string]bool{"write": true, "edit": true, "patch": true}

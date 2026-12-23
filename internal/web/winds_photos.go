@@ -27,7 +27,7 @@ var nonVisualQuestion = regexp.MustCompile(`(?i)(?:^|[^\pL])(quan|a quina hora|h
 // A time, price or score does not need a stock illustration. Leave user
 // attachments, generated images and explicit photo requests alone.
 func editorialImages(question, reply string) string {
-	if !askedForImages(question) && (nonVisualQuestion.MatchString(question) || windPublicFact(question)) {
+	if !askedForImages(question) && nonVisualQuestion.MatchString(question) {
 		clean := strings.TrimSpace(textImageRe.ReplaceAllString(reply, ""))
 		if clean != "" {
 			return clean

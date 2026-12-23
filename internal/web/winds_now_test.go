@@ -21,17 +21,16 @@ func TestWindNowBriefHasNoClockAndTagHasDateAndTime(t *testing.T) {
 	}
 }
 
-func TestWindTurnTagAnalyticGuidanceIsScopedAndStable(t *testing.T) {
+func TestWindTurnTagOnlyUsesClockAndLanguage(t *testing.T) {
 	at := time.Date(2026, 12, 14, 11, 45, 0, 0, time.UTC)
-	for _, msg := range []string{"Analitza les dades de la web", "Compara la taxa de conversió", "Analyze this CSV", "Calcula el porcentaje a partir de la tabla"} {
-		tag := windTurnTag(at, msg)
-		if !strings.Contains(tag, "No arbitrary percentages") || tag != windTurnTag(at, msg) {
-			t.Errorf("%s: %s", msg, tag)
+	for _, q := range []string{"Analitza les dades de la web", "en equip", "Calcula 3 euros", "Digues només el CSV", "Mostra una foto", "llista de compra", "Canvia index.html", "Idescat", "Explica en tres passos"} {
+		got := windTurnTag(at, q)
+		base := windClockTag(at)
+		if got != base && got != strings.TrimSuffix(base, "]")+" · reply in Catalan]" && got != strings.TrimSuffix(base, "]")+" · reply in Spanish]" && got != strings.TrimSuffix(base, "]")+" · reply in English]" {
+			t.Errorf("%s: %s", q, got)
 		}
-	}
-	for _, msg := range []string{"Crea una taula", "Compara els dos textos", "Analitza un poema", "Comparteix aquesta taula", "Compartir los datos"} {
-		if strings.Contains(windTurnTag(at, msg), "analysis:") {
-			t.Errorf("extra advice: %s", msg)
+		if got != windTurnTag(at, q) {
+			t.Error("unstable turn metadata")
 		}
 	}
 }

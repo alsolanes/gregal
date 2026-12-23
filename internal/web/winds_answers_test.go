@@ -12,8 +12,8 @@ import (
 
 func TestWindVocabularyLanguage(t *testing.T) {
 	q := "Com es diu balda, la dels llibres, en anglès? Dona’m un exemple."
-	if !windDraftTurn(companion.Wind{ID: gregalWindID}, q, nil) || requestedLanguage(q) != "" {
-		t.Fatal("expected a standalone translation without language switch")
+	if windDraftTurn(companion.Wind{ID: gregalWindID}, q, nil) || requestedLanguage(q) != "" {
+		t.Fatal("translation should keep the normal conversation")
 	}
 	if got := turnLanguage("ca", "en", "I en plural?", []llm.Message{{Role: "user", Content: q}}); got != "Catalan" {
 		t.Fatal(got)
@@ -21,33 +21,13 @@ func TestWindVocabularyLanguage(t *testing.T) {
 	if got := requestedLanguage(q + " Respon en castellà."); got != "Spanish" {
 		t.Fatal(got)
 	}
-	messages := termMessages(q, "Catalan", "", nil)
-	if len(messages) != 2 || messages[1].Content != q || !strings.Contains(messages[0].Content, "Catalan") {
-		t.Fatal(messages)
-	}
-	for _, other := range []string{"Com es diu això en anglès?", "Com es diu gat en anglès? Envia la resposta.", "How do you say that in Spanish?"} {
-		if windTermQuestion(other) {
-			t.Error(other)
-		}
-	}
 }
 
-func TestWindFixtureLookup(t *testing.T) {
-	for _, q := range []string{"No cal, mira quan juga el Girona", "¿Cuándo juega el Girona?", "When does Girona FC play?"} {
-		l := lookupFor([]llm.Message{{Role: "user", Content: q}})
-		if l == nil || !l.fixture || l.done() {
-			t.Error(q)
-		}
-	}
-	for _, q := range []string{"No busquis quan juga el Girona", "Quan juga el meu fill?", "When is our next game?", "Cuándo juega mi equipo?", "Tradueix quan juga el Girona"} {
-		if windPublicFact(q) {
-			t.Error(q)
-		}
-	}
+func TestWindEvidenceChecksSourceAndFigures(t *testing.T) {
 	h := []llm.Message{{Role: "user", Content: "Quan juga el Girona?"}, {Role: "assistant"}, {Role: "tool", Name: "web_search", Content: "1. Calendari\n   https://a.test/m\n   02.01.2027 | 15:15 | Local VS Visitant"}, {Role: "assistant"}, {Role: "tool", Name: "web_fetch", Content: "ERROR: unavailable"}}
 	l := lookupFor(h)
-	if l == nil || !l.done() {
-		t.Fatal("search budget")
+	if l == nil || l.blocked {
+		t.Fatal("missing web evidence")
 	}
 	if issue := l.issue("2 de gener de 2027, 15:15 [font](https://a.test/m)"); issue != "" {
 		t.Error(issue)
@@ -58,7 +38,7 @@ func TestWindFixtureLookup(t *testing.T) {
 		}
 	}
 	ctx := context.WithValue(context.Background(), replyLanguageKey{}, "Spanish")
-	if !strings.Contains(l.unverified(ctx, nil, "missing"), "horario") {
+	if !strings.Contains(l.unverified(ctx, nil, "missing"), "verificar") {
 		t.Error("wrong language")
 	}
 }
@@ -71,14 +51,15 @@ func TestVocabularyFollowUpScope(t *testing.T) {
 		{Role: "user", Content: "Com es diu taula en castellà?"},
 		{Role: "assistant", Content: "mesa"},
 	}
-	for _, q := range []string{"I en anglès?", "Em refereixo a una sola peça, no al moble. I en anglès?", "En anglès."} {
-		if vocabularyStart(q, h) != 2 || !windDraftTurn(w, q, h) {
+	h = append(h, llm.Message{Role: "user", Content: "En anglès."}, llm.Message{Role: "assistant", Content: "table"})
+	for _, q := range []string{"I en anglès?", "I en plural? Només el terme.", "Em refereixo a una sola peça. I en anglès?"} {
+		if windDraftTurn(w, q, h) {
 			t.Error(q)
 		}
-	}
-	h = append(h, llm.Message{Role: "user", Content: "En anglès."}, llm.Message{Role: "assistant", Content: "table"})
-	if vocabularyStart("I en plural? Només el terme.", h) != 2 {
-		t.Fatal("lost term")
+		out := windTurnMessagesCtx("system", "", h, q, time.Now())
+		if len(out) < len(h)+1 || !strings.HasPrefix(out[len(out)-1].Content, q) {
+			t.Fatal(out)
+		}
 	}
 	if lang := turnLanguage("ca", "ca", "Canvi de tema", h); lang != "Catalan" {
 		t.Error(lang)
@@ -87,10 +68,6 @@ func TestVocabularyFollowUpScope(t *testing.T) {
 		if windDraftTurn(w, q, h) {
 			t.Error(q)
 		}
-	}
-	out := windDraftMessages("I en plural?", h, "", "Catalan")
-	if len(out) != 6 || out[1].Content != h[2].Content || out[4].Content != "table" || !out[5].ExactOutput {
-		t.Fatal(out)
 	}
 	h[len(h)-1].Kind = windPendingKind
 	if windDraftTurn(w, "I en plural?", h) {
@@ -102,34 +79,18 @@ func TestWindCountedReplyKeepsLanguage(t *testing.T) {
 	for _, q := range []string{"Adapta-ho en dues línies.", "Explica-ho en 3 passos.", "En dos pasos", "In one sentence"} {
 		m := llm.Message{Role: "user", Content: q + windTurnTag(time.Unix(1, 0), q)}
 		setTurnLanguage(context.WithValue(context.Background(), replyLanguageKey{}, "Catalan"), &m, q)
-		if !strings.Contains(m.Content, "Output constraint") || !strings.HasSuffix(m.Content, "reply in Catalan]") {
+		if !strings.HasPrefix(m.Content, q+"\n\n[time now:") || strings.Contains(m.Content, "Output constraint") || !strings.HasSuffix(m.Content, "reply in Catalan]") {
 			t.Error(m.Content)
 		}
 	}
-	if countedReply.MatchString("Recull la roba en 8 minuts.") {
-		t.Fatal("duration is not an output limit")
-	}
 }
 
-func TestShortDraftUsesPreviousLength(t *testing.T) {
-	h := []llm.Message{{Role: "user", Content: "Escriu un avís."}, {Role: "assistant", Kind: windDraftKind, Content: "Famílies, la sortida és divendres a les nou."}}
-	for _, q := range []string{"Més curt, només el text per copiar.", "Més curt, 25 paraules.", "Ara en anglès."} {
+func TestDraftKeepsUserConstraintsVerbatim(t *testing.T) {
+	h := []llm.Message{{Role: "user", Content: "/draft Escriu un avís. To proper."}, {Role: "assistant", Kind: windDraftKind, Content: "Ens veiem dimarts!"}}
+	for _, q := range []string{"Més curt, només el text per copiar.", "Més curt, 25 paraules.", "El títol és «To proper».", "Ara en anglès."} {
 		out := windDraftMessages(q, h, "", "Catalan")
-		if strings.Contains(out[len(out)-1].Content, "at most 6 words") != strings.Contains(q, "copiar") {
+		if len(out) != 4 || out[1].Content != "Escriu un avís. To proper." || out[3].Content != q || !out[3].ExactOutput {
 			t.Fatal(out)
-		}
-	}
-}
-
-func TestDraftToneIsNotCopy(t *testing.T) {
-	brief := "Escriu un avís per a les famílies. Sortida a les 9. To proper."
-	got := windDraftMessages(brief, nil, "", "Catalan")
-	if !strings.HasPrefix(got[1].Content, "Escriu un avís per a les famílies. Sortida a les 9.\n\n[Writing style") || !strings.Contains(got[1].Content, "proper") {
-		t.Fatal(got)
-	}
-	for _, literal := range []string{"El títol és «To proper».", "Escriu un avís. El to formal és important."} {
-		if draftBrief(literal) != literal {
-			t.Fatal(literal)
 		}
 	}
 }
@@ -156,32 +117,6 @@ func TestDraftCorrectionsStayInDraft(t *testing.T) {
 	}
 }
 
-func TestPublicPhotoAndOfficialLookups(t *testing.T) {
-	if !publicPhotoOnly("Mostra’m una foto de Montserrat") {
-		t.Fatal("public photo")
-	}
-	for _, q := range []string{"Busca una foto del meu gos", "Crea una imatge del mar", "Busca una foto i desa-la"} {
-		if publicPhotoOnly(q) {
-			t.Error(q)
-		}
-	}
-	if !windPublicFact("Consulta el web oficial del museu i indica l’entrada") {
-		t.Fatal("official site")
-	}
-	for _, q := range []string{"Consulta el web oficial i compra entrades", "Consulta el web oficial amb el meu compte"} {
-		if windPublicFact(q) {
-			t.Error(q)
-		}
-	}
-	l := windLookup{official: true, rounds: 2}
-	if l.done() {
-		t.Error("missing followup")
-	}
-	l.rounds++
-	if !l.done() {
-		t.Error("unbounded lookup")
-	}
-}
 func TestCommonsPreviewPreservesCredit(t *testing.T) {
 	const credit = "Crèdit [Autor](https://commons.wikimedia.org/wiki/File:Pic%20one.jpg)"
 	const img = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pic_one.jpg/640px-Pic_one.jpg"
@@ -196,7 +131,7 @@ func TestCommonsPreviewPreservesCredit(t *testing.T) {
 
 func TestWindDraftUnspecifiedDates(t *testing.T) {
 	messages := windDraftMessages("Escriu un avís per dissabte. Sense inventar detalls.", nil, "", "Catalan")
-	if !strings.Contains(messages[0].Content, "extra weekday") {
+	if !strings.Contains(messages[0].Content, "Do not invent") {
 		t.Fatal("missing constraint")
 	}
 }
@@ -207,9 +142,60 @@ func TestWindSubjectDraft(t *testing.T) {
 	}
 }
 
-func TestWindNamedSource(t *testing.T) {
-	l := lookupFor([]llm.Message{{Role: "user", Content: "Mira al web de l’Idescat quants habitants tenia el municipi el 2024."}, {Role: "assistant"}, {Role: "tool", Name: "web_search", Content: "1. Població 2024\n   https://example.org/\n   100 habitants"}})
-	if l == nil || !l.idescat || !strings.Contains(l.issue("100 https://example.org/"), "site:idescat.cat") {
-		t.Fatal("missing source constraint")
+func TestWindTranslationVersusStandingPreference(t *testing.T) {
+	h := []llm.Message{{Role: "user", Content: "Respon sempre en català"}, {Role: "assistant", Content: "D’acord"}, {Role: "user", Content: "In English."}, {Role: "assistant", Content: "Hello"}}
+	if lang := turnLanguage("en", "en", "OK", h); lang != "Catalan" {
+		t.Fatal(lang)
+	}
+	if lang := requestedLanguage("Hola, respon sempre en anglès."); lang != "English" {
+		t.Fatal(lang)
+	}
+	if lang := requestedLanguage("Una frase curta, en anglès."); lang != "" {
+		t.Fatal(lang)
+	}
+}
+
+func TestWindDraftIsolation(t *testing.T) {
+	h := []llm.Message{{Role: "user", Content: "private context"}, {Role: "assistant", Content: "old reply"}, {Role: "user", Content: "/draft My letter"}, {Role: "assistant", Kind: windDraftKind, Content: "Hello"}}
+	draft := windDraftMessages("Shorten", h, "", "English")
+	if len(draft) != 4 || draft[1].Content != "My letter" || draft[2].Content != "Hello" || draft[3].Content != "Shorten" || !draft[3].ExactOutput {
+		t.Fatal(draft)
+	}
+	if h[2].Content != "/draft My letter" {
+		t.Fatal("rewrote history")
+	}
+}
+
+func TestWindLookupRetryPreservesTranscript(t *testing.T) {
+	h := make([]llm.Message, 2, 3)
+	h[0] = llm.Message{Role: "user", Content: "Question"}
+	h[1] = llm.Message{Role: "tool", Name: "web_fetch", Content: "Excerpt", ExactOutput: true}
+	l := lookupFor(h)
+	if l == nil {
+		t.Fatal("missing lookup")
+	}
+	l.retry = "Cite your source"
+	out, _ := l.prepare(h, nil)
+	if len(out) != 3 || !out[2].ExactOutput || !strings.Contains(out[2].Content, l.retry) || h[:3][2].Content != "" {
+		t.Fatal(out)
+	}
+}
+
+func TestWindLookupPreservesPermittedTools(t *testing.T) {
+	h := []llm.Message{{Role: "user", Content: "Compare then ask me"}, {Role: "tool", Name: "web_search", Content: "Result"}}
+	l := lookupFor(h)
+	if l == nil {
+		t.Fatal("missing lookup")
+	}
+	specs := []llm.ToolSpec{{Name: "question"}, {Name: "web_images"}}
+	var calls []llm.ToolCall
+	for _, name := range []string{"question", "web_images", "unavailable"} {
+		var c llm.ToolCall
+		c.Function.Name = name
+		calls = append(calls, c)
+	}
+	got := l.distinct(calls, specs)
+	if len(got) != 2 || got[0].Function.Name != "question" || got[1].Function.Name != "web_images" {
+		t.Fatal(got)
 	}
 }

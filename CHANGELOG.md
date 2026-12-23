@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.48 - 2026-12-23 - Vents amb més autonomia i menys regles específiques
+
+- Vents interpreta les peticions amb instruccions comunes i conserva el context en traduccions i correccions.
+- El model tria les eines disponibles. La comprovació de fonts parteix de les cerques i les pàgines llegides, sense regles per tema o organisme.
+- Els esborranys mantenen les instruccions originals de l’usuari sense afegir límits arbitraris de llargada.
+
 ## v2.1.47 - 2026-12-23 - Vents manté el fil i verifica millor les tasques
 
 - Vents manté millor el fil quan corregeixes dades o canvies les instruccions i respecta millor el format demanat.

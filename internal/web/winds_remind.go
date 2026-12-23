@@ -599,13 +599,7 @@ func windFollowupBrief(w companion.Wind) string {
 	if !w.FollowupsOn() {
 		return ""
 	}
-	return "\n\nSEGUIMENT PROACTIU (fes de bon assistent): si l'usuari esmenta una cosa SEVA amb data o moment que encara ha de passar" +
-		" (un examen, el metge, una entrevista, un viatge, una entrega, una reunió important, una cita), pots oferir-te a fer-ne el seguiment" +
-		" sense que t'ho demani: crida remind amb followup=true i at una mica després que hagi passat (o la vigília, si l'hi pots ajudar a preparar)." +
-		" text és la pregunta o l'avís curt que li faràs («Com ha anat l'entrevista?»); si aquell moment pots ajudar de debò, posa a task què faràs" +
-		" (p. ex. «Recorda-li els tres punts que vam preparar i pregunta-li com li ha anat»)." +
-		" Com a molt UN seguiment per torn, i mai per a coses trivials, per a coses que ja ha resolt, si ja n'hi ha un del mateix tema o si l'usuari no vol." +
-		" Després, en mitja frase, digues-li què faràs i quan (l'app li ensenya un botó per desfer-ho); no li preguntis permís abans."
+	return "\n\nPROACTIVE FOLLOW-UP: When the user confirms a personally important upcoming event with a clear date, you may schedule one useful check-in with remind (followup=true, at, text and optional task). Never infer commitments or schedules from tentative plans, examples or drafts. Skip duplicates, resolved matters and unwanted follow-ups. Briefly disclose any scheduled check-in and its time."
 }
 
 // looseBool llegeix true, "true", "sí", 1… (els models no sempre respecten el tipus).
