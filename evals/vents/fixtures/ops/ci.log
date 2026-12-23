@@ -1,0 +1,10 @@
+attempt 1
+go test ./... PASS
+android :app:testDebugUnitTest FAILED
+Could not GET https://repo.maven.apache.org/example.jar HTTP 429 Too Many Requests
+attempt 2
+go test ./... PASS
+android 120 passed, 1 failed
+ChatTest.resume expected <m2> but was <m5>
+desktop skipped
+release blocked

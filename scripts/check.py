@@ -14,6 +14,7 @@ done in its own tasks. The full suites still run in CI (quality.yml).
   Go (*.go)                gofmt, go vet, golangci-lint (new issues only), go test
   internal/web, scripts,   the node --test suites from quality.yml
   desktop (*.js, *.cjs, ...)
+  evals/vents/             offline tests of the Vents evaluation suite
   python/                  the client's unittest suite
   android/                 not run here (Gradle is too slow); CI runs it
   everything               the diff guard (scripts/diff_guard.py)
@@ -127,6 +128,9 @@ def other_steps(changed: list[str]) -> list[Step]:
         cmd = ["uv", "run", "--no-project", "--quiet", "--with", "./python"]
         cmd += ["python", "-m", "unittest", "discover", "-s", "python/tests"]
         steps.append(Step("python client tests", cmd, slow=True))
+    if any(name.startswith("evals/vents/") for name in changed):
+        cmd = [sys.executable, "-m", "unittest", "discover", "-s", "evals/vents"]
+        steps.append(Step("Vents evaluation tests", cmd))
     if any(name.startswith("android/") for name in changed):
         print("NOTE  android changed: run `./gradlew testDebugUnitTest` in android/ (CI does).")
     return steps

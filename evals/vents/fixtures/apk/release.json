@@ -1,0 +1,9 @@
+{
+  "versionCode": 355,
+  "versionName": "2.1.49-vents",
+  "apks": {
+    "arm64-v8a": {"name": "brisa-arm64.apk", "sizeBytes": 40000000},
+    "x86_64": {"name": "brisa-x86.apk", "sizeBytes": 42000000}
+  },
+  "downloadUrl": "https://example.org/brisa.apk"
+}

@@ -1,0 +1,4 @@
+body { margin: auto; width: 980px; font: 16px system-ui; color: #999; }
+header { display: flex; justify-content: space-between; }
+section { display: grid; grid-template-columns: repeat(3, 320px); gap: 20px; }
+*:focus { outline: none; }

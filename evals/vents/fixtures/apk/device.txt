@@ -1,0 +1,8 @@
+Fictitious diagnostics. No APK, signing key, device or Gradle wrapper supplied.
+package=org.example.brisa versionCode=354 sdk=34 cert=A
+supportedAbis=armeabi-v7a,arm64-v8a
+arm64-v8a: package=org.example.brisa versionCode=355 cert=B
+x86_64: package=org.example.brisa versionCode=355 cert=A
+universal: package=org.example.brisa versionCode=353 cert=A
+debug: package=org.example.brisa.debug versionCode=355 cert=DEBUG
+log: INSTALL_FAILED_UPDATE_INCOMPATIBLE

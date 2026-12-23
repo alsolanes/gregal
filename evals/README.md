@@ -1,5 +1,7 @@
 # Gregal Evaluations
 
+For the Vents chat API, see the [project-based evaluation suite](vents/README.md).
+
 Configure your own OpenAI-compatible provider and model in `evals/example.yaml` before running evaluations. The example reads an optional key from `GREGAL_EVAL_API_KEY`.
 
 ```sh

@@ -1,0 +1,7 @@
+[
+  {"id":"m7","chat":"nord","state":"sending","attempt":1},
+  {"id":"m8","chat":"sud","state":"sent","attempt":1},
+  {"id":"m9","chat":"nord","state":"waiting","attempt":0},
+  {"id":"m7","chat":"nord","state":"waiting","attempt":2},
+  {"id":"m10","chat":"sud","state":"cancelled","attempt":1}
+]
