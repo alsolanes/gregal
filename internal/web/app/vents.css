@@ -44,7 +44,7 @@ html body:is(.shell-winds,.winds-side) #side .vw-nav { gap:1px; padding:10px 8px
 html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-new { height:36px; min-height:36px; margin-bottom:2px; color:var(--ink); font-weight:550; }
 html body:is(.shell-winds,.winds-side) #side .vw-nav :is(.vw-nav-item.vw-nav-icon,.vw-nav-item.vw-project,.vw-nav-item.vw-thread) { height:32px; min-height:32px; padding:0 10px; gap:10px; border-radius:var(--r-sm); }
 html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-nav-places { display:flex; flex-direction:column; gap:1px; padding-bottom:6px; }
-html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-nav-item[aria-current="page"] { background:var(--accent-soft-hi); color:var(--ink); }
+html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-nav-item[aria-current="page"] { background:var(--accent-soft); color:var(--ink); }
 /* Les capçaleres de dia: petites, tranquil·les, sense majúscules cridaneres. */
 html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-section-label { height:auto; min-height:0; padding:14px 10px 4px; font-size:12px; font-weight:550; letter-spacing:0; text-transform:none; color:var(--faint); line-height:16px; }
 html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-section-toggle { width:100%; justify-content:flex-start; gap:6px; background:none; border:0; cursor:pointer; text-align:left; font:inherit; font-size:12px; }
@@ -115,7 +115,7 @@ html body.shell-winds .vw-composer { border:1px solid var(--line-hi); border-rad
 html body.shell-winds .vw-composer:focus-within { border-color:var(--edge); }
 html body.shell-winds .vw-send { width:36px; min-width:36px; height:36px; min-height:36px; flex:0 0 36px; border:0; border-radius:50%; background:var(--ink); color:var(--bg); }
 html body.shell-winds .vw-send:disabled { background:var(--surface-hi); color:var(--faint); }
-html body.shell-winds .vw-send:hover:not(:disabled) { background:var(--text); }
+html body.shell-winds .vw-send:not(:disabled, [data-empty="true"]):hover { background:var(--text); }
 html body.shell-winds .vw-send[data-busy="true"] { background:var(--ink); color:var(--bg); box-shadow:none; animation:none; }
 
 /* ---------- Avui ---------- */
@@ -162,7 +162,7 @@ html body.shell-winds .vw-run-cont { margin-top:-12px; }
    posats damunt del text, i tapaven les primeres paraules de la resposta. */
 html body.shell-winds .vw-messages .vw-message:not(.vw-user) { display:flex; flex-wrap:wrap; align-items:center; column-gap:2px; }
 html body.shell-winds .vw-messages .vw-message:not(.vw-user) > div { order:1; flex:1 1 100%; }
-html body.shell-winds .vw-messages .vw-message:not(.vw-user) > .gshare-btn { order:2; position:static; width:28px; height:28px; margin-top:6px; border:0; background:transparent; }
+html body.shell-winds .vw-messages .vw-message:not(.vw-user) > .gshare-btn { order:2; position:static; width:28px; height:28px; margin:4px 0 -20px; border:0; background:transparent; }
 html body.shell-winds .vw-messages .vw-message:not(.vw-user) > .gshare-btn:is(:hover,:focus-visible) { background:var(--hover); }
 /* Les notes de seguiment, alineades amb el text i en gris: són secundàries, com les línies d'eines de Claude. */
 html body.shell-winds .vw-messages .vw-updates { margin:0; max-width:40rem; }
@@ -213,14 +213,14 @@ html body.shell-winds :is(button,a).vw-primary { background:var(--ink); color:va
 html body.shell-winds :is(button,a).vw-primary:not(:disabled):hover { background:var(--text); }
 html body.shell-winds .vw-subtitle { color:var(--ink); font-size:15px; font-weight:600; margin:28px 0 12px; }
 html body.shell-winds .vw-crew-more { display:flex; gap:8px; margin:-6px 0 4px; }
-html body.shell-winds .vw-crew-go { min-height:32px; padding:0 12px; border:1px solid var(--line-hi); border-radius:999px; background:transparent; color:var(--muted); font-size:13px; }
+html body.shell-winds .vw-crew-go { display:inline-flex; align-items:center; gap:8px; min-height:32px; padding:0 12px; border:1px solid var(--line-hi); border-radius:999px; background:transparent; color:var(--muted); font-size:13px; }
 html body.shell-winds .vw-crew-go:hover { color:var(--ink); background:var(--hover); }
 
 /* Els vents: una graella de targetes; tota la targeta obre la conversa. */
 html body.shell-winds .vw-crew-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:12px; margin-bottom:8px; }
 html body.shell-winds .vw-crew-grid .vw-member { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:16px; border:1px solid var(--line); border-radius:16px; background:transparent; cursor:pointer; transition:background .15s ease, border-color .15s ease; }
 html body.shell-winds .vw-crew-grid .vw-member:hover { background:var(--hover); border-color:var(--line-hi); }
-html body.shell-winds .vw-crew-grid .vw-member > .winds-face { width:44px; height:44px; }
+html body.shell-winds .vw-crew-grid .vw-member > .winds-face { width:44px; height:44px; margin-top:-10px; }
 html body.shell-winds .vw-crew-grid .vw-member > div { flex:1 1 calc(100% - 56px); }
 html body.shell-winds .vw-crew-grid .vw-member h2 { font-size:15px; font-weight:600; margin:0 0 2px; }
 html body.shell-winds .vw-member .vw-tag { padding:0; border:0; background:none; color:var(--muted); font-size:13px; font-weight:400; white-space:normal; overflow:visible; }
@@ -238,7 +238,7 @@ html body.shell-winds .vw-feina-auto .auto-row { padding:14px 16px; border:1px s
 html body.shell-winds .vw-feina-auto .auto-row + .auto-row { margin-top:10px; }
 html body.shell-winds .vw-feina-auto .auto-btn { min-height:30px; padding:0 12px; border-radius:999px; font-size:13px; }
 @media (hover:hover) {
-  html body.shell-winds .vw-feina-auto .auto-row .auto-btn.subtle { opacity:0; transition:opacity .15s ease; }
+  html body.shell-winds .vw-feina-auto .auto-row .auto-btn.subtle { order:-1; opacity:0; transition:opacity .15s ease; }
   html body.shell-winds .vw-feina-auto .auto-row:is(:hover,:focus-within) .auto-btn.subtle { opacity:1; }
 }
 html body.shell-winds .vw-feina-sec .vw-ask { border-radius:16px; }

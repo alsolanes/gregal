@@ -6,8 +6,8 @@ const { QUICK_NOTE_ACCELERATOR, showQuickNote, registerQuickNote } = require("./
 // TITLEBAR_H ha de casar amb l'alçada de la fila de dalt de tot a
 // index.html, que és la que fa de barra de títol. Des que les pestanyes de
 // sessió van dins de la capçalera (una sola barra), aquesta fila és #top i fa
-// 48 px (calma.css); abans era #sessionTabs.
-const TITLEBAR_H = 48;
+// 56 px (shell-layout.css, codi.css), com la dels vents (vents.css).
+const TITLEBAR_H = 56;
 
 const http = require("http");
 const https = require("https");

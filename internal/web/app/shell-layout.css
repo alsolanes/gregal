@@ -173,7 +173,7 @@ body.has-tool-dock #inspector { display:none; }
   body #side .missing-clean { margin:0 8px 6px; padding:4px 10px; border:1px solid var(--line-hi); border-radius:var(--r-sm); background:transparent; color:var(--red); font-size:var(--t2); cursor:pointer; }
   body #side .conv.missing { color:var(--faint); }
   body #side .conv.missing .conv-ws { flex:none; max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--t1); }
-  body #top { height:48px; min-height:48px; padding:0 16px; }
+  body #top { height:56px; min-height:56px; padding:0 16px; }
   body #composer { padding:8px 22px 14px; }
   body #composer #box { padding:12px 14px 9px; }
   body #in { min-height:24px; }

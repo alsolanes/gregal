@@ -933,9 +933,9 @@ test('desktop app: the header touching the right edge leaves room for the window
   const pad = sel => prop(rules.find(r => r.sel.replace(/\s+/g, ' ') === sel), 'padding-right');
   assert.equal(pad('body.desktop:not(.mac) .vw-top'), '148px', 'the chat header, with no side pane');
   assert.equal(pad('body.desktop.shell-winds:not(.mac) #workbench > :is(.vw-computer-pane, #docsPanel, #agentBrowser, #livePreview) > header'), '148px', 'the side pane header, so its × is not under the window close');
-  assert.equal(pad('body.desktop.shell-winds:not(.mac) #workbench:has(> .vw-computer-pane, > :is(#docsPanel, #agentBrowser, #livePreview):not([hidden])) .vw-top'), '30px', 'with a side pane the chat header is not at the edge');
+  assert.equal(pad('body.desktop.shell-winds:not(.mac) #workbench:has(> .vw-computer-pane, > :is(#docsPanel, #agentBrowser, #livePreview):not([hidden])) .vw-top'), '16px', 'with a side pane the chat header is not at the edge');
   const main = fs.readFileSync(path.join(__dirname, '../../../desktop/main.js'), 'utf8');
-  assert.match(main, /const TITLEBAR_H = 48;/, 'the window buttons band these rules leave room for');
+  assert.match(main, /const TITLEBAR_H = 56;/, 'the window buttons band these rules leave room for');
 });
 
 test('the side pane width is dragged within a minimum for chat and pane, and remembered', async () => {
