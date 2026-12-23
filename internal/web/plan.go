@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -20,14 +19,8 @@ import (
 	"gregal/internal/tools"
 )
 
-// windAutoContinues és quantes rondes extra fa un torn interactiu de vent o
-// colla quan el pressupost de passos s'esgota amb feina a mitges. Amb 4, una
-// petició de codi té fins a cinc rondes (5 × 12 = 60 passos) abans de tancar
-// amb un resum parcial: «fes una web X» és fer-la, provar-la i ensenyar-la
-// sencera en un sol torn, i amb 36 passos una app amb proves no hi cabia. Una
-// pregunta curta continua acabant en 1-2 passos. Els tests el posen a 0 per
-// tenir un sol torn.
-var windAutoContinues = 4
+// Un encàrrec ja acceptat pot treballar més estona entre punts de control.
+var encarrecLegSteps = 60
 
 // motiuPassatger diu si un error de torn pot anar bé amb un reintent
 // immediat: xarxa/estona, no clau dolenta ni context massa llarg.
@@ -58,9 +51,10 @@ type exploracio struct {
 
 // tempsTorn és el recompte final d'un loop: passos de model i temps de cada part.
 type tempsTorn struct {
-	passos int
-	model  time.Duration
-	eines  time.Duration
+	progress, stalled int
+	passos            int
+	model             time.Duration
+	eines             time.Duration
 	// perEina reparteix el temps d'eines per nom (browser per acció):
 	// «on se'n va el temps» sense guardar cap argument.
 	perEina map[string]time.Duration
@@ -342,11 +336,11 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		// saldo abans de cada petició, incloses les verificacions i reintents.
 		enc.mu.Lock()
 		remaining := encarrecMaxSteps - enc.r.Steps
+		checkpoint := enc.r.Hist
 		enc.mu.Unlock()
-		model.outOfSteps = func() bool {
-			temps.mu.Lock()
-			defer temps.mu.Unlock()
-			return temps.passos >= remaining
+		loop.MaxSteps = min(encarrecLegSteps, remaining)
+		if remaining <= 0 {
+			return exploracio{hist: checkpoint, esgotat: true}, nil
 		}
 		prevLot := loop.Lot
 		loop.Lot = func(h []llm.Message) {
@@ -365,6 +359,13 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	} else {
 		enc = nil
 	}
+	if interactive && loop.MaxSteps > 0 {
+		model.outOfSteps = func() bool {
+			temps.mu.Lock()
+			defer temps.mu.Unlock()
+			return temps.passos >= loop.MaxSteps
+		}
+	}
 	if key, ok := windSteerKeyOf(ctx); ok && interactive && !planTurn {
 		model.steer = windSteerBoxFor(key)
 		runner.steer = model.steer
@@ -379,69 +380,18 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	resuming := windResumeOf(ctx) != nil && len(prev) > 0 && len(prev[0]) > 0
 	var out string
 	var err error
-	// Torn interactiu (xat del vent, colla). Si el pressupost de passos s'esgota
-	// a mig treball, no es tanca amb un resum: es reprèn sol amb pressupost
-	// nou, com fan els agents que no pregunten (Claude Code, Codex). Només
-	// l'última ronda sintetitza, perquè mai no quedi un torn sense resposta.
-	rounds := windAutoContinues
-	if !interactive {
-		rounds = 0
-	}
-	first := true
-	retried := false
-	for round := 0; ; round++ {
-		// Cada ronda té el seu temps (winds_clock.go): una feina llarga amb un
-		// model lent no es talla per haver fet bé les rondes anteriors.
-		windClockNewRound(ctx)
-		last := round >= rounds
-		loop.SenseTancarPassos = interactive && (!last || enc != nil)
-		switch {
-		case first && resuming:
-			out, _, err = loop.Repren(ctx, prev[0])
-		case first && len(prev) > 0 && len(prev[0]) > 0:
-			out, _, err = loop.Continua(ctx, prev[0])
-		case first && len(windPromptOf(ctx)) > 0:
-			out, _, err = loop.RunMessages(ctx, windPromptOf(ctx))
-		case first:
-			out, _, err = loop.Run(ctx, brief)
-		default:
-			// Auto-continuació: no hi ha cap resposta parcial ni s'està
-			// explorant, així que no es diu res al model (Loop.Segueix).
-			out, _, err = loop.Segueix(ctx)
-		}
-		first = false
-		if errors.Is(err, errWindParked) {
-			break
-		}
-		if err != nil {
-			// Caiguda passatgera del proveïdor abans de fer res: un reintent.
-			if !retried && !errors.Is(ctx.Err(), context.Canceled) && ctx.Err() == nil && motiuPassatger(err.Error()) {
-				retried = true
-				// Si encara no havia fet res, es torna a fer la mateixa
-				// crida: dir-li «continua on ho havies deixat» a un model
-				// petit que no ha començat el confon.
-				if !windLoopDidWork(loop.Hist) {
-					first = true
-				}
-				continue
-			}
-			break
-		}
-		// Un torn que no semblava una feina («afegeix-hi una secció») però que
-		// ha omplert totes les rondes menys l'última: abans l'última el tancava
-		// amb un resum a mitges. Ara es fa encàrrec i continua en segon pla des
-		// d'aquí, com si ho hagués estat des del principi.
-		if loop.Esgotat && !last && round+1 >= rounds && enc == nil && !planTurn && ctx.Err() == nil {
-			if escalate := windEscalateOf(ctx); escalate != nil && windLoopDidWork(loop.Hist) {
-				if enc = escalate(loop.Hist); enc != nil {
-					enc.checkpoint(loop.Hist)
-					break
-				}
-			}
-		}
-		if !loop.Esgotat || last || ctx.Err() != nil || (model.outOfSteps != nil && model.outOfSteps()) {
-			break
-		}
+	// Loop owns transient retries. Never restart its history, clock or budget
+	// when a normal conversation runs out of steps.
+	loop.SenseTancarPassos = enc != nil
+	switch {
+	case resuming:
+		out, _, err = loop.Repren(ctx, prev[0])
+	case len(prev) > 0 && len(prev[0]) > 0:
+		out, _, err = loop.Continua(ctx, prev[0])
+	case len(windPromptOf(ctx)) > 0:
+		out, _, err = loop.RunMessages(ctx, windPromptOf(ctx))
+	default:
+		out, _, err = loop.Run(ctx, brief)
 	}
 	// Do not depend on a model to relay a skipped action honestly: one short
 	// line with what was not run (not a wall of text that reads as a crash).
@@ -452,7 +402,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	}
 	res := exploracio{text: strings.TrimSpace(out), parcial: loop.Parcial, motiu: loop.Motiu, hist: loop.Hist, esgotat: enc != nil && loop.Esgotat}
 	temps.mu.Lock()
-	res.temps = tempsTorn{passos: temps.passos, model: temps.model, eines: temps.eines, perEina: temps.perEina}
+	res.temps = tempsTorn{progress: loop.ProgressSteps, stalled: loop.StalledSteps, passos: temps.passos, model: temps.model, eines: temps.eines, perEina: temps.perEina}
 	temps.mu.Unlock()
 	return res, err
 }
@@ -789,18 +739,6 @@ func loopbackURL(raw string) bool {
 	switch strings.ToLower(u.Hostname()) {
 	case "127.0.0.1", "localhost", "::1":
 		return true
-	}
-	return false
-}
-
-// windLoopDidWork diu si l'historial del bucle ja té alguna resposta de
-// l'assistent (text o crides): llavors un reintent ha de continuar, no
-// tornar a començar.
-func windLoopDidWork(h []llm.Message) bool {
-	for _, m := range h {
-		if m.Role == "assistant" {
-			return true
-		}
 	}
 	return false
 }

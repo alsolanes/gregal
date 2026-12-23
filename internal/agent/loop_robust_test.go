@@ -133,7 +133,7 @@ func TestLoopPollsRunningWorkButStopsReadingCompletedJobs(t *testing.T) {
 		})
 		l.RunTool = func(context.Context, string, string) (string, []string, error) {
 			if running {
-				return "[job] EN MARXA · building", nil, nil
+				return fmt.Sprintf("[job] EN MARXA · building · %d línies", *n), nil, nil
 			}
 			return "[job] EXIT · done", nil, nil
 		}

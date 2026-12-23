@@ -412,19 +412,6 @@ func windWantsEncarrec(intent, msg string) bool {
 	return intent == "work" || tempestaWantsWork(msg) || windWantsSiteEdit(msg)
 }
 
-// windEscalateKey porta, en un torn que no ha començat com a encàrrec, la
-// manera de fer-ne un si la feina no hi cap (plan.go, abans de l'última ronda).
-type windEscalateKey struct{}
-
-func withWindEscalate(ctx context.Context, f func(hist []llm.Message) *windEncarrec) context.Context {
-	return context.WithValue(ctx, windEscalateKey{}, f)
-}
-
-func windEscalateOf(ctx context.Context) func(hist []llm.Message) *windEncarrec {
-	f, _ := ctx.Value(windEscalateKey{}).(func(hist []llm.Message) *windEncarrec)
-	return f
-}
-
 // encarrecGoal és el títol de l'encàrrec. Normalment el missatge mateix; però
 // un «Sí», «Fes-ho» o «Endavant» respon a una proposta del vent, i tres
 // targetes que deien «Si», «Si» i «Fes» no deien de què eren. Llavors el títol
@@ -685,9 +672,10 @@ func encarrecCommandKey(c llm.ToolCall) string {
 const encarrecNudgePrompt = "[TASK MODE] The last rounds made no progress: no file changed and no new command ran. Stop repeating what you already tried. Say in one line what is blocking you, then take a different approach (another command, another file, a smaller step). If you cannot go on without the user, give the final answer starting with BLOCKED: and say what you need."
 
 // El missatge de traspàs ja ha de ser al fil abans d'engegar la feina.
-func (s *Server) encarrecHandoff(e *windEncarrec) error {
+func (s *Server) encarrecHandoff(e *windEncarrec, pendingID string) error {
 	if err := e.update(func(r *windEncarrecRec) {
 		r.State = encRunning
+		r.MessageID = pendingID
 		r.Committed = true
 	}); err != nil {
 		e.failDelivery("save")
@@ -937,7 +925,7 @@ func (s *Server) startEncarrecRun(ctx context.Context, id, decision string) *enc
 }
 
 func (s *Server) beginEncarrecRun(ctx context.Context, rec *windEncarrecRec, decision string) *encarrecRun {
-	var waitID string
+	waitID := rec.MessageID
 	if decision != "" {
 		dr := s.encarrecDecision(rec, decision)
 		if rec.State != encWaiting || dr == nil {

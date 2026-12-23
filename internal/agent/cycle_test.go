@@ -90,7 +90,7 @@ func TestStepSequenceAllowsProgressLivePollsAndImages(t *testing.T) {
 					case "changing":
 						return call, fmt.Sprint(i), false
 					case "running":
-						return mkCall("p", "bash_output", `{"id":"job"}`), "[job] EN MARXA · build", false
+						return mkCall("p", "bash_output", `{"id":"job"}`), fmt.Sprintf("[job] EN MARXA · build · %d línies", i), false
 					case "images":
 						return call, "same caption", true
 					default:
@@ -138,6 +138,34 @@ func TestMotorAlternatingResultsAndNewInput(t *testing.T) {
 		lot(t, tn, []llm.ToolCall{alternatingQuery(i)}, "same")
 		if tn.Esgotat() != (i == 18) {
 			t.Fatalf("unexpected stop state after step %d", i)
+		}
+	}
+}
+
+func TestSilentPollsShareOneProgressBudget(t *testing.T) {
+	var s stepSequence
+	for i := 1; i <= 6; i++ {
+		guide, stuck := s.observe(1, func(int) (llm.ToolCall, string, bool) {
+			call := mkCall("poll", "bash_output", fmt.Sprintf(`{"id":"job","wait":%d}`, i))
+			return call, fmt.Sprintf("(waited %ds: still running)\n[job] EN MARXA · build · 2 línies\nold", i), false
+		})
+		if stuck != (i == 6) || (guide != "") != (i%3 == 0) {
+			t.Fatalf("step %d: guide=%q stuck=%v", i, guide, stuck)
+		}
+	}
+}
+
+func TestLoopPollMetricsResetForNextTurn(t *testing.T) {
+	l, _, _ := robustLoop(12, func(n int, _ []llm.Message) (string, []llm.ToolCall, error) {
+		return "", []llm.ToolCall{mkCall(fmt.Sprint(n), "bash_output", `{"id":"job"}`)}, nil
+	})
+	l.RunTool = func(context.Context, string, string) (string, []string, error) {
+		return "[job] EN MARXA · build · 0 línies", nil, nil
+	}
+	for range 2 {
+		_, _, err := l.Run(context.Background(), "observe")
+		if err != nil || l.Motiu != MotiuEncallat || l.ProgressSteps != 1 || l.StalledSteps != 5 {
+			t.Fatalf("progress=%d stalled=%d reason=%q err=%v", l.ProgressSteps, l.StalledSteps, l.Motiu, err)
 		}
 	}
 }

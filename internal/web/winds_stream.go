@@ -95,9 +95,7 @@ var windLoopStream = func(s *Server, ctx context.Context, brief string, emit fun
 	return s.runReadOnlyLoopForRoleStream(ctx, brief, windTurnSteps, p, role, emit)
 }
 
-// windTurnSteps és el pressupost de passos de cada ronda d'un torn de vent:
-// fer i provar un joc o una app no hi cap en 6 (crear, escriure, provar,
-// corregir, publicar). Una pregunta curta s'acaba igualment en 1-2 passos.
+// Pressupost compartit del torn de xat, inclosos els reintents.
 var windTurnSteps = 12
 
 // rotllanaTurnTimeout limita cada veu d'una rotllana, no la ronda sencera:
@@ -606,7 +604,6 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	// continua en segon pla (winds_encarrec.go).
 	var enc *windEncarrec
 	var encLive *encarrecLive
-	lateLeg := -1
 	emitTokens := func(kind, text string) {
 		progress.observe(kind, text)
 		// Un torn de feina també deixa el rastre a l'encàrrec: si passa a
@@ -682,15 +679,6 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			ctx = withWindEncarrec(ctx, enc)
 			encLive = encarrecLiveFor(enc.id())
 			defer encLive.endLeg(encLive.startLeg(0))
-		} else if !req.Tempesta && intent != "review" {
-			// No semblava una feina, però si omple les rondes es fa encàrrec
-			// (plan.go) i el torn passa a segon pla en lloc de tancar a mitges.
-			ctx = withWindEscalate(ctx, func(h []llm.Message) *windEncarrec {
-				enc = s.newWindEncarrec(ctx, wind, hist.name, encarrecGoal(msg, previous), h, req.Model, think, userSaved)
-				encLive = encarrecLiveFor(enc.id())
-				lateLeg = encLive.startLeg(0)
-				return enc
-			})
 		}
 		ctx = withWindPrompt(agent.WithSkillsDirs(ctx, s.windSkillsDir(wind.ID)), prompt)
 		if stream {
@@ -723,9 +711,6 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		default:
 			res, err = windLoop(s, ctx, brief, routed)
 		}
-	}
-	if lateLeg >= 0 {
-		defer encLive.endLeg(lateLeg)
 	}
 	parkedTurn := errors.Is(err, errWindParked)
 	savedReply := false
@@ -811,7 +796,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		}
 		steerLeft()
 		emit("done", map[string]any{"reply": reply, "wind": wind.ID, "parcial": false, "history": petHistoryJSON(history),
-			"waiting": map[string]any{"id": parked.ID, "runId": parked.RunID, "messageId": msgID}})
+			"outcome": "needs_user", "waiting": map[string]any{"id": parked.ID, "runId": parked.RunID, "messageId": msgID}})
 		return
 	}
 	if err != nil {
@@ -939,7 +924,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		}
 	}
 	if handoff {
-		if err = s.encarrecHandoff(enc); err != nil {
+		if err = s.encarrecHandoff(enc, replyID); err != nil {
 			note := s.tr("No he pogut iniciar l'encàrrec en segon pla. Obre Encàrrecs per reprendre'l.",
 				"I couldn't start the background task. Open Tasks to resume it.")
 			id := newMessageID()
@@ -962,6 +947,15 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	}
 	steerLeft()
 	done := map[string]any{"reply": reply, "wind": wind.ID, "parcial": res.parcial && !handoff, "history": petHistoryJSON(history), "actions": s.turnActionsSince(wind.ID, turnStart)}
+	done["outcome"] = "done"
+	switch {
+	case handoff:
+		done["outcome"] = "background"
+	case stuck:
+		done["outcome"] = "needs_user"
+	case res.parcial:
+		done["outcome"] = "partial"
+	}
 	done["messageId"] = replyID
 	done["session"] = hist.name
 	// «X en sap més de …»: l'app ho pregunta amb aquesta clau (winds_suggest_other.go).

@@ -47,20 +47,20 @@ func TestWindTurnClockPausesForApprovalsAndExpiresAsDeadline(t *testing.T) {
 	})
 }
 
-// Cada ronda d'auto-continuació té el seu temps: tres rondes de 80 ms no
-// vencen un límit de 120 ms per ronda.
-func TestWindTurnClockRestartsEachRound(t *testing.T) {
+func TestWindTurnClockKeepsOneDeadline(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		withFastWindClock(t, 120*time.Millisecond)
 		ctx, cancel := withWindTurnClock(context.Background())
 		defer cancel()
-		for round := 0; round < 3; round++ {
-			windClockNewRound(ctx)
-			time.Sleep(80 * time.Millisecond)
-			if err := ctx.Err(); err != nil {
-				t.Fatalf("ronda %d: el temps no s'ha reiniciat: %v", round, err)
-			}
+		time.Sleep(80 * time.Millisecond)
+		child, stop := context.WithCancel(ctx)
+		defer stop()
+		time.Sleep(60 * time.Millisecond)
+		if !errors.Is(child.Err(), context.DeadlineExceeded) {
+			t.Fatalf("shared deadline: %v", child.Err())
 		}
+		ctx, cancel = withWindTurnClock(context.Background())
+		defer cancel()
 		// Aturar el torn (la persona) continua sent Canceled.
 		cancel()
 		select {
@@ -72,4 +72,28 @@ func TestWindTurnClockRestartsEachRound(t *testing.T) {
 			t.Fatalf("aturar el torn ha de ser Canceled: %v", ctx.Err())
 		}
 	})
+}
+
+func TestWindProcessWaitLeavesLongJobsAndParentAlive(t *testing.T) {
+	s := goalTestServer(t)
+	old := windToolExec
+	defer func() { windToolExec = old }()
+	windToolExec = func(ctx context.Context, session, cwd, name, args string) (string, []string, error) {
+		deadline, limited := ctx.Deadline()
+		if windEncarrecOf(ctx) != nil {
+			if limited {
+				t.Fatal("durable build got the chat deadline")
+			}
+		} else if !limited || time.Until(deadline) > 10*time.Second {
+			t.Fatal("unbounded process wait")
+		}
+		return "[job] EN MARXA · build", nil, nil
+	}
+	runner := windLoopTools{server: s, workspace: t.TempDir(), times: &loopTemps{}, events: &windLoopEvents{}}
+	for _, ctx := range []context.Context{context.Background(), withWindEncarrec(context.Background(), &windEncarrec{})} {
+		out, _, err := runner.run(ctx, "bash_output", `{"id":"job","wait":300}`)
+		if err != nil || out == "" || ctx.Err() != nil {
+			t.Fatalf("lost process or parent: %q, %v", out, err)
+		}
+	}
 }
