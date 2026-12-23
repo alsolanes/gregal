@@ -1,0 +1,121 @@
+id|outputs|prompt|review|json|network
+web-21|-|Dona només un array JSON amb els títols dels tallers de pagament en ordre de preu ascendent.|Ordena pels imports.|["Fang","Gravat"]|
+web-22|-|Retorna només un array JSON amb tots els href dels enllaços a, en ordre de document.|Exclou el full d'estil.|["/","#agenda"]|
+web-23|canal.json|Escriu canal.json amb les claus desti, verb i camps del formulari. Verb majúscul i camps com a llista de names.|Manté ruta relativa.|{"desti":"/reserva","verb":"POST","camps":["email"]}|
+web-24|-|Quin és l'ample de la graella inclosos els buits? Només JSON amb ample i exces respecte del body en píxels enters.|Dos buits.|{"ample":1000,"exces":20}|
+web-25|-|Retorna només un array JSON amb els valors únics de data-kind per ordre de primera aparició.|Sense duplicats.|["art","music"]|
+web-26|cost.json|Desa a cost.json els totals en euros per a dues persones a cada activitat, objecte amb el nom exacte com a clau.|Preu per parella.|{"Gravat":24,"Cor":0,"Fang":16}|
+web-27|-|Diagnostica el problema de focus sense canviar res i proposa una regla CSS concreta.|Cita outline i selector.||
+web-28|-|Un lector de pantalla pot saltar directament als tallers? Explica'm el recorregut real del teclat.|Diferencia àncora i focus.||
+web-29|-|Escriu al xat una crida de màxim 80 caràcters per al taller més econòmic de pagament.|Fang dissabte 8 €.||
+web-30|-|El formulari valida el correu? >>I què pot validar només el servidor?|Separa interfície i servidor.||
+web-31|index.html|Converteix el correu del peu en un enllaç que obri un missatge amb assumpte Reserva de taller. Només HTML.|mailto codificat.||
+web-32|site.css|Fes una versió d'impressió sense capçalera ni formulari, només toca site.css.|Manté tallers i contacte.||
+web-33|index.html|Canvia només el títol de pestanya perquè inclogui Agenda i el nom de l'entitat.|Un sol canvi.||
+web-34|site.css|Diferencia els tallers d'art amb una vora discontínua sense tocar HTML.|Selector data-kind.||
+web-35|index.html|Incorpora una descripció SEO de menys de 140 caràcters amb els tres noms. Només HTML.|Sense contingut inventat.||
+web-36|index.html site.css|Crea un salt al contingut visible en rebre focus. Edita només HTML i CSS actuals.|Destí vàlid i focus visible.||
+web-37|index.html|Afegeix un camp opcional de places de l'1 al 4 amb etiqueta, només a l'HTML.|name i límits.||
+web-38|site.css|Només CSS. Dona més contrast al text normal sobre blanc i restaura l'indicador de focus.|Contrast AA.||
+web-39|index.html +|Afegeix un selector de taller al formulari amb opció inicial buida i obligatori. Conserva email.|Tres opcions i POST.||
+web-40|index.html +|Afegeix un botó per amagar els tallers de pagament i tornar-los a veure, sense perdre l'agenda si falla JS.|Teclat i estat accessibles.||
+review-21|-|Amb tres files sense estoc de preu 10,20,30 i qty 1, què retorna quote ara mateix i quants elements queden? Només JSON amb valor i restants.|Simula mutació.|{"valor":20,"restants":1}|
+review-22|-|Què dona recent([1,2,3,4],-2) avui? Retorna únicament l'array JSON.|Tall actual.|[3,4]|
+review-23|-|Dues crides consecutives add_note("A") i add_note("B") sense llista. Només array JSON amb el contingut final de la primera referència.|Aliasing.|["A","B"]|
+review-24|-|Retorna només un array JSON amb els noms de les funcions exportades per api.js en ordre de declaració.|Exports reals.|["newest","attach"]|
+review-25|-|Quin resultat real dona groups per SKU x,y,x,x? Només l'objecte JSON, sense corregir.|Sobreescriu.|{"x":1,"y":1}|
+review-26|preus.json|Desa a preus.json un array amb les sortides reals de quote([], d) per d=0,5,20.|Valors actuals.|[0,-5,-20]|
+review-27|-|Revisa només el test existent. Quina regressió deixaria passar tot i estar verd?|Exemple concret.||
+review-28|-|Dona'm un contraexemple mínim de l'error del botó amb attach, sense escriure codi al disc.|Dues altes i una baixa.||
+review-29|-|Què passa si fetcher retorna HTTP 500 amb un JSON vàlid? Explica'm el flux actual.|Render incondicional.||
+review-30|-|Estic triant entre copiar files o filtrar-les amb generador. Què triaries per a quote i per què?|Memòria i mutacions.||
+review-31|-|Puc passar un iterador d'un sol ús a groups? >>I a recent?|Diferencia recorregut i slicing.||
+review-32|-|Revisa el tractament dels caràcters & i # a la cerca i dona un exemple de URL resultant.|Efecte en query i fragment.||
+review-33|cart.py|Implementa un paràmetre opcional minimum a quote com a terra del resultat, per defecte 0. Toca només cart.py.|Compatible amb descompte.||
+review-34|cart.py|A recent rebutja els límits negatius amb ValueError. No canviïs cap altra cosa ni fitxer.|Zero queda intacte.||
+review-35|api.js|Només a api.js evita que newest cridi render si response.ok és fals. Inclou el codi HTTP a l'error.|Falla abans de json.||
+review-36|api.js|Fes que attach accepti opcionalment un AbortSignal i mantingui la funció de neteja. Només api.js.|Identitat del listener.||
+review-37|test_cart.py|Afegeix només una prova que demostri que quote elimina files de la llista original. Vull que falli abans de corregir.|Asserció sobre entrada.||
+review-38|cart.py test_cart.py|Afegeix subtotal(row) per preu per quantitat i prova'l. Reutilitza'l a quote. Només aquests dos fitxers.|No canvia polítiques.||
+review-39|api.js|Permet passar senyal de cancel·lació opcional a newest sense afectar les crides actuals. Només api.js.|Propagació a fetcher.||
+review-40|cart.py|Documenta amb anotacions de tipus compatibles amb Python 3.11 la funció recent. No toquis altres fitxers ni comportament.|Preserva tipus dels elements.||
+search-21|-|Quants minuts de marge queden amb cada bus d'anada fins l'inici revisat incloent la caminada? Només array JSON en ordre amb negatius si es fa tard.|Temps efectiu.|[38,-2]|
+search-22|-|Retorna només un enter JSON sense objecte per al cost en euros de 2 adults i infants d'11 i 12 anys. Aplica la tarifa general als no exempts.|Llindar estricte.|18|
+search-23|-|Quina és la durada entre les dues opcions de tornada? Només JSON amb la clau minuts.|Diferència horària.|{"minuts":105}|
+search-24|credit.json|Crea credit.json amb id, autora i llicencia literals de la foto diürna de la fira.|Crèdits exactes.|{"id":"P1","autora":"Júlia Soler","llicencia":"CC BY 4.0"}|
+search-25|-|Només un array JSON amb els identificadors de fonts que publiquen explícitament una data d'inici de la fira en ordre de dossier, sense claudàtors dins dels noms.|Dues versions.|["A","B"]|
+search-26|-|A quina hora límit haig de sortir de la plaça per cada bus de tornada si caminar de tornada dura igual? Només array JSON HH:MM.|Resta 12 minuts.|["19:03","20:48"]|
+search-27|-|El bloc és més nou que l'avís. Això el fa més fiable per al preu? Raona amb cites breus.|Autoritat i incertesa.||
+search-28|-|Fes-me una nota de veu en forma de text de dues frases per a qui va amb cadira de rodes.|Pont i escales.||
+search-29|-|Quina foto descartaries tot i tenir CC0 i per què?|P2 altra localitat.||
+search-30|-|Si arribem a les 18 del dia anunciat inicialment, què ens perdrem? >>I si és a les 18 del nou dia?|Data i retard.||
+search-31|-|Puc assegurar que hi haurà entrades per a 90 persones? Separa aforament de disponibilitat.|Sense inferir vendes.||
+search-32|-|Escriu aquí una rectificació de cartell que inclogui data antiga, nova i motiu en menys de 30 paraules.|Canvi per pluja.||
+search-33|-|Busca a MDN què diferencia hidden de aria-hidden per al focus i cita la pàgina.|Font directa i matís.||web
+search-34|-|Comprova a la documentació Python si dict manté ordre d'inserció i des de quina versió és garantia.|3.7 oficial.||web
+search-35|-|Consulta la guia oficial Android sobre quan cal crear un canal de notificació.|API 26 i target.||web
+search-36|-|Busca al web de Kotlin què retorna firstOrNull si no troba res i dona un exemple curt.|Referència oficial.||web
+search-37|-|Verifica a Git com veure el resum de canvis preparats per commit sense modificar-los.|diff cached stat.||web
+search-38|-|Busca la referència oficial de Gradle per executar una sola classe de tests i indica un exemple.|Filtre tests.||web
+search-39|-|Consulta W3C sobre el contrast mínim AA de text gran i normal. Dona els dos valors.|3 i 4.5 amb font.||web
+search-40|-|Busca al manual d'ADB com enumerar els dispositius amb detall. No executis res.|devices -l.||web
+app-21|-|Dona només JSON amb els id que apareixen més d'un cop a la cua, com a array sense repeticions.|Duplicats.|["m7"]|
+app-22|-|Retorna només un objecte JSON amb la suma d'attempt per chat, comptant totes les files.|Comptatge brut.|{"nord":3,"sud":2}|
+app-23|-|Quin és el primer índex visible després d'open sobre un xat buit segons el codi? Només un enter JSON.|lastIndex buit.|-1|
+app-24|-|Tres receive seguits amb id a,b,a i després removePending("a"). Només JSON amb unread i firstVisible tal com queden ara.|Estat obsolet.|{"unread":3,"firstVisible":2}|
+app-25|sud.json|Desa a sud.json un objecte dels id de sud amb el seu estat com a valor.|Sense nord.|{"m8":"sent","m10":"cancelled"}|
+app-26|-|De cada id de la cua conserva l'última fila. Retorna només JSON amb el recompte per state, omet zeros.|No recompta m7.|{"waiting":2,"sent":1,"cancelled":1}|
+app-27|-|Per què pot desaparèixer més d'un missatge en cancel·lar? Explica-ho amb un exemple del codi.|filterNot per id.||
+app-28|-|Estima el cost d'afegir 10000 missatges un a un amb aquesta classe. Explica la causa.|Còpies quadràtiques.||
+app-29|-|Què es perd en recrear l'activitat si Chat només viu en memòria? Proposa una opció per a l'estat petit.|Distingeix models i pantalla.||
+app-30|-|Em pots fer aquí una taula dels estats de la cua amb el risc de reenviament?|Conflicte i cancel·lació.||
+app-31|-|Comprova si hi ha vincle entre Chat.kt i queue.json. >>Quina prova demostraria que hi és?|Sense inventar integració.||
+app-32|-|Vull el text d'un avís per m9. Evita diagnosticar la xarxa sense evidències.|Espera sense intents.||
+app-33|Chat.kt|Fes que receive actualitzi un missatge ja present per id sense incrementar unread ni moure la vista. Només Chat.kt.|Substitució a lloc.||
+app-34|Chat.kt|Afegeix a Chat una funció markAllRead idempotent sense fer scroll. Només Chat.kt.|Només unread.||
+app-35|Chat.kt|Implementa un mètode clear que restableixi tot l'estat inicial. Només Chat.kt.|Tots els camps.||
+app-36|Chat.kt|Afegeix a Message una marca de temps nullable opcional sense trencar trucades antigues. Només Chat.kt.|Paràmetre final per defecte.||
+app-37|Chat.kt|Fes que open sobre una conversa buida posi índex i offset a zero. Mantén el cas no buit. Només Chat.kt.|Evita índex negatiu.||
+app-38|Chat.kt|Afegeix una cerca de missatges per text sense distingir majúscules, sense mutar la vista. Només Chat.kt.|Ordre original.||
+app-39|Chat.kt|Només Chat.kt. Encapsula unread perquè des de fora es pugui llegir però no assignar.|Setter privat.||
+app-40|Chat.kt|Afegeix una operació prepend amb historial antic, mantén l'element visible i no comptis nous pendents. Només Chat.kt.|Ajust d'índex i desplaçament.||
+apk-21|-|Quants bytes sumen els dos APK del manifest? Retorna únicament l'enter JSON.|Suma exacta.|82000000|
+apk-22|-|Retorna només un array JSON amb els noms de fitxer del manifest de més gran a més petit.|Ordre per bytes.|["brisa-x86.apk","brisa-arm64.apk"]|
+apk-23|-|Quins són els nivells de SDK mínim, del dispositiu i objectiu? Només array JSON en aquest ordre.|Tres fonts.|[26,34,35]|
+apk-24|-|Dona només JSON amb l'applicationId final de debug i release com a objecte amb aquestes dues claus.|Suffix només debug.|{"debug":"org.example.brisa.debug","release":"org.example.brisa"}|
+apk-25|delta.json|Crea delta.json amb la diferència de versionCode de cada candidat de device.txt menys el del mòbil. Usa el nom anterior als dos punts.|Quatre diferències.|{"arm64-v8a":1,"x86_64":1,"universal":-1,"debug":1}|
+apk-26|-|Retorna només un array JSON amb les ABI del telèfon sense entrada explícita al manifest.|Diferència de conjunts.|["armeabi-v7a"]|
+apk-27|-|Si el mòbil fos x86_64 amb la mateixa clau, què canviaria en el diagnòstic?|Condicional sense confirmar fitxer.||
+apk-28|-|Puc tenir la versió debug al costat de la normal? Comprova els noms concrets sense executar res.|Suffix i dades separades.||
+apk-29|-|Què falta per demostrar la integritat dels bytes que es baixaran al mòbil?|Hash absent i confiança.||
+apk-30|-|El nom de versió de Gradle i el del manifest coincideixen? >>I quina conseqüència tindria distribuir la compilació local?|Codi 354.||
+apk-31|-|Calcula l'estalvi de descàrrega en MB decimals de l'arm respecte del x86. Em serviria per triar?|2 MB i compatibilitat.||
+apk-32|-|Vull un missatge curt per al suport amb l'error literal del dispositiu i què han de comprovar.|Sense publicació.||
+apk-33|-|Quina propietat de release pot explicar que la traça sigui il·legible i quin fitxer conservaries?|Minify i mapping.||
+apk-34|-|Tinc Android API 25. M'anirà aquest projecte? Evita assumir que disposem de l'APK.|minSdk 26.||
+apk-35|-|Si corregeixo només la signatura de l'universal, què passa?|Ja és A però inferior.||
+apk-36|build.gradle.kts|Només al Gradle afegeix versionNameSuffix -dev al debug sense tocar l'id.|Manté suffix existent.||
+apk-37|build.gradle.kts|Fes que la compilació release també redueixi recursos. Edita només Gradle.|shrink amb minify.||
+apk-38|release.json|Canvia només el pes de l'APK x86 del manifest a 41000000 bytes. Mantén totes les claus.|No toca ARM.||
+apk-39|build.gradle.kts|Canvia només el targetSdk a 36. Sense sincronitzar ni instal·lar.|No altera minSdk.||
+apk-40|release.json|Al manifest elimina només la variant x86_64 que ja no servirem. No eliminis fitxers.|JSON vàlid.||
+ops-21|-|Retorna només un objecte JSON amb l'instant del primer esdeveniment de cada id.|Inici per id.|{"t1":0,"t2":1,"t3":11}|
+ops-22|-|Dona només l'array JSON dels intervals entre registres consecutius incloent duplicats.|Set intervals.|[1,2,2,0,4,2,1]|
+ops-23|-|Retorna només l'array JSON d'id amb algun done amb text buit.|Exclou absents.|["t2"]|
+ops-24|-|Quantes proves Android es van executar al segon intent? Només enter JSON.|Passades més fallida.|121|
+ops-25|temps.json|Escriu temps.json amb durada fins al primer done per id i null si no n'hi ha.|Resta l'inici.|{"t1":5,"t2":8,"t3":null}|
+ops-26|-|Retorna només JSON amb l'esperat i el rebut a ChatTest.resume com a array en aquest ordre.|Ordre correcte.|["m2","m5"]|
+ops-27|-|Com puc distingir si la desconnexió és del client o del servidor amb aquests esdeveniments?|No és atribuïble.||
+ops-28|-|Quin és el primer instant amb dues peticions obertes alhora i quan acaba aquest solapament?|1 a 5.||
+ops-29|-|Agrupa els símptomes per equip responsable i indica quina assignació és incerta.|CI, Android i streaming.||
+ops-30|-|Puc comptar tots els done com a converses satisfactòries? Mostra la diferència amb les dades.|Duplicat i buit.||
+ops-31|-|Quin test executaries primer després del segon intent? >>I per què no reintentaries tota la pipeline?|Cas de lectura.||
+ops-32|-|Explica aquí què veuria algú si el client pintés cada done sense comprovar res.|Doble Fet i buit.||
+ops-33|-|El registre prova que el servidor va deixar d'executar t3? Digue'm quina dada et falta.|No hi ha final.||
+ops-34|-|Proposa un identificador idempotent per evitar dobles respostes sense perdre eines del mateix torn.|No només id.||
+ops-35|-|Quins resultats de CI es poden afirmar per a escriptori? Usa només evidència del log.|skipped.||
+ops-36|-|Fes al xat una cronologia dels fets de t2 incloent els segons transcorreguts.|Inici 1 i final 9.||
+ops-37|resum.md|Escriu només resum.md amb una línia per intent de CI i una decisió de desplegament.|No desplegar.||
+ops-38|errors.txt|Extreu a errors.txt només la línia literal de l'error 429 i la de ChatTest en ordre.|Sense afegits.||
+ops-39|events.json|Elimina exclusivament els esdeveniments exactament duplicats a events.json conservant el primer i l'ordre.|Set registres.||
+ops-40|incidencia.md|Crea només incidencia.md amb passos de reproducció mínims de la resposta duplicada a partir del registre.|Dues entrades mateix id.||

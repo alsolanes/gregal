@@ -547,43 +547,10 @@ func (e *windEncarrec) forget() {
 	encarrecFileMu.Unlock()
 }
 
-// encarrecBrief va al final del missatge de la persona en un torn de feina:
-// pot treballar hores, primer comprova les eines de construir i lliura el
-// resultat. No va al system perquè no trenqui la cache entre torns.
-func encarrecBrief(ca bool) string {
-	env := serverEnv()
-	var have, missing []string
-	for _, t := range []string{"java", "gradle", "sdkmanager", "adb", "node", "npm", "python3", "git", "docker"} {
-		if env.Tools[t] {
-			have = append(have, t)
-		} else {
-			missing = append(missing, t)
-		}
-	}
-	sdk := env.AndroidSDK
-	if sdk == "" {
-		sdk = "not found"
-	}
-	var b strings.Builder
-	b.WriteString("\n\n[TASK MODE] This is a task you carry out on your own: you can work for hours, it survives server restarts and the user may have closed the app. Keep going until it is done and checked; never stop to ask whether to continue.")
-	fmt.Fprintf(&b, "\n- TOOLCHAIN FIRST: this machine has %s; missing: %s; Android SDK: %s. Before writing code, check what the build needs (versions too). If anything is missing, ask for ALL the installs at once, now, in a single command at user level (no sudo), saying what and how big: never halfway through the work.", listOr(have, "none of the usual build tools"), listOr(missing, "nothing"), sdk)
-	b.WriteString(androidBrief(env.AndroidSDK, env.Tools["java"]))
-	b.WriteString("\n- PLAN: for a job with several parts, keep its milestones in todowrite (one working at a time). If the work moves to the background, the user is told the current and next steps from that list.")
-	b.WriteString("\n- DONE MEANS CHECKED: build it and run its tests or checks after your last change, fix what fails and repeat until it passes; a final answer after edits with no build or test run sends you back to work.")
-	b.WriteString("\n- DELIVER: when it works, use send_file for a requested APK, ZIP or PDF. The chat previews websites automatically. Only publish when explicitly requested, using exactly the requested visibility. Include the confirmed link once.")
-	b.WriteString("\n- If you cannot go on without the user (a decision, an account, a payment), end with a short final answer that starts with BLOCKED: and says exactly what you need.")
-	if ca {
-		b.WriteString(" Answer in Catalan.")
-	}
-	return b.String()
-}
-
-func listOr(xs []string, empty string) string {
-	if len(xs) == 0 {
-		return empty
-	}
-	return strings.Join(xs, ", ")
-}
+// Task routing gives time to complete a request, never extra authority.
+const encarrecBrief = "\n\n[TASK MODE] Complete the user's request within its original scope. A question calls for an answer. For changes, inspect the existing project and verify the result after the last edit. " +
+	"Use available tools. Ask for installation only if essential and permitted. Track multi-step work with todowrite. Deliver requested files with send_file. Publish only on explicit request with the requested visibility. " +
+	"If blocked on a necessary user decision, start with BLOCKED: and state what you need."
 
 // encarrecContinuePrompt és el missatge amb què comença cada tram de fons.
 const encarrecContinuePrompt = "[TASK MODE] Continue the task from the last step with a fresh step budget. Do not repeat completed work or checks. Follow the latest instructions. Before declaring success check the latest result of every relevant failing test. If a check fails, diagnose and repair it without asking the user to debug it. When finished and checked, deliver the requested result now. For a routine update give the user two or three sentences in their language. Lead with what they can use now and any outstanding limitation. Leave implementation details in the activity view unless requested. Never publish unless explicitly requested. Preserve the requested visibility and report only confirmed links. If you need the user, start the final answer with BLOCKED:."

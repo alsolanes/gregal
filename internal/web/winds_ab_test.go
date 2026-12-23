@@ -81,6 +81,24 @@ func TestWindMayDeleteItsOwnScratchButNothingElseOutside(t *testing.T) {
 	}
 }
 
+func TestWindProjectScopeAtProjectsRoot(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("GREGAL_PROJECTES", root)
+	build := codeBriefIn(root, nil, "Build a website")
+	if !strings.Contains(build, windProjectScope) || !strings.Contains(build, "create a NEW folder") {
+		t.Fatal("missing scope or new project instructions")
+	}
+	if err := os.WriteFile(filepath.Join(root, "index.html"), []byte("<title>Original</title>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"Review index.html", "Millora el formulari de la web"} {
+		b := codeBriefIn(root, nil, q)
+		if !strings.Contains(b, windProjectScope) || !strings.Contains(b, windRepoBrief(root)) || strings.Contains(b, "create a NEW folder") {
+			t.Errorf("wrong scope for %q", q)
+		}
+	}
+}
+
 func TestExistingCodeProjectGetsTheRepoRules(t *testing.T) {
 	repo := t.TempDir()
 	if err := os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module x\n"), 0o644); err != nil {

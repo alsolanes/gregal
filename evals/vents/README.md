@@ -11,6 +11,8 @@ La bateria avalua el xat de Vents amb dades fictícies. Cada situació comença 
 | apk | Diagnòstic de variants, signatures, ABI, versions i actualitzacions simulades |
 | ops | Intents de CI, torns sense resposta, desconnexions i criteris de publicació |
 
+La segona bateria afegeix 120 situacions independents, 36 amb JSON exacte. Selecciona-la amb `python evals/vents/run.py --suite scope` i les mateixes opcions. Els identificadors van del 21 al 40 a cada grup.
+
 ## Proves locals
 
 Des de l'arrel amb Python 3.10 o superior, sense proveïdor ni xarxa.
