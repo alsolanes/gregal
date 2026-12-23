@@ -26,13 +26,3 @@ func TestDurableUserFact(t *testing.T) {
 		}
 	}
 }
-
-func TestRecentNotesKeepsTheNewest(t *testing.T) {
-	notes := []string{"a", "b", "c", "d"}
-	if got := recentNotes(notes, 2); len(got) != 2 || got[0] != "c" || got[1] != "d" {
-		t.Fatalf("recentNotes = %v", got)
-	}
-	if got := recentNotes(notes, 9); len(got) != 4 {
-		t.Fatalf("recentNotes curt = %v", got)
-	}
-}

@@ -283,23 +283,12 @@ const encarrecMaxWindow = 240_000
 // encarrecMaxChecks: quantes vegades es torna a la feina per falta de proves.
 var encarrecMaxChecks = 2
 
-// encarrecCheckPrompt torna el vent a la feina quan vol acabar sense haver
-// comprovat el que ha canviat.
-const encarrecCheckPrompt = "[TASK MODE] The last file changes still need a confirmed check. Check the tool results after the last edit. If a custom check was not recognized, use the project test runner or a standalone test file with assertions and a conventional test name. Run the check separately from edits. For failing tests, read the first failing assertion and the actual value, isolate its cause and try a different fix. Never weaken a test or repeat a denied action. Run the relevant tests now (for a website, open it and test the requested interactions), fix any failures and verify again. Preserve the requested visibility. Never publish without an explicit request or republish unchanged files. Use the existing verified link, if any. Report the result and any limits in two or three short sentences."
+// encarrecCheckPrompt torna el vent a la feina quan vol acabar amb una prova
+// que ha fallat i no ha tornat a passar.
+const encarrecCheckPrompt = "[TASK MODE] A test you ran failed and has not passed since. Read the first failing assertion and the actual value, fix the cause and run that test again. Never weaken a test, repeat a denied action or publish without an explicit request. If it cannot pass, say so. Report the result in two or three short sentences."
 
 // encarrecEdits: eines que canvien fitxers del projecte.
 var encarrecEdits = map[string]bool{"write": true, "edit": true, "patch": true}
-
-// encarrecProse: fitxers de text que no cal construir ni provar.
-var encarrecProse = map[string]bool{".md": true, ".txt": true, ".rst": true, ".adoc": true}
-
-// encarrecChecks: eines que comproven el que s'ha fet. Una ordre (build,
-// tests) i també fer-la servir de debò: obrir-la al navegador, clicar-hi,
-// mirar-ne una captura. Abans només comptava la shell: una web provada al
-// navegador després de l'últim retoc es donava per no comprovada, el torn
-// acabat passava a segon pla («Encara no està») just després de dir «Fet»,
-// i el missatge següent s'hi quedava enganxat.
-var encarrecChecks = map[string]bool{"browser": true, "screenshot": true, "app": true}
 
 var windTestCommand = regexp.MustCompile(`(?i)(?:^|[\s:])(?:test(?:[a-z0-9]*unittest)?|pytest|unittest|jest|vitest)(?:\s|$)|(?:(?:test|prova|prueba)[\w.-]*|[\w.-]+[._-](?:test|spec))\.(?:py|[cm]?js)\b`)
 
@@ -329,33 +318,6 @@ func outstandingWindTests(outcomes []agent.ToolOutcome) bool {
 	return len(failed) > 0
 }
 
-// encarrecUnchecked diu si l'historial té canvis de fitxers sense res que
-// els comprovi després (encarrecChecks): la feina no s'ha comprovat. Les
-// notes i els textos (.md, .txt) no compten.
-func encarrecUnchecked(h []llm.Message) bool {
-	// A check in the same parallel batch may have seen the old file.
-	edit, check := -1, -1
-	outcomes := agent.ToolOutcomes(h)
-	for _, outcome := range outcomes {
-		c := outcome.Call
-		name := c.Function.Name
-		switch {
-		case encarrecEdits[name]:
-			if outcome.HasResult() && !encarrecProse[strings.ToLower(filepath.Ext(agent.ToolPath(name, c.Function.Arguments)))] {
-				edit = outcome.Batch
-			}
-		case outcome.IsCheck() || encarrecChecks[name]:
-			if outcome.HasResult() {
-				check = outcome.Batch
-			}
-			if outcome.Failed() {
-				check = -1
-			}
-		}
-	}
-	return (edit >= 0 && check <= edit) || outstandingWindTests(outcomes)
-}
-
 // One targeted recovery per task, only when the checkpoint contains
 // an unresolved test. Never blindly replay a blocked command.
 func (e *windEncarrec) recoverFailedTest() bool {
@@ -373,11 +335,11 @@ func (e *windEncarrec) recoverFailedTest() bool {
 	return true
 }
 
-// needsCheck: el vent vol acabar sense haver provat el que ha canviat. Si
+// needsCheck: el vent vol acabar amb una prova fallida pendent. Si
 // encara queden intents, desa el punt, hi afegeix l'ordre de provar-ho i
 // torna true: l'encàrrec continua en lloc d'acabar.
 func (e *windEncarrec) needsCheck(h []llm.Message, reply string) bool {
-	if e == nil || strings.HasPrefix(strings.TrimSpace(reply), "BLOCKED:") || !encarrecUnchecked(h) {
+	if e == nil || strings.HasPrefix(strings.TrimSpace(reply), "BLOCKED:") || !outstandingWindTests(agent.ToolOutcomes(h)) {
 		return false
 	}
 	e.mu.Lock()
@@ -667,7 +629,7 @@ func (s *Server) encarrecHandoff(e *windEncarrec, pendingID string) error {
 func (s *Server) encarrecHandoffText(checks bool, goal string, hist []llm.Message) string {
 	var b strings.Builder
 	if checks {
-		b.WriteString(s.tr("Falta comprovar els canvis. ", "I still need to check the changes. "))
+		b.WriteString(s.tr("Encara falla una prova. ", "A test is still failing. "))
 	}
 	now, next := encarrecPendingSteps(hist)
 	switch {
@@ -1164,13 +1126,13 @@ func (run *encarrecRun) final(leg encarrecLegOut) (bool, error) {
 		return run.end(encBlocked, "unverified", reply, leg.shots)
 	}
 	if run.e.needsCheck(res.hist, reply) {
-		// Vol acabar sense haver provat el que ha canviat: un altre tram.
+		// Vol acabar amb una prova fallida: un altre tram.
 		return false, nil
 	}
 	if rest, ok := strings.CutPrefix(strings.TrimSpace(reply), "BLOCKED:"); ok {
 		return run.end(encBlocked, "", capitalized(rest), leg.shots)
 	}
-	if encarrecUnchecked(res.hist) {
+	if outstandingWindTests(agent.ToolOutcomes(res.hist)) {
 		return run.end(encBlocked, "unverified", s.tr("He desat el progrés, però encara falten proves per confirmar el resultat. En reprendre la feina, cal revisar les proves pendents.", "Progress is saved but the result is still unverified. Resume to review the outstanding checks."), leg.shots)
 	}
 	reply += s.encarrecDeliver(leg.lctx, run.e, run.wind.ID, reply)
@@ -1255,6 +1217,23 @@ func (run *encarrecRun) closing(reason, fallback string) string {
 		"budget": {fmt.Sprintf("He parat aquí perquè he arribat al límit de l'encàrrec (%d passos, %s de feina). Digues-me si continuo.", cur.Steps, cur.Active.Round(time.Minute)), fmt.Sprintf("I stopped here because I reached the task's limit (%d steps, %s of work). Tell me whether to carry on.", cur.Steps, cur.Active.Round(time.Minute))},
 	}[reason]
 	return out + "\n\n" + s.tr(note[0], note[1])
+}
+
+// encarrecSideReply contesta un missatge que arriba mentre l'encàrrec treballa
+// en segon pla, amb el que se'n sap ara mateix i sense aturar-lo.
+func (s *Server) encarrecSideReply(ctx context.Context, cur windEncarrecRec, msg string) string {
+	if len(cur.Hist) == 0 {
+		return ""
+	}
+	h := append(encarrecInterrupted(cur.Hist), llm.Message{Role: "user", Content: msg + "\n\n[This arrived while the task above keeps running; it will also be passed to the task. Do not call tools. Reply now in one to three sentences, in the user's language: answer the question or status from the evidence above, or say how the task will take it into account. The task is not finished: never say it is.]"})
+	ctx, cancel := context.WithTimeout(llm.WithSideCall(ctx), agent.TimeoutDecisio)
+	defer cancel()
+	p, role := s.windRoleRef()
+	out, _, err := s.client.ChatFO(ctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), agent.PrepareModelMessages(p.BaseURL, role.Model, h), role.Temperature, role.MaxTokens, nil)
+	if out = strings.TrimSpace(stripQuoteTrim(out)); err != nil || esRespostaMecanica(out) {
+		return ""
+	}
+	return out
 }
 
 // decisionRec llegeix una decisió desada.

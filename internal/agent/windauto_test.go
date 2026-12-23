@@ -115,6 +115,8 @@ func TestWindAutoAllow(t *testing.T) {
 		{"heredoc a fora", pol, "bash", bashQ("cat > /opt/fora-vents.txt <<EOF\nhola\nEOF"), false},
 		{"bash_kill propi", pol, "bash_kill", `{"id":"p1"}`, true},
 		{"node -e amb codi", pol, "bash", bashQ(`node -e "fetch('http://127.0.0.1:1/health').then(r=>{if(r.status>399)process.exit(1)})"`), true},
+		{"node amb opcions i codi", pol, "bash", bashQ(`node --input-type=module -e "import fs from 'fs'; if (fs.readFileSync('/etc/hosts').length > 1) console.log('/ok')"`), true},
+		{"node amb opcions i escriu fora", pol, "bash", bashQ(`node --input-type=module -e "1" > /opt/fora-vents.txt`), false},
 		{"python -c amb camí", pol, "bash", bashQ(`python -c 'print(open("/etc/hosts").read()[:1])'`), true},
 		{"node -e i escriu fora", pol, "bash", bashQ(`node -e "1" > /opt/fora-vents.txt`), false},
 		{"app restart", pol, "app", `{"action":"restart","name":"x"}`, true},

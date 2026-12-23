@@ -310,7 +310,7 @@ func (s *Server) executeWindHeartbeat(ctx context.Context, job jobs.Job, queued 
 		return jobs.Run{Wind: w.ID, WindOwner: job.WindOwner, JobID: job.ID, JobName: job.Name, StartedAt: start, FinishedAt: start, Status: "ok"}, nil
 	}
 	brief := windHeartbeatSystem(w, s.personalMemory(), s.windUserName()) + windRemindBriefExact(w.ID)
-	brief += companion.WindBrainSystem(s.windBrain(w.ID)) + s.windMemorySystem(w.ID)
+	brief += s.windKnowledgeBrief(w.ID) + s.windMemorySystem(w.ID)
 	brief += windTradeBrief(w) + s.windCalaixBrief(w)
 	brief += "\n\nTopic to watch: " + w.Role
 	// El que la persona ha marcat com a útil o no a la safata «Avui».
@@ -361,7 +361,7 @@ func (s *Server) executeWindHeartbeat(ctx context.Context, job jobs.Job, queued 
 	}
 	// Hi ha algo a dir: entra al xat del vent com si hagués parlat ell,
 	// lligat al run i al resultat.
-	links := windMessageLinks{RunID: queued.ID, Learn: true, Hold: hold}
+	links := windMessageLinks{RunID: queued.ID, Hold: hold}
 	if resultID != "" {
 		links.Refs = []string{resultID}
 	}

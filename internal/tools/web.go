@@ -223,7 +223,7 @@ func WebSearchCtx(ctx context.Context, query string, count int) (string, error) 
 			vies = append(vies, r.name)
 		}
 	}
-	fmt.Fprintf(&b, "%d resultats per «%s» (via %s). Obre'n els útils amb web_fetch; diverses crides en un mateix pas van en paral·lel.\n", len(merged), truncateInline(query, 80), strings.Join(vies, "+"))
+	fmt.Fprintf(&b, "%d resultats per «%s» (via %s). Si falta informació, obre amb web_fetch només les pàgines necessàries en paral·lel.\n", len(merged), truncateInline(query, 80), strings.Join(vies, "+"))
 	for i, h := range merged {
 		title := strings.TrimSpace(h.Title)
 		if title == "" {
@@ -693,6 +693,9 @@ func WebFetchOpts_Ctx(ctx context.Context, rawURL string, o WebFetchOpts) (strin
 		return "", ctx.Err()
 	}
 }
+
+var pageLoads sync.Map // cache key → shared page load, only while in flight
+
 func WebFetchOpts_(rawURL string, o WebFetchOpts) (string, error) {
 	rawURL = strings.TrimSpace(rawURL)
 	u, err := url.Parse(rawURL)
@@ -705,10 +708,27 @@ func WebFetchOpts_(rawURL string, o WebFetchOpts) (string, error) {
 	if o.MaxChars <= 0 || o.MaxChars > 30000 {
 		o.MaxChars = MaxOutputChars
 	}
-	key := "f|" + u.String()
-	if o.Raw {
-		key += "|raw"
+	// A fragment never reaches the HTTP server. Keep client-side routes
+	// distinct for renderers, but share ordinary section links.
+	if !strings.ContainsAny(u.Fragment, "/!?") {
+		u.Fragment, u.RawFragment = "", ""
 	}
+	key := fmt.Sprintf("f|%t|%s", o.Raw, u.String())
+	load, shared := pageLoads.LoadOrStore(key, sync.OnceValues(func() (*pagina, error) {
+		return cachedPage(key, u, o.Raw)
+	}))
+	if !shared {
+		defer pageLoads.Delete(key)
+	}
+	pg, err := load.(func() (*pagina, error))()
+	if err != nil {
+		return "", err
+	}
+	// Filtering and truncation belong to the caller, never the shared result.
+	return pg.render(o), nil
+}
+
+func cachedPage(key string, u *url.URL, rawPage bool) (*pagina, error) {
 	var pg *pagina
 	if cached, ok := webCacheGet(key); ok {
 		pg = &pagina{}
@@ -716,18 +736,18 @@ func WebFetchOpts_(rawURL string, o WebFetchOpts) (string, error) {
 	}
 	if pg == nil {
 		var attempts []string
-		p, err := webFetchDirectPage(u.String(), WebTimeout, o.Raw)
+		p, err := webFetchDirectPage(u.String(), WebTimeout, rawPage)
 		if err == nil {
 			pg = p
 		} else {
 			attempts = append(attempts, "directe: "+shortErr(err))
-			p, why := webFetchFallbacks(u.String(), o.Raw, !webBlockedHost(u.Host))
+			p, why := webFetchFallbacks(u.String(), rawPage, !webBlockedHost(u.Host))
 			attempts = append(attempts, why...)
 			if p == nil {
 				if errorDeBloqueig(err) {
-					return "", fmt.Errorf("web_fetch: %s (%s)", avisBloqueig(u.Hostname()), strings.Join(attempts, "; "))
+					return nil, fmt.Errorf("web_fetch: %s (%s)", avisBloqueig(u.Hostname()), strings.Join(attempts, "; "))
 				}
-				return "", fmt.Errorf("web_fetch: pàgina il·legible (%s)", strings.Join(attempts, "; "))
+				return nil, fmt.Errorf("web_fetch: pàgina il·legible (%s)", strings.Join(attempts, "; "))
 			}
 			pg = p
 		}
@@ -735,7 +755,7 @@ func WebFetchOpts_(rawURL string, o WebFetchOpts) (string, error) {
 			webCachePut(key, string(raw))
 		}
 	}
-	return pg.render(o), nil
+	return pg, nil
 }
 
 // pagina és el resultat llegit (es desa a la cache com a JSON).

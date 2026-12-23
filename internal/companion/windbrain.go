@@ -8,39 +8,13 @@ import (
 	"sync"
 )
 
-// El cervell d'un vent: una base de coneixement pròpia per tema que creix
-// amb el que el vent aprèn de les seves cerques. És un markdown senzill
-// (bala per fet) dins l'estat de l'usuari: llegible, editable i portàtil.
-//
-//	<windID>.md
-//	- Els MacBook Air M4 tenen bateria de 53,8 Wh i pantalla de 13,6". [apple.com]
-//
-// El fitxer es poda per davant quan passa de maxBrainBytes: es queden els
-// fets més recents.
+// El cervell d'un vent: el que la persona li ha escrit sobre el seu tema (o
+// el que porta un vent importat). És un markdown senzill dins l'estat de
+// l'usuari, llegible, editable i portàtil: <windID>.md
 
 const MaxWindKnowledgeBytes = 24 * 1024
-const maxBrainBytes = MaxWindKnowledgeBytes
 
 var brainMu sync.Mutex
-
-// Only explicit replacements advance the revision. Independent extractions may
-// merge, but none may restore knowledge superseded by a user's edit/forget.
-var brainRevisions = map[string]uint64{}
-
-func brainRevisionKey(stateDir, windID string) string {
-	path := brainPath(stateDir, windID)
-	if absolute, err := filepath.Abs(path); err == nil {
-		return absolute
-	}
-	return filepath.Clean(path)
-}
-
-// WindBrainRevision captures the manual-edit generation before scheduling work.
-func WindBrainRevision(stateDir, windID string) uint64 {
-	brainMu.Lock()
-	defer brainMu.Unlock()
-	return brainRevisions[brainRevisionKey(stateDir, windID)]
-}
 
 // BrainDir és la carpeta dels cervells dels vents.
 func BrainDir(stateDir string) string { return filepath.Join(stateDir, "wind-knowledge") }
@@ -69,11 +43,7 @@ func ReplaceWindBrain(stateDir, windID, text string) error {
 	}
 	brainMu.Lock()
 	defer brainMu.Unlock()
-	if err := writeWindBrain(stateDir, windID, text); err != nil {
-		return err
-	}
-	brainRevisions[brainRevisionKey(stateDir, windID)]++
-	return nil
+	return writeWindBrain(stateDir, windID, text)
 }
 
 func writeWindBrain(stateDir, windID, text string) error {
@@ -99,79 +69,10 @@ func writeWindBrain(stateDir, windID, text string) error {
 	return os.Rename(f.Name(), brainPath(stateDir, windID))
 }
 
-// WindBrainNotes torna els fets del cervell com a línies.
-func WindBrainNotes(stateDir, windID string) []string {
-	raw := LoadWindBrain(stateDir, windID)
-	if raw == "" {
-		return nil
-	}
-	var out []string
-	for _, l := range strings.Split(raw, "\n") {
-		if l = strings.TrimSpace(l); strings.HasPrefix(l, "- ") {
-			out = append(out, strings.TrimPrefix(l, "- "))
-		}
-	}
-	return out
-}
-
-// AppendWindBrainIfRevision atomically checks that no manual edit has occurred
-// since extraction began. A superseded extraction is intentionally a no-op.
-func AppendWindBrainIfRevision(stateDir, windID string, revision uint64, facts []string) error {
-	brainMu.Lock()
-	defer brainMu.Unlock()
-	if brainRevisions[brainRevisionKey(stateDir, windID)] != revision {
-		return nil
-	}
-	return appendWindBrain(stateDir, windID, facts)
-}
-
-// Caller holds brainMu across reading, merging and publishing the new text.
-func appendWindBrain(stateDir, windID string, facts []string) error {
-	var fresh []string
-	for _, f := range facts {
-		f = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(f), "-"))
-		if f == "" || len(f) < 8 {
-			continue
-		}
-		if len([]rune(f)) > 400 {
-			r := []rune(f)
-			f = string(r[:400]) + "…"
-		}
-		fresh = append(fresh, "- "+f)
-	}
-	if len(fresh) == 0 {
-		return nil
-	}
-	old := strings.TrimSpace(LoadWindBrain(stateDir, windID))
-	var lines []string
-	if old != "" {
-		lines = strings.Split(old, "\n")
-	}
-	seen := map[string]bool{}
-	for _, l := range lines {
-		seen[strings.TrimSpace(l)] = true
-	}
-	for _, f := range fresh {
-		if !seen[f] {
-			lines = append(lines, f)
-			seen[f] = true
-		}
-	}
-	out := strings.Join(lines, "\n") + "\n"
-	if len(out) > maxBrainBytes {
-		cut := len(out) - maxBrainBytes
-		if i := strings.IndexByte(out[cut:], '\n'); i >= 0 {
-			cut += i + 1
-		}
-		out = out[cut:]
-	}
-	return writeWindBrain(stateDir, windID, out)
-}
-
 // WindBrainSystem afegeix el cervell al brief del vent: què ja sap.
 func WindBrainSystem(brain string) string {
 	if strings.TrimSpace(brain) == "" {
 		return ""
 	}
-	return "\n\nWHAT YOU ALREADY KNOW ABOUT YOUR TOPIC (your own knowledge base, learned from past searches — trust it, cite it, and add to it):\n" + brain
+	return "\n\nSAVED NOTES ABOUT YOUR TOPIC (past facts, possibly outdated: check what can change):\n" + brain
 }

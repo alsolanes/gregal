@@ -428,7 +428,7 @@ func (s *Server) registerRemindTool() {
 }
 
 // postWindMessage fa parlar el vent: el text entra al seu xat com si
-// l'hagués dit ell, es desa i n'aprèn. Ho comparteixen el cor i els
+// l'hagués dit ell, i es desa. Ho comparteixen el cor i els
 // recordatoris.
 func postWindMessage(s *Server, w companion.Wind, source, text string) {
 	postWindMessageJob(s, w, source, "", text)
@@ -436,19 +436,15 @@ func postWindMessage(s *Server, w companion.Wind, source, text string) {
 
 // postWindMessageJob és postWindMessage amb l'id del recordatori que parla.
 func postWindMessageJob(s *Server, w companion.Wind, source, job, text string) {
-	// Un recordatori simple és el text que l'usuari va dictar: no hi ha res
-	// a aprendre i disparar-lo no ha de cridar cap model (B8).
-	learn := source != "remind" || job == "" || !windRemindIsSimple(s, job)
-	postWindMessageLinked(s, w, source, job, text, windMessageLinks{Learn: learn})
+	postWindMessageLinked(s, w, source, job, text, windMessageLinks{})
 }
 
 // windMessageLinks és el que acompanya un missatge proactiu (B6): el run que
-// l'ha preparat, els resultats, si en cal aprendre i si ha de callar (el
+// l'ha preparat, els resultats, i si ha de callar (el
 // pressupost d'atenció és esgotat: va al fil i a la safata, però no sona).
 type windMessageLinks struct {
 	RunID int64
 	Refs  []string
-	Learn bool
 	Hold  bool
 	// Card: la targeta d'«Avui» que la veu ja ha posat (prep, local).
 	Card string
@@ -466,9 +462,6 @@ func postWindMessageLinked(s *Server, w companion.Wind, source, job, text string
 		hist.messages = podaHistorialVent(history)
 	}
 	hist.mu.Unlock()
-	if l.Learn {
-		goBackground(func() { s.windLearn(w, source, text) })
-	}
 	// Registre per a l'app (notificació local): el missatge és proactiu,
 	// l'usuari pot tenir l'app en segon pla. Best-effort, mai no bloqueja.
 	recordWindNotice(s, w, windNovetat{Source: source, Job: job, MessageID: msg.ID, Text: text, Card: l.Card, Quiet: l.Hold, Session: hist.name})
@@ -512,23 +505,6 @@ func (s *Server) executeWindRemind(ctx context.Context, job jobs.Job) (jobs.Run,
 	_ = s.jobs.AddRun(run)
 	_ = s.jobs.MarkRun(job.ID, end, "ok")
 	return run, nil
-}
-
-// windRemindIsSimple: el job és un recordatori sense feina (només text).
-func windRemindIsSimple(s *Server, jobID string) bool {
-	if s.jobs == nil || !strings.HasPrefix(jobID, remindJobPrefix) {
-		return false
-	}
-	list, err := s.jobs.List()
-	if err != nil {
-		return false
-	}
-	for _, j := range list {
-		if j.ID == jobID {
-			return strings.TrimSpace(j.Task) == ""
-		}
-	}
-	return false
 }
 
 // windRemindBrief diu al vent com programar avisos (eina remind).

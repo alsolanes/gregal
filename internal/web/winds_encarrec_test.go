@@ -3,7 +3,9 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -98,11 +101,11 @@ type encMsg = struct {
 	Content any    `json:"content"`
 }
 
-// edits és el mode EDITA del model fals: escriu app.go i diu que ja està
-// sense provar-ho. Quan li diuen que no ho ha provat, executa els tests (tret
-// que digui NOPROVA) i acaba.
+// edits és el mode EDITA del model fals: escriu app.go i diu que ja està.
+// Amb FALLA hi passa un test abans; si li diuen que ha fallat, el torna a
+// passar (tret que digui NOPROVA) i acaba.
 func edits(w http.ResponseWriter, msgs []encMsg) bool {
-	tools, edita, noprova, sentBack := 0, false, false, false
+	tools, edita, prova, noprova, sentBack := 0, false, false, false, false
 	for _, m := range msgs {
 		c := fmt.Sprint(m.Content)
 		switch m.Role {
@@ -110,6 +113,7 @@ func edits(w http.ResponseWriter, msgs []encMsg) bool {
 			tools++
 		case "user":
 			edita = edita || strings.Contains(c, "EDITA")
+			prova = prova || strings.Contains(c, "FALLA")
 			noprova = noprova || strings.Contains(c, "NOPROVA")
 			sentBack = sentBack || strings.Contains(c, encarrecCheckPrompt)
 		}
@@ -125,7 +129,7 @@ func edits(w http.ResponseWriter, msgs []encMsg) bool {
 	switch {
 	case tools == 0:
 		call("write", map[string]string{"path": "app.go", "content": "package main\n"})
-	case sentBack && !noprova && tools == 1:
+	case prova && tools == 1, sentBack && !noprova && tools == 2:
 		call("bash", map[string]string{"command": "go test ./..."})
 	default:
 		b, _ := json.Marshal("Llest: l'app ja funciona.")
@@ -303,6 +307,37 @@ func TestMessageToABusyWindReachesItsTask(t *testing.T) {
 	}
 }
 
+// Amb l'encàrrec en marxa, una pregunta rep una resposta de debò al moment i
+// també arriba a la feina.
+func TestQuestionDuringATaskIsAnsweredNow(t *testing.T) {
+	const answer = "Estic passant els tests; ja he canviat el títol."
+	var asked atomic.Value
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		asked.Store(string(body))
+		_, _ = fmt.Fprintf(w, `{"choices":[{"message":{"content":%q}}]}`, answer)
+	}))
+	defer model.Close()
+	s := decisionServer(t, model)
+	hist := windHistory(s, "xaloc")
+	past := []llm.Message{{Role: "system", Content: "s"}, {Role: "user", Content: "Canvia el títol de la web"}, {Role: "assistant", Content: "Títol canviat; ara els tests."}}
+	e := &windEncarrec{s: s, r: &windEncarrecRec{ID: "enc-test-ask", Wind: "xaloc", Thread: hist.name, Goal: "Canvia el títol", State: encRunning, Hist: past}}
+	key := encarrecLiveKey(s, "xaloc")
+	windEncarrecsLive.Store(key, e)
+	t.Cleanup(func() { windEncarrecsLive.Delete(key) })
+
+	raw := windChat(t, s, "Com va?")
+	if !strings.Contains(raw, answer) || !strings.Contains(raw, `"background"`) || !strings.Contains(threadText(s), answer) {
+		t.Fatalf("resposta: %s", raw)
+	}
+	if sent, _ := asked.Load().(string); !strings.Contains(sent, "Títol canviat; ara els tests.") || strings.Contains(sent, `"tools"`) {
+		t.Fatalf("ha de respondre amb el que sap de la feina i sense eines: %s", sent)
+	}
+	if p := e.takePending(); len(p) != 1 || p[0] != "Com va?" {
+		t.Fatalf("la feina també l'ha de rebre: %q", p)
+	}
+}
+
 func TestEncarrecLegPromptMarksPendingCallsInterrupted(t *testing.T) {
 	h := []llm.Message{{Role: "system", Content: "s"}, {Role: "user", Content: "u"},
 		{Role: "assistant", ToolCalls: []llm.ToolCall{{ID: "a"}, {ID: "b"}}}}
@@ -400,53 +435,74 @@ func TestEncarrecWaitingForApprovalCarriesOnWhenAnswered(t *testing.T) {
 	}
 }
 
-func TestEncarrecDoesNotFinishWithoutTestingItsChanges(t *testing.T) {
+// failFirstTest fa que la primera passada dels tests falli.
+func failFirstTest(t *testing.T) *toolRecorder {
+	rec := recordTools(t)
+	run := windToolExec
+	var tests atomic.Int32
+	windToolExec = func(ctx context.Context, session, dir, name, args string) (string, []string, error) {
+		out, imgs, err := run(ctx, session, dir, name, args)
+		if strings.Contains(args, "go test") && tests.Add(1) == 1 {
+			return "FAIL", nil, errors.New("exit status 1")
+		}
+		return out, imgs, err
+	}
+	return rec
+}
+
+// Un canvi que el model no ha volgut provar no obliga a passar a segon pla: la
+// resposta és seva i arriba al moment.
+func TestEncarrecEndsLiveAfterAnEdit(t *testing.T) {
 	shortEncarrec(t)
 	tools := recordTools(t)
 	s := decisionServer(t, encarrecModel(t))
-
 	raw := windChat(t, s, "Fes-me una app de notes EDITA")
+	if strings.Contains(raw, `"background"`) || !strings.Contains(raw, "Llest: l'app ja funciona.") || len(tools.commands()) != 1 {
+		t.Fatalf("%q\n%s", tools.commands(), raw)
+	}
+}
+
+func TestEncarrecDoesNotFinishWithAFailingTest(t *testing.T) {
+	shortEncarrec(t)
+	tools := failFirstTest(t)
+	s := decisionServer(t, encarrecModel(t))
+
+	raw := windChat(t, s, "Fes-me una app de notes EDITA FALLA")
 	if !strings.Contains(raw, `"background"`) {
-		t.Fatalf("ha volgut acabar sense provar res: havia de continuar en segon pla:\n%s", raw)
+		t.Fatalf("ha volgut acabar amb un test fallit:\n%s", raw)
 	}
 	rec := waitEncarrec(t, s, true)
-	if rec.State != encDone || rec.Checks != 1 {
+	if rec.State != encDone {
 		t.Fatalf("encàrrec: %+v", rec)
 	}
-	if got := tools.commands(); len(got) != 2 || got[1] != "go test ./..." {
-		t.Fatalf("havia de provar-ho abans d'acabar: %q", got)
+	if got := tools.commands(); len(got) != 3 || got[2] != "go test ./..." {
+		t.Fatalf("havia de tornar-lo a passar: %q", got)
 	}
 	if !strings.Contains(threadText(s), "Llest: l'app ja funciona.") {
 		t.Fatalf("la resposta final arriba al fil:\n%s", threadText(s))
 	}
 }
 
-func TestEncarrecGivesUpAskingForChecksAfterTwice(t *testing.T) {
+func TestEncarrecStopsWhenAFailingTestIsNotFixed(t *testing.T) {
 	shortEncarrec(t)
-	tools := recordTools(t)
+	tools := failFirstTest(t)
 	s := decisionServer(t, encarrecModel(t))
 
-	windChat(t, s, "Fes-me una app de notes EDITA NOPROVA")
+	windChat(t, s, "Fes-me una app de notes EDITA FALLA NOPROVA")
 	rec := waitEncarrec(t, s, true)
-	if rec.State != encBlocked || rec.Reason != "unverified" || len(rec.Hist) == 0 || rec.Checks != encarrecMaxChecks {
-		t.Fatalf("després de %d avisos cal conservar el punt de represa: %+v", encarrecMaxChecks, rec)
+	if rec.State != encBlocked || rec.Reason != "unverified" || len(rec.Hist) == 0 {
+		t.Fatalf("cal conservar el punt de represa: %+v", rec)
 	}
-	if got := tools.commands(); len(got) != 1 {
+	if got := tools.commands(); len(got) != 2 {
 		t.Fatalf("crides: %q", got)
 	}
 }
 
-func TestEncarrecUncheckedEdits(t *testing.T) {
+func TestEncarrecOutstandingTests(t *testing.T) {
 	msg := func(calls ...llm.ToolCall) llm.Message { return llm.Message{Role: "assistant", ToolCalls: calls} }
 	code := encTC("1", "write", `{"path":"src/app.go","content":"x"}`)
-	notes := encTC("2", "write", `{"path":"NOTES.md","content":"x"}`)
 	build := encTC("3", "bash", `{"command":"go build ./..."}`)
-	web := encTC("4", "write", `{"path":"todo/styles.css","content":"x"}`)
-	obre := encTC("5", "browser", `{"action":"open","url":"http://127.0.0.1:8197/share/x/"}`)
-	captura := encTC("6", "screenshot", `{"target":"page","path":"todo/index.html"}`)
-	publica := encTC("7", "publish", `{"dir":"todo"}`)
 	ok := func(c llm.ToolCall) llm.Message { return agent.ToolMsg(c, "ok") }
-	list := encTC("8", "bash", `{"command":"ls -la"}`)
 	gradle := encTC("10", "bash", `{"command":"cd android && timeout 1200 ./gradlew :app:testDebugUnitTest"}`)
 	py := encTC("11", "bash", `{"command":"python taller/test_calc.py"}`)
 	js := encTC("12", "bash", `{"command":"node ./test.js"}`)
@@ -463,22 +519,10 @@ func TestEncarrecUncheckedEdits(t *testing.T) {
 		{"fixed test", []llm.Message{msg(py), fail, msg(code), ok(code), msg(py), ok(py)}, false},
 		{"failed shell test", []llm.Message{msg(gradle), bad, msg(build), ok(build)}, true},
 		{"passed retry", []llm.Message{msg(gradle), bad, msg(gradle), ok(gradle)}, false},
-		{"cap canvi", []llm.Message{msg(build), ok(build)}, false},
-		{"codi sense provar", []llm.Message{msg(build), ok(build), msg(code), ok(code)}, true},
-		{"codi i després build", []llm.Message{msg(code), ok(code), msg(build), ok(build)}, false},
-		{"només notes", []llm.Message{msg(notes), ok(notes)}, false},
-		{"web provada al navegador", []llm.Message{msg(web), ok(web), msg(publica), ok(publica), msg(obre), ok(obre)}, false},
-		{"web mirada amb una captura", []llm.Message{msg(web), ok(web), msg(captura), ok(captura)}, false},
-		{"publicar no és provar", []llm.Message{msg(web), ok(web), msg(publica), ok(publica)}, true},
-		{"llistar no és provar", []llm.Message{msg(code), ok(code), msg(list), ok(list)}, true},
-		{"build sense resultat", []llm.Message{msg(code), ok(code), msg(build)}, true},
-		{"build en paral·lel", []llm.Message{msg(code, build), ok(code), ok(build)}, true},
-		{"build fallida", []llm.Message{msg(code), ok(code), msg(build), agent.ToolMsg(build, "ERROR: exit 1")}, true},
-		{"build en curs", []llm.Message{msg(code), ok(code), msg(build), agent.ToolMsg(build, "[Still running after 5s")}, true},
-		{"edició denegada", []llm.Message{msg(code), agent.ToolMsg(code, "TOOL DENIED: not approved")}, false},
+		{"codi sense provar", []llm.Message{msg(build), ok(build), msg(code), ok(code)}, false},
 	}
 	for _, c := range cases {
-		if got := encarrecUnchecked(c.h); got != c.want {
+		if got := outstandingWindTests(agent.ToolOutcomes(c.h)); got != c.want {
 			t.Errorf("%s: %v, volia %v", c.name, got, c.want)
 		}
 	}
@@ -664,7 +708,7 @@ func TestWindRecoversFailedTestOnce(t *testing.T) {
 	}{{"Other", true}, {"Swipe", false}} {
 		retry := encTC("t2", "bash", fmt.Sprintf(`{"command":"./gradlew :app:testDebugUnitTest --tests %s"}`, tc.name))
 		round := append(h, llm.Message{Role: "assistant", ToolCalls: []llm.ToolCall{retry}}, agent.ToolMsg(retry, "BUILD SUCCESSFUL"))
-		if encarrecUnchecked(round) != tc.missing {
+		if outstandingWindTests(agent.ToolOutcomes(round)) != tc.missing {
 			t.Errorf("verification for %s", tc.name)
 		}
 	}

@@ -44,7 +44,7 @@ func TestEncarrecHandoffSaysWhatComesNext(t *testing.T) {
 
 	// Sense checklist: l'encàrrec tal com es va demanar.
 	got = s.encarrecHandoffText(true, "Fes-me una app\nper comptar passos", nil)
-	if !strings.Contains(got, "Fes-me una app per comptar passos") || !strings.HasPrefix(got, s.tr("Falta comprovar", "I still need to check")) {
+	if !strings.Contains(got, "Fes-me una app per comptar passos") || !strings.HasPrefix(got, s.tr("Encara falla una prova", "A test is still failing")) {
 		t.Fatalf("sense checklist ha de citar l'encàrrec:\n%s", got)
 	}
 	if !encarrecStatusReply(got) {

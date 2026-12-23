@@ -13,21 +13,20 @@ import (
 // windLoopModel owns the provider-facing part of a single Vents or Plan loop.
 // The loop retains the original history for evidence checks and persistence.
 type windLoopModel struct {
-	server       *Server
-	provider     config.Provider
-	role         config.Role
-	workspace    string
-	specs        func() []llm.ToolSpec
-	events       *windLoopEvents
-	steer        *windSteerBox
-	trace        windTraceEmitter
-	times        *loopTemps
-	outOfSteps   func() bool
-	pace         windDraftPace
-	siteEdit     *windSiteEdit
-	checkSources bool
-	retried      bool
-	work         bool
+	server     *Server
+	provider   config.Provider
+	role       config.Role
+	workspace  string
+	specs      func() []llm.ToolSpec
+	events     *windLoopEvents
+	steer      *windSteerBox
+	trace      windTraceEmitter
+	times      *loopTemps
+	outOfSteps func() bool
+	pace       windDraftPace
+	siteEdit   *windSiteEdit
+	retried    bool
+	work       bool
 }
 
 // A local model that has just abandoned a long speculative draft was
@@ -67,7 +66,6 @@ func (m *windLoopModel) step(ctx context.Context, history []llm.Message) (string
 // Evidence applies to one proposed answer. Retries reuse it because no
 // new tool results can arrive until we return control to the agent loop.
 type windEvidence struct {
-	lookup          *windLookup
 	gap             string
 	inbox, noAction bool
 }
@@ -80,17 +78,14 @@ func (m *windLoopModel) evidence(ctx context.Context, history []llm.Message) win
 		inbox:    inboxUnchecked(h) && m.server.inboxConnected(),
 		noAction: m.work && !windActionEvidence(h),
 	}
-	if m.checkSources {
-		e.lookup = lookupFor(h)
-	}
 	return e
 }
 
 func (e windEvidence) hold() bool {
-	return e.lookup != nil || e.gap != "" || e.inbox || e.noAction
+	return e.gap != "" || e.inbox || e.noAction
 }
 
-func (e windEvidence) check(ctx context.Context, server *Server, text string) (note, fallback string) {
+func (e windEvidence) check(server *Server, text string) (note, fallback string) {
 	switch {
 	case e.gap != "" && unconfirmedSiteClaim(text):
 		note = "[TASK MODE] " + e.gap + " Stay within the requested scope. If blocked, explain what remains."
@@ -101,22 +96,12 @@ func (e windEvidence) check(ctx context.Context, server *Server, text string) (n
 	case e.noAction && windClaimsWork(text):
 		note = "[TASK MODE] No successful action is recorded. Check the actual state. Do only authorized work. Never repeat side effects. If blocked, explain why."
 		fallback = server.windMissingAction()
-	case e.lookup != nil:
-		if issue := e.lookup.issue(text); issue != "" {
-			e.lookup.retry = issue
-			fallback = e.lookup.unverified(ctx, server, issue)
-		}
 	}
-
 	return note, fallback
 }
 
 func (m *windLoopModel) retryFirst(ctx context.Context, err error) bool {
 	return err != nil && ctx.Err() == nil && m.times.passos == 1 && motiuPassatger(err.Error())
-}
-
-func (m *windLoopModel) canCorrect(ctx context.Context, lookup *windLookup) bool {
-	return !m.retried && ctx.Err() == nil && (lookup == nil || !lookup.blocked)
 }
 
 // One correction per turn. Tool calls return to Loop for authorization.
@@ -130,8 +115,8 @@ func (m *windLoopModel) answer(ctx context.Context, history []llm.Message, final
 		text, calls, err = m.request(ctx, history, false, e)
 	}
 	for err == nil && len(calls) == 0 && e.hold() {
-		note, fallback := e.check(ctx, m.server, text)
-		if fallback == "" || final || !m.canCorrect(ctx, e.lookup) {
+		note, fallback := e.check(m.server, text)
+		if fallback == "" || final || m.retried || ctx.Err() != nil {
 			if fallback != "" {
 				text = fallback
 			}
@@ -140,9 +125,7 @@ func (m *windLoopModel) answer(ctx context.Context, history []llm.Message, final
 		}
 		m.retried = true
 		m.events.activity("refocusing", "")
-		if note != "" {
-			history = append(history[:len(history):len(history)], llm.Message{Role: "user", Content: note})
-		}
+		history = append(history[:len(history):len(history)], llm.Message{Role: "user", Content: note})
 		text, calls, err = m.request(ctx, history, false, e)
 	}
 	snapProjectesCalls(calls)
@@ -155,7 +138,6 @@ func (m *windLoopModel) finalize(ctx context.Context, history []llm.Message) (st
 }
 
 func (m *windLoopModel) request(ctx context.Context, history []llm.Message, final bool, e windEvidence) (string, []llm.ToolCall, error) {
-	lookup := e.lookup
 	if !final && m.outOfSteps != nil && m.outOfSteps() {
 		return "", nil, agent.ErrStepBudget
 	}
@@ -175,9 +157,6 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 	var specs []llm.ToolSpec
 	if !final {
 		specs = m.specs()
-		if lookup != nil {
-			messages, specs = lookup.prepare(messages, specs)
-		}
 	}
 
 	var text string
@@ -195,9 +174,6 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 			role.Temperature, role.MaxTokens, specs, nil)
 	}
 	text = cleanWindMetrics(sheet, text)
-	if lookup != nil {
-		return agent.CiteSearchResult(lookup.turn, text), lookup.distinct(calls, specs), err
-	}
 	if err != nil {
 		return text, calls, err
 	}

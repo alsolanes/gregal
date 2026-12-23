@@ -11,68 +11,42 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"gregal/internal/companion"
 	"gregal/internal/config"
 	"gregal/internal/llm"
 )
 
-func TestWindLookupDrivenByTools(t *testing.T) {
-	for _, q := range []string{"Quants habitants té Calaf?", "Quan juga el meu fill?", "No busquis", "Look this up", "Una altra cosa"} {
-		h := windTurnMessagesCtx("system", "private", nil, q, time.Now())
-		if lookupFor(h) != nil {
-			t.Fatalf("forced lookup for %s", q)
-		}
-		var search, next, other llm.ToolCall
-		search.Function.Name, search.Function.Arguments = "web_search", "first"
-		next.Function.Name, next.Function.Arguments = "web_search", "second"
-		other.Function.Name = "read"
-		h = append(h, llm.Message{Role: "assistant", ToolCalls: []llm.ToolCall{search}}, llm.Message{Role: "tool", Name: "web_search", Content: "ERROR: unavailable"})
-		l := lookupFor(h)
-		if l == nil || l.blocked {
-			t.Fatal("transient failure should allow recovery")
-		}
-		specs := []llm.ToolSpec{{Name: "web_search"}, {Name: "read"}}
-		_, available := l.prepare(h, specs)
-		got := l.distinct([]llm.ToolCall{search, next, next, other}, available)
-		if len(got) != 2 || got[0].Function.Arguments != "second" || got[1].Function.Name != "read" {
-			t.Fatal(got)
-		}
-		for _, result := range []string{"TOOL BLOCKED: denied", "NOT RUN"} {
-			b := lookupFor(append(h, llm.Message{Role: "tool", Name: "web_fetch", Content: result}))
-			if _, allowed := b.prepare(h, specs); !b.blocked || len(allowed) != 0 {
-				t.Fatal(result)
-			}
-		}
-		for _, m := range []llm.Message{{Role: "user", Content: q}, {Role: "tool", Name: "read"}, {Role: "tool", Name: "web_images"}} {
-			if lookupFor(append(h, m)) != nil {
-				t.Fatal("stale or mixed evidence")
-			}
-		}
-	}
-}
-
-func TestWindLookupRecovery(t *testing.T) {
+// The reply after a web search reaches the person as the model writes it: it is
+// streamed live, requested once and never replaced.
+func TestWindAnswerAfterSearchIsStreamedUntouched(t *testing.T) {
 	var requests atomic.Int32
+	const answer = "Calaf té uns 3.700 habitants, segons l'Idescat."
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		if requests.Add(1) == 1 {
-			_, _ = fmt.Fprint(w, `{"choices":[{"message":{"content":"No ho sé."}}]}`)
-			return
-		}
-		_, _ = fmt.Fprint(w, `{"choices":[{"message":{"tool_calls":[{"id":"c1","type":"function","function":{"name":"web_search","arguments":"{\"query\":\"Calaf població Idescat\"}"}}]}}]}`)
+		requests.Add(1)
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"content\":%q}}]}\n\ndata: [DONE]\n\n", answer)
 	}))
 	defer srv.Close()
 	s := goalTestServer(t)
 	p := config.Provider{BaseURL: srv.URL + "/v1"}
 	s.cfg.Providers["p"] = p
-	m := windLoopModel{server: s, provider: p, role: s.cfg.Roles["chat"], events: &windLoopEvents{}, times: &loopTemps{}, checkSources: true, specs: func() []llm.ToolSpec {
-		return []llm.ToolSpec{{Name: "web_search", Parameters: map[string]any{"type": "object"}}}
+	var shown strings.Builder
+	events := &windLoopEvents{send: func(kind, text string) {
+		if kind == "token" {
+			shown.WriteString(text)
+		}
 	}}
-	_, calls, err := m.step(t.Context(), []llm.Message{{Role: "user", Content: "Quants habitants té Calaf?"}, {Role: "assistant"}, {Role: "tool", Name: "web_search", Content: "ERROR: unavailable"}})
-	if err != nil || len(calls) != 1 || calls[0].Function.Name != "web_search" || requests.Load() != 2 {
-		t.Fatalf("%v %v", calls, err)
+	role := s.cfg.Roles["chat"]
+	role.Provider = "p"
+	for _, result := range []string{"ERROR: unavailable", "1. Calaf\n   https://a.test/p\n   3.627 habitants"} {
+		shown.Reset()
+		requests.Store(0)
+		m := windLoopModel{server: s, provider: p, role: role, events: events, times: &loopTemps{}, specs: func() []llm.ToolSpec { return nil }}
+		got, _, err := m.step(t.Context(), []llm.Message{{Role: "user", Content: "Quants habitants té Calaf?"}, {Role: "assistant"}, {Role: "tool", Name: "web_search", Content: result}})
+		if err != nil || got != answer || shown.String() != answer || requests.Load() != 1 {
+			t.Fatalf("%q shown %q, %d requests: %v", got, shown.String(), requests.Load(), err)
+		}
 	}
 }
 

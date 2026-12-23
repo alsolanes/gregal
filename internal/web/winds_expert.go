@@ -117,7 +117,7 @@ func (e *expertEstat) json() map[string]any {
 // funcionat aquí, plantilla, errors coneguts, com publicar o servir). Un
 // tema per saber-ne (un equip, una matèria) dona un resum amb fonts.
 // Si ja en tenia un coneixement, el millora en comptes de fer-ne un de nou.
-func expertSystem(w companion.Wind, tema, userName, practica, coneix string, lessons []string) string {
+func expertSystem(w companion.Wind, tema, userName, practica, coneix string) string {
 	var b strings.Builder
 	b.WriteString("You are " + w.Name + ", a specialist helper (your trade: " + w.Role + "), studying to become really good at: " + tema + ".")
 	b.WriteString("\nDecide first what kind of topic it is:")
@@ -132,9 +132,6 @@ func expertSystem(w companion.Wind, tema, userName, practica, coneix string, les
 	b.WriteString("\n- Write in the user's language (Catalan if unsure). Practical, under ~250 lines.")
 	if coneix != "" {
 		b.WriteString("\n\nYOUR CURRENT KNOWLEDGE FILES (if one already covers this topic, open it with the skill tool and IMPROVE it, reusing its nom; keep what is still right):\n" + coneix)
-	}
-	if len(lessons) > 0 {
-		b.WriteString("\n\nLESSONS FROM YOUR PAST JOBS (fold the relevant ones into the playbook):\n" + strings.Join(lessons, "\n"))
 	}
 	b.WriteString("\n\nFINAL OUTPUT — one knowledge file for your own profile, in Markdown:")
 	b.WriteString("\n---")
@@ -242,7 +239,7 @@ func (s *Server) executaExpert(w companion.Wind, e *expertEstat) {
 		}
 	}
 	ctx = agent.WithSkillsDirs(ctx, s.windSkillsDir(w.ID))
-	brief := expertSystem(w, e.tema, s.windUserName(), practica, strings.TrimSpace(coneix.String()), s.windLessons(w.ID)) + companion.WindBrainSystem(s.windBrain(w.ID))
+	brief := expertSystem(w, e.tema, s.windUserName(), practica, strings.TrimSpace(coneix.String())) + s.windKnowledgeBrief(w.ID)
 	res, err := expertLoopActual()(s, ctx, brief, func(n int, eines string) {
 		e.mu.Lock()
 		if e.pas < e.passos-1 {

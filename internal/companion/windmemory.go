@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -111,44 +112,25 @@ func WindMemoryNotes(stateDir, windID string) []string {
 	return out
 }
 
-// AppendWindMemoryIfRevision no ressuscita el que l'usuari ha editat.
-func AppendWindMemoryIfRevision(stateDir, windID string, revision uint64, facts []string) error {
+// UpdateWindMemoryIfRevision afegeix fets i treu els que un de nou deixa
+// obsolets. No ressuscita el que l'usuari ha editat mentrestant, i sense cap
+// fet nou no treu res.
+func UpdateWindMemoryIfRevision(stateDir, windID string, revision uint64, facts, superseded []string) error {
 	memoryMu.Lock()
 	defer memoryMu.Unlock()
-	if memoryRevisions[memoryRevisionKey(stateDir, windID)] != revision {
+	if memoryRevisions[memoryRevisionKey(stateDir, windID)] != revision || len(facts) == 0 {
 		return nil
 	}
-	return appendWindMemory(stateDir, windID, facts)
-}
-
-func appendWindMemory(stateDir, windID string, facts []string) error {
-	var fresh []string
+	notes := slices.DeleteFunc(WindMemoryNotes(stateDir, windID), func(n string) bool { return slices.Contains(superseded, n) })
 	for _, f := range facts {
-		if f = strings.TrimSpace(f); f != "" {
-			fresh = append(fresh, f)
+		f = strings.TrimSpace(f)
+		if f != "" && !slices.ContainsFunc(notes, func(n string) bool { return strings.EqualFold(n, f) }) {
+			notes = append(notes, f)
 		}
 	}
-	if len(fresh) == 0 {
-		return nil
+	text := func() string { return "- " + strings.Join(notes, "\n- ") + "\n" }
+	for len(text()) > MaxWindMemoryBytes && len(notes) > 1 {
+		notes = notes[1:]
 	}
-	known := map[string]bool{}
-	for _, n := range WindMemoryNotes(stateDir, windID) {
-		known[strings.ToLower(n)] = true
-	}
-	var lines []string
-	for _, n := range WindMemoryNotes(stateDir, windID) {
-		lines = append(lines, "- "+n)
-	}
-	for _, f := range fresh {
-		if !known[strings.ToLower(f)] {
-			lines = append(lines, "- "+f)
-			known[strings.ToLower(f)] = true
-		}
-	}
-	text := strings.Join(lines, "\n") + "\n"
-	for len(text) > MaxWindMemoryBytes && len(lines) > 1 {
-		lines = lines[1:]
-		text = strings.Join(lines, "\n") + "\n"
-	}
-	return writeWindMemory(stateDir, windID, text)
+	return writeWindMemory(stateDir, windID, text())
 }

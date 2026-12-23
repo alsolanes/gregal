@@ -540,7 +540,7 @@ func isBriefingJob(id string) bool { return strings.HasPrefix(id, "briefing-") }
 func (s *Server) briefingBrief(wind companion.Wind, prompt string) string {
 	loc := s.loadConnections().zone()
 	return companion.WindChatSystem(wind, s.personalMemory(), s.projectName(), s.windGoalTitles(), "", s.windUserName()) +
-		companion.WindBrainSystem(s.windBrain(wind.ID)) + s.windMemorySystem(wind.ID) + s.windConnectionsBrief() +
+		s.windKnowledgeBrief(wind.ID) + s.windMemorySystem(wind.ID) + s.windConnectionsBrief() +
 		"\n\nTask:\n" + prompt +
 		"\n\nIt is now " + time.Now().In(loc).Format("Monday 2 January 2006, 15:04") + " for the user (" + loc.String() + ")." +
 		"\nFORMAT: a chat message from you to the user, like a friend who checked their day: no headings, no bold section titles, no 'Summary:' or 'Key points', no tables, at most 6 short lines, times in the user's local time." +

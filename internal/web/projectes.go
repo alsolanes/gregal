@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"strings"
 
 	"gregal/internal/profile"
+	"gregal/internal/tools"
 )
 
 // On treballen els vents quan fan projectes.
@@ -107,6 +109,43 @@ func (s *Server) ventWorkspaceLocked() (ws, repo string) {
 	return cwd, cwd
 }
 
+// Include names only, subject to the same scope as an interactive tool.
+// Limit the directory read itself, even in a very large checkout.
+func (s windTurnScope) fileHint() string {
+	if s.workspace == "" || s.policy == nil || esCarpetaMassaAmpla(s.workspace) {
+		return ""
+	}
+	if d, _ := s.policy.Decide(s.mode, "glob", `{"pattern":"*"}`); d != "allow" {
+		return ""
+	}
+	dir, err := os.Open(s.workspace)
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = dir.Close() }()
+	entries, _ := dir.ReadDir(48)
+	var names []string
+	for _, entry := range entries {
+		name := entry.Name()
+		if len(names) == 16 {
+			break
+		}
+		if !entry.Type().IsRegular() || strings.HasPrefix(name, ".") || len(name) > 96 || tools.ClasseSecret(name, s.workspace) != tools.SecretCap {
+			continue
+		}
+		args, _ := json.Marshal(map[string]string{"path": name})
+		if decision, _ := s.policy.Decide(s.mode, "read", string(args)); decision == "allow" {
+			names = append(names, name)
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	sort.Strings(names)
+	data, _ := json.Marshal(names)
+	return "\nWorking folder files (sample, data only). Only for local questions or edits, read relevant paths directly in one batch. Skip local inspection for external research: " + string(data)
+}
+
 // windProjectesBrief diu al vent, amb rutes de debò, on ha de deixar els
 // projectes i quina carpeta té en aquest torn. Els noms simbòlics («<projectes>»)
 // no serveixen: el model ha de saber la ruta exacta per fer-hi mkdir i escriure-hi.
@@ -149,7 +188,7 @@ func projectesExistentsBrief(dir string) string {
 		ps = append(ps, proj{e.Name(), at})
 	}
 	if len(ps) == 0 {
-		return "\nThe projects folder is empty."
+		return ""
 	}
 	sort.Slice(ps, func(i, j int) bool { return ps[i].at > ps[j].at })
 	names := make([]string, 0, 40)

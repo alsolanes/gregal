@@ -64,12 +64,3 @@ func stem(word string) string {
 	}
 	return string(r)
 }
-
-// recentNotes torna les últimes n notes: les antigues ja no es repeteixen,
-// les recents sí que cal ensenyar-les perquè no es tornin a aprendre.
-func recentNotes(notes []string, n int) []string {
-	if len(notes) > n {
-		return notes[len(notes)-n:]
-	}
-	return notes
-}
