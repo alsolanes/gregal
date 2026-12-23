@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.50 - 2026-12-23 - Vents respecta millor l’abast de la feina
+
+- Vents distingeix millor les consultes dels canvis demanats i aprofita el projecte existent encara que sigui a la carpeta principal.
+- Els encàrrecs prioritzen comprovacions proporcionals amb les eines disponibles. Es mantenen els permisos per instal·lar i publicar.
+- 120 escenaris nous per comprovar el format de la resposta, els canvis als fitxers i el seguiment d’instruccions.
+
 ## v2.1.49 - 2026-12-23 - Vents amb torns acotats i verificació compartida
 
 - El xat tanca el torn amb una resposta parcial quan esgota el pressupost. La conversa no es converteix en un encàrrec per haver consumit els passos.

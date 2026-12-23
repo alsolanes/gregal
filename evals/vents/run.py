@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parent
 FIXTURES = ROOT / "fixtures"
 
 
-def catalog():
-    with (ROOT / "cases.psv").open(encoding="utf8") as source:
+def catalog(suite="cases"):
+    with (ROOT / (suite + ".psv")).open(encoding="utf8") as source:
         for row in csv.DictReader(source, delimiter="|", quoting=csv.QUOTE_NONE):
             group = row["id"].split("-")[0]
             row["group"] = group
@@ -231,6 +231,7 @@ def run(args, case):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--suite", choices=("cases", "scope"), default="cases")
     parser.add_argument("cases", nargs="*")
     parser.add_argument(
         "--run", type=Path, help="Local Gregal executable. Omit to list cases."
@@ -243,7 +244,7 @@ def main():
     parser.add_argument("--url", default="https://opencode.ai/zen/go/v1")
     parser.add_argument("--model", default="deepseek-v4.1-flash")
     args = parser.parse_args()
-    cases = list(catalog())
+    cases = list(catalog(args.suite))
     unknown = set(args.cases) - {v for c in cases for v in (c["id"], c["group"])}
     if unknown:
         parser.error(f"Casos desconeguts: {unknown}")

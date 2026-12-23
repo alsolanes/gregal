@@ -44,7 +44,9 @@ var strictReply = regexp.MustCompile(`(?i)\b(?:sense markdown|no markdown|withou
 
 // Require an answer directive. A filename, input sample or request for a
 // Markdown example is not permission to change a reply's presentation.
-var rawJSONReply = regexp.MustCompile(`(?i)\b(?:(?:(?:reply|respond|answer|return|give me|output|respon|responde|retorna|devuelve|format)\s+(?:(?:with|in|as|en|amb|com a|como|a)\s+)?(?:(?:only|just|només|sols|solo|exclusivament)\s+)?(?:(?:a|un|una|valid|raw|plain|strict|vàlid|válido)\s+){0,3}|(?:only|just|només|sols|solo|raw)\s+(?:valid\s+)?)json\b|json\s+(?:only|sense markdown|without markdown)\b)`)
+// An exclusive format can carry a type qualifier. Never bridge the qualifier
+// across punctuation (including file extensions) or separate lines.
+var rawJSONReply = regexp.MustCompile(`(?i)\b(?:(?:(?:reply|respond|answer|return|give me|output|respon|responde|retorna|devuelve|format)\s+(?:(?:with|in|as|en|amb|com a|como|a)\s+)?(?:(?:only|just|només|sols|solo|exclusivament)\s+)?(?:(?:a|un|una|valid|raw|plain|strict|vàlid|válido)\s+){0,3}|(?:only|just|només|sols|solo|raw)[ \t]+(?:(?:a|an|un|una)[ \t]+)?(?:(?:valid|scalar|array|objecte?|objeto|enter|integer|number|string|boolean|null)[ \t]+)?)json\b|json\s+(?:only|sense markdown|without markdown)\b)`)
 var oneLineReply = regexp.MustCompile(`(?i)\b(?:(?:1|one|a single|single) line|(?:1|una)(?: sola| única)? l[íi]nia|una (?:sola )?línea|compact json|json compact[eo]?)\b`)
 
 var replyLabels = regexp.MustCompile(`\b[A-Z][A-Z_]{1,23}\b`)
@@ -100,9 +102,11 @@ func prepareEvidence(h []llm.Message) []llm.Message {
 	for user > 0 && out[user].Role != "user" {
 		user--
 	}
-	if user > 0 && (strictReply.MatchString(out[user].Content) || rawJSONReply.MatchString(out[user].Content)) {
+	rawJSON := user > 0 && rawJSONReply.MatchString(out[user].Content)
+	if rawJSON || (user > 0 && strictReply.MatchString(out[user].Content)) {
 		last.ExactOutput = true
-		if rawJSONReply.MatchString(out[user].Content) {
+		if rawJSON {
+			out[user].Content += "\n[Response format: after checking the relevant sources, return a single JSON value of the requested type and shape. No extra wrapper or prose.]"
 			last.JSONFormat = llm.JSONPlain
 			if oneLineReply.MatchString(out[user].Content) {
 				last.JSONFormat = llm.JSONCompact
