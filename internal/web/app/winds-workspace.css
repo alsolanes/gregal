@@ -30,7 +30,7 @@ body.shell-winds .side-scroll { overflow:auto; }
 .vw-project { display:flex; align-items:center; gap:12px; }
 .vw-project span { overflow:hidden; text-overflow:ellipsis; }
 .vw-folder { width:17px; height:17px; margin-inline:.5px; flex:none; }
-.vw-top { display:flex; align-items:center; flex:none; gap:13px; min-height:56px; padding:0 30px; border-bottom:1px solid var(--line); color:var(--muted); font-size:var(--t2); }
+.vw-top { display:flex; align-items:center; flex:none; gap:8px; min-height:56px; padding:0 16px; border-bottom:1px solid var(--line); color:var(--muted); font-size:var(--t2); }
 .vw-separator { color:var(--faint); }
 .vw-top > span:last-of-type { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .vw-content { flex:1; min-height:0; overflow:auto; width:100%; padding:44px max(28px,calc((100% - 940px)/2)); scrollbar-width:thin; scrollbar-color:var(--line-hi) transparent; overscroll-behavior:contain; }
@@ -670,8 +670,8 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-avui-done:hover { background:var(--accent); border-color:transparent; color:var(--on-accent, var(--bg)); }
 .vw-avui-done:hover .vw-ic { color:inherit; }
 .vw-avui-card.is-leaving { opacity:0; transform:translateX(14px); max-height:0; padding-top:0; padding-bottom:0; margin-bottom:0; border-width:0; }
-.vw-avui-end { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin:18px 2px 0; padding-top:14px; border-top:1px dashed var(--line); }
-.vw-avui-fin { margin:0; color:var(--muted); font-size:var(--t2); }
+.vw-avui-end { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; margin:18px 2px 0; padding-top:14px; border-top:1px dashed var(--line); }
+.vw-avui-fin { flex:1 1 260px; margin:0; color:var(--muted); font-size:var(--t2); }
 /* Text del cos subratllat: --accent-hi és un enllaç blau en fosc però gairebé tinta en clar. */
 .vw-avui-tune { min-height:30px; padding:0 4px; border:0; background:transparent; color:var(--text); text-decoration:underline; text-decoration-color:var(--line-hi); text-underline-offset:3px; font-size:var(--t2)!important; font-weight:500; }
 .vw-avui-tune:hover { text-decoration-color:currentColor; }
@@ -1055,7 +1055,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 /* Mai no és més petit de 44 px: fa la ratxa de les cares grans, no la bufada de les petites (winds.css). */
 .vw-owner .vw-wind-corner .winds-face .wf-gust { display:inline; }
 .vw-owner .vw-wind-corner .winds-face .wf-puff { display:none; }
-.vw-wind-corner { position:absolute; left:-26px; bottom:0; z-index:6; width:96px; height:96px; pointer-events:none; transform-origin:50% 100%; scale:.4584; }
+.vw-wind-corner { position:absolute; left:-26px; bottom:6px; z-index:6; width:96px; height:96px; pointer-events:none; transform-origin:50% 100%; scale:.4584; }
 .vw-wind-corner > .winds-face { display:block; width:100%; height:100%; transform-origin:50% 100%; }
 .vw-corner-spot { display:none; }
 /* Opcional (Preferències › Avatar del vent al xat: Present al lateral): baixa a la cantonada dreta en fer scroll al final. */
@@ -1278,7 +1278,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-messages:has(.vw-asks-inline .vw-ask) .vw-pending:not(:has(.vw-stream-text)) { display:none; }
 
 /* Feina, com la pantalla de tasques de Duet: seccions amb un comptador. */
-.vw-feina-sec { margin:26px 0 0; max-width:820px; }
+.vw-feina-sec { margin:26px 0 0; }
 .vw-feina-sec[hidden] { display:none; }
 .vw-feina-sec .vw-muted { font-size:var(--t3); }
 .vw-feina-h { display:flex; align-items:center; gap:8px; margin:0 0 10px; font-size:var(--t3); font-weight:600; color:var(--muted); }
@@ -2032,9 +2032,11 @@ html body .vw-wind-mark[data-mark="working"]::before, html body .vw-wind-mark[da
    a dalt a la dreta (TITLEBAR_H de desktop/main.js, uns 140 px d'ample). Als vents no hi ha franja a sobre: la
    capçalera que toca la vora dreta (la del xat, o la del lateral: ordinador, document, navegador o vista prèvia) els deixa lloc,
    o la creu del lateral i «Més opcions» quedaven a sota i no es podien clicar. */
+body.desktop .vw-top { -webkit-app-region:drag; }
+body.desktop .vw-top :is(button,a,input,nav) { -webkit-app-region:no-drag; }
 body.desktop:not(.mac) .vw-top { padding-right:148px; }
 @media(min-width:1001px) {
-  body.desktop.shell-winds:not(.mac) #workbench:has(> .vw-computer-pane, > :is(#docsPanel, #agentBrowser, #livePreview):not([hidden])) .vw-top { padding-right:30px; }
+  body.desktop.shell-winds:not(.mac) #workbench:has(> .vw-computer-pane, > :is(#docsPanel, #agentBrowser, #livePreview):not([hidden])) .vw-top { padding-right:16px; }
   body.desktop.shell-winds:not(.mac) #workbench > :is(.vw-computer-pane, #docsPanel, #agentBrowser, #livePreview) > header { padding-right:148px; }
 }
 

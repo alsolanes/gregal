@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -27,6 +28,43 @@ func TestWebFetchTextNet(t *testing.T) {
 	}
 	if strings.Contains(out, "<") || strings.Contains(out, "var x=1") {
 		t.Fatalf("HTML no netejat: %q", out)
+	}
+}
+
+func TestWebFetchSharesDocumentAcrossQueries(t *testing.T) {
+	before := allowLocalFetch
+	allowLocalFetch = true
+	defer func() { allowLocalFetch = before }()
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = w.Write([]byte("First paragraph about lemons.\n\nSecond paragraph about apples."))
+	}))
+	defer srv.Close()
+	done := make(chan bool, 12)
+	for i := range cap(done) {
+		go func() {
+			term := []string{"lemons", "apples"}[i%2]
+			out, err := WebFetchOpts_(srv.URL+"#"+term, WebFetchOpts{Find: term})
+			done <- err == nil && strings.Contains(out, "about "+term)
+		}()
+	}
+	for range cap(done) {
+		if !<-done {
+			t.Error("wrong paragraph")
+		}
+	}
+	if calls.Load() != 1 {
+		t.Errorf("downloads %d", calls.Load())
+	}
+	for _, u := range []string{"?v=2", "#/page"} {
+		if _, err := WebFetch(srv.URL+u, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls.Load() != 3 {
+		t.Fatal("different URLs shared a result")
 	}
 }
 

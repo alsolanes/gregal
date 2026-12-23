@@ -246,7 +246,7 @@ function pintaBarraTitol() {
     const v = cs.getPropertyValue(nom).trim();
     return /^#[0-9a-fA-F]{6}$/.test(v) ? v : null;
   };
-  const fons = hex('--sidebar'), text = hex('--ink');
+  const fons = hex('--bg'), text = hex('--ink');
   if (fons && text) { try { d.setTitleBar(fons, text); } catch (e) {} }
 }
 

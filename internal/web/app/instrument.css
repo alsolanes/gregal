@@ -66,13 +66,6 @@
   font-weight:600; font-size:15px; letter-spacing:-.01em;
 }
 
-/* ---------- Compositor ---------- */
-:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) :is(#box, .vw-composer) {
-  border-radius:10px;
-}
-:root:is(:not([data-theme]),[data-theme="dark"],[data-theme="negre"],[data-theme="light"]) :is(#composer #send, .vw-send) {
-  border-radius:var(--r-sm);
-}
 
 /* ---------- L'estructura d'«Instrument» (la maqueta P1) ----------
    Niat perquè no calgui repetir el selector dels temes de casa a cada

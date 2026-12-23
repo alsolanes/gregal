@@ -2,10 +2,12 @@ package web
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -44,39 +46,20 @@ func (s *Server) windSkills(windID string) []skills.Skill {
 }
 
 // windSkillsSystem és l'índex que va al prompt del vent: només noms i
-// descripcions. El cos només arriba via l'eina `skill`.
+// descripcions. El cos només arriba via l'eina `skill`. Les lliçons que
+// Gregal apuntava sol abans de la 2.1.51 es conserven al perfil, però ja no
+// s'anuncien al model.
 func (s *Server) windSkillsSystem(windID string) string {
-	return s.windSkillsIndex(windID, false)
-}
-
-// windSkillsSystemNoLessons és l'índex per a un prompt que ja porta les
-// lliçons senceres (windLessonsBrief): la seva habilitat no hi surt, perquè
-// deia «llegeix abans de construir» i el vent gastava un pas a llegir el que
-// ja tenia al prompt.
-func (s *Server) windSkillsSystemNoLessons(windID string) string {
-	return s.windSkillsIndex(windID, true)
-}
-
-func (s *Server) windSkillsIndex(windID string, noLessons bool) string {
 	own := s.windSkills(windID)
 	// Les que el vent es va desar per esquivar el prefix de les apps ja no
 	// valen: Gregal el posa i el treu sol (agent.AppPrefixWorkaround).
 	kept := own[:0:0]
 	for _, sk := range own {
-		if !agent.AppPrefixWorkaround(sk.Nom + " " + sk.Descripcio) {
+		if sk.Nom != windLessonsSkill && !agent.AppPrefixWorkaround(sk.Nom+" "+sk.Descripcio) {
 			kept = append(kept, sk)
 		}
 	}
 	own = kept
-	if noLessons {
-		kept := own[:0:0]
-		for _, sk := range own {
-			if sk.Nom != windLessonsSkill {
-				kept = append(kept, sk)
-			}
-		}
-		own = kept
-	}
 	idx := skills.Index(windAndPersonalSkills(own, agent.DirsSkills("")))
 	if idx == "" {
 		return ""
@@ -90,7 +73,7 @@ func (s *Server) windMemorySystem(windID string) string {
 	if strings.TrimSpace(mem) == "" {
 		return ""
 	}
-	return "\n\nWHAT YOU REMEMBER ABOUT THE USER (tastes, preferences, durable facts — use it, never repeat it back verbatim):\n" + mem
+	return "\n\nWHAT YOU REMEMBER ABOUT THE USER (oldest first, some may be outdated: what they say now and what you can check take precedence; never repeat it back verbatim):\n" + mem
 }
 
 // saveWindSkill desa un coneixement (nom normalitzat, escriptura atòmica).
@@ -143,6 +126,9 @@ func validWindSkillName(name string) bool {
 
 var errBadSkill = skillError("coneixement incomplet: cal nom, descripció i cos")
 
+// windLessonsSkill és el fitxer de les lliçons automàtiques d'abans.
+const windLessonsSkill = "llicons-de-feina"
+
 type skillError string
 
 func (e skillError) Error() string { return string(e) }
@@ -177,10 +163,11 @@ func (s *Server) windMemoryLearnRevision(w companion.Wind, question, answer stri
 	// i gas va acabar desat com a «Té un pis de 85 m² amb calefacció de gas».
 	b.WriteString("Only what the USER states about themselves in their own words counts. Never describe the conversation (\"asks about…\", \"wants to know…\", \"was told…\"): a question or a topic they are curious about today is not a fact about them. " +
 		"A single task they asked for (a script, a report, a fix) is not a durable fact about them. Most messages contain nothing durable: then reply with nothing.\n")
-	if known := companion.WindMemoryNotes(s.windStateDir(), w.ID); len(known) > 0 {
-		b.WriteString("\nAlready known (do NOT repeat these):\n")
-		for _, k := range recentNotes(known, 20) {
-			b.WriteString("- " + k + "\n")
+	known := companion.WindMemoryNotes(s.windStateDir(), w.ID)
+	if len(known) > 0 {
+		b.WriteString("\nAlready known (do NOT repeat these). If a new fact makes some of them false or outdated, also add one line \"REPLACES: \" with their numbers:\n")
+		for i, k := range known {
+			fmt.Fprintf(&b, "%d. %s\n", i+1, k)
 		}
 	}
 	// Només el que ha escrit la persona: la resposta del vent pot portar
@@ -192,18 +179,22 @@ func (s *Server) windMemoryLearnRevision(w companion.Wind, question, answer stri
 	if err != nil {
 		return
 	}
-	var facts []string
+	var facts, superseded []string
 	for _, l := range strings.Split(out, "\n") {
+		if nums, ok := strings.CutPrefix(strings.TrimSpace(l), "REPLACES:"); ok {
+			for _, n := range strings.FieldsFunc(nums, func(r rune) bool { return r < '0' || r > '9' }) {
+				if i, err := strconv.Atoi(n); err == nil && i > 0 && i <= len(known) {
+					superseded = append(superseded, known[i-1])
+				}
+			}
+		}
 		if l = strings.TrimSpace(l); strings.HasPrefix(l, "- ") && len(facts) < 3 {
 			if fact := strings.TrimPrefix(l, "- "); durableUserFact(fact, question) {
 				facts = append(facts, fact)
 			}
 		}
 	}
-	if len(facts) == 0 {
-		return
-	}
-	_ = companion.AppendWindMemoryIfRevision(s.windStateDir(), w.ID, revision, facts)
+	_ = companion.UpdateWindMemoryIfRevision(s.windStateDir(), w.ID, revision, facts, superseded)
 }
 
 // --- Endpoints (mòbil, escriptori i edició a mà comparteixen fitxers) ---

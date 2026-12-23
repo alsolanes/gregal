@@ -492,12 +492,12 @@ func treuHeredocs(cmd string) string {
 // scriptEnLinia: el codi d'un `node -e "…"` o `python -c '…'` és un programa
 // (amb comparacions `>` i camins com '/api'), no redireccions ni camins on
 // la shell escriu.
-var scriptEnLinia = regexp.MustCompile(`(?i)\b(node|nodejs|deno|bun|python3?|py|ruby|perl|php)(\.exe)?\s+(-e|-p|-c|-r|--eval|--print|eval)\s+("(?:[^"\\]|\\.)*"|'[^']*')`)
+var scriptEnLinia = regexp.MustCompile(`(?i)\b(node|nodejs|deno|bun|python3?|py|ruby|perl|php)(\.exe)?((?:\s+--?[\w-]+(?:=\S+)?)*?)\s+(-e|-p|-c|-r|--eval|--print|eval)\s+("(?:[^"\\]|\\.)*"|'[^']*')`)
 
 // treuDades treu el que és contingut i no ordre de shell: els cossos dels
 // heredocs i els scripts en línia dels intèrprets.
 func treuDades(cmd string) string {
-	return scriptEnLinia.ReplaceAllString(treuHeredocs(cmd), "$1$2 $3 ''")
+	return scriptEnLinia.ReplaceAllString(treuHeredocs(cmd), "$1$2$3 $4 ''")
 }
 
 // NotesActionReadOnly diu si una crida a l'eina notes només llegeix.

@@ -23,26 +23,6 @@ func TestWindVocabularyLanguage(t *testing.T) {
 	}
 }
 
-func TestWindEvidenceChecksSourceAndFigures(t *testing.T) {
-	h := []llm.Message{{Role: "user", Content: "Quan juga el Girona?"}, {Role: "assistant"}, {Role: "tool", Name: "web_search", Content: "1. Calendari\n   https://a.test/m\n   02.01.2027 | 15:15 | Local VS Visitant"}, {Role: "assistant"}, {Role: "tool", Name: "web_fetch", Content: "ERROR: unavailable"}}
-	l := lookupFor(h)
-	if l == nil || l.blocked {
-		t.Fatal("missing web evidence")
-	}
-	if issue := l.issue("2 de gener de 2027, 15:15 [font](https://a.test/m)"); issue != "" {
-		t.Error(issue)
-	}
-	for _, answer := range []string{"15:45 https://a.test/m", "15:15 https://other.test/m", "8 de gener https://a.test/m"} {
-		if l.issue(answer) == "" {
-			t.Error(answer)
-		}
-	}
-	ctx := context.WithValue(context.Background(), replyLanguageKey{}, "Spanish")
-	if !strings.Contains(l.unverified(ctx, nil, "missing"), "verificar") {
-		t.Error("wrong language")
-	}
-}
-
 func TestVocabularyFollowUpScope(t *testing.T) {
 	w := companion.Wind{ID: gregalWindID}
 	h := []llm.Message{
@@ -163,39 +143,5 @@ func TestWindDraftIsolation(t *testing.T) {
 	}
 	if h[2].Content != "/draft My letter" {
 		t.Fatal("rewrote history")
-	}
-}
-
-func TestWindLookupRetryPreservesTranscript(t *testing.T) {
-	h := make([]llm.Message, 2, 3)
-	h[0] = llm.Message{Role: "user", Content: "Question"}
-	h[1] = llm.Message{Role: "tool", Name: "web_fetch", Content: "Excerpt", ExactOutput: true}
-	l := lookupFor(h)
-	if l == nil {
-		t.Fatal("missing lookup")
-	}
-	l.retry = "Cite your source"
-	out, _ := l.prepare(h, nil)
-	if len(out) != 3 || !out[2].ExactOutput || !strings.Contains(out[2].Content, l.retry) || h[:3][2].Content != "" {
-		t.Fatal(out)
-	}
-}
-
-func TestWindLookupPreservesPermittedTools(t *testing.T) {
-	h := []llm.Message{{Role: "user", Content: "Compare then ask me"}, {Role: "tool", Name: "web_search", Content: "Result"}}
-	l := lookupFor(h)
-	if l == nil {
-		t.Fatal("missing lookup")
-	}
-	specs := []llm.ToolSpec{{Name: "question"}, {Name: "web_images"}}
-	var calls []llm.ToolCall
-	for _, name := range []string{"question", "web_images", "unavailable"} {
-		var c llm.ToolCall
-		c.Function.Name = name
-		calls = append(calls, c)
-	}
-	got := l.distinct(calls, specs)
-	if len(got) != 2 || got[0].Function.Name != "question" || got[1].Function.Name != "web_images" {
-		t.Fatal(got)
 	}
 }

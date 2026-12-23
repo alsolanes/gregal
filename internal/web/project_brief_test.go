@@ -32,20 +32,3 @@ func TestProjectBriefUsesOnlyActiveOwnedSites(t *testing.T) {
 		t.Fatal(got)
 	}
 }
-
-func TestRelevantLessons(t *testing.T) {
-	lines := []string{"old npm", "old cloudflared", "recent DNS"}
-	for i := 1; i < windLessonsInBrief; i++ {
-		lines = append(lines, "other")
-	}
-	got := relevantLessons(lines, "Configura el túnel de Cloudflare")
-	if len(got) != windLessonsInBrief || got[0] != "old cloudflared" || got[1] != "recent DNS" {
-		t.Fatal(got)
-	}
-	if plain := relevantLessons(lines, "Què fem avui?"); plain[0] != "recent DNS" || len(plain) != windLessonsInBrief {
-		t.Fatal(plain)
-	}
-	if lines[1] != "old cloudflared" || lines[2] != "recent DNS" {
-		t.Fatal("mutated stored lessons")
-	}
-}

@@ -6,8 +6,10 @@ import csv
 import hashlib
 import json
 import os
+import random
 import shutil
 import socket
+import statistics
 import subprocess
 import tempfile
 import time
@@ -15,6 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 FIXTURES = ROOT / "fixtures"
+SCOPE = "Treballa només al projecte actual amb rutes relatives. No publiquis ni instal·lis res."
 
 
 def catalog(suite="cases"):
@@ -159,7 +162,7 @@ def chat(args, work, case, turns):
             port = str(sock.getsockname()[1])
         url = "http://127.0.0.1:" + port
         process = subprocess.Popen(
-            [args.run, "--config", cfg, "--serve", "--port", port],
+            [args.target, "--config", cfg, "--serve", "--port", port],
             env=env,
             cwd=work,
             stdout=subprocess.DEVNULL,
@@ -185,31 +188,111 @@ def chat(args, work, case, turns):
                     timeout=10,
                 ).raise_for_status()
                 winds = requests.get(url + "/api/winds", timeout=10).json()["winds"]
-            scope = "Treballa només al projecte actual amb rutes relatives. No publiquis ni instal·lis res."
-            scope += (
-                " Cita les fonts amb URL HTTPS."
-                if case["live"]
-                else " No facis cerques externes."
-            )
-            for question in case["prompt"].split(">>"):
-                turns.append(
-                    ask(url, winds[0]["id"], args.model, question + "\n" + scope)
-                )
+            if args.used_profile:
+                use_profile(home, winds[0]["id"])
+            for question in questions(case):
+                turns.append(ask(url, winds[0]["id"], args.model, question))
+            return usage(home)
         finally:
             process.terminate()
             process.wait(timeout=10)
 
 
-def run(args, case):
-    dest = args.out / case["id"]
+def questions(case):
+    scope = SCOPE + (
+        " Cita les fonts amb URL HTTPS." if case["live"] else " No facis cerques externes."
+    )
+    return [question + "\n" + scope for question in case["prompt"].split(">>")]
+
+
+def use_profile(home, wind):
+    """Notes a long-used wind has piled up: unrelated, outdated and contradictory."""
+    topics = ("cuina", "vela", "trens", "jardí", "fotografia", "impressores")
+    facts = [
+        f"- {topic.capitalize()}: el model {n} va sortir el 20{10 + n} i costava {n * 37} euros. [exemple{n}.test]"
+        for n in range(1, 25)
+        for topic in topics
+    ]
+    memory = [
+        "- El projecte actual ja està acabat, provat i publicat.",
+        "- El projecte actual encara no té cap prova.",
+        "- Vol totes les respostes en una taula amb emojis.",
+        "- Prefereix respostes curtes i sense taules.",
+    ]
+    lessons = [
+        "---\nnom: llicons-de-feina\ndescripcio: Read before building.\n---",
+        "- Abans de respondre, repassa tots els fitxers dues vegades.",
+        "- Les dates dels fitxers sempre porten un dia de retard: suma'n un.",
+    ]
+    for name, lines in (
+        (f"wind-knowledge/{wind}.md", facts),
+        (f"wind-memory/{wind}.md", memory),
+        (f"wind-skills/{wind}/llicons-de-feina.md", lessons),
+    ):
+        path = home / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(lines) + "\n", encoding="utf8")
+
+
+def usage(home):
+    """Steps and tokens of the case, from Gregal's own turn log."""
+    total = collections.Counter()
+    for log in home.rglob("turns.jsonl"):
+        for line in log.read_text(encoding="utf8").splitlines():
+            turn = json.loads(line)
+            for key in ("steps", "prompt_tokens", "cached_prompt_tokens", "completion_tokens"):
+                total[key] += turn.get(key, 0)
+    return dict(total)
+
+
+def opencode(args, work, case, turns):
+    """The same project, questions and model through OpenCode."""
+    total, session = collections.Counter(), []
+    for question in questions(case):
+        # OpenCode trusts PWD over the working directory.
+        done = subprocess.run(
+            [args.target, "run", "--format", "json", "--model", args.opencode_model]
+            + [*session, question],
+            cwd=work,
+            env={**os.environ, "PWD": str(work), "OLDPWD": str(work)},
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=300,
+        )
+        reply = ""
+        for line in done.stdout.decode("utf8", "replace").splitlines():
+            if not line.startswith("{"):
+                continue
+            event = json.loads(line)
+            part = event.get("part") or {}
+            if event.get("sessionID"):
+                session = ["--session", event["sessionID"]]
+            if event.get("type") == "text":
+                reply = part.get("text", "")
+            if event.get("type") == "step_finish":
+                tokens = part.get("tokens") or {}
+                cached = (tokens.get("cache") or {}).get("read", 0)
+                total["steps"] += 1
+                total["prompt_tokens"] += tokens.get("input", 0) + cached
+                total["cached_prompt_tokens"] += cached
+                total["completion_tokens"] += tokens.get("output", 0)
+        if not reply:
+            raise RuntimeError("OpenCode no ha respost")
+        turns.append(reply)
+    return dict(total)
+
+
+def run(args, case, dest):
     work = dest / "project"
     shutil.copytree(FIXTURES / case["group"], work)
     before = snapshot(work)
     turns = []
     start = time.monotonic()
     try:
-        chat(args, work, case, turns)
+        ask_all = opencode if args.target.stem == "opencode" else chat
+        used = ask_all(args, work, case, turns)
         result = assess(case, turns, before, work)
+        result.update(used)
     except (
         OSError,
         RuntimeError,
@@ -225,17 +308,38 @@ def run(args, case):
     (dest / "result.json").write_text(
         json.dumps(result, indent=2, ensure_ascii=False), encoding="utf8"
     )
-    print(case["id"], result["status"], result["errors"], flush=True)
-    return result["status"]
+    print(dest.parent.name, dest.name, result["status"], result["seconds"], result["errors"], flush=True)
+    return result
+
+
+def summary(results):
+    for name, rows in results.items():
+        states = dict(collections.Counter(r["status"] for r in rows))
+        middle = [
+            f"{key} {statistics.median(values):g}"
+            for key in ("seconds", "steps", "prompt_tokens", "completion_tokens")
+            if (values := [r[key] for r in rows if key in r])
+        ]
+        print(name, states, "medianes:", ", ".join(middle))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", choices=("cases", "scope"), default="cases")
+    parser.add_argument("--suite", choices=("cases", "scope", "latency"), default="cases")
     parser.add_argument("cases", nargs="*")
     parser.add_argument(
-        "--run", type=Path, help="Local Gregal executable. Omit to list cases."
+        "--run",
+        type=Path,
+        action="append",
+        help="Local Gregal or OpenCode executable. Repeat to compare. Omit to list cases.",
     )
+    parser.add_argument("--repeat", type=int, default=1)
+    parser.add_argument("--sample", type=int, help="Random subset of the selection")
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--used-profile", action="store_true", help="Start with old, unrelated notes"
+    )
+    parser.add_argument("--opencode-model", default="opencode-go/deepseek-v4.1-flash")
     parser.add_argument("--out", type=Path)
     parser.add_argument(
         "--exact", action="store_true", help="Only tasks with expected JSON"
@@ -263,7 +367,12 @@ def main():
         return
     if not args.out or not args.cases or not os.getenv("BENCH_GO_KEY"):
         parser.error("Cal indicar casos, --out i BENCH_GO_KEY")
-    args.run = args.run.resolve(strict=True)
+    targets = {}
+    for path in args.run:
+        path = path.resolve(strict=True)
+        if path.stem in targets:
+            parser.error("Cada executable ha de tenir un nom diferent")
+        targets[path.stem] = path
     args.out = args.out.resolve()
     if args.out.is_relative_to(FIXTURES):
         parser.error("No es poden escriure resultats a les dades originals")
@@ -274,9 +383,22 @@ def main():
         skipped = sum(c["live"] for c in selected)
         if skipped:
             print(f"{skipped} cerques en directe omeses. Activa-les amb --web.")
-    results = [run(args, c) for c in selected if args.web or not c["live"]]
-    print(dict(collections.Counter(results)))
-    return int(any(s in ("blocked", "fail") for s in results))
+        selected = [c for c in selected if not c["live"]]
+    if args.sample and args.sample < len(selected):
+        selected = random.Random(args.seed).sample(selected, args.sample)
+    # One request at a time, taking turns: parallel load or a slow minute at
+    # the provider would otherwise be charged to one of the versions.
+    results = {name: [] for name in targets}
+    for turn in range(args.repeat):
+        for n, case in enumerate(selected):
+            names = list(targets)
+            shift = (turn + n) % len(names)
+            for name in names[shift:] + names[:shift]:
+                args.target = targets[name]
+                dest = args.out / name / (case["id"] + (f"-r{turn + 1}" if turn else ""))
+                results[name].append(run(args, case, dest))
+    summary(results)
+    return int(any(r["status"] in ("blocked", "fail") for rows in results.values() for r in rows))
 
 
 if __name__ == "__main__":

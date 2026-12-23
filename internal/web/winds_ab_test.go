@@ -93,9 +93,36 @@ func TestWindProjectScopeAtProjectsRoot(t *testing.T) {
 	}
 	for _, q := range []string{"Review index.html", "Millora el formulari de la web"} {
 		b := codeBriefIn(root, nil, q)
-		if !strings.Contains(b, windProjectScope) || !strings.Contains(b, windRepoBrief(root)) || strings.Contains(b, "create a NEW folder") {
+		if !strings.Contains(b, windProjectScope) || !strings.Contains(b, windRepoBrief()) || strings.Contains(b, "create a NEW folder") {
 			t.Errorf("wrong scope for %q", q)
 		}
+	}
+}
+
+func TestWindFileHintRespectsWorkspace(t *testing.T) {
+	dir := t.TempDir()
+	scope := windTurnScope{mode: agent.ModeCode, workspace: dir, policy: &agent.Policy{ProjectDir: dir}}
+	if scope.fileHint() != "" {
+		t.Fatal("empty workspace")
+	}
+	for _, name := range []string{"notes.txt", ".env", "main.go", "hidden.md"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("private body"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(dir, "subdir"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	hint := scope.fileHint()
+	if !strings.Contains(hint, "main.go") || strings.Contains(hint, ".env") || strings.Contains(hint, "private body") || strings.Contains(hint, "subdir") {
+		t.Fatal(hint)
+	}
+	if strings.Contains(codeBriefIn(dir, nil, "review main.go"), dir) {
+		t.Fatal("workspace path invalidates the shared prefix")
+	}
+	scope.policy = nil
+	if scope.fileHint() != "" {
+		t.Fatal("missing policy")
 	}
 }
 

@@ -70,7 +70,7 @@ func deferSpecs(all []llm.ToolSpec, core func(string) bool) (active []llm.ToolSp
 	}
 	sort.Strings(names)
 	var b strings.Builder
-	b.WriteString("Load the full definition of extra tools before you use them. A tool in this list cannot be called until you have loaded it. Two ways: by name (`names`) when you see it in the list below, or by intent (`query`, e.g. \"spreadsheet\", \"github issue\", \"browser\") when you know what you want to do but not which tool does it. Loading is quick: then call the tool with the parameters you got back. Available tools:\n")
+	b.WriteString("Load extra tools before calling them. Use names for known tools or query for an intent. Available tools:\n")
 	for _, n := range names {
 		fmt.Fprintf(&b, "- %s: %s\n", n, firstSentence(deferred[n].Description, 110))
 	}

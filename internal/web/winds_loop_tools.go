@@ -160,6 +160,9 @@ func (r *windLoopTools) execute(ctx context.Context, name, args string) (string,
 
 // Keep secret expansion and redaction together. Callers only see masked output.
 func (s *Server) runWindWorkspaceTool(ctx context.Context, cwd, name, args string) (string, []string, error) {
+	if notes, ok := s.windKnowledgeTool(ctx, name, args); ok {
+		return notes, nil, nil
+	}
 	dirs := append([]string{}, agent.SkillsDirsOf(ctx)...)
 	dirs = append(dirs, s.userSkillsDirs()...)
 	ctx, args, secrets, err := s.withSecrets(ctx, name, args)

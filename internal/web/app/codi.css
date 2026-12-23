@@ -95,7 +95,7 @@
   #side .conv-more:hover { color:var(--ink); }
 
   /* ---------- Capçalera: prima i sense filet ---------- */
-  #top { min-height:46px; height:46px; border-bottom:0; background:var(--bg); gap:6px; }
+  #top { min-height:56px; height:56px; border-bottom:0; background:var(--bg); gap:6px; }
   #top .icon-btn { width:30px; height:30px; border-radius:var(--r-sm); color:var(--muted); transition:background-color .12s, color .12s; }
   #top .icon-btn:hover { background:var(--hover); color:var(--ink); }
   #top .folder-chip { border:0; border-radius:var(--r-sm); }

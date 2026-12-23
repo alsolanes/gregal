@@ -430,8 +430,6 @@ func (s *Server) windDelegate(parent context.Context, wind companion.Wind, task 
 		hist.gen++
 	}
 	hist.mu.Unlock()
-	s.startWindLearn(wind, msg, reply)
-	s.startWindLessons(wind, msg, reply, res.hist)
 	ws, _ := s.ventWorkspace()
 	return reply, ws, nil
 }

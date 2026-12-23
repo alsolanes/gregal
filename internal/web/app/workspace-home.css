@@ -191,7 +191,6 @@ html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer:focus-w
 html body.studio-spaces.shell-winds #windWorkspace .vw-home textarea {min-height:44px;font:inherit;font-size:var(--t4)}
 html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot {gap:6px;min-width:0}
 html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-model {color:var(--desk-text)}
-html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-send {border-radius:12px;width:37px;height:37px}
 html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-folder-under {margin-top:9px;color:var(--desk-text)}
 html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-prompts {margin:14px auto 0;gap:8px}
 html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-prompt {

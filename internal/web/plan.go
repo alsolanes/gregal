@@ -287,7 +287,6 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		server: s, provider: p, role: role, workspace: scope.workspace,
 		specs: specsNow, events: events, trace: tracer, times: &temps,
 	}
-	model.checkSources = interactive && !planTurn && windEncarrecOf(ctx) == nil
 	runner := windLoopTools{
 		server: s, workspace: scope.workspace, events: events, times: &temps,
 		loader: toolLoader, sudo: sudo, canAsk: canAsk, plan: planTurn, bashDetach: bashDetach,

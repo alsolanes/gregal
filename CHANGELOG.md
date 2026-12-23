@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v2.1.51 - 2026-12-23 - Vents respon directament i amb menys passos
+
+- La resposta del model arriba tal com s’escriu. Desapareixen els revisors automàtics de cites i xifres que la retenien o la canviaven, i les regles que forçaven respostes com «Desconegut».
+- La memòria i les notes d’un vent es presenten com a dades del passat que poden haver caducat. Quan aprèn una dada nova, substitueix la que contradiu.
+- Els encàrrecs ja no repeteixen comprovacions per sistema: només hi tornen si una prova ha fallat i encara no passa. Si escrius mentre un vent treballa, et respon al moment.
+- Menys permisos per a comprovacions inofensives, com un script curt de Node o Python.
+- Vents llegeix directament els fitxers rellevants del projecte i agrupa lectures independents. Una carpeta amb fitxers ja no es presenta com a buida.
+- Escriptori: capçalera a la mateixa alçada a tots els espais i sense noms repetits, cares alineades amb el nom, targetes de Feina a tota l’amplada i un sol estil de botó d’enviar.
+- El banc de proves de Vents compara versions i OpenCode en les mateixes condicions, amb casos triats a l’atzar i perfils amb memòria antiga.
+
 ## v2.1.50 - 2026-12-23 - Vents respecta millor l’abast de la feina
 
 - Vents distingeix millor les consultes dels canvis demanats i aprofita el projecte existent encara que sigui a la carpeta principal.

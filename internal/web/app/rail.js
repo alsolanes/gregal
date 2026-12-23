@@ -180,7 +180,7 @@
   }
   window.gregalSpaces = {trigger,switcher};
   const main=trigger();
-  if(PRODUCT_ACTUAL==='general')main.append('General ⌄');
+  if(PRODUCT_ACTUAL==='general')main.append('General');
   const menu = document.querySelector('#top #menu');
   if (menu) {
     if (PRODUCT_ACTUAL === 'codi') menu.after(main, switcher()); else menu.after(main);

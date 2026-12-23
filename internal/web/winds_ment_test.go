@@ -52,6 +52,31 @@ func TestWindMemoryRevision(t *testing.T) {
 	}
 }
 
+// Un fet nou que en contradiu un d'antic el substitueix; sense cap fet nou no
+// es treu res, digui el que digui el model.
+func TestWindMemoryReplacesSupersededFacts(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	s, _ := companionTestServer(t)
+	postJSON(t, s.handleWinds, `{"name":"Llevant","color":"#29ADFF","role":"sistema"}`)
+	w := mustWindID(t, s, "llevant")
+	dir := s.windStateDir()
+	if err := companion.ReplaceWindMemory(dir, "llevant", "- El servidor té 64 GB de memòria.\n- Li agrada el te.\n"); err != nil {
+		t.Fatal(err)
+	}
+	learn := func(out, said string) string {
+		stubLearnLoop(t, out)
+		s.windMemoryLearnRevision(w, said, "", companion.WindMemoryRevision(dir, "llevant"))
+		return companion.LoadWindMemory(dir, "llevant")
+	}
+	if got := learn("REPLACES: 1, 2, 99", "hola"); !strings.Contains(got, "64 GB") || !strings.Contains(got, "te.") {
+		t.Fatalf("no fact, no removal: %q", got)
+	}
+	got := learn("- El servidor té 128 GB de memòria.\nREPLACES: 1", "Ara el servidor té 128 GB de memòria")
+	if got != "- Li agrada el te.\n- El servidor té 128 GB de memòria.\n" {
+		t.Fatalf("superseded fact: %q", got)
+	}
+}
+
 // TestWindMemoriaEndpoint: GET/PUT de la memòria (mòbil, escriptori, mà).
 func TestWindMemoriaEndpoint(t *testing.T) {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())

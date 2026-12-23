@@ -13,9 +13,11 @@ body.docs-studio-on :is(#top,.vw-top) button.space-trigger { display:none!import
 html.general-web body #top button.space-trigger {
   display:flex;align-items:center;gap:9px;width:auto;padding:0 12px;border:1px solid var(--line);border-radius:20px;font-weight:600;color:var(--ink)
 }
+html.general-web body #top button.space-trigger::after { content:'';width:6px;height:6px;margin:-3px 2px 0 0;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg) }
 @media(max-width:480px){
   html body #top:has(> .space-trigger){grid-template-columns:30px 32px minmax(0,1fr) auto;column-gap:4px}
   html body #top > button.space-trigger{grid-area:1/2}
+  html.general-web body #top button.space-trigger::after{display:none}
   html.general-web body #top button.space-trigger{font-size:0;padding:0;gap:0;justify-content:center;width:32px}
   html body #top:has(> .space-trigger) .project-heading{grid-column:3}
   html body #top:has(> .space-trigger) .top-meta{grid-column:4}
