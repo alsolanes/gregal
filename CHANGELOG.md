@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.53 - 2026-12-23 - Elimina els encàrrecs que no vols reprendre
+
+- Android: els encàrrecs que ja no treballen (aturats, en pausa o fallits) es poden eliminar per sempre amb la × de la targeta, al costat de «Reprèn». Un que encara treballa s’atura primer. La conversa i els fitxers es conserven.
+
 ## v2.1.52 - 2026-12-23 - Els vents recorden millor i mantenen el caràcter
 
 - Els vents poden corregir la seva memòria: si els dius que alguna cosa ha canviat o que l’oblidin, ho fan al moment i t’ho confirmen.
