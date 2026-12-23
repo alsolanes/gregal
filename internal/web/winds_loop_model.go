@@ -20,20 +20,20 @@ var windCompleteWord = regexp.MustCompile(`^\pL+[^\pL]`)
 // windLoopModel owns the provider-facing part of a single Vents or Plan loop.
 // The loop retains the original history for evidence checks and persistence.
 type windLoopModel struct {
-	server     *Server
-	provider   config.Provider
-	role       config.Role
-	workspace  string
-	specs      func() []llm.ToolSpec
-	events     *windLoopEvents
-	steer      *windSteerBox
-	trace      windTraceEmitter
-	times      *loopTemps
-	outOfSteps func() bool
-	pace       windDraftPace
-	siteEdit   *windSiteEdit
-	fact       bool
-	retried    bool
+	server       *Server
+	provider     config.Provider
+	role         config.Role
+	workspace    string
+	specs        func() []llm.ToolSpec
+	events       *windLoopEvents
+	steer        *windSteerBox
+	trace        windTraceEmitter
+	times        *loopTemps
+	outOfSteps   func() bool
+	pace         windDraftPace
+	siteEdit     *windSiteEdit
+	checkSources bool
+	retried      bool
 	// inboxRetried: ja se li ha demanat un cop que miri la bústia.
 	inboxRetried                bool
 	work, workRetried, holdWork bool
@@ -81,7 +81,7 @@ func (m *windLoopModel) propose(ctx context.Context, history []llm.Message) (str
 	m.siteEdit.observe(evidence)
 	m.holdWork = m.work && !windActionEvidence(evidence)
 	var lookup *windLookup
-	if m.fact {
+	if m.checkSources {
 		lookup = lookupFor(evidence)
 	}
 	text, calls, err := m.request(ctx, history, false, lookup)
@@ -114,7 +114,7 @@ func (m *windLoopModel) verifyLookup(ctx context.Context, history []llm.Message,
 	var calls []llm.ToolCall
 	var err error
 	issue := lookup.issue(text)
-	if issue != "" && !m.retried && !lookup.blocked && (!lookup.done() || issue != agent.NoWebEvidence) && ctx.Err() == nil {
+	if issue != "" && !m.retried && !lookup.blocked && ctx.Err() == nil {
 		m.retried = true
 		lookup.retry = issue
 		m.events.activity("refocusing", "")
@@ -202,21 +202,12 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 	defer func() { m.times.addModel(time.Since(start)) }()
 
 	s, p, role := m.server, m.provider, m.role
-	ctx, budget := m.draftContext(ctx, history, final, lookup != nil)
+	ctx, budget := m.draftContext(ctx, history, final)
 	messages, sheet := windMetricEvidence(agent.PrepareModelMessages(p.BaseURL, role.Model, history))
 	primary, fallback := s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role)
 	var specs []llm.ToolSpec
 	if !final {
 		specs = m.specs()
-		if ctx.Value(publicPhotoKey{}) == true {
-			var web []llm.ToolSpec
-			for _, tool := range specs {
-				if sharedWebTool(tool.Name) || tool.Name == "question" {
-					web = append(web, tool)
-				}
-			}
-			specs = web
-		}
 		if lookup != nil {
 			messages, specs = lookup.prepare(messages, specs)
 		}
@@ -296,13 +287,13 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 	return text, calls, nil
 }
 
-func (m *windLoopModel) draftContext(ctx context.Context, history []llm.Message, final, direct bool) (context.Context, int) {
+func (m *windLoopModel) draftContext(ctx context.Context, history []llm.Message, final bool) (context.Context, int) {
 	budget := 0
 	if !final && m.events.send != nil {
 		budget = agent.QwenDraftBudget(ctx, m.provider.BaseURL, m.role, history)
 	}
 	ctx = m.events.startModel(ctx)
-	if direct || m.pace.take(budget, history) {
+	if m.pace.take(budget, history) {
 		return llm.WithAutoThink(ctx, "no"), 0
 	}
 	return agent.QwenContext(ctx, m.provider.BaseURL, m.role, history, final), budget

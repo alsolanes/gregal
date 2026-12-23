@@ -158,7 +158,7 @@ func windMetricEvidence(history []llm.Message) ([]llm.Message, *windMetrics) {
 	for lastUser >= 0 && history[lastUser].Role != "user" {
 		lastUser--
 	}
-	if lastUser < 0 || !strings.Contains(history[lastUser].Content, windAnalysisTag) {
+	if lastUser < 0 {
 		return history, nil
 	}
 	tool := -1

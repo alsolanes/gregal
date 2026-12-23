@@ -13,50 +13,42 @@ import (
 	"testing"
 	"time"
 
-	"gregal/internal/agent"
 	"gregal/internal/companion"
 	"gregal/internal/config"
 	"gregal/internal/llm"
 )
 
-func TestWindLookupBudget(t *testing.T) {
-	qCall := llm.ToolCall{}
-	qCall.Function.Name = "question"
-	qCall.Function.Arguments = `{"query":"Vols que ho busqui?","options":["Sí","No"]}`
-	if !windSearchOffer([]llm.ToolCall{qCall}) {
-		t.Fatal("unnecessary search offer")
-	}
-	qCall.Function.Arguments = `{"query":"De quin equip parles?","options":["Barça","Girona"]}`
-	if windSearchOffer([]llm.ToolCall{qCall}) {
-		t.Fatal("lost clarification")
-	}
-	for _, q := range []string{"Quants habitants té Calaf?", "Com va quedar el Barça ahir?", "Població de Vic", "What was the score of the match?"} {
-		h := windTurnMessagesCtx("system", "my private data", nil, q, time.Now())
-		if lookupFor(h) == nil {
-			t.Fatalf("missed %s", q)
+func TestWindLookupDrivenByTools(t *testing.T) {
+	for _, q := range []string{"Quants habitants té Calaf?", "Quan juga el meu fill?", "No busquis", "Look this up", "Una altra cosa"} {
+		h := windTurnMessagesCtx("system", "private", nil, q, time.Now())
+		if lookupFor(h) != nil {
+			t.Fatalf("forced lookup for %s", q)
 		}
-		blank := llm.Message{Role: "tool", Name: "web_search", Content: agent.MarcaExtern("web_search", "sense resultats ()")}
-		var search llm.ToolCall
-		search.Function.Name, search.Function.Arguments = "web_search", `{"query":"test"}`
-		step := llm.Message{Role: "assistant", ToolCalls: []llm.ToolCall{search}}
-		h = append(h, step, blank)
-		other := search
-		other.Function.Arguments = `{"query":"another"}`
-		if got := lookupFor(h).distinct([]llm.ToolCall{search, other, other, qCall}, []llm.ToolSpec{{Name: "web_search"}}); len(got) != 1 || got[0].Function.Arguments != other.Function.Arguments {
-			t.Fatal("duplicate or unavailable tool")
+		var search, next, other llm.ToolCall
+		search.Function.Name, search.Function.Arguments = "web_search", "first"
+		next.Function.Name, next.Function.Arguments = "web_search", "second"
+		other.Function.Name = "read"
+		h = append(h, llm.Message{Role: "assistant", ToolCalls: []llm.ToolCall{search}}, llm.Message{Role: "tool", Name: "web_search", Content: "ERROR: unavailable"})
+		l := lookupFor(h)
+		if l == nil || l.blocked {
+			t.Fatal("transient failure should allow recovery")
 		}
-		if lookupFor(h).done() || !lookupFor(append(h, step, blank)).done() {
-			t.Fatal("empty search budget")
+		specs := []llm.ToolSpec{{Name: "web_search"}, {Name: "read"}}
+		_, available := l.prepare(h, specs)
+		got := l.distinct([]llm.ToolCall{search, next, next, other}, available)
+		if len(got) != 2 || got[0].Function.Arguments != "second" || got[1].Function.Name != "read" {
+			t.Fatal(got)
 		}
-		for _, result := range []string{"ERROR: denied", "NOT RUN", "TOOL BLOCKED: denied"} {
-			if !lookupFor(append(h, llm.Message{Role: "tool", Name: "web_search", Content: result})).done() {
+		for _, result := range []string{"TOOL BLOCKED: denied", "NOT RUN"} {
+			b := lookupFor(append(h, llm.Message{Role: "tool", Name: "web_fetch", Content: result}))
+			if _, allowed := b.prepare(h, specs); !b.blocked || len(allowed) != 0 {
 				t.Fatal(result)
 			}
 		}
-	}
-	for _, q := range []string{"Sense internet, quants habitants té Calaf?", "Tradueix: població de Vic", "resultat del meu examen", "Hola"} {
-		if windPublicFact(q) {
-			t.Fatal(q)
+		for _, m := range []llm.Message{{Role: "user", Content: q}, {Role: "tool", Name: "read"}, {Role: "tool", Name: "web_images"}} {
+			if lookupFor(append(h, m)) != nil {
+				t.Fatal("stale or mixed evidence")
+			}
 		}
 	}
 }
@@ -75,10 +67,10 @@ func TestWindLookupRecovery(t *testing.T) {
 	s := goalTestServer(t)
 	p := config.Provider{BaseURL: srv.URL + "/v1"}
 	s.cfg.Providers["p"] = p
-	m := windLoopModel{server: s, provider: p, role: s.cfg.Roles["chat"], events: &windLoopEvents{}, times: &loopTemps{}, fact: true, specs: func() []llm.ToolSpec {
+	m := windLoopModel{server: s, provider: p, role: s.cfg.Roles["chat"], events: &windLoopEvents{}, times: &loopTemps{}, checkSources: true, specs: func() []llm.ToolSpec {
 		return []llm.ToolSpec{{Name: "web_search", Parameters: map[string]any{"type": "object"}}}
 	}}
-	_, calls, err := m.step(t.Context(), []llm.Message{{Role: "user", Content: "Quants habitants té Calaf?"}})
+	_, calls, err := m.step(t.Context(), []llm.Message{{Role: "user", Content: "Quants habitants té Calaf?"}, {Role: "assistant"}, {Role: "tool", Name: "web_search", Content: "ERROR: unavailable"}})
 	if err != nil || len(calls) != 1 || calls[0].Function.Name != "web_search" || requests.Load() != 2 {
 		t.Fatalf("%v %v", calls, err)
 	}
