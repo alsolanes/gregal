@@ -137,11 +137,11 @@ func edits(w http.ResponseWriter, msgs []encMsg) bool {
 // shortEncarrec: torns de 2 passos i una sola ronda, perquè la feina no hi càpiga.
 func shortEncarrec(t *testing.T) {
 	t.Helper()
-	oldSteps, oldCont, oldStuck, oldWait := windTurnSteps, windAutoContinues, encarrecStuckLegs, encarrecRetryWait
-	windTurnSteps, windAutoContinues, encarrecStuckLegs, encarrecRetryWait = 2, 0, 100, time.Millisecond
+	oldSteps, oldCont, oldStuck, oldWait := windTurnSteps, encarrecLegSteps, encarrecStuckLegs, encarrecRetryWait
+	windTurnSteps, encarrecLegSteps, encarrecStuckLegs, encarrecRetryWait = 2, 2, 100, time.Millisecond
 	t.Cleanup(func() {
 		waitBackground()
-		windTurnSteps, windAutoContinues, encarrecStuckLegs, encarrecRetryWait = oldSteps, oldCont, oldStuck, oldWait
+		windTurnSteps, encarrecLegSteps, encarrecStuckLegs, encarrecRetryWait = oldSteps, oldCont, oldStuck, oldWait
 	})
 }
 
@@ -178,6 +178,14 @@ func TestEncarrecCarriesOnInTheBackgroundUntilDone(t *testing.T) {
 	if n := len(tools.commands()); n != 5 {
 		t.Fatalf("crides fetes: %d, volia 5", n)
 	}
+	hist := windHistory(s, "xaloc")
+	hist.mu.Lock()
+	for _, msg := range hist.messages {
+		if msg.Kind == windPendingKind {
+			t.Errorf("finished job left a pending message %q", msg.ID)
+		}
+	}
+	hist.mu.Unlock()
 	thread := threadText(s)
 	if strings.Count(thread, "PASSOS=5") != 1 {
 		t.Fatalf("el missatge de la persona ha de sortir un cop:\n%s", thread)
@@ -578,42 +586,21 @@ func TestBlockedEncarrecResumesFromItsSafePoint(t *testing.T) {
 	}
 }
 
-// «Ara posa-hi una secció de menús» no sembla una feina (no diu web ni app),
-// però si omple les rondes no s'ha de tancar a mitges: es fa encàrrec i acaba
-// en segon pla.
-func TestLongTurnThatDidNotLookLikeWorkCarriesOnInTheBackground(t *testing.T) {
+// An ordinary turn stops at its budget. Only a requested job can continue.
+func TestLongChatReturnsPartialWithoutBackgroundWork(t *testing.T) {
 	shortEncarrec(t)
-	oldCont := windAutoContinues
-	windAutoContinues = 1
-	t.Cleanup(func() { windAutoContinues = oldCont })
 	tools := recordTools(t)
 	s := decisionServer(t, encarrecModel(t))
-	msg := "Ara posa-hi una secció de menús setmanals PASSOS=7"
-	if s.crewChatIntent(msg) == "work" || tempestaWantsWork(msg) {
-		t.Fatalf("la prova necessita un missatge que no sembli una feina: %q", msg)
-	}
-	raw := windChat(t, s, msg)
-	if !strings.Contains(raw, `"background"`) {
-		t.Fatalf("havia de passar a segon pla en lloc de tancar a mitges:\n%s", raw)
-	}
-	rec := waitEncarrec(t, s, true)
-	if rec.State != encDone {
-		t.Fatalf("encàrrec: %+v", rec)
-	}
-	if n := len(tools.commands()); n != 7 {
-		t.Fatalf("crides fetes: %d, volia 7 (cap de repetida)", n)
-	}
-	if thread := threadText(s); !strings.Contains(thread, "He llegit els fitxers.") {
-		t.Fatalf("el fil ha d'acabar amb la resposta:\n%s", thread)
+	raw := windChat(t, s, "Ara posa-hi una secció de menús setmanals PASSOS=7")
+	if strings.Contains(raw, `"background"`) || len(s.listEncarrecs()) != 0 ||
+		!strings.Contains(raw, `"outcome":"partial"`) || !strings.Contains(raw, `"parcial":true`) || len(tools.commands()) != windTurnSteps {
+		t.Fatalf("expected a bounded, resumable turn: %s", raw)
 	}
 }
 
 // Un torn curt que no és una feina no deixa cap encàrrec.
 func TestShortChatTurnLeavesNoEncarrec(t *testing.T) {
 	shortEncarrec(t)
-	oldCont := windAutoContinues
-	windAutoContinues = 1
-	t.Cleanup(func() { windAutoContinues = oldCont })
 	recordTools(t)
 	s := decisionServer(t, encarrecModel(t))
 	raw := windChat(t, s, "Ara posa-hi una secció de menús setmanals PASSOS=1")

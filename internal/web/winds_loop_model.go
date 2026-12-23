@@ -85,6 +85,9 @@ func (m *windLoopModel) propose(ctx context.Context, history []llm.Message) (str
 		lookup = lookupFor(evidence)
 	}
 	text, calls, err := m.request(ctx, history, false, lookup)
+	if err != nil && ctx.Err() == nil && m.times.passos == 1 && motiuPassatger(err.Error()) {
+		text, calls, err = m.request(ctx, history, false, lookup)
+	}
 	if lookup != nil && err == nil && len(calls) == 0 {
 		text, calls, err = m.verifyLookup(ctx, history, lookup, text)
 	}
@@ -189,7 +192,7 @@ func (m *windLoopModel) finalize(ctx context.Context, history []llm.Message) (st
 }
 
 func (m *windLoopModel) request(ctx context.Context, history []llm.Message, final bool, lookup *windLookup) (string, []llm.ToolCall, error) {
-	if m.outOfSteps != nil && m.outOfSteps() {
+	if !final && m.outOfSteps != nil && m.outOfSteps() {
 		return "", nil, agent.ErrStepBudget
 	}
 	timeout := 15 * time.Minute

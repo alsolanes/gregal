@@ -17,9 +17,10 @@ const maxStepPeriod = 6
 const GuiaCicleRepetit = "REPEATED SEQUENCE: you completed the same sequence of tool calls three times with identical results. Stop this sequence. Use the evidence you have, try a genuinely different approach, or explain what is blocking you. If a job is still running, use bash_output with a bounded wait on its job ID."
 
 type stepSequence struct {
-	recent  [maxStepPeriod][sha256.Size]byte
-	matches [maxStepPeriod]int
-	filled  int
+	recent    [maxStepPeriod][sha256.Size]byte
+	matches   [maxStepPeriod]int
+	filled    int
+	repeating bool
 }
 
 // observe sees a completed step, before reminders or other model-only text
@@ -39,11 +40,19 @@ func (s *stepSequence) observe(n int, at func(int) (llm.ToolCall, string, bool))
 	for i := 0; i < n; i++ {
 		call, out, images := at(i)
 		name, args := call.Function.Name, call.Function.Arguments
-		// Different screenshots can have identical captions. Waiting on a
-		// known live process is also legitimate, even in a multi-call batch.
-		if images || (name == "bash_output" && procesEnMarxa(out)) {
+		// Screenshots can change without changes to the caption.
+		if images {
 			*s = stepSequence{}
 			return "", false
+		}
+		// The process header carries job id, state and total lines. Neither
+		// a different wait duration nor a longer tail proves new progress.
+		if name == "bash_output" && procesEnMarxa(out) {
+			if strings.HasPrefix(out, "(") {
+				_, out, _ = strings.Cut(out, "\n")
+			}
+			out, _, _ = strings.Cut(out, "\n")
+			args = ""
 		}
 		poll = poll || name == "bash_output"
 		add(name)
@@ -60,9 +69,11 @@ func (s *stepSequence) observe(n int, at func(int) (llm.ToolCall, string, bool))
 }
 
 func (s *stepSequence) record(sum [sha256.Size]byte, checkSingle bool) (guide string, stuck bool) {
+	s.repeating = false
 	for i := 0; i < s.filled; i++ {
 		if s.recent[i] == sum {
 			s.matches[i]++
+			s.repeating = s.repeating || s.matches[i] > i
 		} else {
 			s.matches[i] = 0
 		}

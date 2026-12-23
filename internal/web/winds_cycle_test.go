@@ -52,7 +52,7 @@ func cycleProvider(t *testing.T, resumed *atomic.Bool) *httptest.Server {
 
 func TestEncarrecRespectsRemainingBudget(t *testing.T) {
 	shortEncarrec(t)
-	windTurnSteps, windAutoContinues = 12, 4
+	windTurnSteps, encarrecLegSteps = 12, 60
 	tools := recordTools(t)
 	s := decisionServer(t, encarrecModel(t))
 	hist := windHistory(s, "xaloc")
@@ -114,7 +114,7 @@ func TestWindCyclePausesAndResumesWithoutLosingResults(t *testing.T) {
 	for _, live := range []bool{true, false} {
 		t.Run(fmt.Sprintf("live=%t", live), func(t *testing.T) {
 			shortEncarrec(t)
-			windTurnSteps, windAutoContinues = 4, 3
+			windTurnSteps, encarrecLegSteps = 4, 16
 			tools := recordTools(t)
 			var resumed atomic.Bool
 			s := decisionServer(t, cycleProvider(t, &resumed))

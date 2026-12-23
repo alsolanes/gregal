@@ -14,10 +14,8 @@ import (
 	"gregal/internal/config"
 )
 
-// Un torn de vent que esgota la ronda de passos segueix sol, sense dir res al
-// model: abans rebia la consigna d'«explorar i respondre en el format demanat»
-// cada cop, encara que estigués construint i no hi hagués cap resposta parcial.
-func TestWindAutoContinueSendsNoExplorationPrompt(t *testing.T) {
+// Even if the provider keeps proposing tools, the last call only summarizes.
+func TestWindBudgetReservesSummaryWithoutAnotherRound(t *testing.T) {
 	var calls atomic.Int32
 	var prompted atomic.Bool
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -44,13 +42,13 @@ func TestWindAutoContinueSendsNoExplorationPrompt(t *testing.T) {
 	s.cfg.Providers["p"] = p
 	ctx := s.interactiveWindCtx(context.Background())
 	res, err := s.runReadOnlyLoopForRoleStream(ctx, "build it", 2, p, s.cfg.Roles["chat"], func(string, string) {})
-	if err != nil || res.text != "Final reply" || res.parcial {
+	if err != nil || res.text == "" || !res.parcial {
 		t.Fatalf("err=%v text=%q parcial=%v", err, res.text, res.parcial)
 	}
-	if got := calls.Load(); got != 4 {
-		t.Fatalf("model calls=%d, want 4 (two rounds of two steps)", got)
+	if got := calls.Load(); got != 3 {
+		t.Fatalf("model calls=%d, want 3 (two steps and a summary)", got)
 	}
 	if prompted.Load() {
-		t.Fatal("an auto-continued round must not receive any continue prompt")
+		t.Fatal("a final summary must not receive any continue prompt")
 	}
 }

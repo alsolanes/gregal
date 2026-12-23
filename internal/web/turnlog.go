@@ -36,6 +36,9 @@ type turnRecord struct {
 	FirstProgressMs int64  `json:"first_progress_ms,omitempty"`
 	TotalMs         int64  `json:"total_ms"`
 	Steps           int    `json:"steps,omitempty"`
+	ProgressSteps   int    `json:"progress_steps,omitempty"`
+	StalledSteps    int    `json:"stalled_steps,omitempty"`
+	HiddenRetries   int    `json:"hidden_retries,omitempty"`
 	ModelMs         int64  `json:"model_ms,omitempty"`
 	ToolsMs         int64  `json:"tools_ms,omitempty"`
 	// ToolsByMs reparteix ToolsMs per eina (el navegador, per acció).
@@ -297,6 +300,7 @@ func (t *turnLog) finish(err error, stopped, partial bool, tt *tempsTorn) {
 	t.mu.Unlock()
 	if tt != nil {
 		rec.Steps = tt.passos
+		rec.ProgressSteps, rec.StalledSteps = tt.progress, tt.stalled
 		rec.ModelMs, rec.ToolsMs = tt.model.Milliseconds(), tt.eines.Milliseconds()
 		for k, d := range tt.perEina {
 			if rec.ToolsByMs == nil {
@@ -308,6 +312,9 @@ func (t *turnLog) finish(err error, stopped, partial bool, tt *tempsTorn) {
 	if t.meter != nil {
 		u, calls, measured := t.meter.Total()
 		rec.ModelCalls, rec.UsageCalls = calls, measured
+		if tt != nil && tt.passos > 0 {
+			rec.HiddenRetries = max(0, calls-tt.passos)
+		}
 		switch {
 		case measured > 0:
 			rec.Prompt, rec.Cached, rec.Completion = u.PromptTokens, u.PromptTokensDetails.CachedTokens, u.CompletionTokens

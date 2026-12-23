@@ -1200,3 +1200,11 @@ Closing a panel leaves work running while the server is alive. An interrupted jo
 | `/api/news` | POST JSON | `{action,id}` with `pause`, `resume`, `pin`, `refresh`, `read_all`, or `remove` (include `revision`). To `read`, `unread`, `save` or `unsave` include the article ID in `article`. A saved story can be read or marked unread after section removal by omitting `id`. Read status follows the same story across sections and bookmarks. |
 
 Up to 12 sections, 32 headlines per section and 160 saved links. Poll intervals are 15, 30, 60, 180, 360 or 1440 minutes. Failed sources are reported separately. A total outage keeps the last edition. Manual refresh can return 429. The backend never follows article links, runs feed scripts or accepts custom feed URLs. The desktop can send up to 32 selected headlines, dates and source links to a personal document with `POST /api/docs?scope=mine`. Creating this press review makes no model request.
+
+### Vents turn budgets and results
+
+An ordinary interactive chat has one tool loop with up to 12 model steps and a tool-free closing summary when needed. Exhaustion returns a partial answer. Only a task identified at entry can continue in the background. Chat waits for process output last at most ten seconds per call and do not terminate the process.
+
+A direct chat's final SSE `done` event may include `outcome` with one of `done`, `partial`, `needs_user` or `background`. Errors still use the `error` event. Older clients can continue reading `parcial`, `waiting` and `background`. Finishing a task demotes its pending acknowledgement to progress in the same thread.
+
+Turn logs distinguish changed tool batches from blocked or repeating batches with `progress_steps` and `stalled_steps`. A changed batch is not proof of success. `hidden_retries` counts excess metered model requests over model steps. Zero counters can be absent.

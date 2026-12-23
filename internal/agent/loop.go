@@ -106,6 +106,9 @@ type Loop struct {
 	// corre) perquè Segueix, que reprèn dins el mateix torn, vegi com a
 	// repetida una crida feta just abans del límit de la ronda.
 	doom *DoomTracker
+
+	// Tool batches with changed evidence versus repeated or blocked steps.
+	ProgressSteps, StalledSteps int
 }
 
 // MotiuPassos és el Motiu d'una resposta parcial per pressupost exhaurit.
@@ -118,6 +121,7 @@ const MotiuEncallat = "stuck repeating the same calls without progress"
 // A Loop may be reused. Segueix intentionally retains the current turn's
 // repetition guards, while independent runs start with a clean slate.
 func (l *Loop) resetTurn() {
+	l.ProgressSteps, l.StalledSteps = 0, 0
 	l.anunciFet = false
 	l.resetProgress()
 }
@@ -499,6 +503,11 @@ func (l *Loop) vigila(hist []llm.Message, calls []llm.ToolCall, doom *DoomTracke
 		}
 	}
 	guide, stuck := doom.sequence.messages(calls, hist)
+	if l.blockedSteps > 0 || doom.sequence.repeating {
+		l.StalledSteps++
+	} else {
+		l.ProgressSteps++
+	}
 	if guide != "" {
 		guies = append(guies, guide)
 	}

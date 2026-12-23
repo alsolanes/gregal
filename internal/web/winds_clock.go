@@ -8,13 +8,7 @@ import (
 
 // Rellotge d'un torn interactiu de vent.
 //
-// Abans un torn tenia un sol termini (windTurnTimeout) per a totes les rondes
-// i comptava també el temps que la persona trigava a respondre una aprovació.
-// Amb un model local lent (Qwen 3.8 Flash Next, ~26 s per crida) una web de
-// 32 passos ja va trigar 20,6 minuts: les cinc rondes que el torn pot fer no
-// hi cabien. Ara el termini és per ronda (windRoundTimeout), es reinicia a
-// cada auto-continuació i no corre mentre s'espera la persona. Un sostre dur
-// (windTurnMaxTime) evita que un torn quedi viu per sempre.
+// Un termini actiu per torn. Esperar una aprovació no consumeix temps.
 //
 // Quan el temps de la ronda s'esgota, el context acaba amb
 // context.DeadlineExceeded i no amb Canceled: el bucle ho tracta com un
@@ -46,16 +40,6 @@ func (c *windTurnClock) active(now time.Time) time.Duration {
 		d -= now.Sub(c.pausedAt)
 	}
 	return d
-}
-
-func (c *windTurnClock) newRound() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	now := time.Now()
-	c.roundStart, c.pausedDur = now, 0
-	if c.paused > 0 {
-		c.pausedAt = now
-	}
 }
 
 func (c *windTurnClock) pause() func() {
@@ -156,13 +140,6 @@ func withWindRoundClock(parent context.Context, round time.Duration) (context.Co
 		}
 	}()
 	return ctx, func() { cancel(); cancelCap() }
-}
-
-// windClockNewRound reinicia el temps de la ronda (auto-continuació).
-func windClockNewRound(ctx context.Context) {
-	if c, ok := ctx.Value(windClockKey{}).(*windTurnClock); ok {
-		c.newRound()
-	}
 }
 
 // windClockPause atura el rellotge mentre s'espera la persona; la funció

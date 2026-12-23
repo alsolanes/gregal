@@ -65,6 +65,12 @@ func (r *windLoopTools) run(ctx context.Context, name, args string) (string, []s
 	if name == "bash" && r.bashDetach {
 		ctx = agent.WithBashDetach(ctx)
 	}
+	// Bound the wait, not the process. ExecCtx returns its handle and tail.
+	if name == "bash_output" && windEncarrecOf(ctx) == nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+	}
 	if name == "bash_output" && r.steer != nil {
 		wait, done := r.steer.interruptible(ctx)
 		defer done()

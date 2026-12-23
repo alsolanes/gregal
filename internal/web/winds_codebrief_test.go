@@ -23,7 +23,7 @@ func TestWindCodeBriefFinishesAndShowsWithoutAsking(t *testing.T) {
 			t.Fatalf("el brief de construir encara fa parar a mitja feina: %q", gone)
 		}
 	}
-	if windAutoContinues < 4 {
-		t.Fatalf("una web sencera no hi cap: windAutoContinues=%d", windAutoContinues)
+	if encarrecLegSteps <= windTurnSteps {
+		t.Fatal("durable tasks need more steps than ordinary chat")
 	}
 }
