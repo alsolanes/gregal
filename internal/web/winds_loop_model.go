@@ -64,61 +64,86 @@ func (m *windLoopModel) step(ctx context.Context, history []llm.Message) (string
 	return text, calls, err
 }
 
-// Both the normal reply and the tool-free closing summary use the same
-// evidence. One correction per turn, never a chain of independent retries.
+// Evidence applies to one proposed answer. Retries reuse it because no
+// new tool results can arrive until we return control to the agent loop.
+type windEvidence struct {
+	lookup          *windLookup
+	gap             string
+	inbox, noAction bool
+}
+
+func (m *windLoopModel) evidence(ctx context.Context, history []llm.Message) windEvidence {
+	h := agent.StepEvidence(ctx, history)
+	m.siteEdit.observe(h)
+	e := windEvidence{
+		gap:      m.siteEdit.missing(""),
+		inbox:    inboxUnchecked(h) && m.server.inboxConnected(),
+		noAction: m.work && !windActionEvidence(h),
+	}
+	if m.checkSources {
+		e.lookup = lookupFor(h)
+	}
+	return e
+}
+
+func (e windEvidence) hold() bool {
+	return e.lookup != nil || e.gap != "" || e.inbox || e.noAction
+}
+
+func (e windEvidence) check(ctx context.Context, server *Server, text string) (note, fallback string) {
+	switch {
+	case e.gap != "" && unconfirmedSiteClaim(text):
+		note = "[TASK MODE] " + e.gap + " Stay within the requested scope. If blocked, explain what remains."
+		fallback = server.siteEditPending(e.gap)
+	case e.inbox && inboxInvented(text):
+		note = inboxCheckNote
+		fallback = server.tr("No he pogut comprovar el correu o el calendari.", "I could not check the inbox or calendar.")
+	case e.noAction && windClaimsWork(text):
+		note = "[TASK MODE] No successful action is recorded. Check the actual state. Do only authorized work. Never repeat side effects. If blocked, explain why."
+		fallback = server.windMissingAction()
+	case e.lookup != nil:
+		if issue := e.lookup.issue(text); issue != "" {
+			e.lookup.retry = issue
+			fallback = e.lookup.unverified(ctx, server, issue)
+		}
+	}
+
+	return note, fallback
+}
+
+func (m *windLoopModel) retryFirst(ctx context.Context, err error) bool {
+	return err != nil && ctx.Err() == nil && m.times.passos == 1 && motiuPassatger(err.Error())
+}
+
+func (m *windLoopModel) canCorrect(ctx context.Context, lookup *windLookup) bool {
+	return !m.retried && ctx.Err() == nil && (lookup == nil || !lookup.blocked)
+}
+
+// One correction per turn. Tool calls return to Loop for authorization.
 func (m *windLoopModel) answer(ctx context.Context, history []llm.Message, final bool) (string, []llm.ToolCall, error) {
 	if err := ctx.Err(); err != nil {
 		return "", nil, err
 	}
-	evidence := agent.StepEvidence(ctx, history)
-	m.siteEdit.observe(evidence)
-	gap := m.siteEdit.missing("")
-	inbox := inboxUnchecked(evidence) && m.server.inboxConnected()
-	noAction := m.work && !windActionEvidence(evidence)
-	var lookup *windLookup
-	if m.checkSources {
-		lookup = lookupFor(evidence)
+	e := m.evidence(ctx, history)
+	text, calls, err := m.request(ctx, history, final, e)
+	if !final && m.retryFirst(ctx, err) {
+		text, calls, err = m.request(ctx, history, false, e)
 	}
-	hold := lookup != nil || gap != "" || inbox || noAction
-	text, calls, err := m.request(ctx, history, final, lookup, hold)
-	if !final && err != nil && ctx.Err() == nil && m.times.passos == 1 && motiuPassatger(err.Error()) {
-		text, calls, err = m.request(ctx, history, false, lookup, hold)
-	}
-	for hold && err == nil && len(calls) == 0 {
-		var note, fallback string
-		switch {
-		case gap != "" && unconfirmedSiteClaim(text):
-			note = "[TASK MODE] " + gap + " Stay within the requested scope. If blocked, explain what remains."
-			fallback = m.server.siteEditPending(gap)
-		case inbox && inboxInvented(text):
-			note = inboxCheckNote
-			fallback = m.server.tr("No he pogut comprovar el correu o el calendari.", "I could not check the inbox or calendar.")
-		case noAction && windClaimsWork(text):
-			note = "[TASK MODE] No successful action is recorded. Check the actual state. Do only authorized work. Never repeat side effects. If blocked, explain why."
-			fallback = m.server.windMissingAction()
-		case lookup != nil:
-			if issue := lookup.issue(text); issue != "" {
-				lookup.retry = issue
-				fallback = lookup.unverified(ctx, m.server, issue)
+	for err == nil && len(calls) == 0 && e.hold() {
+		note, fallback := e.check(ctx, m.server, text)
+		if fallback == "" || final || !m.canCorrect(ctx, e.lookup) {
+			if fallback != "" {
+				text = fallback
 			}
-		}
-		if fallback == "" {
-			break
-		}
-		if final || m.retried || ctx.Err() != nil || (lookup != nil && lookup.blocked) {
-			text = fallback
+			m.events.emit("token", text)
 			break
 		}
 		m.retried = true
 		m.events.activity("refocusing", "")
-		retry := history
 		if note != "" {
-			retry = append(history[:len(history):len(history)], llm.Message{Role: "user", Content: note})
+			history = append(history[:len(history):len(history)], llm.Message{Role: "user", Content: note})
 		}
-		text, calls, err = m.request(ctx, retry, false, lookup, true)
-	}
-	if hold && err == nil && len(calls) == 0 {
-		m.events.emit("token", text)
+		text, calls, err = m.request(ctx, history, false, e)
 	}
 	snapProjectesCalls(calls)
 	return text, calls, err
@@ -129,7 +154,8 @@ func (m *windLoopModel) finalize(ctx context.Context, history []llm.Message) (st
 	return text, err
 }
 
-func (m *windLoopModel) request(ctx context.Context, history []llm.Message, final bool, lookup *windLookup, hold bool) (string, []llm.ToolCall, error) {
+func (m *windLoopModel) request(ctx context.Context, history []llm.Message, final bool, e windEvidence) (string, []llm.ToolCall, error) {
+	lookup := e.lookup
 	if !final && m.outOfSteps != nil && m.outOfSteps() {
 		return "", nil, agent.ErrStepBudget
 	}
@@ -161,38 +187,7 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 	var onToken func(string)
 	switch {
 	case m.events.send != nil:
-		// Do not flash a speculative "published" answer in the UI when a
-		// change or check is still missing. Tool progress remains live.
-		shown := false
-		onToken = func(token string) {
-			if !hold {
-				shown = shown || token != ""
-				m.events.emit("token", token)
-			}
-		}
-		stream := onToken
-		rows := windMetricStream{sheet: sheet, send: onToken}
-		if sheet != nil {
-			stream = rows.write
-		}
-		onReason, flush := m.trace.thinking()
-		request := func(attempt context.Context) (string, []llm.ToolCall, error) {
-			answer, tools, _, requestErr := s.client.ChatStreamWithToolsFO(attempt, primary, fallback, messages,
-				role.Temperature, role.MaxTokens, specs, stream, onReason, nil)
-			return answer, tools, requestErr
-		}
-		text, calls, err = windDraftRequest(ctx, budget, request, func() {
-			m.pace.refocused()
-			m.events.activity("refocusing", "")
-		})
-		if err == nil {
-			rows.flush(false)
-		} else if shown && ctx.Err() != context.Canceled {
-			// Loop owns the retry budget. Retract even when the provider
-			// returns empty text with the error after streaming tokens.
-			m.events.emit("refocus", "")
-		}
-		flush()
+		text, calls, onToken, err = m.stream(ctx, messages, specs, sheet, budget, e.hold())
 	case final:
 		text, _, err = s.client.ChatFO(ctx, primary, fallback, messages, role.Temperature, role.MaxTokens, nil)
 	default:
@@ -210,6 +205,44 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 		text = agent.CheckModelAnswer(ctx, s.client, s.cfg, p.BaseURL, role.Model, m.workspace, agent.StepEvidence(ctx, history), text, onToken)
 	}
 	return text, calls, nil
+}
+
+func (m *windLoopModel) stream(ctx context.Context, messages []llm.Message, specs []llm.ToolSpec, sheet *windMetrics, budget int, hold bool) (text string, calls []llm.ToolCall, onToken func(string), err error) {
+	s, role := m.server, m.role
+	primary, fallback := s.cfg.PrimTarget(m.provider, role), s.cfg.FallbackTarget(role)
+	// Do not flash a speculative "published" answer in the UI when a
+	// change or check is still missing. Tool progress remains live.
+	shown := false
+	onToken = func(token string) {
+		if !hold {
+			shown = shown || token != ""
+			m.events.emit("token", token)
+		}
+	}
+	stream := onToken
+	rows := windMetricStream{sheet: sheet, send: onToken}
+	if sheet != nil {
+		stream = rows.write
+	}
+	onReason, flush := m.trace.thinking()
+	request := func(attempt context.Context) (string, []llm.ToolCall, error) {
+		answer, tools, _, requestErr := s.client.ChatStreamWithToolsFO(attempt, primary, fallback, messages,
+			role.Temperature, role.MaxTokens, specs, stream, onReason, nil)
+		return answer, tools, requestErr
+	}
+	text, calls, err = windDraftRequest(ctx, budget, request, func() {
+		m.pace.refocused()
+		m.events.activity("refocusing", "")
+	})
+	if err == nil {
+		rows.flush(false)
+	} else if shown && ctx.Err() != context.Canceled {
+		// Loop owns the retry budget. Retract even when the provider
+		// returns empty text with the error after streaming tokens.
+		m.events.emit("refocus", "")
+	}
+	flush()
+	return text, calls, onToken, err
 }
 
 func (m *windLoopModel) draftContext(ctx context.Context, history []llm.Message, final bool) (context.Context, int) {
