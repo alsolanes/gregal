@@ -60,7 +60,6 @@ type windSiteEdit struct {
 	localOnly bool
 	outcomes  []agent.ToolOutcome
 	batchEdit bool
-	retried   bool
 }
 
 func siteEditForTask(enc *windEncarrec, workspace string) *windSiteEdit {

@@ -24,6 +24,14 @@ func TestInboxUnchecked(t *testing.T) {
 		t.Fatal("load_tool no compta com a lectura")
 	}
 	read := llm.Message{Role: "assistant", ToolCalls: []llm.ToolCall{inboxCall("mail")}}
+	for _, result := range []string{"ERROR: failed", "NOT RUN", "TOOL BLOCKED: denied"} {
+		if !inboxUnchecked([]llm.Message{ask, read, {Role: "tool", Content: result}}) {
+			t.Fatalf("treated %q as evidence", result)
+		}
+	}
+	if !inboxUnchecked([]llm.Message{ask, read}) {
+		t.Fatal("missing result counted as evidence")
+	}
 	if inboxUnchecked([]llm.Message{ask, read, {Role: "tool", Content: "2 messages unread"}}) {
 		t.Fatal("amb el correu llegit en aquest torn ja es pot contestar")
 	}

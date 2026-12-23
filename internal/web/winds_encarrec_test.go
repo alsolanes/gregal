@@ -630,8 +630,12 @@ func TestWindConfirmingConcreteChangeRequiresAction(t *testing.T) {
 	if !windClaimsWork("Fet: la versió ja és publicada. Vols veure-la?") {
 		t.Fatal("missed a completion followed by a question")
 	}
+	poll := encTC("poll", "bash_output", `{"id":"job"}`)
+	if windActionEvidence([]llm.Message{{Role: "assistant", ToolCalls: []llm.ToolCall{poll}}, agent.ToolMsg(poll, "[job] EN MARXA · build")}) {
+		t.Fatal("unfinished process counted as completion")
+	}
 	call := encTC("a", "bash", `{"command":"go test ./..."}`)
-	for _, out := range []string{agent.DoomGuide, "INTERRUPTED: restart", "TOOL BLOCKED: no", "ERROR: exit 1"} {
+	for _, out := range []string{"TOOL NOT RUN: declined", agent.DoomGuide, "INTERRUPTED: restart", "TOOL BLOCKED: no", "ERROR: exit 1"} {
 		if windActionEvidence([]llm.Message{{Role: "assistant", ToolCalls: []llm.ToolCall{call}}, agent.ToolMsg(call, out)}) {
 			t.Errorf("not evidence: %q", out)
 		}

@@ -641,14 +641,15 @@ func encarrecProgress(prior, fresh []llm.Message) bool {
 			}
 		}
 	}
-	for _, m := range fresh {
-		for _, c := range m.ToolCalls {
-			if encarrecWrites[c.Function.Name] {
-				return true
-			}
-			if k := encarrecCommandKey(c); k != "" && !seen[k] {
-				return true
-			}
+	for _, o := range agent.ToolOutcomes(fresh) {
+		if !o.HasResult() {
+			continue
+		}
+		if encarrecWrites[o.Call.Function.Name] {
+			return true
+		}
+		if k := encarrecCommandKey(o.Call); k != "" && !seen[k] {
+			return true
 		}
 	}
 	return false
