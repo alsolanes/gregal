@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v2.1.52 - 2026-12-23 - Els vents recorden millor i mantenen el caràcter
+
+- Els vents poden corregir la seva memòria: si els dius que alguna cosa ha canviat o que l’oblidin, ho fan al moment i t’ho confirmen.
+- Una dada nova substitueix totes les que contradiu o repeteix. Si dues notes no quadren i importa, el vent t’ho pregunta.
+- Quan la memòria creix, s’endreça sola en segon pla: fusiona repeticions, treu el que ja ha passat i en guarda la versió anterior. Abans es perdien les notes més antigues.
+- Es tornen a recordar els fets curts, com un nom o «té dos gats», que abans es descartaven.
+- Els vents recuperen veu pròpia: caràcter, criteri i més tacte quan expliques com estàs.
+- Les feines llargues del xat tornen a tenir marge per acabar. Si no s’acaben, el vent diu què ha fet i què falta.
+
 ## v2.1.51 - 2026-12-23 - Vents respon directament i amb menys passos
 
 - La resposta del model arriba tal com s’escriu. Desapareixen els revisors automàtics de cites i xifres que la retenien o la canviaven, i les regles que forçaven respostes com «Desconegut».

@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -73,7 +73,7 @@ func (s *Server) windMemorySystem(windID string) string {
 	if strings.TrimSpace(mem) == "" {
 		return ""
 	}
-	return "\n\nWHAT YOU REMEMBER ABOUT THE USER (oldest first, some may be outdated: what they say now and what you can check take precedence; never repeat it back verbatim):\n" + mem
+	return "\n\nWHAT YOU REMEMBER ABOUT THE USER (your own notes, oldest first. What they say now wins, then what you can check, then the newest note. If notes conflict on something that matters now, ask briefly, then correct them with the memory tool. Never recite them):\n" + mem
 }
 
 // saveWindSkill desa un coneixement (nom normalitzat, escriptura atòmica).
@@ -141,6 +141,9 @@ func (s *Server) startWindMemoryLearn(w companion.Wind, question, answer string)
 	goBackground(func() { s.windMemoryLearnRevision(w, question, answer, revision) })
 }
 
+// learnedReplaces: «[2, 5] fet nou» diu quines notes deixa velles.
+var learnedReplaces = regexp.MustCompile(`^\[([\d,\s]+)\]\s*(.+)$`)
+
 func (s *Server) windMemoryLearnRevision(w companion.Wind, question, answer string, revision uint64) {
 	// Even when a writing task also needed tools, example recipients and
 	// signatures should never be learned as a permanent user identity.
@@ -157,15 +160,15 @@ func (s *Server) windMemoryLearnRevision(w companion.Wind, question, answer stri
 	s.mu.Unlock()
 	var b strings.Builder
 	b.WriteString("You track what " + w.Name + " knows ABOUT THE USER (tastes, preferences, durable personal facts — never topic facts, never chit-chat).\n")
-	b.WriteString("From the exchange below, extract DURABLE facts about the user. Reply ONLY with bullet lines starting with '- ', one fact per line, max 3 lines, in the user's language.\n")
-	b.WriteString("If nothing is durable about the user, reply with nothing.\n")
+	b.WriteString("From the exchange below, extract DURABLE facts about the user. Reply ONLY with bullet lines starting with '- ', one fact per line, max 3 lines, in the user's language and the third person.\n")
+	b.WriteString("If nothing is durable about the user, reply NONE.\n")
 	// Amb DeepSeek, un informe sobre «un pis a Barcelona» que suposava 85 m²
 	// i gas va acabar desat com a «Té un pis de 85 m² amb calefacció de gas».
 	b.WriteString("Only what the USER states about themselves in their own words counts. Never describe the conversation (\"asks about…\", \"wants to know…\", \"was told…\"): a question or a topic they are curious about today is not a fact about them. " +
-		"A single task they asked for (a script, a report, a fix) is not a durable fact about them. Most messages contain nothing durable: then reply with nothing.\n")
+		"A single task they asked for (a script, a report, a fix) is not a durable fact about them. Most messages contain nothing durable: then reply NONE.\n")
 	known := companion.WindMemoryNotes(s.windStateDir(), w.ID)
 	if len(known) > 0 {
-		b.WriteString("\nAlready known (do NOT repeat these). If a new fact makes some of them false or outdated, also add one line \"REPLACES: \" with their numbers:\n")
+		b.WriteString("\nAlready known, oldest first (do NOT repeat these). If a new fact makes some of them false or outdated, or says the same better, put the numbers of all of them first, like \"- [2, 5] the new fact\":\n")
 		for i, k := range known {
 			fmt.Fprintf(&b, "%d. %s\n", i+1, k)
 		}
@@ -175,26 +178,33 @@ func (s *Server) windMemoryLearnRevision(w companion.Wind, question, answer stri
 	b.WriteString("\nWhat the user wrote:\n" + question)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	out, err := windLearnLoop(s, backgroundModelCtx(ctx), client, cfg, p, role, []llm.Message{{Role: "user", Content: b.String()}})
+	ask := func(ctx context.Context, prompt string) (string, error) {
+		return windLearnLoop(s, backgroundModelCtx(ctx), client, cfg, p, role, []llm.Message{{Role: "user", Content: prompt}})
+	}
+	out, err := ask(ctx, b.String())
 	if err != nil {
 		return
 	}
 	var facts, superseded []string
 	for _, l := range strings.Split(out, "\n") {
-		if nums, ok := strings.CutPrefix(strings.TrimSpace(l), "REPLACES:"); ok {
-			for _, n := range strings.FieldsFunc(nums, func(r rune) bool { return r < '0' || r > '9' }) {
-				if i, err := strconv.Atoi(n); err == nil && i > 0 && i <= len(known) {
-					superseded = append(superseded, known[i-1])
-				}
+		fact, ok := strings.CutPrefix(strings.TrimSpace(l), "- ")
+		if !ok || len(facts) == 3 {
+			continue
+		}
+		if m := learnedReplaces.FindStringSubmatch(fact); m != nil {
+			fact = m[2]
+			for _, n := range noteNumbers(m[1], len(known)) {
+				superseded = append(superseded, known[n])
 			}
 		}
-		if l = strings.TrimSpace(l); strings.HasPrefix(l, "- ") && len(facts) < 3 {
-			if fact := strings.TrimPrefix(l, "- "); durableUserFact(fact, question) {
-				facts = append(facts, fact)
-			}
-		}
+		facts = append(facts, fact)
 	}
 	_ = companion.UpdateWindMemoryIfRevision(s.windStateDir(), w.ID, revision, facts, superseded)
+	// Endreçar-la és més llarg que aprendre'n un fet: límits propis.
+	role.MaxTokens = max(role.MaxTokens, 8192)
+	tctx, stop := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer stop()
+	s.tidyWindMemory(tctx, w, ask)
 }
 
 // --- Endpoints (mòbil, escriptori i edició a mà comparteixen fitxers) ---

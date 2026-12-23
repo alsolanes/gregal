@@ -50,13 +50,18 @@ func (s *Server) windKnowledgeTool(ctx context.Context, name, args string) (stri
 	if name != "skill" || json.Unmarshal([]byte(args), &a) != nil || a.Action == "save" || a.Name != windKnowledgeSkill {
 		return "", false
 	}
+	brain := s.windBrain(s.windOfTurn(ctx))
+	return brain, brain != ""
+}
+
+// windOfTurn torna l'id del vent que fa aquest torn ("" si no n'és cap).
+func (s *Server) windOfTurn(ctx context.Context) string {
 	for _, dir := range agent.SkillsDirsOf(ctx) {
 		if id := filepath.Base(dir); dir == s.windSkillsDir(id) {
-			brain := s.windBrain(id)
-			return brain, brain != ""
+			return id
 		}
 	}
-	return "", false
+	return ""
 }
 
 // backgroundModelCtx prepara una crida de fons del vent (memòria,

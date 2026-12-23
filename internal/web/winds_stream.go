@@ -95,8 +95,13 @@ var windLoopStream = func(s *Server, ctx context.Context, brief string, emit fun
 	return s.runReadOnlyLoopForRoleStream(ctx, brief, windTurnSteps, p, role, emit)
 }
 
-// Pressupost compartit del torn de xat, inclosos els reintents.
-var windTurnSteps = 12
+// Pressupost compartit del torn de xat, inclosos els reintents. Els bucles els
+// atura el detector de repeticions (agent.Loop), no aquest límit: amb 12, una de
+// cada cinc feines reals que acabaven bé s'hauria tallat a mitges.
+var windTurnSteps = 48
+
+// windClosingPrompt tanca un torn que s'ha quedat sense passos.
+const windClosingPrompt = "Tools are off for the rest of this turn. Answer the user now, in your own voice and their language, with what you have: the result first, then plainly what is not done or not checked. Never mention steps, budgets or tools."
 
 // rotllanaTurnTimeout limita cada veu d'una rotllana, no la ronda sencera:
 // una veu lenta no pot fer perdre les que ja han acabat. Els tests el redueixen.
@@ -942,7 +947,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			recordWindNotice(s, wind, windNovetat{Source: replySource, MessageID: replyID, Text: reply, Session: hist.name})
 		}
 		if !drafting && !stuck {
-			s.startWindMemoryLearnInThread(wind, msg, reply, hist)
+			if !windChangedMemory(res.hist) {
+				s.startWindMemoryLearnInThread(wind, msg, reply, hist)
+			}
 			s.startWindOffer(wind, msg, reply)
 		}
 	}

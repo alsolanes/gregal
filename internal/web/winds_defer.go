@@ -28,7 +28,7 @@ var windCoreTools = map[string]bool{
 	"web_search": true, "web_fetch": true, "web_images": true, "read": true, "write": true,
 	"edit": true, "patch": true, "glob": true, "grep": true, "bash": true, "bash_output": true, "bash_kill": true,
 	"question": true, "secret": true, "todowrite": true, "todoread": true,
-	"remind": true, "send_file": true, "skill": true, "wind": true, loadToolName: true,
+	"remind": true, "memory": true, "send_file": true, "skill": true, "wind": true, loadToolName: true,
 }
 
 // windDeferTools diu si els vents difereixen les eines (per defecte sí;

@@ -163,6 +163,10 @@ func (s *Server) runWindWorkspaceTool(ctx context.Context, cwd, name, args strin
 	if notes, ok := s.windKnowledgeTool(ctx, name, args); ok {
 		return notes, nil, nil
 	}
+	if id := s.windOfTurn(ctx); id != "" && name == "memory" {
+		out, err := s.windMemoryTool(id, args)
+		return out, nil, err
+	}
 	dirs := append([]string{}, agent.SkillsDirsOf(ctx)...)
 	dirs = append(dirs, s.userSkillsDirs()...)
 	ctx, args, secrets, err := s.withSecrets(ctx, name, args)

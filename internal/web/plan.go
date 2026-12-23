@@ -219,6 +219,9 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	if planTurn {
 		specs, notRun = planSpecs(), planNotRun
 	}
+	if s.windOfTurn(ctx) != "" {
+		specs = withWindMemorySpec(specs)
+	}
 	specs = agent.GateSpecs(ctx, s.id, specs)
 	// Eines diferides (winds_defer.go): les poc usades només amb nom i una línia.
 	var toolLoader *windToolLoader
@@ -382,6 +385,9 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	// Loop owns transient retries. Never restart its history, clock or budget
 	// when a normal conversation runs out of steps.
 	loop.SenseTancarPassos = enc != nil
+	if interactive && !planTurn {
+		loop.FinalPrompt = windClosingPrompt
+	}
 	switch {
 	case resuming:
 		out, _, err = loop.Repren(ctx, prev[0])
