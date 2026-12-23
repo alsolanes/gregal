@@ -68,10 +68,10 @@ func TestWindMemoryReplacesSupersededFacts(t *testing.T) {
 		s.windMemoryLearnRevision(w, said, "", companion.WindMemoryRevision(dir, "llevant"))
 		return companion.LoadWindMemory(dir, "llevant")
 	}
-	if got := learn("REPLACES: 1, 2, 99", "hola"); !strings.Contains(got, "64 GB") || !strings.Contains(got, "te.") {
+	if got := learn("NONE", "hola"); !strings.Contains(got, "64 GB") || !strings.Contains(got, "te.") {
 		t.Fatalf("no fact, no removal: %q", got)
 	}
-	got := learn("- El servidor té 128 GB de memòria.\nREPLACES: 1", "Ara el servidor té 128 GB de memòria")
+	got := learn("- [1, 99] El servidor té 128 GB de memòria.", "Ara el servidor té 128 GB de memòria")
 	if got != "- Li agrada el te.\n- El servidor té 128 GB de memòria.\n" {
 		t.Fatalf("superseded fact: %q", got)
 	}

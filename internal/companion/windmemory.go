@@ -71,6 +71,14 @@ func ReplaceWindMemory(stateDir, windID, text string) error {
 		return err
 	}
 	memoryRevisions[memoryRevisionKey(stateDir, windID)]++
+	return forgetPrevMemory(stateDir, windID)
+}
+
+// forgetPrevMemory: el que s'esborra expressament no pot quedar a la còpia.
+func forgetPrevMemory(stateDir, windID string) error {
+	if err := os.Remove(prevMemoryPath(stateDir, windID)); err != nil && !os.IsNotExist(err) {
+		return err
+	}
 	return nil
 }
 
@@ -121,16 +129,73 @@ func UpdateWindMemoryIfRevision(stateDir, windID string, revision uint64, facts,
 	if memoryRevisions[memoryRevisionKey(stateDir, windID)] != revision || len(facts) == 0 {
 		return nil
 	}
-	notes := slices.DeleteFunc(WindMemoryNotes(stateDir, windID), func(n string) bool { return slices.Contains(superseded, n) })
-	for _, f := range facts {
-		f = strings.TrimSpace(f)
-		if f != "" && !slices.ContainsFunc(notes, func(n string) bool { return strings.EqualFold(n, f) }) {
+	notes, _ := changeNotes(WindMemoryNotes(stateDir, windID), facts, superseded)
+	return writeWindMemory(stateDir, windID, notesText(notes))
+}
+
+// EditWindMemory és el canvi que fa el mateix vent durant un torn. Torna com
+// queden les notes i les que volia treure i no hi són.
+func EditWindMemory(stateDir, windID string, add, remove []string) (notes, missing []string, err error) {
+	memoryMu.Lock()
+	defer memoryMu.Unlock()
+	notes, missing = changeNotes(WindMemoryNotes(stateDir, windID), add, remove)
+	if err = writeWindMemory(stateDir, windID, notesText(notes)); err == nil {
+		memoryRevisions[memoryRevisionKey(stateDir, windID)]++
+		err = forgetPrevMemory(stateDir, windID)
+	}
+	return notes, missing, err
+}
+
+// SwapWindMemory desa la memòria endreçada només si ningú no l'ha tocada
+// mentrestant, i guarda la d'abans al costat (<windID>.prev).
+func SwapWindMemory(stateDir, windID, old string, notes []string) error {
+	memoryMu.Lock()
+	defer memoryMu.Unlock()
+	if len(notes) == 0 || LoadWindMemory(stateDir, windID) != old {
+		return nil
+	}
+	if err := writeWindMemory(stateDir, windID, notesText(notes)); err != nil {
+		return err
+	}
+	memoryRevisions[memoryRevisionKey(stateDir, windID)]++
+	return os.WriteFile(prevMemoryPath(stateDir, windID), []byte(old), 0o600)
+}
+
+func prevMemoryPath(stateDir, windID string) string {
+	return strings.TrimSuffix(memoryPath(stateDir, windID), ".md") + ".prev"
+}
+
+func sameNote(a, b string) bool {
+	clean := func(s string) string {
+		return strings.TrimRight(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(s), "- ")), ".")
+	}
+	return strings.EqualFold(clean(a), clean(b))
+}
+
+// changeNotes treu remove i afegeix add al final, sense repetir. Si no hi cap,
+// cauen les més antigues.
+func changeNotes(notes, add, remove []string) (out, missing []string) {
+	for _, r := range remove {
+		n := len(notes)
+		if notes = slices.DeleteFunc(notes, func(n string) bool { return sameNote(n, r) }); len(notes) == n {
+			missing = append(missing, r)
+		}
+	}
+	for _, f := range add {
+		f = strings.Join(strings.Fields(f), " ")
+		if f != "" && !slices.ContainsFunc(notes, func(n string) bool { return sameNote(n, f) }) {
 			notes = append(notes, f)
 		}
 	}
-	text := func() string { return "- " + strings.Join(notes, "\n- ") + "\n" }
-	for len(text()) > MaxWindMemoryBytes && len(notes) > 1 {
+	for len(notesText(notes)) > MaxWindMemoryBytes && len(notes) > 1 {
 		notes = notes[1:]
 	}
-	return writeWindMemory(stateDir, windID, text())
+	return notes, missing
+}
+
+func notesText(notes []string) string {
+	if len(notes) == 0 {
+		return ""
+	}
+	return "- " + strings.Join(notes, "\n- ") + "\n"
 }
