@@ -79,14 +79,22 @@ func (b *Bot) saveModelsOv() {
 	_ = os.WriteFile(b.modelsPath(), raw, 0o600)
 }
 
-// overrideFor retorna l'override "provider/model" del xat+rol (o "").
+// overrideFor retorna el model "provider/model" triat al xat (o ""). Val per a
+// tots els rols de text; els fitxers antics en podien tenir un per rol, i
+// llavors mana el del rol actiu.
 func (b *Bot) overrideFor(chatID int64, role string) string {
 	b.modelsMu.Lock()
 	defer b.modelsMu.Unlock()
-	return b.modelsOv[strconv.FormatInt(chatID, 10)][role]
+	chosen := b.modelsOv[strconv.FormatInt(chatID, 10)]
+	for _, name := range []string{role, "code", "chat", "think"} {
+		if ov := chosen[name]; ov != "" && config.IsTextRole(role) {
+			return ov
+		}
+	}
+	return ""
 }
 
-// setOverride desa (o esborra, si ref és "") l'override del xat+rol.
+// setOverride desa (o esborra, si ref és "") el model del xat.
 func (b *Bot) setOverride(chatID int64, role, ref string) {
 	b.modelsMu.Lock()
 	key := strconv.FormatInt(chatID, 10)
@@ -94,14 +102,9 @@ func (b *Bot) setOverride(chatID int64, role, ref string) {
 		b.modelsOv = map[string]map[string]string{}
 	}
 	if ref == "" {
-		if b.modelsOv[key] != nil {
-			delete(b.modelsOv[key], role)
-		}
+		delete(b.modelsOv, key)
 	} else {
-		if b.modelsOv[key] == nil {
-			b.modelsOv[key] = map[string]string{}
-		}
-		b.modelsOv[key][role] = ref
+		b.modelsOv[key] = map[string]string{role: ref}
 	}
 	b.modelsMu.Unlock()
 	b.saveModelsOv()
@@ -122,16 +125,15 @@ func (b *Bot) roleRefFor(chatID int64, name string) (config.Provider, config.Rol
 	}
 	if p, m, ok := splitRef(ov); ok {
 		if prov, ok := b.cfg.Providers[p]; ok {
-			// Override model identity, keeping think/fallback/output settings.
+			// Override model identity, keeping think/output settings. The chosen
+			// model works alone: no fallback to another one.
 			// Context belongs to the selected model, not the previous one.
-			r = b.modelRole(r, p, m)
-			return prov, r
+			return prov, b.modelRole(r, p, m).UseModel(p, m)
 		}
 	}
 	// Override antic (només model): mateix provider, model nou.
 	if prov, ok := b.cfg.Providers[r.Provider]; ok {
-		r = b.modelRole(r, r.Provider, ov)
-		return prov, r
+		return prov, b.modelRole(r, r.Provider, ov).UseModel(r.Provider, ov)
 	}
 	return b.cfg.Providers[r.Provider], r
 }

@@ -955,9 +955,8 @@ async function runMcpPrompt(p) {
   } catch (e) { window.alert(e.message || String(e)); }
 }
 
-// models: selector de proveïdor i model per al rol actiu, com el /model del
-
-// TUI. /api/models llista el que cada proveïdor anuncia ara mateix i
+// models: selector de proveïdor i model. El que es tria fa tota la feina.
+// /api/models llista el que cada proveïdor anuncia ara mateix i
 // /api/model valida abans de fixar l'override. Abans a la web
 // només es podia escriure el nom a mà als proveïdors.
 export const models = {
@@ -1002,13 +1001,6 @@ export const models = {
       // Raonament i imatges: els dos ajustos que van amb el model, a la vista.
       '<div class="mp-think" hidden></div>' +
       '<div class="mp-images" hidden></div>' +
-      '<details class="mp-advanced-roles">' +
-        '<summary>' + T('models.advancedRoles') + '</summary>' +
-        '<div class="mp-advanced-body">' +
-          '<div class="mp-subhead"><span>' + T('models.rolesHelp') + '</span></div>' +
-          '<div class="mp-rols"></div>' +
-        '</div>' +
-      '</details>' +
       '<div class="mp-foot"></div>';
     document.body.appendChild(this.box);
 
@@ -1046,7 +1038,6 @@ export const models = {
     this.all = []; this.filtered = []; this.matches = null;
     this.box.querySelectorAll('.model-total,.model-manage,.model-reload').forEach(node => node.remove());
     this.box.querySelectorAll('.mp-filters,.mp-think,.mp-images').forEach(node => { node.hidden = true; });
-    this.box.querySelector('.mp-rols').replaceChildren();
     this.box.querySelector('.mp-list').innerHTML = '<div class="mp-empty">' + T('models.fetching') + '</div>';
     this.box.querySelector('.mp-foot').textContent = '';
     const s = this.box.querySelector('.mp-search'); if (!refresh) s.value = ''; s.focus();
@@ -1086,9 +1077,7 @@ export const models = {
     let footHTML = '';
     if (this.data.selected_available === false) {
       const selected = this.data.selected_override || T('models.selectedFallback');
-      const fallback = this.data.fallback;
       footHTML += '<div class="mp-err">' + esc(T('models.selectedUnavailable')) + esc(selected) + esc(T('models.selectedUnavailableSuffix')) +
-        (fallback ? esc(T('models.usingTemporarily')) + esc(fallback) + esc(T('models.usingTemporarilySuffix')) : esc(T('models.noAlternative'))) +
         '</div>';
     }
     if (errs.length) {
@@ -1118,7 +1107,6 @@ export const models = {
     const info = await providerInfo;
     if (request !== this.requestId) return;
     this.drawImages(info);
-    await this.dibuixaRols(info);
   },
 
   // nice: el nom bonic d'un model (catàleg o derivat de l'id).
@@ -1195,40 +1183,6 @@ export const models = {
     });
   },
 
-  // NOMS tradueix el rol del config a què vol dir per a qui el fa servir.
-  // «think» o «reviewer» són noms nostres, no del qui mira la pantalla.
-  nomRole(role) {
-    const claus = { chat: 'models.role.chat', think: 'models.role.think', code: 'models.role.code', reviewer: 'models.role.reviewer' };
-    return T(claus[role] || role || 'models.automatic');
-  },
-
-  async dibuixaRols(data) {
-    const caixa = this.box.querySelector('.mp-rols');
-    if (!caixa) return;
-    const st = G().state || {};
-    let rols = {};
-    try { rols = (data || await j('/api/providers')).roles || {}; } catch (e) {}
-    const fixat = !!st.role_pinned;
-    const fila = (val, titol, sub, marcat) =>
-      '<button class="mp-rol' + (marcat ? ' on' : '') + '" data-rol="' + esc(val) + '">' +
-      '<b>' + esc(titol) + '</b><span>' + esc(sub) + '</span></button>';
-    let html = fila('auto', T('models.automatic'),
-      T('models.roleAutomaticHelp') + (!fixat && st.current_role ? ' · ' + T('models.currentRole') + ': ' + this.nomRole(st.current_role) : ''),
-      !fixat);
-    (st.role || []).forEach(n => {
-      const r = rols[n] || {};
-      const model = r.model ? r.provider + '/' + r.model : T('models.noModelConfigured');
-      html += fila(n, this.nomRole(n), model, fixat && n === st.current_role);
-    });
-    caixa.innerHTML = html;
-    caixa.querySelectorAll('[data-rol]').forEach(b => b.onclick = async () => {
-      try {
-        await G().api('/api/role', { method: 'POST', body: JSON.stringify({ role: b.dataset.rol }) });
-        await G().refresh();
-        this.close();
-      } catch (e) {}
-    });
-  },
   close() {
     if (!this.box) return;
     this.requestId++;
@@ -1332,7 +1286,7 @@ export const models = {
       }
       const pill = document.getElementById('modelPill');
       if (pill) { pill.classList.remove('mp-flash'); void pill.offsetWidth; pill.classList.add('mp-flash'); setTimeout(() => pill.classList.remove('mp-flash'), 1400); }
-      G().activityItem('model', m.sel, T('models.roleActivity') + (this.data.role || ''), 'ok');
+      G().activityItem('model', m.sel, '', 'ok');
       if (request === this.requestId) this.close();
       else if (!this.box.hidden) this.open(this.anchor, true);
       G().refresh();

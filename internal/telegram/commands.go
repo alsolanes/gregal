@@ -272,12 +272,11 @@ func (b *Bot) verify(ctx context.Context, chatID int64, st *chatState) {
 		b.send(ctx, chatID, b.tr("El revisor està desactivat (<code>verify.mode: off</code>).", "The reviewer is disabled (<code>verify.mode: off</code>)."))
 		return
 	}
-	r, ok := b.cfg.Roles["reviewer"]
-	if !ok {
+	if _, ok := b.cfg.Roles["reviewer"]; !ok {
 		b.send(ctx, chatID, b.tr("Falta el rol <code>reviewer</code> al config.", "The <code>reviewer</code> role is missing from the config."))
 		return
 	}
-	p := b.cfg.Providers[r.Provider]
+	p, r := b.roleRefFor(chatID, "reviewer")
 	st.mu.Lock()
 	convo := append([]llm.Message{}, st.convo...)
 	st.mu.Unlock()
