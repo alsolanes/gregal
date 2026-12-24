@@ -257,7 +257,7 @@ func (b *Bot) turnRun(ctx context.Context, chatID int64, st *chatState, text str
 		b.saveSession(st)
 		return nil
 	}
-	if !pinned {
+	if !pinned && b.overrideFor(chatID, role) == "" {
 		if routed, why := b.cfg.Route(text, len(images) > 0, role); routed != role && why != "" {
 			role = routed
 			b.send(ctx, chatID, "🔀 "+b.routeReason(why))
@@ -329,10 +329,12 @@ func (b *Bot) turnRun(ctx context.Context, chatID int64, st *chatState, text str
 	tctx = llm.WithUsage(tctx, uso)
 	tctx = agent.WithHookScope(tctx, tgScope(chatID), b.dirOf(st))
 	var checklist turnChecklist
+	_, turnRole := rolActual()
+	cfg := b.cfg.For(turnRole) // el model triat també revisa i resumeix
 	torn := agent.NouTorn(agent.OpcionsTorn{
 		Todos: checklist.list,
 		Usage: uso,
-		Cfg:   b.cfg, Pol: b.polOf(st), Mode: mode, Tasca: text, MaxSteps: b.cfg.Agent.MaxSteps,
+		Cfg:   cfg, Pol: b.polOf(st), Mode: mode, Tasca: text, MaxSteps: b.cfg.Agent.MaxSteps,
 		Hist:      convo,
 		SysPrompt: func() string { return sys },
 		Finestra: func() (int, int) {
@@ -346,7 +348,7 @@ func (b *Bot) turnRun(ctx context.Context, chatID int64, st *chatState, text str
 		},
 		Ctx: tctx, Sessio: tgScope(chatID), Workspace: b.dirOf(st),
 		// permissions.mode: auto-review → el revisor decideix abans dels botons.
-		Revisor: revisorBot(b.client, b.cfg),
+		Revisor: revisorBot(b.client, cfg),
 		// En mode autònom el bot no demana permís: qui hi entra ja ha estat
 		// filtrat per mayRunUnattended i els «deny» (sudo, rm -rf /, curl|sh)
 		// es mantenen. En mode code el diàleg Permet/Sempre/Denega va igual.
@@ -388,7 +390,7 @@ func (b *Bot) turnRun(ctx context.Context, chatID int64, st *chatState, text str
 	}
 
 	// Separate timer: a blocked model/tool must not block liveness notices.
-	cond := &agent.Conductor{Client: b.client, Cfg: b.cfg, Torn: torn, Dir: b.dirOf(st), Rol: rolActual, OnFallback: avisaFallback,
+	cond := &agent.Conductor{Client: b.client, Cfg: cfg, Torn: torn, Dir: b.dirOf(st), Rol: rolActual, OnFallback: avisaFallback,
 		OnEspera: func(espera time.Duration, err error) {
 			traca("↻ " + b.tr("proveïdor caigut, hi torno d'aquí a ", "provider down, retrying in ") + espera.String() + " · " + truncate(err.Error(), 80))
 		}}

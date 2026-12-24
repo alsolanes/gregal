@@ -683,9 +683,7 @@ fun GregalViewModel.rewindTo(seq: Int) {
     }
 }
 
-// --- controls: rol, mode, model ---
-
-fun GregalViewModel.setRole(role: String) = simplePost("/api/role", JSONObject().put("role", role))
+// --- controls: mode, model ---
 
 /**
  * Canvia el mode. «act» torna a l'últim mode d'Actua amb el seu permís

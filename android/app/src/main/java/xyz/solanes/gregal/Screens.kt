@@ -1521,11 +1521,6 @@ fun ModelMenu(
             }
             MenuDivider()
         }
-        st.roles.forEach { role ->
-            DropdownMenuItem(text = { Text(roleLabel(role, lang)) },
-                trailingIcon = { if (st.currentRole == role) Icon(Icons.Rounded.Check, null, tint = Sea) },
-                onClick = { vm.setRole(role); onClose() })
-        }
         if (onPlan != null) DropdownMenuItem(
             text = { Text(tr(lang, "app.menu.plan")) }, enabled = potEines,
             onClick = { onPlan(); onClose() })

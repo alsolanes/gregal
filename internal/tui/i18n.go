@@ -230,7 +230,8 @@ var catala = map[string]string{
 	"set.permisNoDesat":   "permís no desat: ",
 	"flow.panic":          "pànic recuperat: %v",
 	"compact.fent":        "⟳ compactant conversa (",
-	"rol.assignat":        "rol %s → %s/%s (només sessió)",
+	"rol.assignat":        "%s/%s fa ara tota la feina (només sessió)",
+	"model.triat":         "%s/%s fa ara tota la feina",
 
 	"flow.capGraf":       "aquest projecte no té cap graf a ",
 	"flow.onEsDibuixen":  "\nEls grafs es dibuixen a l'escriptori (vista Grafs) i es desen al repositori.",
@@ -915,7 +916,8 @@ var angles = map[string]string{
 	"set.permisNoDesat":   "permission not saved: ",
 	"flow.panic":          "panic recovered: %v",
 	"compact.fent":        "⟳ compacting the conversation (",
-	"rol.assignat":        "role %s → %s/%s (this session only)",
+	"rol.assignat":        "%s/%s now does all the work (this session only)",
+	"model.triat":         "%s/%s now does all the work",
 
 	"flow.capGraf":       "this project has no graph in ",
 	"flow.onEsDibuixen":  "\nGraphs are drawn in the desktop app (Graphs view) and saved in the repository.",

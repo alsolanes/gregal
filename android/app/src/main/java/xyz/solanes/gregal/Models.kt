@@ -211,18 +211,6 @@ fun parseQuestionOptions(arr: String?): List<QuestionOption> {
     }
 }
 
-/** Nom llegible del rol (la web amaga think/reviewer tècnics). */
-fun roleLabel(r: String, lang: String = "ca"): String {
-    val key = when (r) {
-        "chat" -> "app.role.chat"
-        "think" -> "app.role.think"
-        "code" -> "app.role.code"
-        "reviewer" -> "app.role.reviewer"
-        else -> return r
-    }
-    return tr(lang, key)
-}
-
 data class SessionInfo(val name: String, val msgs: Int, val moment: String,
                        val title: String = "", val at: String = "", val current: Boolean = false,
                        /** La carpeta del projecte on es va desar (buida a les converses antigues). */

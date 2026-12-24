@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 
+	"gregal/internal/agent"
 	"gregal/internal/config"
 )
 
@@ -95,8 +96,15 @@ func (m *Model) altaProveidor(pc config.ProveidorConegut) (string, *menuState) {
 	return "", modelsDelProveidor(m, nom, ids)
 }
 
-// modelsDelProveidor és el selector de model d'un provider, que assigna
-// al rol actiu i DESA. Abans el menú de models canviava el rol només per
+// useModel fa que el model de r faci tota la feina de text: cap altre rol
+// n'activa un de diferent.
+func (m *Model) useModel(r config.Role) {
+	m.cfg.Roles = config.OneModel(m.cfg.Roles, r)
+	agent.SetupSmallRole(m.cfg)
+}
+
+// modelsDelProveidor és el selector de model d'un provider, que l'assigna
+// a tots els rols de text i DESA. Abans el menú de models canviava el rol només per
 // a la sessió i `/provider rol` sí que ho desava: dos camins que feien
 // coses diferents sense dir-ho.
 func modelsDelProveidor(m *Model, nom string, ids []string) *menuState {
@@ -111,13 +119,13 @@ func modelsDelProveidor(m *Model, nom string, ids []string) *menuState {
 	}
 	return &menuState{title: T("menu.modelDe") + nom, items: items, run: func(m *Model, model string) (string, *menuState) {
 		r := m.roleRef()
-		old := r
-		r.Provider, r.Model = nom, model
-		m.cfg.Roles[m.role] = r
+		old := m.cfg.Roles
+		m.useModel(r.UseModel(nom, model))
 		m.status = T("barra.llest")
-		msg := okStyle.Render(fmt.Sprintf("✓ "+T("rol.assignat"), m.role, nom, model))
+		msg := okStyle.Render(fmt.Sprintf("✓ "+T("model.triat"), nom, model))
 		if err := m.cfg.Save(m.cfgPath); err != nil {
-			m.cfg.Roles[m.role] = old
+			m.cfg.Roles = old
+			agent.SetupSmallRole(m.cfg)
 			return systemLine(T("prov.noDesat") + err.Error()), nil
 		}
 		return msg + dimStyle.Render(T("set.desat")), nil

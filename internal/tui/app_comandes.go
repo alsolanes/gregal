@@ -386,10 +386,10 @@ func (m Model) cmdModel(text string, parts []string) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	r := m.roleRef()
-	r.Provider, r.Model = prov, model
-	m.cfg.Roles[m.role] = r
+	r = r.UseModel(prov, model)
+	m.useModel(r)
 	m.status = T("barra.llest")
-	msg := systemLine(fmt.Sprintf(T("rol.assignat"), m.role, prov, model))
+	msg := systemLine(fmt.Sprintf(T("rol.assignat"), prov, model))
 	if kp := m.keyPromptIfMissing(prov); kp != "" {
 		msg += "\n" + kp
 	}
@@ -398,7 +398,7 @@ func (m Model) cmdModel(text string, parts []string) (tea.Model, tea.Cmd) {
 		if real, ok := matchModelFold(ids, model); ok && real != model {
 			// El backend distingeix majúscules: corregeix sol.
 			r.Model = real
-			m.cfg.Roles[m.role] = r
+			m.useModel(r)
 			m.push(systemLine(fmt.Sprintf(T("app.majuscules"), model, real)))
 		} else if !ok {
 			m.push(warnStyle.Render("⚠ "+fmt.Sprintf(T("app.noLlista"), prov, model)) + dimStyle.Render(T("prov.disponibles")+shortIDs(ids)))

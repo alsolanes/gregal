@@ -23,8 +23,8 @@ func TestModelOverrideDoesNotInheritDifferentModelWindow(t *testing.T) {
 	if got := agent.Window(bot.cfg, actual); got != 4096 {
 		t.Fatalf("small model inherits large model window: %d", got)
 	}
-	if actual.Think != "no" || actual.FallbackModel != "backup" {
-		t.Fatalf("override lost role settings: %+v", actual)
+	if actual.Think != "no" || actual.FallbackModel != "" {
+		t.Fatalf("the chosen model keeps the role settings, without a fallback: %+v", actual)
 	}
 	bot.modelsMu.Lock()
 	bot.modelsOv["99"]["code"] = "t/m"

@@ -78,8 +78,7 @@ func tascaAmbStdin(task string, in *os.File) (string, error) {
 	return task + "\n\nInput piped on stdin" + nota + ":\n<stdin>\n" + dades + "\n</stdin>", nil
 }
 
-// aplicaModel posa el model triat als rols del torn principal (code, chat
-// i think, si hi són), que són els que el router pot triar. «p/m» amb p un
+// aplicaModel posa el model triat a tots els rols de text. «p/m» amb p un
 // proveïdor del config canvia també el proveïdor; si no, el text sencer és
 // el model (els d'OpenRouter porten barra: «anthropic/claude-…»).
 func aplicaModel(cfg *config.Config, sel string) error {
@@ -96,22 +95,16 @@ func aplicaModel(cfg *config.Config, sel string) error {
 	if strings.TrimSpace(model) == "" {
 		return fmt.Errorf("--model %q: no model name", sel)
 	}
-	canviats := 0
-	for _, nom := range []string{"code", "chat", "think"} {
-		r, ok := cfg.Roles[nom]
-		if !ok {
-			continue
+	r, ok := cfg.Roles["code"]
+	if !ok {
+		if r, ok = cfg.Roles["chat"]; !ok {
+			return fmt.Errorf("--model: the configuration has no code or chat role")
 		}
-		if prov != "" {
-			r.Provider = prov
-		}
-		r.Model = model
-		cfg.Roles[nom] = r
-		canviats++
 	}
-	if canviats == 0 {
-		return fmt.Errorf("--model: the configuration has no code or chat role")
+	if prov == "" {
+		prov = r.Provider
 	}
+	cfg.Roles = config.OneModel(cfg.Roles, r.UseModel(prov, model))
 	return nil
 }
 

@@ -50,7 +50,6 @@
 #mpick :is(.mp-img-none, .mp-img-msg) { padding:4px 10px; font-size:12.5px; color:var(--faint); }
 #mpick .mp-img-msg { color:var(--red); }
 #mpick .mp-img-msg:empty { display:none; }
-#mpick .mp-advanced-roles summary { font-size:12px; color:var(--faint); }
 
 /* La pastilla del model al compositor: una càpsula neta. */
 #modelPill, #thinkPill { border-radius:99px; }
