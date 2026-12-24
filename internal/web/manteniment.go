@@ -35,8 +35,9 @@ func (s *Server) maintTick(why string) bool {
 	}
 	goBackground(func() {
 		defer maintBusy.Store(false)
+		cfg := s.chosenCfg()
 		s.mu.Lock()
-		cfg, dir := s.cfg, s.cwd
+		dir := s.cwd
 		s.mu.Unlock()
 		if cfg == nil {
 			return

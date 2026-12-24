@@ -138,7 +138,9 @@ func (s *Server) tempestaModels(n int) []routedRole {
 	seen := map[string]bool{baseRole.Provider + "|" + baseRole.Model: true}
 	names := make([]string, 0, len(s.cfg.Roles))
 	for name := range s.cfg.Roles {
-		names = append(names, name)
+		if !baseRole.Chosen { // amb un model triat, tots els agents són aquell
+			names = append(names, name)
+		}
 	}
 	sort.Strings(names) // ordre estable: think, reviewer… sempre igual
 	prefer := map[string]int{"think": 0, "reviewer": 1, "chat": 2, "code": 3}
@@ -188,12 +190,13 @@ func (s *Server) tempestaSynthRole() (config.Provider, config.Role) {
 	if c, ok := s.tempestaChosen("synth"); ok {
 		return c.p, c.role
 	}
-	if r, ok := s.cfg.Roles["think"]; ok && strings.TrimSpace(r.Model) != "" {
+	p, base := s.windRoleRef()
+	if r, ok := s.cfg.Roles["think"]; ok && !base.Chosen && strings.TrimSpace(r.Model) != "" {
 		if _, known := s.cfg.Providers[r.Provider]; known {
 			return s.roleRefBase("think")
 		}
 	}
-	return s.windRoleRef()
+	return p, base
 }
 
 // windTempesta és el torn amb diversos agents. emitTempesta rep l'estat de

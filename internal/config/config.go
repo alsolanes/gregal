@@ -109,6 +109,9 @@ type Role struct {
 	// models que l'admeten.
 	Voice        string `yaml:"voice,omitempty"`
 	Instructions string `yaml:"instructions,omitempty"`
+	// Chosen: la persona ha triat aquest model. Fa tota la feina de text i no
+	// n'entra cap altre, ni de reserva (vegeu Config.For). No es desa.
+	Chosen bool `yaml:"-" json:"-"`
 }
 
 // CompactFor diu si un rol ha de fer servir el prompt i les eines

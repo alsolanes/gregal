@@ -34,6 +34,8 @@ var (
 
 type drassanaEntry struct {
 	d *drassana.Driver
+	// chosen és el model triat amb què es va crear: si canvia, es refà.
+	chosen string
 }
 
 func drassanaDataDir() string { return profile.DataDir() }
@@ -41,15 +43,18 @@ func drassanaDataDir() string { return profile.DataDir() }
 // drassanaFor torna el conductor del projecte (el crea si cal).
 func (s *Server) drassanaFor(root string) *drassana.Driver {
 	dir := drassana.StateDir(drassanaDataDir(), root)
+	s.mu.Lock()
+	_, chosen := s.chosenModel()
+	s.mu.Unlock()
 	drassanaMu.Lock()
 	defer drassanaMu.Unlock()
-	if e, ok := drassanaRun[dir]; ok {
+	if e, ok := drassanaRun[dir]; ok && (e.chosen == chosen || e.d.Running()) {
 		return e.d
 	}
-	d := drassana.New(dir, root, s.cfg, s.client)
+	d := drassana.New(dir, root, s.chosenCfg(), s.client)
 	d.Notify = s.drassanaNotify(root)
 	_ = d.Load()
-	drassanaRun[dir] = &drassanaEntry{d: d}
+	drassanaRun[dir] = &drassanaEntry{d: d, chosen: chosen}
 	return d
 }
 

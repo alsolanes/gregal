@@ -133,7 +133,7 @@ func (c *Conductor) Compacta(ctx context.Context, p Pas, sys string) (RoomResult
 // system) i p.Budget, el pressupost de prompt.
 func (c *Conductor) FesLloc(ctx context.Context, p Pas, sys string, hist []llm.Message) RoomResult {
 	pp, r := c.Rol()
-	cctx, cancel := context.WithTimeout(ctx, TimeoutCompactacio)
+	cctx, cancel := context.WithTimeout(WithRole(ctx, r), TimeoutCompactacio)
 	defer cancel()
 	return MakeRoom(cctx, c.Client, c.Cfg.PrimTarget(pp, r), c.Cfg.FallbackTarget(r), sys, hist, p.Budget)
 }

@@ -63,9 +63,9 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	roleName := s.role
 	s.mu.Unlock()
-	if selection, unavailable := s.refreshModelAvailability(roleName); unavailable {
-		fallback := s.cfg.Roles[roleName]
-		emit("status", map[string]string{"message": fmt.Sprintf(s.tr("Model %s no està disponible; faré servir %s/%s.", "Model %s is unavailable; using %s/%s instead."), selection, fallback.Provider, fallback.Model)})
+	if msg := s.chosenUnavailable(); msg != "" {
+		emit("error", map[string]string{"message": msg})
+		return
 	}
 	s.mu.Lock()
 	pComp, roleComp := s.roleRefFor(roleName)

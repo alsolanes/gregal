@@ -46,12 +46,21 @@ func LoadModelDefaultsIn(dataDir, user string) (map[string]string, error) {
 // SaveModelDefault updates one role's default model for a user, preserving
 // choices for the user's other roles.
 func SaveModelDefault(user, role, selection string) error {
+	return ChooseModelDefault(user, role, selection)
+}
+
+// ChooseModelDefault is SaveModelDefault that also forgets the choices in
+// drop, in a single write: one chosen model replaces the older ones.
+func ChooseModelDefault(user, role, selection string, drop ...string) error {
 	role = strings.TrimSpace(role)
 	selection = strings.TrimSpace(selection)
 	if role == "" || selection == "" {
 		return fmt.Errorf("session: buit rol o model per defecte")
 	}
 	return updateModelDefaults(user, func(defaults map[string]string) bool {
+		for _, k := range drop {
+			delete(defaults, k)
+		}
 		defaults[role] = selection
 		return true
 	})

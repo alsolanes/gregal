@@ -213,7 +213,7 @@ func (s *Server) sideRoleRef() (config.Provider, config.Role, bool) {
 	side, _, sideOK := agent.SideRole(s.cfg)
 	if p, r := s.roleRefFor(s.role); s.role != "" && strings.TrimSpace(r.Model) != "" {
 		if _, known := s.cfg.Providers[r.Provider]; known {
-			if sideOK && side != s.role && strings.TrimSpace(r.FallbackModel) == "" {
+			if sideOK && !r.Chosen && side != s.role && strings.TrimSpace(r.FallbackModel) == "" {
 				if _, sr := s.roleRefFor(side); sr.Model != "" && (sr.Provider != r.Provider || sr.Model != r.Model) {
 					r.FallbackProvider, r.FallbackModel = sr.Provider, sr.Model
 				}

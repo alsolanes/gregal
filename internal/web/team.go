@@ -165,7 +165,7 @@ type teamFlowRun struct {
 // failed or cancelled. The caller owns flowRunning and the cancel slot.
 // It returns the final answer ("" on failure).
 func (s *Server) runTeamFlow(ctx context.Context, run teamFlowRun, emit func(string, any)) string {
-	cfg, client, provider, role, workspace, subagents, withTools := run.cfg, run.client, run.provider, run.role, run.workspace, run.subagents, run.withTools
+	cfg, client, provider, role, workspace, subagents, withTools := run.cfg.For(run.role), run.client, run.provider, run.role, run.workspace, run.subagents, run.withTools
 	started := run.started
 	// The team run owns this session's room: publish it as shared activity
 	// so the single 2D room renders pipeline runs next to agent sessions.

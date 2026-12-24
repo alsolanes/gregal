@@ -27,8 +27,9 @@ var (
 
 // newEquipRunner munta l'equip amb el model del servidor (les proves el canvien).
 var newEquipRunner = func(s *Server) *equip.Runner {
+	cfg := s.chosenCfg()
 	s.mu.Lock()
-	cfg, client := s.cfg, s.client
+	client := s.client
 	user := s.usuari()
 	s.mu.Unlock()
 	r := equip.NewRunner(client, cfg, cridaStore(), teamLedger(), equip.AgentWorker{Approve: s.equipApprover(user)})

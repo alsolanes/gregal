@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -72,10 +73,26 @@ func (s *Server) handleModel(w http.ResponseWriter, r *http.Request) {
 		s.mu.Unlock()
 		return
 	}
-	if err := session.SaveModelDefault(s.usuari(), roleName, selection); err != nil {
+	// Un sol model: triar-ne un treu els que s'havien triat per a altres rols
+	// o, als vents, per als agents d'«A fons» i del cap de gabinet.
+	drop := slices.DeleteFunc(slices.Clone(workRoles), func(name string) bool { return name == roleName })
+	if scope == windsModelScope {
+		drop = nil
+		for _, g := range []modelSlots{tempestaModelSlots, gabinetModelSlots} {
+			for _, slot := range g.slots {
+				drop = append(drop, g.key(slot))
+			}
+		}
+	}
+	if err := session.ChooseModelDefault(s.usuari(), roleName, selection, drop...); err != nil {
 		s.mu.Unlock()
 		http.Error(w, "no puc desar la preferència de model: "+err.Error(), http.StatusInternalServerError)
 		return
+	}
+	for _, key := range drop {
+		delete(s.modelOverride, key)
+		delete(s.unavailableModels, key)
+		delete(s.modelCheckedAt, key)
 	}
 	s.modelOverride[roleName] = selection
 	delete(s.unavailableModels, roleName)
@@ -172,7 +189,7 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	ov, hasOv := s.modelOverride[s.role]
+	key, ov := s.chosenModel()
 	ventsSel := s.modelOverride[windsModelScope]
 	role := s.role
 	configuredRole, roleConfigured := s.cfg.Roles[role]
@@ -185,7 +202,7 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 	fallback := cur
 	selected := ""
 	var selectedAvailable *bool
-	if hasOv {
+	if ov != "" {
 		selected = ov
 		cur = ov
 		selectedProvider, _, validSelection := splitModel(ov)
@@ -194,7 +211,7 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 			available := kinds[ov] == llm.ModelKindChat
 			selectedAvailable = &available
 			s.mu.Lock()
-			if s.modelOverride[role] == ov {
+			if s.modelOverride[key] == ov {
 				if s.unavailableModels == nil {
 					s.unavailableModels = map[string]string{}
 				}
@@ -202,26 +219,20 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 					s.modelCheckedAt = map[string]time.Time{}
 				}
 				if available {
-					delete(s.unavailableModels, role)
+					delete(s.unavailableModels, key)
 				} else {
-					s.unavailableModels[role] = ov
+					s.unavailableModels[key] = ov
 				}
-				s.modelCheckedAt[role] = time.Now()
+				s.modelCheckedAt[key] = time.Now()
 			}
 			s.mu.Unlock()
-			if available {
-				cur = ov
-			} else {
-				cur = fallback
-			}
 		} else if _, _, ok := splitModel(ov); ok {
 			s.mu.Lock()
-			knownUnavailable := s.unavailableModels[role] == ov
+			knownUnavailable := s.unavailableModels[key] == ov
 			s.mu.Unlock()
 			if knownUnavailable {
 				unavailable := false
 				selectedAvailable = &unavailable
-				cur = fallback
 			}
 		}
 	}

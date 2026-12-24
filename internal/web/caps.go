@@ -79,7 +79,7 @@ func (s *Server) planCritic(ctx context.Context, task, plan string) *agent.PlanC
 	if !s.cfg.PlanCriticOn() {
 		return nil
 	}
-	c, _ := agent.CriticaPla(ctx, s.client, s.cfg, task, plan, s.sessionCwd())
+	c, _ := agent.CriticaPla(ctx, s.client, s.chosenCfg(), task, plan, s.sessionCwd())
 	return &c
 }
 
@@ -220,8 +220,8 @@ func (s *Server) startBestOf(w http.ResponseWriter, r *http.Request) {
 	bestOfMu.Unlock()
 	b.res = agent.BestOfResult{ID: id, Task: req.Task, Recommended: -1}
 
+	cfg := s.chosenCfg()
 	s.mu.Lock()
-	cfg := s.cfg
 	mode := s.mode
 	s.mu.Unlock()
 	queue := s.Hub().Queue()

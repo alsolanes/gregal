@@ -124,6 +124,7 @@ func teamWithWriteProgress(ctx context.Context, report func(string) error) conte
 // runTeamSeat fa córrer un seient amb eines i torna el lliurament i el
 // model que ha respost.
 func (s *Server) runTeamSeat(ctx context.Context, cfg *config.Config, role config.Role, seat teamSeat, workspace, language, nodeID, prompt string, automaticReview bool, emit func(string, any), steer func() []string) (string, string, error) {
+	cfg = cfg.For(role)
 	r := role
 	if seat.Def != nil {
 		dr, err := agent.SubagentRole(cfg, role, seat.Def)

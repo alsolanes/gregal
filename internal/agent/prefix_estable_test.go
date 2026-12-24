@@ -241,7 +241,7 @@ func TestResumAmbRolPetit(t *testing.T) {
 	}
 	// Sense rol petit, com sempre.
 	SetupSmallRole(&config.Config{})
-	if a, fb := targetsResum(prim, nil); a != prim || fb != nil {
+	if a, fb := targetsResum(t.Context(), prim, nil); a != prim || fb != nil {
 		t.Fatal("sense rol petit, els targets de qui crida")
 	}
 }

@@ -79,7 +79,9 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 	sys := s.sysPromptAmb(mode, workspace)
 	convo := append([]llm.Message(nil), s.convo...)
 	s.mu.Unlock()
-	window := agent.Window(s.cfg, role)
+	// Amb un model triat, el revisor, el crític i els subagents també el fan servir.
+	cfg := s.cfgFor(role)
+	window := agent.Window(cfg, role)
 	generation, _ := runCtx.Value(workshopRunKey{}).(uint64)
 	originalMaxTokens := role.MaxTokens
 	role.MaxTokens = maxTokensPerTorn(mode, role, window)
@@ -118,8 +120,8 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 	// Bind children to this session's model/config, not the last Server
 	// that installed the process-global delegate runner.
 	s.mu.Lock()
-	delegateCfg := *s.cfg
-	delegateCfg.Roles = maps.Clone(s.cfg.Roles)
+	delegateCfg := *cfg
+	delegateCfg.Roles = maps.Clone(cfg.Roles)
 	delegateCfg.Providers = maps.Clone(s.cfg.Providers)
 	delegateCfg.Roles["code"] = role
 	runCtx = agent.WithDelegateRunner(runCtx, &delegateCfg, s.client)
@@ -147,7 +149,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			return true
 		}
 		if s.autoReviewNow() && mode != agent.ModeAutonomous {
-			d := agent.Review(ctx, s.client, s.cfg, agent.ReviewRequest{Task: task, Mode: mode, Dir: workspace, Call: call, Reason: reason})
+			d := agent.Review(ctx, s.client, cfg, agent.ReviewRequest{Task: task, Mode: mode, Dir: workspace, Call: call, Reason: reason})
 			delegateEmitMu.Lock()
 			emit("review", map[string]string{"id": call.ID, "name": call.Function.Name, "decision": d.Decision, "reason": d.Reason})
 			delegateEmitMu.Unlock()
@@ -204,7 +206,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		pol = &cp
 	}
 	torn := agent.NouTorn(agent.OpcionsTorn{
-		Cfg: s.cfg, Pol: pol, Mode: mode, Tasca: task, MaxSteps: maxSteps, Usage: uso,
+		Cfg: cfg, Pol: pol, Mode: mode, Tasca: task, MaxSteps: maxSteps, Usage: uso,
 		Ctx: runCtx, Sessio: s.id, Workspace: workspace, RespondreAl: respondreAl,
 
 		Hist:      convo,
@@ -218,13 +220,13 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		},
 		AutoAprova: s.permissiveNow,
 		// Mode auto-review: el revisor decideix abans de molestar ningú.
-		Revisor: agent.NewReviewer(s.client, s.cfg, s.autoReviewNow),
+		Revisor: agent.NewReviewer(s.client, cfg, s.autoReviewNow),
 		// La primera publicació pública d'una web pregunta sempre, com als vents.
 		PortaDura: s.codiPortaDura,
 		// Apostes laterals (agent.bets: side) i crític del contracte autònom.
-		Aposta:     agent.ApostaLateral(s.client, s.cfg, workspace),
-		CriticaPla: agent.CriticaPlaHook(s.client, s.cfg, workspace),
-		Decisio:    agent.DecisioHook(s.client, s.cfg, workspace),
+		Aposta:     agent.ApostaLateral(s.client, cfg, workspace),
+		CriticaPla: agent.CriticaPlaHook(s.client, cfg, workspace),
+		Decisio:    agent.DecisioHook(s.client, cfg, workspace),
 		// La checklist és de la sessió (execTool intercepta todowrite), no
 		// la global del procés: amb dues pestanyes es trepitjaven.
 		Todos: func() []tools.TodoItem {
@@ -341,7 +343,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 	progres := nouProgresTorn(emit)
 	// Les crides al model, la compactació i el checkpoint són les de tots
 	// els conductors (agent/conductor.go); aquí hi ha el que és de la web.
-	cond := &agent.Conductor{Client: s.client, Cfg: s.cfg, Torn: torn, Dir: workspace,
+	cond := &agent.Conductor{Client: s.client, Cfg: cfg, Torn: torn, Dir: workspace,
 		Rol:        func() (config.Provider, config.Role) { return p, role },
 		OnFallback: onFallback,
 		OnEspera: func(espera time.Duration, err error) {
@@ -621,7 +623,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 // al model i el veredicte.
 func (s *Server) checkpointAutonom(runCtx context.Context, torn *agent.Torn, emit func(string, any), workspace string) (string, string) {
 	num := torn.CheckpointNum() + 1
-	checks, veredicte := agent.CheckpointAutonom(runCtx, s.client, s.cfg, workspace, torn, torn.Hist, num)
+	checks, veredicte := agent.CheckpointAutonom(runCtx, s.client, s.chosenCfg(), workspace, torn, torn.Hist, num)
 	// checks sempre és una llista (buida si no n'hi ha de configurades): els
 	// clients la recorren i un null els obligava a un cas especial.
 	if checks == nil {

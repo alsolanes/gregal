@@ -181,13 +181,14 @@ func (s *Server) persistentContext() persistentContext {
 	if draft.Model == "" {
 		_, draft = s.roleRefFor("chat")
 	}
-	c := persistentContext{cfg: *s.cfg, workspace: filepath.Clean(s.cwd), gated: s.gated,
-		roles:  map[string]config.Role{"code": code, "inspect": code, "draft": draft, "reviewer": s.cfg.Roles[s.cfg.AutonomousConfig().ReviewerRole]},
+	cfg := s.cfg.For(code)
+	c := persistentContext{cfg: *cfg, workspace: filepath.Clean(s.cwd), gated: s.gated,
+		roles:  map[string]config.Role{"code": code, "inspect": code, "draft": draft, "reviewer": cfg.Roles[cfg.AutonomousConfig().ReviewerRole]},
 		models: make(map[string]persistentModel)}
 	// Freeze the model map before releasing the configuration lock. In a
 	// long job, later settings edits must not change its provider or key.
 	c.cfg.Providers = maps.Clone(s.cfg.Providers)
-	c.cfg.Roles = maps.Clone(s.cfg.Roles)
+	c.cfg.Roles = maps.Clone(cfg.Roles)
 	if base := s.windStateDir(); base != "" {
 		c.dir = filepath.Join(base, "persistent")
 	}
