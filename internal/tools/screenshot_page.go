@@ -56,6 +56,11 @@ var launchPageChrome = func() (*Browser, func(), error) {
 		_ = os.RemoveAll(dir)
 		return nil, nil, err
 	}
+	// Registrat perquè StopOwnedBrowsers també el tanqui a mitja captura.
+	key := "pagina:" + dir
+	ownerChromeMu.Lock()
+	ownerChromes[key] = oc
+	ownerChromeMu.Unlock()
 	b := &Browser{refs: map[int]string{}, mode: BrowserModeHeadless, port: oc.port}
 	var un sync.Once
 	tanca := func() {
@@ -63,7 +68,10 @@ var launchPageChrome = func() (*Browser, func(), error) {
 			if b.t != nil {
 				b.t.Close()
 			}
-			oc.kill()
+			ownerChromeMu.Lock()
+			delete(ownerChromes, key)
+			ownerChromeMu.Unlock()
+			oc.stop()
 			// Windows allibera els fitxers del perfil una mica després.
 			for i := 0; i < 10 && os.RemoveAll(dir) != nil; i++ {
 				time.Sleep(100 * time.Millisecond)
