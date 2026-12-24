@@ -776,10 +776,24 @@ func (s *Server) parkedDecisionRun(id int64) (runs.Run, bool) {
 
 // cancelParkedDecisions caduca (cancelled) les decisions pendents del run.
 func (s *Server) cancelParkedDecisions(runID int64) {
+	for _, rec := range s.expirePendingDecisions(func(rec *windDecisionRec) bool { return rec.RunID == runID }) {
+		s.emitDecision(rec)
+	}
+}
+
+// expireEncarrecDecisions retira el permís que esperava un encàrrec aturat o
+// eliminat: aprovar-lo després no faria res.
+func (s *Server) expireEncarrecDecisions(id string) {
+	for _, rec := range s.expirePendingDecisions(func(rec *windDecisionRec) bool { return rec.Resume != nil && rec.Resume.Encarrec == id }) {
+		s.afterDecisionChange(rec)
+	}
+}
+
+func (s *Server) expirePendingDecisions(match func(*windDecisionRec) bool) []*windDecisionRec {
 	var changed []*windDecisionRec
 	_ = s.withDecisions(func(st *decisionDir) error {
 		for _, rec := range st.list() {
-			if rec.RunID == runID && rec.State == "pending" && rec.Owner == s.remindOwner() {
+			if rec.State == "pending" && rec.Owner == s.remindOwner() && match(rec) {
 				rec.State, rec.StateReason, rec.ResolvedAt = "expired", "cancelled", time.Now().UnixMilli()
 				if st.save(rec) == nil {
 					changed = append(changed, rec)
@@ -788,7 +802,5 @@ func (s *Server) cancelParkedDecisions(runID int64) {
 		}
 		return nil
 	})
-	for _, rec := range changed {
-		s.emitDecision(rec)
-	}
+	return changed
 }

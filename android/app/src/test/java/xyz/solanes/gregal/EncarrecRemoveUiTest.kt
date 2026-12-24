@@ -72,6 +72,28 @@ class EncarrecRemoveUiTest {
         GregalTestServer { _, _ -> """{"ok":true,"items":[]}""" }.use { remove(it) }
     }
 
+    @Test fun withoutConnectionTheCardComesBackWhereItWas() {
+        GregalTestServer(status = { _, _ -> 503 }) { _, _ -> "{}" }.use { server ->
+            val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>()).apply { setConn(server.conn()) }
+            val list = listOf(stopped.copy(id = "enc-0"), stopped, stopped.copy(id = "enc-2"))
+            vm._encarrecs.value = mapOf("xaloc" to list)
+            vm.removeEncarrec("xaloc", "enc-1")
+            assertEquals(listOf("enc-0", "enc-2"), vm.encarrecs.value["xaloc"].orEmpty().map { it.id })
+            ui.waitUntil(10_000) { ShadowLooper.idleMainLooper(); vm.encarrecs.value["xaloc"] == list }
+        }
+    }
+
+    @Test fun aReadThatWasOnItsWayDoesNotBringTheCardBack() {
+        GregalTestServer { r, _ ->
+            if (r.startsWith("DELETE")) """{"ok":true}"""
+            else """{"items":[{"id":"enc-1","wind":"xaloc","state":"stopped"},{"id":"enc-2","wind":"xaloc","state":"done"}]}"""
+        }.use { server ->
+            val vm = remove(server)
+            ui.waitUntil(10_000) { ShadowLooper.idleMainLooper(); vm.encarrecs.value["xaloc"].orEmpty().isNotEmpty() }
+            assertEquals(listOf("enc-2"), vm.encarrecs.value["xaloc"].orEmpty().map { it.id })
+        }
+    }
+
     @Test fun ifTheServerRefusesTheCardComesBack() {
         GregalTestServer(status = { r, _ -> if (r.startsWith("DELETE")) 409 else 200 }) { _, _ ->
             """{"items":[{"id":"enc-1","wind":"xaloc","state":"running"}]}"""

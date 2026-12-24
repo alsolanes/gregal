@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Encàrrecs: aturar o eliminar una tasca que esperava un permís retira la petició. Abans continuava a la llista i aprovar-la no feia res.
+- Encàrrecs: reprendre i eliminar la mateixa tasca des de dos aparells alhora ja no la fa reaparèixer ni n’esborra una que treballa.
+- Android: si no es pot eliminar un encàrrec per falta de connexió, la targeta torna al moment. Un d’eliminat ja no reapareix uns segons.
+
 ## v2.1.53 - 2026-12-23 - Elimina els encàrrecs que no vols reprendre
 
 - Android: els encàrrecs que ja no treballen (aturats, en pausa o fallits) es poden eliminar per sempre amb la × de la targeta, al costat de «Reprèn». Un que encara treballa s’atura primer. La conversa i els fitxers es conserven.

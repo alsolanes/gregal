@@ -2,12 +2,17 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"gregal/internal/llm"
 )
 
 // Els encàrrecs duradors surten al tauler amb la forma de les feines: fil
@@ -136,5 +141,71 @@ func TestDeleteWindTaskFromTheBoard(t *testing.T) {
 		if code := del(bad); code == http.StatusOK {
 			t.Fatalf("%q s'ha esborrat", bad)
 		}
+	}
+}
+
+// Aturar o eliminar una tasca que espera un permís retira el permís: abans
+// continuava a la llista i aprovar-lo no feia res.
+func TestStoppingOrDeletingAWaitingTaskWithdrawsItsRequest(t *testing.T) {
+	shortEncarrec(t)
+	shortLive(t)
+	tools := recordTools(t)
+	s := decisionServer(t, decisionModel(t))
+	windChat(t, s, "Fes-me una app i abans ESBORRA "+filepath.Join(t.TempDir(), "vell"))
+	rec := waitEncarrec(t, s, false)
+	asks := pendingWindAsks(s)
+	if rec.State != encWaiting || len(asks) != 1 {
+		t.Fatalf("la tasca havia d'esperar un permís: %s, %d", rec.State, len(asks))
+	}
+	if st, err := s.stopEncarrec(rec); err != nil || st != encStopped {
+		t.Fatalf("atura: %s %v", st, err)
+	}
+	if n := len(pendingWindAsks(s)); n != 0 {
+		t.Fatalf("la tasca és aturada i encara demana %d permisos", n)
+	}
+	if r := answerWindAsk(t, s, `{"key":"`+asks[0].ID+`","approve":true}`); r.Code == http.StatusOK {
+		t.Fatalf("un permís retirat no es pot aprovar: %s", r.Body)
+	}
+	if code, why := s.deleteWindTask(rec.ID); code != http.StatusOK {
+		t.Fatalf("elimina: %d %s", code, why)
+	}
+	waitBackground()
+	if got := tools.commands(); len(got) != 0 || len(s.listEncarrecs()) != 0 {
+		t.Fatalf("no s'havia d'executar ni quedar res: %q", got)
+	}
+}
+
+// Dos aparells alhora: qui reprèn amb una lectura vella no ressuscita una
+// tasca eliminada, i qui elimina no s'emporta la que s'acaba de reprendre.
+func TestDeleteAndResumeAtOnce(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	s, _ := companionTestServer(t)
+	for i := range 40 {
+		rec := &windEncarrecRec{ID: fmt.Sprintf("enc-alhora-%d", i), Owner: s.remindOwner(), Wind: "vent-esborrat", Goal: "Fes un joc",
+			State: encStopped, Hist: []llm.Message{{Role: "user", Content: "Fes un joc"}}, Created: time.Now()}
+		if err := s.saveEncarrec(rec); err != nil {
+			t.Fatal(err)
+		}
+		var resumed bool
+		var code int
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			_, resumed, _ = s.changeEncarrec(rec.ID, func(r *windEncarrecRec) bool {
+				ok := encarrecResumable(r)
+				r.State = encRunning
+				return ok
+			})
+		})
+		wg.Go(func() { code, _ = s.deleteWindTask(rec.ID) })
+		wg.Wait()
+		if left := s.loadEncarrec(rec.ID) != nil; left != resumed || (code == http.StatusOK) == resumed {
+			t.Fatalf("represa=%v eliminar=%d queda=%v", resumed, code, left)
+		}
+	}
+	gone := &windEncarrecRec{ID: "enc-ja-no-hi-es", Owner: s.remindOwner(), Wind: "xaloc", State: encStopped, Hist: []llm.Message{{Role: "user", Content: "x"}}}
+	w := httptest.NewRecorder()
+	s.resumeEncarrecHTTP(w, gone)
+	if w.Code != http.StatusNotFound || s.loadEncarrec(gone.ID) != nil {
+		t.Fatalf("reprendre una tasca eliminada: %d", w.Code)
 	}
 }

@@ -945,6 +945,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * eines que fa servir mentre treballa en segon pla (Encarrecs.kt). Només a
      * memòria; el servidor el guarda fins a 30 minuts després que acabi.
      */
+    /** Els que s'han eliminat en aquest mòbil: una lectura que ja venia de camí no els torna a ensenyar. */
+    internal val removedEncarrecs = HashSet<String>()
     internal val _encarrecTraces = MutableStateFlow<Map<String, EncarrecTrace>>(emptyMap())
     val encarrecTraces: StateFlow<Map<String, EncarrecTrace>> = _encarrecTraces.asStateFlow()
     internal val encarrecTraceLoading = HashSet<String>()
