@@ -316,7 +316,13 @@ func (b *Browser) ScreenshotAtWidth(width float64) (string, string, error) {
 // del telèfon. En un joc, uns pocs píxels poden amagar tota una fila.
 func (b *Browser) ScreenshotAtSize(width, height float64) (string, string, error) {
 	w, h, mobile := viewportSize(width, height)
-	if _, err := b.call("Emulation.setDeviceMetricsOverride", map[string]any{"width": w, "height": h, "deviceScaleFactor": 1, "mobile": mobile}); err != nil {
+	// Un telèfon es veu a densitat 2, com a la mà: a 1 el text petit i els
+	// detalls surten borrosos i el model no hi veu els defectes.
+	scale := 1
+	if mobile {
+		scale = 2
+	}
+	if _, err := b.call("Emulation.setDeviceMetricsOverride", map[string]any{"width": w, "height": h, "deviceScaleFactor": scale, "mobile": mobile}); err != nil {
 		return "", "", err
 	}
 	if mobile {
@@ -392,7 +398,7 @@ func (b *Browser) ScreenshotRegion(region []float64) (string, string, error) {
 			dpr = f
 		}
 	}
-	params := map[string]any{"format": "jpeg", "quality": 70}
+	params := map[string]any{"format": "jpeg", "quality": 85}
 	note := ""
 	if len(region) == 4 && region[2] > region[0] && region[3] > region[1] {
 		params["clip"] = map[string]any{"x": region[0] / dpr, "y": region[1] / dpr, "width": (region[2] - region[0]) / dpr, "height": (region[3] - region[1]) / dpr, "scale": 2}

@@ -7,8 +7,8 @@ import (
 	"gregal/internal/llm"
 )
 
-func TestDropSeenToolImagesKeepsOnlyUnseen(t *testing.T) {
-	img := "data:image/png;base64,AAAA"
+func TestDropSeenToolImagesKeepsOnlyUnseenWhenTheyAreHuge(t *testing.T) {
+	img := "data:image/png;base64," + strings.Repeat("A", 1<<20)
 	h := []llm.Message{
 		{Role: "user", Content: "mira", Images: []string{img}},
 		{Role: "assistant", ToolCalls: []llm.ToolCall{{ID: "a"}}},
@@ -32,5 +32,37 @@ func TestDropSeenToolImagesKeepsOnlyUnseen(t *testing.T) {
 	plain := []llm.Message{{Role: "user", Content: "hola"}}
 	if &DropSeenToolImages(plain)[0] != &plain[0] {
 		t.Fatal("no copy when nothing changes")
+	}
+}
+
+// The model has to be able to compare the screenshots of one page, and a new
+// one must not rewrite what was already sent (prefix cache) at every step.
+func TestDropSeenToolImagesKeepsRecentScreenshotsAndAStablePrefix(t *testing.T) {
+	shot := "data:image/jpeg;base64," + strings.Repeat("A", 100<<10)
+	var h, prev []llm.Message
+	changes := 0
+	for step := 1; step <= 40; step++ {
+		h = append(h, llm.Message{Role: "assistant"}, llm.Message{Role: "tool", Content: "screenshot", Images: []string{shot}})
+		out := DropSeenToolImages(h)
+		n, rewritten := 0, false
+		for i, m := range out {
+			n += len(m.Images)
+			if i < len(prev) && len(m.Images) != len(prev[i].Images) {
+				if len(m.Images) != 0 {
+					t.Fatalf("step %d: an image came back at %d", step, i)
+				}
+				rewritten = true
+			}
+		}
+		if n < min(step, 5) || n > 12 {
+			t.Fatalf("step %d: %d screenshots in view", step, n)
+		}
+		if rewritten {
+			changes++
+		}
+		prev = out
+	}
+	if changes == 0 || changes > 8 {
+		t.Fatalf("the prefix changed in %d of 40 steps", changes)
 	}
 }
