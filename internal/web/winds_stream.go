@@ -239,7 +239,7 @@ const windEstilBrief = "\n\nThe app shows live progress. Keep updates in the use
 // (web, navegador, correu, calendari, comptes connectats, MCP): és la mateixa
 // regla que porta el system de Codi (agent.PromptFor), fixa d'un torn a l'altre.
 const windExternalBrief = "\n\n" + agent.ExternalContentRules +
-	"\nVerify uncertain or changing public facts with web_search or web_fetch when allowed, using public terms only, and cite the URLs you used inline. For existing images use web_images."
+	"\nVerify uncertain or changing public facts with web_search or web_fetch when allowed, using public terms only, and cite the URLs you used inline. For photos use web_images, or stock photo URLs you know; look at them where you placed them."
 
 // windChatSystemPrompt és el system d'un torn de xat directe: qui és el vent,
 // com respon, què sap i què pot fer. Primer el que no canvia d'un torn a
@@ -510,7 +510,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	defer doneTurn()
 	unqueue()
 	ctx = s.interactiveWindCtx(s.withWindSteerKey(withLinkBase(ctx, r), "wind", wind.ID))
-	ctx = tools.WithImageSearch(s.withReplyLanguage(ctx, r, base, msg), s.searchPhotos)
+	ctx = tools.WithImageSearch(s.withReplyLanguage(ctx, r, base, msg), windPhotos)
 	if req.Autonomous {
 		ctx = autonomousWindCtx(ctx)
 	}
@@ -1199,7 +1199,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 	}
 	var veus []veu
 	members := s.rotMembersOf(rot)
-	turnCtx, doneTurn := s.beginWindTurn("rotllana", rot.ID, tools.WithImageSearch(s.withReplyLanguage(context.Background(), r, base, msg), s.searchPhotos))
+	turnCtx, doneTurn := s.beginWindTurn("rotllana", rot.ID, tools.WithImageSearch(s.withReplyLanguage(context.Background(), r, base, msg), windPhotos))
 	defer doneTurn()
 	rotSteerKey := turnKey{scope: s.sessDir(), kind: "rotllana", id: rot.ID}
 	// Com al xat directe: si qui ha enviat el torn ja no escolta, es desa al fil.

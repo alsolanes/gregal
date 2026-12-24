@@ -1378,10 +1378,26 @@ type ImageHit struct {
 }
 
 type imageSearchKey struct{}
-type ImageSearch func(context.Context, string, int) []ImageHit
+type ImageSearch func(context.Context, string, int) ([]ImageHit, error)
 
 func WithImageSearch(ctx context.Context, search ImageSearch) context.Context {
 	return context.WithValue(ctx, imageSearchKey{}, search)
+}
+
+// ErrImagesUnavailable: the photo sources did not answer, which is not the same
+// as having no photo of the subject.
+var ErrImagesUnavailable = errors.New("image search is temporarily unavailable (this says nothing about the subject): do not repeat it with other words")
+
+// PhotoLibrary is the search a model asks for itself, for a site or an answer:
+// without an own engine, stock-like photos first. The few daily searches
+// Openverse allows are not spent on the small photos the app adds to cards.
+func PhotoLibrary(ctx context.Context, query string, count int) ([]ImageHit, error) {
+	if SearXNGBase() == "" {
+		if hits, err := openverseImages(ctx, openverseAPI, query, count); err == nil && len(hits) > 0 {
+			return hits, nil
+		}
+	}
+	return ImageCandidates(ctx, query, count)
 }
 
 // ImageCandidates collects the configured image engine and encyclopedic options.
@@ -1393,11 +1409,11 @@ func ImageCandidates(ctx context.Context, query string, count int) ([]ImageHit, 
 		hits, searxErr = searxImages(ctx, base, query)
 	}
 	if len(hits) == 0 {
-		commons, err := commonsImages(ctx, commonsAPI, query, count)
-		if err != nil && searxErr != nil && !leadOK {
-			return nil, fmt.Errorf("%v; Wikimedia Commons: %v", searxErr, err)
+		var commonsErr error
+		hits, commonsErr = commonsImages(ctx, commonsAPI, query, count)
+		if commonsErr != nil && !leadOK {
+			return nil, fmt.Errorf("%w (%v)", ErrImagesUnavailable, errors.Join(searxErr, commonsErr))
 		}
-		hits = commons
 	}
 	if leadOK {
 		rest := []ImageHit{lead}
@@ -1414,24 +1430,24 @@ func ImageCandidates(ctx context.Context, query string, count int) ([]ImageHit, 
 // WebImages busca imatges i en torna les primeres en text per al model: títol,
 // pàgina d'origen i URL de la imatge, a punt per incrustar com a ![títol](img).
 // Amb SearXNG configurat cerca a tot el web (categories=images); sense, o si no
-// en troba cap, cau a Wikimedia Commons, que no demana clau i té llicències
-// lliures: el vent pot ensenyar fotos de llocs, persones, obres o objectes
+// en troba cap, cau a Openverse i a Wikimedia Commons, que no demanen clau i
+// tenen llicències lliures: el vent pot ensenyar fotos de llocs, persones, obres o objectes
 // també en un mòbil sense cap servei propi.
 func WebImages(ctx context.Context, query string, count int) (string, error) {
 	if count <= 0 || count > 12 {
 		count = 6
 	}
 	var hits []ImageHit
+	var err error
 	if search, _ := ctx.Value(imageSearchKey{}).(ImageSearch); search != nil {
-		hits = search(ctx, query, count)
+		hits, err = search(ctx, query, count)
 	} else {
-		var err error
-		hits, err = ImageCandidates(ctx, query, count)
+		hits, err = PhotoLibrary(ctx, query, count)
+	}
+	if len(hits) == 0 {
 		if err != nil {
 			return "", err
 		}
-	}
-	if len(hits) == 0 {
 		return "", fmt.Errorf("cap imatge per a %q", query)
 	}
 	var b strings.Builder
@@ -1515,6 +1531,44 @@ func wikiLeadImage(ctx context.Context, api, query string) (ImageHit, bool) {
 		return ImageHit{Title: p.Title, Page: page, Img: src}, true
 	}
 	return ImageHit{}, false
+}
+
+// openverseAPI és el cercador de fotos de llicència lliure (StockSnap, Flickr,
+// rawpixel, museus…); els tests la substitueixen. Sense clau admet poques
+// cerques al dia per adreça: quan s'acaben contesta 429 i es passa a Commons.
+var openverseAPI = "https://api.openverse.org/v1/images/"
+
+func openverseImages(ctx context.Context, api, query string, count int) ([]ImageHit, error) {
+	q := url.Values{"q": {query}, "page_size": {fmt.Sprint(count)}, "license_type": {"commercial"}, "category": {"photograph"}}
+	body, err := webGet(ctx, api+"?"+q.Encode(), "application/json", 2_000_000)
+	if err != nil {
+		return nil, err
+	}
+	var data struct {
+		Results []struct {
+			Title   string `json:"title"`
+			Creator string `json:"creator"`
+			License string `json:"license"`
+			URL     string `json:"url"`
+			Page    string `json:"foreign_landing_url"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(body, &data); err != nil {
+		return nil, fmt.Errorf("resposta no JSON: %v", err)
+	}
+	var hits []ImageHit
+	for _, r := range data.Results {
+		if !strings.HasPrefix(r.URL, "https://") {
+			continue
+		}
+		title := strings.TrimSpace(r.Title)
+		// CC0 and public domain need no credit; the rest must name the author.
+		if r.License != "cc0" && r.License != "pdm" {
+			title += " (CC " + strings.ToUpper(r.License) + ", " + strings.TrimSpace(r.Creator) + ")"
+		}
+		hits = append(hits, ImageHit{Title: title, Page: r.Page, Img: r.URL})
+	}
+	return hits, nil
 }
 
 // commonsAPI és l'API de Wikimedia Commons; els tests la substitueixen.
