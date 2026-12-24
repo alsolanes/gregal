@@ -55,7 +55,7 @@ func (s *Server) ChatModel() (*config.Config, *llm.Client, config.Provider, conf
 		return nil, s.client, config.Provider{}, config.Role{}
 	}
 	p, r := s.roleRef()
-	return s.cfg, s.client, p, r
+	return s.cfgFor(r), s.client, p, r
 }
 
 // WindModel crida el model dels vents (el mateix que fa servir el Racó).

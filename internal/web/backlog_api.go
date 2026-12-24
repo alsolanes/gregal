@@ -155,7 +155,7 @@ func (s *Server) backlogAction(st *backlog.Store, q backlogReq, who string) (any
 	case "review":
 		// Torna a passar el revisor (per exemple si l'anterior va fallar o
 		// es va quedar a mitges). La resposta no l'espera: la UI ho segueix.
-		it, err = agent.StartBacklogReview(s.client, s.cfg, st.Root, q.ID)
+		it, err = agent.StartBacklogReview(s.client, s.chosenCfg(), st.Root, q.ID)
 	default:
 		return nil, errors.New("unknown action: create, edit, move, check, log, to_repo, work or review")
 	}

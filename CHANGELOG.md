@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Un sol model: el que tries fa tota la feina. El revisor, el raonament, els subagents, els resums i el model de reserva ja no n’activen cap altre. Les imatges i la veu conserven el seu.
+- Si el model triat deixa d’estar disponible, Gregal ho diu i s’atura, en lloc de respondre amb un altre.
 - Encàrrecs: aturar o eliminar una tasca que esperava un permís retira la petició. Abans continuava a la llista i aprovar-la no feia res.
 - Encàrrecs: reprendre i eliminar la mateixa tasca des de dos aparells alhora ja no la fa reaparèixer ni n’esborra una que treballa.
 - Android: si no es pot eliminar un encàrrec per falta de connexió, la targeta torna al moment. Un d’eliminat ja no reapareix uns segons.

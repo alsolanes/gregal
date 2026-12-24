@@ -44,7 +44,7 @@ func capModelCall(s *Server, ctx context.Context, msgs []llm.Message) (string, e
 		return "", errConst("no model configured")
 	}
 	prim, fb := cfg.PrimTarget(p, role), cfg.FallbackTarget(role)
-	if _, sr, sp, ok := agent.SmallRole(cfg); ok {
+	if _, sr, sp, ok := agent.SmallRole(cfg); ok && !role.Chosen {
 		if small := cfg.PrimTarget(sp, sr); small != prim {
 			orig := prim
 			prim, fb, role = small, &orig, sr

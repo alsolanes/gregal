@@ -19,8 +19,8 @@ const windsModelScope = "vents"
 
 // windRoleRef resol amb quin provider/model parlen els vents: el rol base
 // del servidor, però amb el model per defecte propi si l'usuari n'ha triat
-// un (POST /api/model amb scope "vents"). Un override que ja no existeix al
-// config cau al rol base: el vent mai es queda mut per un model esborrat.
+// un (POST /api/model amb scope "vents"). Si el provider ja no és al config,
+// mana el rol base.
 // Cal cridar-lo amb s.mu agafat, com roleRef().
 // windRouteRole és windRoleRef + el router per tasca: una pregunta curta del
 // vent baixa al rol chat (barat) i una feina pesada puja al rol fort, com ja
@@ -28,7 +28,7 @@ const windsModelScope = "vents"
 // router només actua quan no n'hi ha (o està esborrat).
 func (s *Server) windRouteRole(task string) (config.Provider, config.Role, string) {
 	p, r := s.windRoleRef()
-	if _, ok := s.modelOverride[windsModelScope]; ok {
+	if r.Chosen {
 		return p, r, ""
 	}
 	s.mu.Lock()
@@ -61,28 +61,73 @@ func (s *Server) windTurnModel(sel string) (*routedRole, error) {
 		return nil, fmt.Errorf("provider desconegut")
 	}
 	_, r := s.windRoleRef()
-	r.Provider, r.Model = pp, strings.TrimSpace(m)
-	return &routedRole{p: prov, role: r}, nil
+	return &routedRole{p: prov, role: r.UseModel(pp, strings.TrimSpace(m))}, nil
 }
 
 func (s *Server) windRoleRef() (config.Provider, config.Role) {
 	p, r := s.roleRefBase(s.role) // els vents no segueixen el nivell de raonament de la feina
 	ov, ok := s.modelOverride[windsModelScope]
-	if !ok || s.unavailableModels[windsModelScope] == ov {
+	if !ok {
 		return p, r
 	}
 	if pp, m, ok := splitModel(ov); ok {
 		if prov, ok := s.cfg.Providers[pp]; ok {
-			r.Provider, r.Model = pp, m
-			return prov, r
+			return prov, r.UseModel(pp, m)
 		}
 		return p, r
 	}
 	if prov, ok := s.cfg.Providers[r.Provider]; ok {
-		r.Model = ov
-		return prov, r
+		return prov, r.UseModel(r.Provider, ov)
 	}
 	return p, r
+}
+
+// chosenModel és el model que la persona ha triat per a la feina («» si no
+// n'ha triat cap) i la clau on és desat. Se'n desa un de sol, amb el rol que
+// hi havia actiu; les tries d'abans podien ser una per rol, i llavors mana la
+// del rol actiu. Cal s.mu agafat.
+func (s *Server) chosenModel() (key, selection string) {
+	for _, name := range append([]string{s.role}, workRoles...) {
+		if ov := s.modelOverride[name]; ov != "" && config.IsTextRole(name) {
+			return name, ov
+		}
+	}
+	return s.role, ""
+}
+
+// workRoles són els rols on s'ha pogut desar el model de la feina.
+var workRoles = []string{"code", "chat", "think", "reviewer"}
+
+// chosenCfg és el config per a la feina que no porta un rol concret
+// (revisions, equips, grafs): si hi ha un model triat, el fan servir tots.
+func (s *Server) chosenCfg() *config.Config {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cfg == nil {
+		return nil
+	}
+	_, r := s.roleRefBase(s.role)
+	return s.cfgFor(r)
+}
+
+// cfgFor és s.cfg.For sense que una edició del config s'hi creui.
+func (s *Server) cfgFor(r config.Role) *config.Config {
+	defer bloquejaConfig(s.cfg)()
+	return s.cfg.For(r)
+}
+
+// chosenUnavailable diu quin model triat ha deixat de servir el provider. No
+// se'n fa servir cap altre d'amagat: el torn ho diu i la persona en tria un.
+func (s *Server) chosenUnavailable() string {
+	s.mu.Lock()
+	key, _ := s.chosenModel()
+	s.mu.Unlock()
+	selection, unavailable := s.refreshModelAvailability(key)
+	if !unavailable {
+		return ""
+	}
+	return fmt.Sprintf(s.tr("El model que has triat, %s, ara no està disponible. Tria'n un altre per continuar.",
+		"The model you chose, %s, is not available right now. Choose another one to continue."), selection)
 }
 
 func (s *Server) defaultModelOverrides() map[string]string {
@@ -130,8 +175,8 @@ func cloneModelOverrides(overrides map[string]string) map[string]string {
 }
 
 // refreshModelAvailability checks a persisted override outside s.mu. A stale
-// or removed model falls back to the role's configured model, while transient
-// provider errors leave the user's selection untouched.
+// or removed model stops the turn (chosenUnavailable), while transient provider
+// errors leave the user's selection untouched.
 //
 // Only the first check for a role waits for the provider. After that a
 // stale result is used at once and refreshed in the background: the
@@ -148,6 +193,11 @@ func (s *Server) refreshModelAvailability(role string) (string, bool) {
 	checked := s.modelCheckedAt[role]
 	if !checked.IsZero() {
 		unavailable := s.unavailableModels[role] == selection
+		if unavailable && time.Since(checked) >= modelAvailabilityCacheTTL {
+			// El torn no pot començar: val la pena mirar si ja ha tornat.
+			s.mu.Unlock()
+			return s.checkModelAvailability(role)
+		}
 		if time.Since(checked) >= modelAvailabilityCacheTTL {
 			// Marked now so concurrent turns don't start several refreshes.
 			s.modelCheckedAt[role] = time.Now()
@@ -212,7 +262,7 @@ func (s *Server) checkModelAvailability(role string) (string, bool) {
 // Scope this to the active session and the user's new conversations. Leave
 // other users, saved sessions and per-model thinking preferences alone.
 func (s *Server) useConfiguredModelsLocked() string {
-	roles := []string{"chat", "code", "think", "reviewer", windsModelScope}
+	roles := append([]string{windsModelScope}, workRoles...)
 	changed := false
 	for _, role := range roles {
 		changed = changed || s.modelOverride[role] != ""

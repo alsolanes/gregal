@@ -298,18 +298,17 @@ func (s *Server) roleRefFor(name string) (config.Provider, config.Role) {
 	return p, s.withThinkLevel(name, r)
 }
 
+// El model que la persona ha triat val per a tots els rols de text.
 func (s *Server) roleRefBase(name string) (config.Provider, config.Role) {
 	r := s.cfg.Roles[name]
-	if ov, ok := s.modelOverride[name]; ok && s.unavailableModels[name] != ov {
-		if p, m, ok := splitModel(ov); ok {
-			if prov, ok := s.cfg.Providers[p]; ok {
-				r.Provider, r.Model = p, m
-				return prov, r
-			}
+	if key, ov := s.chosenModel(); ov != "" && config.IsTextRole(name) {
+		p, m, ok := splitModel(ov)
+		if _, known := s.cfg.Providers[p]; !ok || !known {
+			// Tria antiga, sense provider: és el del rol on es va desar.
+			p, m = s.cfg.Roles[key].Provider, ov
 		}
-		if p, ok := s.cfg.Providers[r.Provider]; ok {
-			r.Model = ov
-			return p, r
+		if prov, ok := s.cfg.Providers[p]; ok {
+			return prov, r.UseModel(p, m)
 		}
 	}
 	return s.cfg.Providers[r.Provider], r

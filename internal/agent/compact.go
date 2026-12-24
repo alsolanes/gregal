@@ -347,7 +347,7 @@ func summarizeText(ctx context.Context, client *llm.Client, prim llm.Target, fb 
 	cctx, cancel := context.WithTimeout(ctx, 180*time.Second)
 	defer cancel()
 	// P12: si hi ha un rol petit, resumeix ell (i el principal, de reserva).
-	prim, fb = targetsResum(prim, fb)
+	prim, fb = targetsResum(ctx, prim, fb)
 	out, _, err := client.ChatFO(cctx, prim, fb,
 		[]llm.Message{{Role: "system", Content: instr}, {Role: "user", Content: cos}}, 0.3, summarizeMaxTokens, nil)
 	if err != nil {

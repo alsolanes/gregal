@@ -75,10 +75,24 @@ func SetupSmallRole(cfg *config.Config) {
 	resumidor.Store(nil)
 }
 
+type chosenModelKey struct{}
+
+// WithRole marca ctx quan la persona ha triat el model de r: els resums també
+// els fa aquest, i no el rol petit.
+func WithRole(ctx context.Context, r config.Role) context.Context {
+	if !r.Chosen {
+		return ctx
+	}
+	return context.WithValue(ctx, chosenModelKey{}, true)
+}
+
 // targetsResum tria els targets d'una crida de resum: el rol petit amb el
 // principal de reserva (si el petit falla, el comportament d'abans), o els
 // mateixos que han arribat.
-func targetsResum(prim llm.Target, fb *llm.Target) (llm.Target, *llm.Target) {
+func targetsResum(ctx context.Context, prim llm.Target, fb *llm.Target) (llm.Target, *llm.Target) {
+	if ctx.Value(chosenModelKey{}) != nil {
+		return prim, fb
+	}
 	if t := resumidor.Load(); t != nil && *t != prim {
 		orig := prim
 		return *t, &orig
@@ -193,7 +207,7 @@ func sideCallLateral(ctx context.Context, client *llm.Client, cfg *config.Config
 	if client == nil || cfg == nil {
 		return "", errors.New("no model configured")
 	}
-	if _, sr, sp, ok := SmallRole(cfg); ok {
+	if _, sr, sp, ok := SmallRole(cfg); ok && !r.Chosen {
 		prim := cfg.PrimTarget(sp, sr)
 		if orig := cfg.PrimTarget(p, r); prim != orig {
 			return sideCallTargets(ctx, client, prim, &orig, sr, msgs)

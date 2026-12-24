@@ -69,8 +69,7 @@ func (s *Server) slotChosen(key string) (routedRole, bool) {
 		return routedRole{}, false
 	}
 	_, r := s.windRoleRef()
-	r.Provider, r.Model = pName, m
-	return routedRole{p: prov, role: r}, true
+	return routedRole{p: prov, role: r.UseModel(pName, m)}, true
 }
 
 // refreshTempestaModels comprova (amb la memòria cau de

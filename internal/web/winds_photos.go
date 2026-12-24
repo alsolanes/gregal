@@ -289,7 +289,7 @@ func (s *Server) photoReview() photoCheck {
 	s.mu.Lock()
 	p, r := s.windRoleRef()
 	_, explicit := s.cfg.Roles["vision"]
-	if explicit {
+	if explicit = explicit && !r.Chosen; explicit {
 		p, r = s.roleRefFor("vision")
 	}
 	target, client := s.cfg.PrimTarget(p, r), s.client

@@ -94,7 +94,7 @@ func (s *Server) compactaSiCal(ctx context.Context, p config.Provider, role conf
 	if !agent.NeedsCompact(agent.EstimaCalibrat(role.Model, hist), agent.Budget(s.cfg, role)) {
 		return
 	}
-	cctx, cancel := context.WithTimeout(ctx, 900*time.Second)
+	cctx, cancel := context.WithTimeout(agent.WithRole(ctx, role), 900*time.Second)
 	defer cancel()
 	// El resum anterior ja és el primer missatge de convo (MissatgeResum):
 	// el nou l'incorpora.
@@ -230,8 +230,9 @@ func resumeTranscript(convo []llm.Message) []llm.Message {
 
 func (s *Server) emitVerify(emit func(string, any), workspace string) string {
 	emit("verify_start", map[string]string{})
-	r := s.cfg.Roles["reviewer"]
-	p := s.cfg.Providers[r.Provider]
+	s.mu.Lock()
+	p, r := s.roleRefFor("reviewer")
+	s.mu.Unlock()
 	// El que veurà el revisor es prepara ABANS d'engegar el seu rellotge: el
 	// diff es calculava dins de la crida, quan el termini ja corria, i un git
 	// lent el consumia sencer (el revisor fallava amb «context deadline
@@ -516,7 +517,10 @@ func (s *Server) runTurn(runCtx context.Context, task string, imgs []string, req
 		mode = reqMode
 	}
 	roleWhy := ""
-	if !pinned {
+	s.mu.Lock()
+	_, chosen := s.chosenModel()
+	s.mu.Unlock()
+	if !pinned && chosen == "" {
 		if routed, why := s.cfg.Route(task, len(imgs) > 0, roleName); routed != roleName {
 			roleName, roleWhy = routed, why
 		}
@@ -524,9 +528,9 @@ func (s *Server) runTurn(runCtx context.Context, task string, imgs []string, req
 	if roleWhy != "" {
 		emit("route", map[string]string{"message": roleWhy, "role": roleName})
 	}
-	if selection, unavailable := s.refreshModelAvailability(roleName); unavailable {
-		fallback := s.cfg.Roles[roleName]
-		emit("status", map[string]string{"message": fmt.Sprintf(s.tr("Model %s no està disponible; faré servir %s/%s.", "Model %s is unavailable; using %s/%s instead."), selection, fallback.Provider, fallback.Model)})
+	if msg := s.chosenUnavailable(); msg != "" {
+		emit("error", map[string]string{"message": msg})
+		return "", errors.New(msg)
 	}
 	s.mu.Lock()
 	pComp, roleComp := s.roleRefFor(roleName)
@@ -709,7 +713,8 @@ func (s *Server) trackVerdict(emit func(string, any), verdict, roleName string) 
 	if s.cfg.Verify.Mode == "strict" {
 		s.gated = true
 	}
-	target, ok := s.cfg.EscalateTarget(s.streak, s.rolePinned, roleName)
+	_, chosen := s.chosenModel()
+	target, ok := s.cfg.EscalateTarget(s.streak, s.rolePinned || chosen != "", roleName)
 	if ok {
 		s.role = target
 		s.streak = 0

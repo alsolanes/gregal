@@ -121,7 +121,7 @@ func (s *Server) handleFlowRun(w http.ResponseWriter, r *http.Request) {
 
 	emit := sse(w)
 	runner := &flow.AgentRunner{
-		Cfg: s.cfg, Client: s.client, Policy: s.policy,
+		Cfg: s.chosenCfg(), Client: s.client, Policy: s.policy,
 		Mode: s.mode, AutoApprove: auto,
 	}
 	estat := flow.State{}

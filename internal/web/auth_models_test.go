@@ -137,7 +137,7 @@ func TestModelNomésAcceptaUnIDQueElProviderAnuncia(t *testing.T) {
 	}
 }
 
-func TestRoleOverridePreservesReasoningAndFallback(t *testing.T) {
+func TestChosenModelKeepsRoleSettingsWithoutFallback(t *testing.T) {
 	s := goalTestServer(t)
 	s.cfg.Providers["p2"] = config.Provider{BaseURL: "http://p2/v1"}
 	original := s.cfg.Roles["code"]
@@ -148,13 +148,14 @@ func TestRoleOverridePreservesReasoningAndFallback(t *testing.T) {
 	s.modelOverride["code"] = "p2/model-code"
 	_, got := s.roleRefFor("code")
 	want := original
-	want.Provider, want.Model = "p2", "model-code"
+	want.Provider, want.Model, want.Chosen = "p2", "model-code", true
+	want.FallbackProvider, want.FallbackModel = "", ""
 	if got != want || s.cfg.Roles["code"] != original {
 		t.Fatalf("override lost role settings or mutated config: got=%+v want=%+v", got, want)
 	}
 }
 
-func TestModelsExposeFallbackWhenStoredOverrideIsUnavailable(t *testing.T) {
+func TestModelsSayTheChosenModelIsUnavailable(t *testing.T) {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
 	llm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"data":[{"id":"model-live"}]}`))
@@ -180,14 +181,14 @@ func TestModelsExposeFallbackWhenStoredOverrideIsUnavailable(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
 	}
-	if response.Current != "local/model-fallback" || response.Fallback != response.Current || response.SelectedAvailable {
-		t.Fatalf("fallback metadata missing: %+v", response)
+	if response.Current != "local/model-removed" || response.Fallback != "local/model-fallback" || response.SelectedAvailable {
+		t.Fatalf("the chosen model is unavailable and nothing replaces it: %+v", response)
 	}
 	if response.SelectedOverride != "local/model-removed" {
 		t.Fatalf("unavailable choice should remain visible: %+v", response)
 	}
 	p, role := s.roleRefFor("chat")
-	if p.BaseURL != s.cfg.Providers["local"].BaseURL || role.Model != "model-fallback" {
-		t.Fatalf("runtime did not use configured fallback: provider=%+v role=%+v", p, role)
+	if p.BaseURL != s.cfg.Providers["local"].BaseURL || role.Model != "model-removed" {
+		t.Fatalf("another model replaced the chosen one: provider=%+v role=%+v", p, role)
 	}
 }
