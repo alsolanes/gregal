@@ -146,17 +146,35 @@ func (s *Server) encarrecPath(id string) string {
 }
 
 func (s *Server) loadEncarrec(id string) *windEncarrecRec {
+	encarrecFileMu.Lock()
+	defer encarrecFileMu.Unlock()
+	return s.readEncarrecLocked(id)
+}
+
+// readEncarrecLocked és loadEncarrec amb encarrecFileMu ja agafat.
+func (s *Server) readEncarrecLocked(id string) *windEncarrecRec {
 	if !encarrecIDRe.MatchString(id) {
 		return nil
 	}
-	encarrecFileMu.Lock()
 	raw, err := os.ReadFile(s.encarrecPath(id))
-	encarrecFileMu.Unlock()
 	var rec windEncarrecRec
 	if err != nil || json.Unmarshal(raw, &rec) != nil || rec.ID != id {
 		return nil
 	}
 	return &rec
+}
+
+// changeEncarrec llegeix l'encàrrec i el torna a desar sense deixar anar el
+// fitxer entremig: dos aparells que el reprenen, l'aturen o l'eliminen alhora
+// no es trepitgen. Si change diu false, no es desa res i torna el que hi ha.
+func (s *Server) changeEncarrec(id string, change func(*windEncarrecRec) bool) (rec *windEncarrecRec, changed bool, err error) {
+	encarrecFileMu.Lock()
+	defer encarrecFileMu.Unlock()
+	if rec = s.readEncarrecLocked(id); rec == nil || !change(rec) {
+		return rec, false, nil
+	}
+	rec.Updated = time.Now().UTC()
+	return rec, true, writeWindJSON(s.encarrecPath(id), rec)
 }
 
 func (s *Server) saveEncarrec(rec *windEncarrecRec) error {
@@ -1477,19 +1495,28 @@ func (s *Server) handleWindEncarrecs(w http.ResponseWriter, r *http.Request) {
 // des del seu punt segur i amb el pressupost sencer: la persona ha dit que
 // continuï. 409 si no es pot reprendre o si el vent ja té un encàrrec en marxa.
 func (s *Server) resumeEncarrecHTTP(w http.ResponseWriter, rec *windEncarrecRec) {
-	if !encarrecResumable(rec) {
-		http.Error(w, "this task cannot be resumed", http.StatusConflict)
-		return
-	}
 	if s.runningEncarrecFor(rec.Wind) != nil {
 		http.Error(w, "the wind is already working on a task", http.StatusConflict)
 		return
 	}
-	rec.State, rec.Reason, rec.MessageID = encRunning, "", ""
-	rec.Nudged = false
-	rec.Steps, rec.Active, rec.Stuck, rec.Retries, rec.Checks = 0, 0, 0, 0, 0
-	if err := s.saveEncarrec(rec); err != nil {
+	rec, resumed, err := s.changeEncarrec(rec.ID, func(r *windEncarrecRec) bool {
+		if !encarrecResumable(r) {
+			return false
+		}
+		r.State, r.Reason, r.MessageID = encRunning, "", ""
+		r.Nudged = false
+		r.Steps, r.Active, r.Stuck, r.Retries, r.Checks = 0, 0, 0, 0, 0
+		return true
+	})
+	switch {
+	case err != nil:
 		http.Error(w, "could not save", http.StatusInternalServerError)
+		return
+	case rec == nil:
+		http.Error(w, "unknown task", http.StatusNotFound)
+		return
+	case !resumed:
+		http.Error(w, "this task cannot be resumed", http.StatusConflict)
 		return
 	}
 	if err := s.submitEncarrec(rec.ID, ""); err != nil {
@@ -1517,11 +1544,21 @@ func (s *Server) stopEncarrec(rec *windEncarrecRec) (string, error) {
 	if rec.State == encLive && s.cancelWindTurn("wind", rec.Wind) {
 		return encStopped, nil
 	}
-	rec.State, rec.Reason = encStopped, "stopped"
-	if err := s.saveEncarrec(rec); err != nil {
+	cur, _, err := s.changeEncarrec(rec.ID, func(r *windEncarrecRec) bool {
+		if encarrecTerminal(r.State) {
+			return false
+		}
+		r.State, r.Reason = encStopped, "stopped"
+		return true
+	})
+	if err != nil {
 		return "", err
 	}
-	return rec.State, nil
+	s.expireEncarrecDecisions(rec.ID)
+	if cur == nil {
+		return encStopped, nil // eliminat mentrestant
+	}
+	return cur.State, nil
 }
 
 // Recognising a follow-up schedules verification. It grants no permissions.

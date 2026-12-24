@@ -342,8 +342,9 @@ fun GregalViewModel.loadEncarrecs(wind: String) {
     if (c.host.isBlank() && !c.local) return
     viewModelScope.launch {
         try {
-            val items = withContext(Dispatchers.IO) { c.api().windEncarrecs(wind) }
+            val listed = withContext(Dispatchers.IO) { c.api().windEncarrecs(wind) }
             if (!isCompanionOrigin(c, epoch)) return@launch
+            val items = listed.filterNot { it.id in removedEncarrecs }
             val before = _encarrecs.value[wind].orEmpty()
             _encarrecs.value = _encarrecs.value + (wind to items)
             // Un que treballava i ja ha acabat: la seva resposta és al fil del
@@ -403,14 +404,25 @@ fun GregalViewModel.encarrecAction(wind: String, id: String, action: String) {
 /** Elimina per sempre un encàrrec que ja no treballa; si falla, la targeta torna i es diu per què. */
 fun GregalViewModel.removeEncarrec(wind: String, id: String) {
     val c = _conn.value; val epoch = companionEpoch
+    val at = _encarrecs.value[wind].orEmpty().indexOfFirst { it.id == id }
+    val card = _encarrecs.value[wind].orEmpty().getOrNull(at)
+    removedEncarrecs += id
     _encarrecs.update { all -> all + (wind to all[wind].orEmpty().filterNot { it.id == id }) }
     viewModelScope.launch {
         try {
             withContext(Dispatchers.IO) { c.api().deleteWindTask(id) }
             if (isCompanionOrigin(c, epoch)) _encarrecTraces.update { it - id }
         } catch (e: Exception) {
+            removedEncarrecs -= id
             if (e is CancellationException) throw e
-            if (isCompanionOrigin(c, epoch)) notify(appText("app.encarrec.removeFailed", e.message.orEmpty().take(120)))
+            if (isCompanionOrigin(c, epoch)) {
+                // Sense connexió la llista tampoc es pot tornar a llegir: la targeta es posa on era.
+                if (card != null) _encarrecs.update { all ->
+                    val now = all[wind].orEmpty()
+                    if (now.any { it.id == id }) all else all + (wind to now.toMutableList().apply { add(at.coerceAtMost(size), card) })
+                }
+                notify(appText("app.encarrec.removeFailed", e.message.orEmpty().take(120)))
+            }
         }
         if (isCompanionOrigin(c, epoch)) loadEncarrecs(wind)
     }

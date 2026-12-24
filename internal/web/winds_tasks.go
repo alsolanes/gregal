@@ -235,6 +235,20 @@ func (s *Server) handleWindTasks(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"tasks": records})
 }
 
+// removeEncarrec torna a mirar l'estat i esborra el fitxer d'un sol cop: si
+// un altre aparell l'acaba de reprendre, ja no s'esborra.
+func (s *Server) removeEncarrec(id string) (int, string) {
+	encarrecFileMu.Lock()
+	defer encarrecFileMu.Unlock()
+	if rec := s.readEncarrecLocked(id); rec != nil && !encarrecTerminal(rec.State) {
+		return http.StatusConflict, "the task is still running: stop it first"
+	}
+	if err := os.Remove(s.encarrecPath(id)); err != nil && !os.IsNotExist(err) {
+		return http.StatusInternalServerError, "could not delete the task"
+	}
+	return http.StatusOK, ""
+}
+
 var windTaskIDRe = regexp.MustCompile(`^[0-9a-f]{24}$`)
 
 // deleteWindTask treu una feina del tauler: un encàrrec («enc-…») o una feina
@@ -254,19 +268,14 @@ func (s *Server) deleteWindTask(id string) (int, string) {
 		if rec == nil || rec.Owner != s.remindOwner() {
 			return http.StatusNotFound, "unknown task"
 		}
-		if !encarrecTerminal(rec.State) {
-			return http.StatusConflict, "the task is still running: stop it first"
-		}
 		if e := s.runningEncarrecFor(rec.Wind); e != nil && e.id() == encID {
 			return http.StatusConflict, "the task is still running: stop it first"
 		}
-		encarrecFileMu.Lock()
-		err := os.Remove(s.encarrecPath(encID))
-		encarrecFileMu.Unlock()
-		if err != nil && !os.IsNotExist(err) {
-			return http.StatusInternalServerError, "could not delete the task"
+		if code, why := s.removeEncarrec(encID); code != http.StatusOK {
+			return code, why
 		}
 		encarrecLives.Delete(encID)
+		s.expireEncarrecDecisions(encID)
 		return http.StatusOK, ""
 	}
 	if !windTaskIDRe.MatchString(id) {
