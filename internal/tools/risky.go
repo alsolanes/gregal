@@ -70,7 +70,7 @@ func RiskyAll(cmd, projectDir, home string) []Risk {
 // riskyWalk passa per fn cada tros arriscat de l'ordre, en ordre, fins que fn
 // torna false.
 func riskyWalk(cmd, projectDir, workDir, home string, fn func(Risk) bool) {
-	cmd = stripHeredocs(cmd)
+	cmd = WithoutSearchText(stripHeredocs(cmd))
 	// workDir segueix els «cd» de l'ordre: «cd C:/altre && rm -f x.txt»
 	// esborra C:/altre/x.txt, no x.txt del projecte. Abans els camins relatius
 	// sempre es resolien contra el projecte i aquest esborrat passava per «dins».
@@ -464,6 +464,10 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 			return Risk{"system", short()}, true
 		}
 	case "systemctl", "service", "launchctl", "sc":
+		// «systemctl show x -p Restart» només llegeix: la propietat no és l'ordre.
+		if prog == "systemctl" && systemctlReads(args) {
+			break
+		}
 		// "service NAME restart" reverses the order. The other tools
 		// can take flags before the verb.
 		for _, arg := range args {

@@ -282,7 +282,7 @@ func (p *Policy) shellDecision(name, argsJSON string, autonomous bool) (string, 
 		if p != nil {
 			project = p.ProjectDir
 		}
-		if perillosa.MatchString(a.Command) {
+		if perillosa.MatchString(tools.WithoutSearchText(a.Command)) {
 			return "ask", "autonomous: potentially destructive command"
 		}
 		if escriuFora(a.Command, project) {
