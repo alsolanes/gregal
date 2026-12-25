@@ -97,7 +97,8 @@ def wait_ready(tag):
                 time.sleep(3)
                 if healthy(tag):
                     return
-        except (OSError, http.client.HTTPException, ValueError):
+        # StopIteration: a process that is just starting has an empty environ.
+        except (OSError, http.client.HTTPException, ValueError, StopIteration):
             pass
         time.sleep(1)
     raise RuntimeError(f"Health check failed for {tag}")
