@@ -126,7 +126,7 @@ val STR_APP_CA: Map<String, String> = mapOf(
     "prefs.ventsNamePlur" to "Molts (Vents)",
     "prefs.ventsNameSave" to "Desa els noms",
     "prefs.ventsNameSaved" to "Desats.",
-    "prefs.ventsNameReset" to "Torna-hi",
+    "prefs.ventsNameReset" to "Restableix",
     "app.prefs.userName" to "Com et dius",
     "app.prefs.userNameHelp" to "Es veu al peu del calaix, amb les teves inicials.",
     "app.prefs.userColor" to "Color de l’avatar",

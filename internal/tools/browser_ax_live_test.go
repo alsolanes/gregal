@@ -61,7 +61,7 @@ func TestLiveBrowserEngine(t *testing.T) {
 			return
 		}
 		if r.URL.Path == "/apps" { // un protocol inventat: si fallés, no s'obriria res de ningú
-			fmt.Fprint(w, `<title>Contacte</title><a id="a" href="gregalprova:enllac">u</a> <a id="t" target="_blank" href="gregalprova:pestanya">dos</a>
+			_, _ = fmt.Fprint(w, `<title>Contacte</title><a id="a" href="gregalprova:enllac">u</a> <a id="t" target="_blank" href="gregalprova:pestanya">dos</a>
 <form action="gregalprova:formulari" method="post" enctype="text/plain"><button id="f">tres</button></form>
 <button id="l" onclick="location.href='gregalprova:script'">quatre</button><button id="w" onclick="window.open('gregalprova:finestra')">cinc</button>`)
 			return
