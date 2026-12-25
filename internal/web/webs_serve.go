@@ -355,6 +355,9 @@ func serveWebFile(w http.ResponseWriter, r *http.Request, dir, rel, prefix strin
 	if prefix != "" {
 		// Mateix origen que Gregal: origen opac, com /share/.
 		if strings.HasPrefix(ct, "text/html") {
+			if servedStored(w, r, dir, prefix, raw) {
+				return
+			}
 			raw = injectSiteShims(raw, prefix)
 		}
 		h.Set("Content-Security-Policy", framedSiteCSP)

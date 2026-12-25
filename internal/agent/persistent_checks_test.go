@@ -316,3 +316,28 @@ func proofTexts(proofs []persistentProof) (out []string) {
 	}
 	return out
 }
+
+// A scratch file the worker looked at and then removed must not overturn the
+// reviewer's verdict; the files still on disk keep their proof.
+func TestPersistentWithdrawnProofStopsCounting(t *testing.T) {
+	dir := t.TempDir()
+	p := &persistentTools{scope: "code", session: t.Name(), opts: PersistentOptions{Dir: dir, Approve: func(context.Context, llm.ToolCall, string) bool { return true }}}
+	for _, name := range []string{"keep.txt", "scratch.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("some text\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := p.exec(t.Context(), "read", `{"path":"`+name+`"}`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(p.readVersions) != 2 {
+		t.Fatalf("reads: %v", p.readVersions)
+	}
+	if err := os.Remove(filepath.Join(dir, "scratch.txt")); err != nil {
+		t.Fatal(err)
+	}
+	p.dropStale()
+	if changed := changedObservation(dir, p.readVersions); changed != "" || len(p.readVersions) != 1 || len(p.proofs) != 1 {
+		t.Fatalf("changed %q, versions %v, proofs %d", changed, p.readVersions, len(p.proofs))
+	}
+}

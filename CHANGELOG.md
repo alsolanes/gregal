@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Les apps publicades desen de debò.** El que hi escrius es queda al teu dispositiu i hi és quan tornes, també en recarregar. La web continua aïllada de Gregal i cada visitant només veu les seves dades.
+- **Persistent encerta més quan ha acabat.** El revisor veu el resultat de les proves que fa el treballador, i una captura esborrada ja no li fa repetir la feina.
+- **El perfil d'un vent, més net** a l'ordinador i al mòbil: el que ha fet és en una sola pestanya, amb les icones de l'app, i la finestra no canvia de mida.
+- La versió de Gregal Vents puja sola amb cada release i es comprova.
+
 ## v2.1.56 - 2026-12-25 - Vents més nets, Codi per projectes i Persistent que millora sol
 
 - Persistent: quan la feina ja compleix el que has demanat, la continua millorant mentre els canvis es notin. Compara cada intent amb la millor versió, es queda la bona i acaba quan dos retocs seguits no aporten res.

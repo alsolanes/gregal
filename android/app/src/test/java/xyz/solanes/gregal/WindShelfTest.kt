@@ -44,8 +44,6 @@ class WindShelfTest {
                 }
             }
         }
-        ui.onNodeWithText("📎").assertIsDisplayed()
-        ui.onNodeWithText("📽️").assertIsDisplayed()
         ui.onNodeWithText(windActivityTime(items[0].at), substring = true).assertIsDisplayed()
         ui.onNodeWithText("Presentació").performClick()
         ui.onNodeWithText("Pressupost.pdf").performClick()

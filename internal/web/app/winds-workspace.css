@@ -533,6 +533,16 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-profile-head > p { flex:1; min-width:0; margin:0; font-size:var(--t2); }
 .vw-dialog-foot { position:sticky; bottom:-20px; z-index:1; display:flex; justify-content:flex-end; gap:8px; margin:20px -20px -20px; padding:12px 20px; background:var(--surface); border-top:1px solid var(--line); }
 .vw-dialog .vw-tabs { margin:8px 0 16px; }
+/* El perfil no canvia de mida en passar d'una pestanya a l'altra. */
+.vw-dialog.vw-profile[open] { display:flex; flex-direction:column; min-height:min(620px,85dvh); }
+.vw-profile > * { flex-shrink:0; }
+.vw-profile > .vw-archive { margin-top:auto; }
+.vw-profile-body { padding-bottom:20px; }
+.vw-dialog .winds-muted { grid-column:1/-1; margin:0; font-size:var(--t2); color:var(--muted); }
+.vw-dialog input[type=file] { display:block; width:100%; margin:12px 0 20px; font:inherit; font-size:var(--t2); color:var(--muted); }
+.vw-dialog input[type=file]::file-selector-button { font:inherit; font-weight:550; padding:7px 14px; margin-right:12px; border:1px solid var(--line-hi); border-radius:var(--r-sm); background:var(--surface); color:var(--text); cursor:pointer; }
+.vw-dialog input[type=file]::file-selector-button:hover { background:var(--hover); }
+.vw-profile-body > .vw-button { margin:16px 0 0 8px; }
 
 /* Títols de pàgina com els de Codi (.page-title); la portada conserva la seva salutació. */
 .vw-thread-view .vw-heading h1 { font-size:var(--t4); font-weight:550; letter-spacing:-.01em; }

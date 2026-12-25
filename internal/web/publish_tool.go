@@ -248,12 +248,11 @@ func (s *Server) webOtherFolder(name, dir string) string {
 }
 
 // publishLiveHint és el que es diu després de publicar: on veure els canvis en directe sense tornar a
-// publicar, i que a l'enllaç publicat el localStorage és de memòria. Les webs publicades corren en un
-// origen aïllat (share_site.go): un vent que ho provava al navegador s'hi passava una dotzena de passos.
+// publicar, i on queda el que la web desa (stored_page.go).
 const localLinkGuidance = "This exact link is loopback only. Tell the user it opens on the server computer or via an existing forwarded port. Even on the same Wi-Fi another device cannot use this link. Do not claim wider access or open a tunnel."
 
 func (s *Server) publishLiveHint(_ context.Context, dir string) string {
-	live := "\nOn the published link pages run sandboxed: localStorage and sessionStorage work but live in memory and reset on reload. That is the link, not a bug in the page: do not debug it there; if saving matters, check it on the project's own files."
+	live := "\nOn the published link what the page saves in localStorage stays on each visitor's device and browser; it is not shared between people. Pages run sandboxed inside a frame there: check saving on the project's own files."
 	if u := s.livePreviewPath(dir); u != "" {
 		live = "\nTo check a fix, open the live copy with the Vents browser instead of publishing again: " + u + " (internal tool only, never share this address)." + live
 	}

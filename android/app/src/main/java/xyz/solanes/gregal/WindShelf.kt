@@ -5,6 +5,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -44,7 +46,20 @@ private val docExport = Regex("^/api/docs/([^/?]+)/export\\?")
 fun windOutputDoc(o: WindOutput): DocRef? =
     docExport.find(o.url)?.let { DocRef(it.groupValues[1], o.title, o.kind, "mine") }
 
-private val shelfIcon = mapOf("doc" to "📄", "deck" to "📽️", "sheet" to "📊", "site" to "🌐", "link" to "🔗", "file" to "📎")
+/** La icona d'una peça feta o desada, la mateixa al perfil i a Desat. */
+@Composable
+internal fun PieceIcon(kind: String) = Icon(when (kind) {
+    "deck" -> Icons.Rounded.Slideshow
+    "sheet" -> Icons.Rounded.TableChart
+    "site", "web" -> Icons.Rounded.Language
+    "link" -> Icons.Rounded.Link
+    "chart" -> Icons.Rounded.BarChart
+    "image" -> Icons.Rounded.Image
+    "card" -> Icons.Rounded.Style
+    "received" -> Icons.Rounded.Mail
+    "file" -> Icons.Rounded.AttachFile
+    else -> Icons.Rounded.Description
+}, null, tint = Muted, modifier = Modifier.size(22.dp))
 
 /** Les targetes del prestatge; onShare només per a webs i enllaços, que s'obren sense la clau de l'app. */
 @Composable
@@ -66,7 +81,7 @@ fun WindShelfList(lang: String, items: List<WindOutput>, onOpen: (WindOutput) ->
                     Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.fillMaxWidth().clickable { onOpen(o) }) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(shelfIcon[o.kind] ?: "•", fontSize = GregalSize.large)
+                            PieceIcon(o.kind)
                             Column(Modifier.weight(1f)) {
                                 Text(o.title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(runCatching { savedDay(lang, OffsetDateTime.parse(o.at).toEpochSecond()) + " " + windActivityTime(o.at) }.getOrDefault(""), color = Muted, fontSize = GregalSize.caption, maxLines = 1)

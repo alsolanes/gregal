@@ -1028,9 +1028,9 @@
   const themeChoices = () => [['folk', tr('winds.avatarFolk', 'Llegendes')], ['cares', tr('winds.avatarCares', 'Cares')], ['esperit', tr('winds.avatarEsperit', 'Esperit de vent')], ['cap', tr('winds.avatarCap', 'Cap de vent')], ['rosa', tr('winds.avatarRosa', 'Rosa de rellotge')], ['mapa', tr('winds.avatarMapa', 'Mapa de vent')], ['minairo', tr('winds.avatarMinairo', 'Minairons')], ['pelut', tr('winds.avatarPelut', 'Pelut')], ['free', tr('winds.avatarFree', 'Lliure')]];
   // The editor offers a pack only in Free mode; with a theme it names the pack
   // that draws every wind, and saving leaves the wind's own choice untouched.
-  function avatarField(parent, w) {
+  function avatarField(parent, w, quiet) {
     if (theme !== 'free') {
-      parent.append(node('p', 'winds-muted', tr('winds.avatarThemeInUse', 'Tots els vents es dibuixen amb «{pack}». Es canvia a Configuració › Avatars.', {pack:themeChoices().find(([value]) => value === theme)[1]})));
+      if (!quiet) parent.append(node('p', 'winds-muted', tr('winds.avatarThemeInUse', 'Tots els vents es dibuixen amb «{pack}». Es canvia a Configuració › Avatars.', {pack:themeChoices().find(([value]) => value === theme)[1]})));
       return null;
     }
     // Radios that show each pack drawn as this wind; `value` and `change` work
