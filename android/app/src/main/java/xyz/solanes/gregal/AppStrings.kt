@@ -1222,7 +1222,7 @@ val STR_APP_CA: Map<String, String> = mapOf(
     "app.sess.kindGroup" to "En grup",
     "app.sess.kindAgent" to "Agent",
     "app.nav.sectionAgent" to "Agent",
-    "app.nav.sectionCode" to "Programar",
+    "app.nav.sectionCode" to "Converses de codi",
     "app.nav.codeChat" to "Xat de programació",
     "app.settings.title" to "Configuració",
     "app.settings.accountSection" to "Compte i connexió",

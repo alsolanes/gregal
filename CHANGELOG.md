@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.56 - 2026-12-25 - Vents més nets, Codi per projectes i Persistent que millora sol
+
 - Persistent: quan la feina ja compleix el que has demanat, la continua millorant mentre els canvis es notin. Compara cada intent amb la millor versió, es queda la bona i acaba quan dos retocs seguits no aporten res.
 - Persistent: el formulari demana què vols, sobre què i quanta estona. La resta és a «Més opcions», també a Android.
 - Persistent fa servir el nivell de permisos que tens triat i espera si el model es reinicia a mitja feina.
@@ -12,6 +14,10 @@
 - Android: Xats comença per qui t'espera i qui treballa. La barra de baix passa a tres llocs (Gregal, Xats i Vents) i les feines queden al menú lateral.
 - Android: Projectes, Automatitzacions, Notes, Docs i la configuració, més nets i amb els mateixos colors.
 - Escriptori: les Automatitzacions i les Comparticions s’obren dins dels Vents, les icones de Docs es veuen bé amb el tema fosc i la guia «Què pot fer Gregal» fa servir les icones de l’app.
+- Android: la configuració té una sola alineació, sense títols repetits ni pàgines a les quals no s’arribava. La guia fa servir les icones de l’app i una nota oberta diu el títol un sol cop.
+- Persistent ja no s’encalla perquè un script d’un sol ús falli, a l’ordinador li falti una eina o l’última ordre no fos una lectura. Les proves del projecte sí que han de passar.
+- Persistent, en un projecte, acaba quan la feina està bé: no hi afegeix més proves, opcions o documentació de les que has demanat.
+- Persistent no dona per bona una pàgina amb dades inventades d’un negoci real, com un horari o una altitud.
 - Un vent recorda tota la conversa quan el model hi té lloc. Abans només en llegia els últims 24 missatges.
 - Dues tasques programades al mateix segon ja no es sobreescriuen, i una de diària acabada de crear espera la seva hora en comptes de córrer de seguida.
 

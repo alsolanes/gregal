@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -107,24 +108,51 @@ func TestPersistentRequiredCheckNeedsApprovalAndExpiresOnWrite(t *testing.T) {
 	if proof, gap := tools.evidence(out); gap != "" || tools.checkState != "passed" || len(out.FailedChecks) != 0 || !strings.Contains(proof, "example.org/check") {
 		t.Fatalf("%s %q %+v", gap, proof, out)
 	}
+	// A command that leaves the files alone keeps what was read, but not the
+	// required check: only the check itself can tell it still passes.
+	var c llm.ToolCall
+	c.Function.Name = "bash"
+	tools.observe(ctx, c, "", "go1", nil, false, false)
+	if proof, gap := tools.evidence(out); gap != "required_check" || !strings.Contains(proof, "Title = 2") {
+		t.Fatalf("gap %q in %q", gap, proof)
+	}
+	_ = os.WriteFile(filepath.Join(dir, "a.go"), []byte("package check\n\nconst Title = 3 // changed by a command\n"), 0o600)
+	tools.observe(ctx, c, "", "", nil, false, false)
+	if proof, _ := tools.evidence(out); strings.Contains(proof, "Title = 2") {
+		t.Fatal("kept a file that a command changed")
+	}
+	if err := run("read", read, false); err != nil {
+		t.Fatal(err)
+	}
 	if err := run("write", `{"path":"b.txt","content":"New version"}`, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := run("read", `{"path":"b.txt"}`, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, gap := tools.evidence(out); gap != "required_check" || tools.checkState != "stale" || n != 4 {
+	_ = os.WriteFile(filepath.Join(dir, "b.txt"), []byte(strings.Repeat("line\n", 50)+"the end\n"), 0o600)
+	if err := run("read", `{"path":"b.txt","limit":2}`, false); err != nil {
+		t.Fatal(err)
+	}
+	if tools.wholeEdits(); !strings.Contains(strings.Join(proofTexts(tools.proofs), ""), "the end") {
+		t.Fatal("the reviewer must see the whole edited file")
+	}
+	next := (&persistentRun{spec: PersistentSpec{Scope: "code"}, opts: tools.opts, out: out, seen: tools.proofs, versions: tools.readVersions}).roundTools(2, 9, cancel)
+	if proof, gap := next.evidence(out); gap != "evidence" || !strings.Contains(strings.Join(proofTexts(next.proofs), ""), "Title = 3") {
+		t.Fatalf("a new round must look for itself, gap %q in %q", gap, proof)
+	}
+	if proof, gap := tools.evidence(out); gap != "required_check" || tools.checkState != "stale" || n != 4 || strings.Contains(proof, "example.org/check") || !strings.Contains(proof, "Title = 3") {
 		t.Fatalf("status %q (%d approvals) gap %q", tools.checkState, n, gap)
 	}
 }
 
 func TestPersistentLongFileProofPreservesTailLineAndExcludesTheGap(t *testing.T) {
-	raw := "first proof\n" + strings.Repeat("prova molt llarga amb àccents\n", 300) + "return verifiedResult()"
+	raw := "first proof\n" + strings.Repeat("prova molt llarga amb àccents\n", 900) + "return verifiedResult()"
 	p := newPersistentProof("read ui.js", "ui.js", raw, 10)
-	if p.text() != "[read ui.js]\n"+limitedExcerpt(raw, 4000) {
+	if p.text() != "[read ui.js]\n"+limitedExcerpt(raw, 16000) {
 		t.Fatal("changed the context budget or source order")
 	}
-	if p.matchSource("first proof") != "ui.js:10" || p.matchSource("return verifiedResult()") != "ui.js:311" {
+	if p.matchSource("first proof") != "ui.js:10" || p.matchSource("return verifiedResult()") != "ui.js:911" {
 		t.Fatal("lost original source lines")
 	}
 	if p.matchSource("[…]") != "" || p.matchSource("return […] verifiedResult()") != "" {
@@ -236,4 +264,55 @@ func TestVerificationOnlyOmitsAndRejectsEdits(t *testing.T) {
 			t.Fatal("must not widen verification on resume", bad)
 		}
 	}
+}
+
+func TestPersistentOnlyAProjectCheckMustPassItself(t *testing.T) {
+	bash := func(cmd string) (c llm.ToolCall) {
+		c.Function.Name = "bash"
+		args, _ := json.Marshal(map[string]string{"command": cmd})
+		c.Function.Arguments = string(args)
+		return
+	}
+	tools := &persistentTools{scope: "code"}
+	tools.observeCheck(bash(`python -c "assert open('index.html').read()"`), false)
+	tools.observeCheck(bash("go test ./..."), false)
+	if len(tools.checks) != 1 || tools.checks[0] != digestOf("go test ./...") {
+		t.Fatalf("pending %v", tools.checks)
+	}
+	tools.observeCheck(bash("go test ./..."), true)
+	if len(tools.checks) != 0 {
+		t.Fatalf("pending %v", tools.checks)
+	}
+}
+
+func TestPersistentShowsAFailedImprovisedCheckButItProvesNothing(t *testing.T) {
+	var c llm.ToolCall
+	c.Function.Name, c.Function.Arguments = "bash", `{"command":"go test -race ./..."}`
+	tools := &persistentTools{scope: "code"}
+	tools.observe(t.Context(), c, "", "go: -race requires cgo", errors.New("exit status 2"), false, true)
+	out := &PersistentResult{}
+	if _, gap := tools.evidence(out); gap != "evidence" {
+		t.Fatalf("gap %q", gap)
+	}
+	tools.appendProof("read", "a.go", "read a.go", "a.go", "package a")
+	proof, gap := tools.evidence(out)
+	if gap != "" || !strings.Contains(proof, "FAILED command go test -race") {
+		t.Fatalf("gap %q in %q", gap, proof)
+	}
+	for _, p := range tools.proofs {
+		if p.matchSource("go: -race requires cgo") != "" {
+			t.Fatal("a failure was accepted as proof")
+		}
+	}
+	tools.observe(t.Context(), c, "", "ok", nil, false, true)
+	if proof, _ := tools.evidence(out); strings.Contains(proof, "FAILED") {
+		t.Fatal("the failure survived a passing rerun")
+	}
+}
+
+func proofTexts(proofs []persistentProof) (out []string) {
+	for _, p := range proofs {
+		out = append(out, p.text())
+	}
+	return out
 }

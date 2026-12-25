@@ -1353,7 +1353,7 @@ private fun TableRow(cells: List<String>, header: Boolean, columns: List<Int>, w
             Text(
                 rich, modifier = cell.padding(4.dp),
                 fontWeight = if (header) FontWeight.Bold else FontWeight.Normal,
-                color = if (header) Sand else Ink,
+                color = if (header) Muted else Ink,
                 fontSize = GregalSize.small,
             )
         }

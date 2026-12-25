@@ -314,7 +314,6 @@ internal fun ChatLookPrefs(vm: GregalViewModel, lang: String) {
         if (uri != null) vm.setWallpaperPhoto(uri, null)
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(tr(lang, "app.look.wallpaper"), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
         Text(tr(lang, "app.look.wallpaperAllHelp"), color = Muted, style = GregalType.bodySmall)
         WallpaperPicker(lang, look.wallpaper, accent, own = true,
             onPick = { vm.setChatLook(look.copy(wallpaper = it)) },
