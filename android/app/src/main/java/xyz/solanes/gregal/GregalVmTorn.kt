@@ -623,6 +623,20 @@ private fun GregalViewModel.noteConversation(name: String) { if (name.isNotBlank
 internal fun GregalViewModel.codiTarget(): String = codiConversa.takeIf { it.isNotBlank() }?.let { "code:$it" }
     ?: _codeChat.value.takeIf { it.startsWith("code:") && !it.startsWith("code:new") }.orEmpty()
 
+/** Una conversa nova de Codi al projecte obert; l'anterior ja és desada. */
+internal fun GregalViewModel.newCodeChat(then: () -> Unit) {
+    viewModelScope.launch {
+        try {
+            withContext(Dispatchers.IO) { _conn.value.api().post("/api/new", JSONObject()) }
+            _msgs.value = emptyList()
+            codiConversa = ""
+            refresh()
+            go(Screen.Chat)
+            then()
+        } catch (e: Exception) { notify(appText("app.status.sessionResume", e.message.orEmpty())) }
+    }
+}
+
 fun GregalViewModel.resumeSession(name: String, navigate: Boolean = true) {
     if (_conn.value.local) prefsStore.localSession = name
     viewModelScope.launch {

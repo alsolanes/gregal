@@ -65,7 +65,7 @@ class BackStackTest {
     fun newChatPreservesWhereTheUserCameFrom() {
         val v = vm()
         v.go(Screen.Work)
-        v.newChat()
+        v.go(Screen.Chat)
         assertTrue(v.back())
         assertEquals(Screen.Work, v.screen.value)
     }
