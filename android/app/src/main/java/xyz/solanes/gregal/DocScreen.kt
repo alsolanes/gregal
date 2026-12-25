@@ -61,8 +61,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -252,7 +250,7 @@ private fun NewSlideRow(vm: GregalViewModel, lang: String) {
                         Icon(Icons.Rounded.ArrowDropDown, null, tint = Muted)
                     }
                 }
-                DropdownMenu(menu, { menu = false }) {
+                GregalMenu(menu, { menu = false }) {
                     // La disposició triada es marca amb un ✓, com als menús de model.
                     for (k in slideLayouts) GregalMenuItem(tr(lang, "docs.layout.$k"), { layout = k; menu = false },
                         checked = k == layout)
@@ -341,7 +339,7 @@ private fun SlideForm(vm: GregalViewModel, e: DocEdit, lang: String) {
                 modifier = Modifier.semantics { contentDescription = tr(lang, "docs.layout") }.testTag("slide-layout")) {
                 Text(tr(lang, "docs.layout.$layout").takeIf { layout in slideLayouts } ?: layout)
             }
-            DropdownMenu(menu, { menu = false }) {
+            GregalMenu(menu, { menu = false }) {
                 for (k in slideLayouts) GregalMenuItem(tr(lang, "docs.layout.$k"), { vm.chooseSlideLayout(k); menu = false },
                     checked = k == layout)
             }

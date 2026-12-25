@@ -392,7 +392,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         shape = RoundedCornerShape(20.dp)) {
                         Icon(Icons.Rounded.Edit, tr(lang, "app.vents.create"))
                     }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    GregalMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         // Primer les converses, després el que crea un vent: el
                         // mateix ordre que el calaix.
                         if (gregalWind != null) {

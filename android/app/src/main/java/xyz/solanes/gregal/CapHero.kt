@@ -250,18 +250,18 @@ internal fun CapActions(lang: String, pet: CapPet, asleep: Boolean, onFeed: (Str
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box {
             CapChip("🍪", tr(lang, "app.cap.feed"), highlight = pet.hungry) { feedMenu = true }
-            DropdownMenu(feedMenu, { feedMenu = false }) {
+            GregalMenu(feedMenu, { feedMenu = false }) {
                 listOf("galeta" to "🍪", "poma" to "🍎", "cafe" to "☕").forEach { (id, e) ->
-                    DropdownMenuItem(text = { Text("$e  " + tr(lang, "app.cap.snack.$id")) }, onClick = { feedMenu = false; onFeed(id) })
+                    GregalMenuItem("$e  " + tr(lang, "app.cap.snack.$id"), { feedMenu = false; onFeed(id) })
                 }
             }
         }
         CapChip("🤲", tr(lang, "app.cap.pet"), onClick = onPet)
         Box {
             CapChip("🎮", tr(lang, "app.cap.play"), enabled = !pet.tired) { playMenu = true }
-            DropdownMenu(playMenu, { playMenu = false }) {
-                DropdownMenuItem(text = { Text("☁️  " + tr(lang, "app.cap.game.nuvols")) }, onClick = { playMenu = false; onPlay("nuvols") })
-                DropdownMenuItem(text = { Text("✊  " + tr(lang, "app.cap.game.ppt")) }, onClick = { playMenu = false; onPlay("ppt") })
+            GregalMenu(playMenu, { playMenu = false }) {
+                GregalMenuItem("☁️  " + tr(lang, "app.cap.game.nuvols"), { playMenu = false; onPlay("nuvols") })
+                GregalMenuItem("✊  " + tr(lang, "app.cap.game.ppt"), { playMenu = false; onPlay("ppt") })
             }
         }
         CapChip("👕", tr(lang, "app.cap.wardrobe"), onClick = onWardrobe)
@@ -350,16 +350,13 @@ internal fun CapDecisionRow(vm: GregalViewModel, lang: String, p: GregalViewMode
             }
             Box {
                 OutlinedButton(onClick = { other = true }, enabled = !going, modifier = Modifier.testTag("cap-other")) { Text(tr(lang, "app.cap.other"), color = Ink) }
-                DropdownMenu(expanded = other, onDismissRequest = { other = false }) {
+                GregalMenu(expanded = other, onDismissRequest = { other = false }) {
                     GregalMenuItem(tr(lang, "app.cap.self"), { other = false; vm.askCap(p.message, "self") },
                         icon = Icons.Rounded.Person)
                     // A qui el passes: la cara del vent al davant, com als fils.
                     winds.filter { w -> !(d.action == "wind" && w.id in d.winds) }.forEach { w ->
-                        DropdownMenuItem(
-                            leadingIcon = { WindFace(size = 24, accent = Color(w.argb), style = w.faceStyle) },
-                            text = { Text(tr(lang, "app.cap.passTo", w.name), color = Ink, fontSize = GregalSize.body) },
-                            onClick = { other = false; vm.askCap(p.message, "wind:" + w.id) },
-                        )
+                        GregalMenuItem(tr(lang, "app.cap.passTo", w.name), { other = false; vm.askCap(p.message, "wind:" + w.id) },
+                            leading = { WindFace(size = 26, accent = Color(w.argb), style = w.faceStyle) })
                     }
                     if ((winds.size >= 2 && d.action != "rotllana") || d.action != "crew") MenuDivider()
                     if (winds.size >= 2 && d.action != "rotllana") {

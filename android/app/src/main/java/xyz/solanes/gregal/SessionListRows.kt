@@ -22,8 +22,6 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -185,7 +183,7 @@ internal fun SessionConvRow(
             IconButton(onClick = { menu = true }) {
                 Icon(Icons.Rounded.MoreVert, tr(lang, "app.goals.more"), tint = Muted)
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            GregalMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 // Esborrar una conversa no es desfà: en vermell.
                 GregalMenuItem(tr(lang, "app.sess.delete"), { menu = false; onDelete() },
                     icon = Icons.Rounded.Delete, tone = MenuTone.Danger)
