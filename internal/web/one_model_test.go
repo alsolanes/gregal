@@ -144,3 +144,23 @@ func TestUnavailableChosenModelStopsTheTurn(t *testing.T) {
 		t.Fatalf("el model nou sí que hi és: %q", msg)
 	}
 }
+
+// El model dels vents també fa la feina de fons: ofertes, records, regles…
+// Abans agafava el de Codi, encara que els vents en tinguessin un altre.
+func TestWindsModelDoesTheirSideWork(t *testing.T) {
+	s := oneModelServer(t)
+	if _, r, ok := s.windSideRoleRef(); !ok || r.Provider != "cloud" {
+		t.Fatalf("sense tria, el de sempre: %+v", r)
+	}
+	choose(t, s, `{"model":"local/other"}`)
+	if _, r, _ := s.windSideRoleRef(); r.Model != "other" {
+		t.Fatalf("sense model propi, el triat per a la feina: %+v", r)
+	}
+	choose(t, s, `{"model":"local/mine","scope":"vents"}`)
+	if _, r, ok := s.windSideRoleRef(); !ok || r.Provider != "local" || r.Model != "mine" || s.cfg.FallbackTarget(r) != nil {
+		t.Errorf("la feina de fons dels vents fa servir %s/%s (reserva %q)", r.Provider, r.Model, r.FallbackModel)
+	}
+	if _, r, _ := s.sideRoleRef(); r.Model != "other" {
+		t.Errorf("Codi ha de conservar el seu: %+v", r)
+	}
+}

@@ -311,7 +311,7 @@ func cardString(card map[string]any, key string) string {
 // paraules en anglès o "" si no va d'una cosa que es pugui fotografiar. Els
 // tests el substitueixen.
 var subjectPicker = func(s *Server, ctx context.Context, question, reply string, asked bool) string {
-	p, role, ok := s.sideRoleRef()
+	p, role, ok := s.windSideRoleRef()
 	if !ok {
 		return ""
 	}
@@ -663,7 +663,7 @@ var compareEnglishNames = func(s *Server, ctx context.Context, names []string) m
 	if s == nil || len(names) == 0 {
 		return out
 	}
-	p, role, ok := s.sideRoleRef()
+	p, role, ok := s.windSideRoleRef()
 	if !ok {
 		return out
 	}

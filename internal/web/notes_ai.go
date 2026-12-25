@@ -56,7 +56,7 @@ func (s *Server) handleNotesAI(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "note too long", http.StatusRequestEntityTooLarge)
 		return
 	}
-	p, role, ok := s.sideRoleRef()
+	p, role, ok := s.windSideRoleRef()
 	if !ok {
 		http.Error(w, "configure an active model first", http.StatusBadRequest)
 		return

@@ -78,7 +78,7 @@ func (s *Server) handleDocAsk(w http.ResponseWriter, r *http.Request) {
 			docWriteErr(w, e)
 			return
 		}
-		p, role, ok := s.sideRoleRef()
+		p, role, ok := s.windSideRoleRef()
 		if !ok || role.Model == "" || role.Model == "off" || p.BaseURL == "" {
 			writeJSONStatus(w, 409, map[string]string{"error": s.tr("Configura un model per fer servir el xat.", "Configure a model to use chat.")})
 			return
@@ -142,7 +142,7 @@ func (s *Server) docAskPrepare(w http.ResponseWriter, r *http.Request) (docAskRu
 	if req.Message == "" || len(req.Message) > docAskMaxText || len(req.Selection) > docAskMaxText {
 		return docAskRun{}, http.StatusBadRequest, fmt.Errorf("message required (max %d UTF-8 bytes)", docAskMaxText)
 	}
-	p, role, ok := s.sideRoleRef()
+	p, role, ok := s.windSideRoleRef()
 	s.mu.Lock()
 	cfg, client := s.cfg, s.client
 	s.mu.Unlock()
