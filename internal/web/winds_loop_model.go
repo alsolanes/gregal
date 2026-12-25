@@ -178,6 +178,7 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 	if err != nil {
 		return text, calls, err
 	}
+	windClockProgress(ctx)
 	if final || len(calls) == 0 {
 		text = agent.CheckModelAnswer(ctx, s.client, s.cfg, p.BaseURL, role.Model, m.workspace, agent.StepEvidence(ctx, history), text, onToken)
 	}

@@ -82,12 +82,13 @@ func (s *Server) requestedWindHistory(w http.ResponseWriter, wind, name string) 
 func (s *Server) windSessionList(windID string) []WindSessionInfo {
 	infos, _ := session.ListMatching(s.sessDir(), func(name string) bool { return isWindSessionOf(windID, name) })
 	active := s.windSessionName(windID)
+	names := s.conversationTitles()
 	out := []WindSessionInfo{}
 	for _, in := range infos {
 		if !isWindSessionOf(windID, in.Name) {
 			continue
 		}
-		title := in.Title
+		title := firstNonEmpty(names[in.Name], in.Title)
 		if title == "" {
 			title = in.Name
 		}

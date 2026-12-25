@@ -15,7 +15,9 @@ import (
 // termini (tanca amb una resposta parcial i «Continua»), no com un «atura»
 // de la persona (tornAturat).
 
-// windRoundTimeout és el temps actiu d'una ronda de passos d'un torn de vent.
+// windRoundTimeout és el temps que un torn en directe pot estar sense acabar
+// cap pas. Un model lent però que avança no es talla: abans comptava des del
+// començament i, amb un model local, la feina s'entregava a mitges.
 var windRoundTimeout = 15 * time.Minute
 
 // windTurnMaxTime és el sostre d'un torn sencer, esperes incloses.
@@ -69,6 +71,24 @@ func (c *windTurnClock) yieldBetweenSteps() {
 	c.mu.Lock()
 	c.yields = true
 	c.mu.Unlock()
+}
+
+// progressed torna a posar el rellotge a zero quan acaba un pas. Els trams de
+// fons no: necessiten plegar de tant en tant per desar i reprendre.
+func (c *windTurnClock) progressed() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.yields || c.expired {
+		return
+	}
+	c.roundStart, c.pausedAt, c.pausedDur = time.Now(), time.Now(), 0
+}
+
+// windClockProgress avisa el rellotge del torn que un pas ha acabat.
+func windClockProgress(ctx context.Context) {
+	if c, ok := ctx.Value(windClockKey{}).(*windTurnClock); ok {
+		c.progressed()
+	}
 }
 
 // roundOver diu si la ronda ja ha gastat el seu temps.

@@ -68,6 +68,7 @@ func (s *Server) recentWindThreads() []windThread {
 		out = out[:maxWindThreads]
 	}
 	links, _ := s.readThreadProjects()
+	names := s.conversationTitles()
 	for i := range out {
 		out[i].Project = links[out[i].Name]
 		if i >= freshTitles && strings.TrimSpace(out[i].Title) != "" {
@@ -79,6 +80,11 @@ func (s *Server) recentWindThreads() []windThread {
 			out[i].Title = first
 		} else if text := strings.TrimSpace(running[out[i].Name]); text != "" {
 			out[i].Title = oneLine(session.CompactTitleLinks(text), 75)
+		}
+	}
+	for i := range out {
+		if name := names[out[i].Name]; name != "" {
+			out[i].Title = name
 		}
 	}
 	return out
@@ -95,6 +101,9 @@ func laterRFC3339(a string, b time.Time) string {
 
 // threadTitle és el primer missatge de la persona, en una línia curta.
 func threadTitle(s *Server, name string) string {
+	if title := s.conversationTitles()[name]; title != "" {
+		return title
+	}
 	return titleFromThread(threadMessages(s, name))
 }
 
@@ -160,5 +169,14 @@ func (s *Server) handleWindThreads(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "GET or POST", http.StatusMethodNotAllowed)
 		return
 	}
-	writeJSON(w, map[string]any{"threads": s.recentWindThreads()})
+	threads := s.recentWindThreads()
+	var fresh []string
+	msgs := map[string]int{}
+	for _, t := range threads[:min(len(threads), freshTitles)] {
+		if !t.Working {
+			fresh, msgs[t.Name] = append(fresh, t.Name), t.Msgs
+		}
+	}
+	s.nameConversations(fresh, msgs)
+	writeJSON(w, map[string]any{"threads": threads})
 }
