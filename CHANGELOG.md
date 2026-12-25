@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.58 - 2026-12-25 - Provar una web ja no t'obre el correu
+
 - **Un vent que prova una web ja no t'obre el correu.** Si un formulari o un enllaç de la web crida una altra app (correu, telèfon…), el navegador de l'agent no la llança i el vent sap què hauria passat.
 - **Pantalles més netes a Android:** Automatitzacions, Tasques programades, Backlog, Office, Grafs i Retro, sense comptadors a zero ni títols repetits.
 - **Escriptori alineat:** Agents no es mou en canviar de pestanya, la barra de Grafs cap en una línia i Drassana i GitHub segueixen la mateixa graella.
