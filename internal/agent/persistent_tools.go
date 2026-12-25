@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -29,6 +30,7 @@ type persistentTools struct {
 	check, checkState        string
 	verifyOnly, fresh        bool
 	checks, unverified       []string
+	edited                   []string
 	round, limit, executions int
 	exhausted, failedSave    bool
 	record                   func(unverified, checks []string) error
@@ -225,6 +227,7 @@ func (t *persistentTools) observe(ctx context.Context, call llm.ToolCall, rel, t
 		// Keep the pending flag even on an interrupted or failed write.
 		// Some executors can partially change a file before reporting error.
 		delete(t.readVersions, rel)
+		t.edited = setPending(t.edited, rel, true)
 		t.dropStale()
 		if t.checkState == "passed" {
 			t.checkState = "stale"
@@ -328,6 +331,28 @@ func (t *persistentTools) appendProof(name, rel, label, sourceName, text string)
 	t.proofs = append(t.proofs, newPersistentProof(label, sourceName, source, firstLine))
 	if len(t.proofs) > 32 {
 		t.proofs = t.proofs[len(t.proofs)-32:]
+	}
+}
+
+// wholeEdits hands the reviewer each edited file entire. The worker often
+// reads back only the part it touched, and a fragment proves nothing about
+// the rest of the page.
+func (t *persistentTools) wholeEdits() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	root, err := os.OpenRoot(t.opts.Dir)
+	if err != nil {
+		return
+	}
+	defer func() { _ = root.Close() }()
+	for _, path := range t.edited {
+		raw, err := root.ReadFile(filepath.FromSlash(path))
+		version, read := t.readVersions[path]
+		if err != nil || !read || len(raw) > 256<<10 || !version.Current(root, filepath.FromSlash(path)) {
+			continue
+		}
+		t.proofs = slices.DeleteFunc(t.proofs, func(p persistentProof) bool { return p.label == "read "+path })
+		t.proofs = append(t.proofs, newPersistentProof("read "+path, path, string(raw), 1))
 	}
 }
 

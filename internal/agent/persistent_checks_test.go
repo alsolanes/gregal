@@ -130,6 +130,13 @@ func TestPersistentRequiredCheckNeedsApprovalAndExpiresOnWrite(t *testing.T) {
 	if err := run("read", `{"path":"b.txt"}`, false); err != nil {
 		t.Fatal(err)
 	}
+	_ = os.WriteFile(filepath.Join(dir, "b.txt"), []byte(strings.Repeat("line\n", 50)+"the end\n"), 0o600)
+	if err := run("read", `{"path":"b.txt","limit":2}`, false); err != nil {
+		t.Fatal(err)
+	}
+	if tools.wholeEdits(); !strings.Contains(strings.Join(proofTexts(tools.proofs), ""), "the end") {
+		t.Fatal("the reviewer must see the whole edited file")
+	}
 	next := (&persistentRun{spec: PersistentSpec{Scope: "code"}, opts: tools.opts, out: out, seen: tools.proofs, versions: tools.readVersions}).roundTools(2, 9, cancel)
 	if proof, gap := next.evidence(out); gap != "evidence" || !strings.Contains(strings.Join(proofTexts(next.proofs), ""), "Title = 3") {
 		t.Fatalf("a new round must look for itself, gap %q in %q", gap, proof)
