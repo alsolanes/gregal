@@ -24,7 +24,7 @@ type windSiteChecks struct {
 	mu    sync.Mutex
 	sites map[string]*windSiteCheck
 	// made: folders whose first page was written in this job.
-	made map[string]bool
+	made []string
 }
 
 type windSiteCheck struct {
@@ -46,20 +46,18 @@ func newPageDir(workspace, name, args string) string {
 	if !filepath.IsAbs(file) {
 		file = filepath.Join(workspace, file)
 	}
-	if ext := strings.ToLower(filepath.Ext(file)); ext != ".html" && ext != ".htm" {
-		return ""
-	}
 	dir := filepath.Dir(file)
-	entries, err := os.ReadDir(dir)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	before, err := os.ReadDir(dir)
+	if !isPage(file) || (err != nil && !errors.Is(err, os.ErrNotExist)) ||
+		slices.ContainsFunc(before, func(e os.DirEntry) bool { return isPage(e.Name()) }) {
 		return ""
-	}
-	for _, e := range entries {
-		if ext := strings.ToLower(filepath.Ext(e.Name())); ext == ".html" || ext == ".htm" {
-			return ""
-		}
 	}
 	return dir
+}
+
+func isPage(file string) bool {
+	ext := strings.ToLower(filepath.Ext(file))
+	return ext == ".html" || ext == ".htm"
 }
 
 // noteMade remembers it for the job, which may go on in the background.
@@ -69,10 +67,7 @@ func (b *windSiteChecks) noteMade(ctx context.Context, dir string) {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.made == nil {
-		b.made = map[string]bool{}
-	}
-	b.made[dir] = true
+	b.made = append(b.made, dir)
 }
 
 func (b *windSiteChecks) madeHere(ctx context.Context, dir string) bool {
@@ -85,7 +80,7 @@ func (b *windSiteChecks) madeHere(ctx context.Context, dir string) bool {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.made[dir]
+	return slices.Contains(b.made, dir)
 }
 
 func (b *windSiteChecks) close() {
@@ -93,9 +88,7 @@ func (b *windSiteChecks) close() {
 	defer b.mu.Unlock()
 	for _, site := range b.sites {
 		_ = site.server.Close()
-		if site.forget != nil {
-			site.forget()
-		}
+		site.forget()
 	}
 	b.sites = nil
 }
@@ -137,7 +130,7 @@ func (b *windSiteChecks) serve(dir string, own bool) (string, error) {
 	if b.sites == nil {
 		b.sites = make(map[string]*windSiteCheck)
 	}
-	site := &windSiteCheck{base: base, server: srv}
+	site := &windSiteCheck{base: base, server: srv, forget: func() {}}
 	if own {
 		site.forget = tools.AllowOwnPreview(base)
 	}
