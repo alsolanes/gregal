@@ -144,6 +144,13 @@ func TestExistingCodeProjectGetsTheRepoRules(t *testing.T) {
 	if b := codeBriefIn(empty, nil, "Fes-me una web de receptes"); !strings.Contains(b, "create a NEW folder") {
 		t.Fatalf("una carpeta buida ha de tenir les regles de construir")
 	}
+	// A folder just made with `git init` has no code to respect either.
+	if err := os.Mkdir(filepath.Join(empty, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if b := codeBriefIn(empty, nil, "Fes-me una web de receptes"); !strings.Contains(b, "create a NEW folder") {
+		t.Fatalf("an empty repository must get the building rules: %q", b)
+	}
 	if b := codeBriefIn(repo, nil, "Què puc fer per sopar?"); b != "" {
 		t.Fatalf("una conversa sense codi no porta regles de codi")
 	}

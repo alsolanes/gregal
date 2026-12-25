@@ -175,6 +175,10 @@ func windCodeProject(ws string) bool {
 	if home, err := os.UserHomeDir(); err == nil && filepath.Clean(ws) == filepath.Clean(home) {
 		return false
 	}
+	// A repository with nothing in it yet has no code to respect.
+	if fs, err := os.ReadDir(ws); err == nil && len(fs) == 1 && fs[0].Name() == ".git" {
+		return false
+	}
 	for _, f := range []string{".git", "go.mod", "package.json", "index.html", "pyproject.toml", "setup.py", "Cargo.toml", "pom.xml", "build.gradle", "build.gradle.kts", "CMakeLists.txt", "Makefile", "Gemfile", "composer.json"} {
 		if _, err := os.Stat(filepath.Join(ws, f)); err == nil {
 			return true
