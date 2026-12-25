@@ -388,7 +388,7 @@ private fun SavedRow(lang: String, s: WindSaved, showWind: Boolean, onOpen: () -
         modifier = Modifier.fillMaxWidth().then(if (s.kind != "chart") Modifier.clickable(onClick = onOpen) else Modifier)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr(lang, "saved.icon.${s.kind}"), fontSize = GregalSize.large)
+                PieceIcon(s.kind)
                 Column(Modifier.weight(1f)) {
                     // El gràfic ja porta el títol a dins: aquí només qui i quan.
                     if (chart == null) Text(s.title.ifBlank { tr(lang, "saved.kind.${s.kind}") }, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body,

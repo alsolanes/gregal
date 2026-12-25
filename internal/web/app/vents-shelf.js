@@ -3,13 +3,13 @@
 // fitxers. Pestanya del perfil de cada vent; la mateixa API que l'app d'Android.
 
 import { idioma } from './i18n.js';
-import { whenText } from './vents-activity.js';
+import { kindIcon, whenText } from './vents-activity.js';
 
 const tx = (ca, en) => (idioma() === 'en' ? en : ca);
 const api = (p, o) => (window.gregal?.api ? window.gregal.api(p, o) : window.api ? window.api(p, o) : fetch(p, o));
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-const ICON = { doc: '📄', deck: '📽️', sheet: '📊', site: '🌐', link: '🔗', file: '📎' };
+const ICON = { deck: 'deck', sheet: 'sheet', site: 'navegador', link: 'publicacions' };
 const DOC = /^\/api\/docs\/([^/?]+)\/export\?/;
 
 /** On s'obre una peça: un document viu a la seva pàgina, la resta al seu enllaç. */
@@ -41,7 +41,7 @@ export async function renderShelf(box, opts = {}) {
     a.href = shelfHref(it);
     if (it.kind === 'file') a.dataset.gregalDoc = '1';
     else { a.target = '_blank'; a.rel = 'noopener'; }
-    head.append(el('span', 'saved-icon', ICON[it.kind] || '•'), a);
+    head.append(kindIcon(ICON[it.kind]), a);
     c.append(head, el('p', 'saved-meta', whenText(it.at)));
     // Webs i enllaços s'obren sense la clau de l'app: són els que es poden passar.
     if (it.kind === 'site' || it.kind === 'link') {

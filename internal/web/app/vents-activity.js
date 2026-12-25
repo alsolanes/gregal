@@ -236,9 +236,16 @@ export async function renderAutomations(box, opts = {}) {
 }
 
 const SAVED = {
-  received: ['📨', 'Rebut', 'Received'], doc: ['📄', 'Documents', 'Documents'], web: ['🌐', 'Webs', 'Websites'], chart: ['📊', 'Gràfics', 'Charts'],
-  image: ['🖼️', 'Imatges', 'Images'], card: ['🗂️', 'Fitxes', 'Cards'], link: ['🔗', 'Fonts', 'Sources'],
+  received: ['mail', 'Rebut', 'Received'], doc: ['office', 'Documents', 'Documents'], web: ['navegador', 'Webs', 'Websites'], chart: ['chart', 'Gràfics', 'Charts'],
+  image: ['image', 'Imatges', 'Images'], card: ['knowledge', 'Fitxes', 'Cards'], link: ['publicacions', 'Fonts', 'Sources'],
 };
+
+/** La icona de la shell davant d'una peça desada. */
+export function kindIcon(name) {
+  const s = el('span', 'saved-icon'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = window.gregalIcon?.(name || 'office') || '';
+  return s;
+}
 
 function dayText(ts) {
   if (!ts) return '';
@@ -282,7 +289,7 @@ export async function renderSaved(box, opts = {}) {
   const card = it => {
     const c = el('article', 'saved-card saved-' + it.kind);
     const head = el('div', 'saved-head');
-    head.append(el('span', 'saved-icon', (SAVED[it.kind] || ['•'])[0]));
+    head.append(kindIcon((SAVED[it.kind] || [])[0]));
     const title = it.url && it.kind !== 'image' && it.kind !== 'chart' ? el('a', 'saved-title', it.title || it.url) : el('strong', 'saved-title', it.title || tx(...(SAVED[it.kind] || ['', '']).slice(1)));
     if (title.tagName === 'A') {
       title.href = it.url; title.target = '_blank'; title.rel = 'noopener';

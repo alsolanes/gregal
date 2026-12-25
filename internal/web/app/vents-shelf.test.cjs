@@ -48,14 +48,14 @@ test('una targeta per peça: icona, títol, data i com obrir-la', async () => {
     assert.deepEqual(calls, ['/api/winds/outputs?wind=xaloc']);
     const cards = byClass(box, 'shelf-card');
     assert.equal(cards.length, 3);
-    assert.match(textOf(cards[0]), /📎 .*Pressupost\.pdf/);
+    assert.match(textOf(cards[0]), /Pressupost\.pdf/);
     assert.match(textOf(cards[0]), /avui 09:05/);
     const link = c => all(c, x => x.tagName === 'A')[0];
     // El fitxer es baixa amb la clau (attach.js), la web s'obre, el document va a la seva pàgina.
     assert.equal(link(cards[0]).dataset.gregalDoc, '1');
     assert.equal(link(cards[1]).href, items[1].url);
     assert.equal(link(cards[2]).href, '/app/doc/d1a2?scope=mine');
-    assert.match(textOf(cards[2]), /📄 .*Informe/);
+    assert.match(textOf(cards[2]), /Informe/);
     // Només el que s'obre sense clau es comparteix.
     const share = c => all(c, x => x.tagName === 'BUTTON' && x.textContent === 'Comparteix');
     assert.equal(share(cards[1]).length, 1);
