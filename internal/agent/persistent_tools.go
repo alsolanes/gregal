@@ -275,6 +275,11 @@ func (t *persistentTools) observe(ctx context.Context, call llm.ToolCall, rel, t
 // dropStale forgets what a change made obsolete: every search and command
 // output, and the files that are no longer what was read.
 func (t *persistentTools) dropStale() {
+	// What is no longer shown to the reviewer cannot hold back its verdict: a
+	// screenshot the worker looked at and then deleted, say.
+	for path := changedObservation(t.opts.Dir, t.readVersions); path != "" && path != "."; path = changedObservation(t.opts.Dir, t.readVersions) {
+		delete(t.readVersions, path)
+	}
 	t.proofs = slices.DeleteFunc(t.proofs, func(p persistentProof) bool {
 		version, ok := t.readVersions[p.source]
 		return !ok || p.label != "read "+p.source || changedObservation(t.opts.Dir, map[string]tools.ReadVersion{p.source: version}) != ""
