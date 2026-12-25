@@ -631,14 +631,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     items(winds, key = { it.id }, contentType = { "wind-profile" }) { w ->
                         DirectoryRow(lang, w, onProfile = { profile = w }) { manage = false; vm.openVentsChat("wind:" + w.id) }
                     }
-                    item {
-                        var expanded by rememberSaveable { mutableStateOf(false) }
-                        androidx.compose.material3.TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (expanded) (if (lang == "en") "Hide model settings" else "Amaga els ajustos del model")
-                                else if (lang == "en") "Model settings" else "Ajustos del model")
-                        }
-                        if (expanded) WindsModelRow(vm, lang)
-                    }
+                    item { WindsModelRow(vm, lang, Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) }
                     item { NewCrewMembersCard(vm, lang) }
                     item { SquadsRow(vm, lang) }
                 } else if (tab == "chats" && inboxFilter == "history") {
@@ -1044,7 +1037,7 @@ private fun windArgb(hex: String): Long = runCatching {
 
 /** Model per defecte dels vents: fila + diàleg amb el catàleg del servidor. */
 @Composable
-private fun WindsModelRow(vm: GregalViewModel, lang: String) {
+internal fun WindsModelRow(vm: GregalViewModel, lang: String, modifier: Modifier = Modifier) {
     val windsModel by vm.windsModel.collectAsState()
     var picker by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.loadModels() }
@@ -1052,7 +1045,7 @@ private fun WindsModelRow(vm: GregalViewModel, lang: String) {
         shape = RoundedCornerShape(20.dp),
         color = SeaSoft(0.08f),
         border = androidx.compose.foundation.BorderStroke(1.dp, Sea.copy(alpha = 0.30f)),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
+        modifier = modifier.fillMaxWidth().testTag("winds-default-model")
             .clip(RoundedCornerShape(20.dp)).clickable(onClick = { picker = true }),
     ) {
         Row(

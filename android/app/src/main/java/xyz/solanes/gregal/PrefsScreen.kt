@@ -195,6 +195,8 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         SettingsRow(Icons.Rounded.AutoAwesome, t("app.prefs.model"),
                             st.provider.ifBlank { "—" } + if (st.model.isNotBlank()) " · " + st.model else "")
                         if (conn.local || admin) PrefsLink(PrefsPage.Provider, idioma, st.provider, ::open)
+                        // One model for everything the winds do (every role).
+                        WindsModelRow(vm, idioma, Modifier.padding(vertical = 8.dp))
                         // Imatges: d'on surten (servei gratuït, un model triat o cap). Només si el servidor ho diu.
                         val images by vm.imagesSetting.collectAsState()
                         images?.let { PrefsLink(PrefsPage.Images, idioma, imagesSourceLabel(idioma, it), ::open) }

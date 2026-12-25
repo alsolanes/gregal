@@ -120,6 +120,8 @@ type windEncarrecRec struct {
 	// Nudged: ja se li ha demanat un cop que canviï d'enfocament perquè no
 	// avançava. Si torna a avançar, es pot tornar a demanar.
 	Nudged bool `json:"nudged,omitempty"`
+	// Made: folders of the sites this job has created (winds_browser_project.go).
+	Made []string `json:"made,omitempty"`
 }
 
 // windEncarrec és un encàrrec viu en aquest procés.

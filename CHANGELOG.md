@@ -10,6 +10,8 @@
 - Si el model escriu malament una crida d’eina, el vent la repeteix. Abans s’aturava a mitja feina i ensenyava codi intern com a resposta.
 - Les captures d’ordinador diuen quant queda fora de la pantalla, com ja feien les de mòbil, i el vent en té unes quantes a la vista alhora.
 - Els vents segueixen el nivell de raonament que tries a l’app.
+- Android: el model per defecte dels vents, el mateix per a tots els rols, és a Configuració → Models. Abans estava plegat al final de la llista de vents.
+- Quan un vent prova la web o l’app que acaba de fer en aquella feina, ja no demana permís per clicar «Elimina» o «Llista de la compra». A la resta de llocs ho continua demanant.
 - Cercar imatges ja no falla com si l’eina no existís, i les feines que passen a segon pla conserven els passos fets.
 
 ## v2.1.54 - 2026-12-24 - Un sol model per a tota la feina

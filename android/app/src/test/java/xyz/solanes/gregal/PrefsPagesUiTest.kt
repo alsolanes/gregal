@@ -61,6 +61,13 @@ class PrefsPagesUiTest {
         ui.onNodeWithText("Coding tools").assertDoesNotExist()
     }
 
+    @Test fun modelsPageChoosesTheOneModelOfTheWinds() {
+        val vm = host()
+        ui.onNodeWithText(PrefsPage.Models.title(vm.idioma.value)).performClick()
+        ui.onNodeWithTag("winds-default-model").performScrollTo().assertIsDisplayed().performClick()
+        ui.onNodeWithTag("model-search").assertExists()
+    }
+
     @Test fun personalisationIsOnePageWithTheNamesOnIt() {
         val vm = host()
         ui.onNodeWithText(PrefsPage.Appearance.title(vm.idioma.value)).performClick()
