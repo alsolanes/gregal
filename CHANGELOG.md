@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **L'actualitzador del servidor Linux** ja no descarta una versió bona si la comprova just quan el procés arrenca.
+
 ## v2.1.60 - 2026-12-25 - La reserva entra quan s'acaba el saldo
 
 - **El model de reserva també entra quan s'acaba el saldo.** Si el compte del proveïdor es queda sense saldo o quota i la reserva és d'un altre compte, el torn continua amb la reserva. Si no n'hi ha, el missatge diu què passa i, al mòbil, on canviar de model.
