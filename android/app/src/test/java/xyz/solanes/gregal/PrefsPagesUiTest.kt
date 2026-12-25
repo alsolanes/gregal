@@ -4,7 +4,7 @@ import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -20,7 +20,7 @@ import org.robolectric.annotation.LooperMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class PrefsPagesUiTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private fun host(prefs: Prefs? = null): GregalViewModel {
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
@@ -32,6 +32,14 @@ class PrefsPagesUiTest {
             }
         }
         return vm
+    }
+
+    private fun save(name: String) {
+        val view = ui.activity.window.decorView
+        val bmp = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+        ui.runOnUiThread { view.draw(android.graphics.Canvas(bmp)) }
+        java.io.File("build/prefs/$name.png").also { it.parentFile?.mkdirs() }.outputStream()
+            .use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun settingsIndexRoutesToConnectionsWithoutShowingCredentialForms() {
@@ -64,6 +72,8 @@ class PrefsPagesUiTest {
     @Test fun modelsPageChoosesTheOneModelOfTheWinds() {
         val vm = host()
         ui.onNodeWithText(PrefsPage.Models.title(vm.idioma.value)).performClick()
+        ui.runOnIdle { vm._windsModel.value = "local/mistral-5-nano" }
+        save("models")
         ui.onNodeWithTag("winds-default-model").performScrollTo().assertIsDisplayed().performClick()
         ui.onNodeWithTag("model-search").assertExists()
     }

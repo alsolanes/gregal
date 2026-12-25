@@ -51,6 +51,13 @@ class CompanyNavigationTest {
     }
 
     @Test
+    fun everyNoticeHasARowWhereItCanBeRead() {
+        assertEquals("code:sessio-1", noticeRowKey(WindNovetat(9, "gregal", "Gregal", "torn", "fet", conversation = "sessio-1"), "company-gregal"))
+        assertEquals("wind:gregal", noticeRowKey(WindNovetat(9, "gregal", "Gregal", "heart", "hola", session = "company-gregal"), "company-gregal"))
+        assertEquals(topicKey("gregal", "company-gregal-s2"), noticeRowKey(WindNovetat(9, "gregal", "Gregal", "heart", "hola", session = "company-gregal-s2"), "company-gregal"))
+    }
+
+    @Test
     fun windAndJobNoticesAreIsolatedBySourceAndLockscreenIsGeneric() {
         val context = notificationContext()
         val prefs = Prefs(context)

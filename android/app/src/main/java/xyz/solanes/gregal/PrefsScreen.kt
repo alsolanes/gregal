@@ -30,6 +30,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
@@ -192,11 +194,11 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         if (conn.local || admin) ProviderSetup(vm, current = st.provider, change = true)
                     }
                     PrefsPage.Models -> {
-                        SettingsRow(Icons.Rounded.AutoAwesome, t("app.prefs.model"),
+                        // One model for everything the winds do, in the background too.
+                        WindsModelRow(vm, idioma, Modifier.padding(vertical = 8.dp))
+                        SettingsRow(Icons.Rounded.Code, if (idioma == "en") "Code" else "Codi",
                             st.provider.ifBlank { "—" } + if (st.model.isNotBlank()) " · " + st.model else "")
                         if (conn.local || admin) PrefsLink(PrefsPage.Provider, idioma, st.provider, ::open)
-                        // One model for everything the winds do (every role).
-                        WindsModelRow(vm, idioma, Modifier.padding(vertical = 8.dp))
                         // Imatges: d'on surten (servei gratuït, un model triat o cap). Només si el servidor ho diu.
                         val images by vm.imagesSetting.collectAsState()
                         images?.let { PrefsLink(PrefsPage.Images, idioma, imagesSourceLabel(idioma, it), ::open) }
@@ -224,11 +226,17 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         val meta by vm.modelMeta.collectAsState()
                         val gabinetModels by vm.gabinetModels.collectAsState()
                         LaunchedEffect(Unit) { vm.loadModels(); vm.loadTempestaModels(); vm.loadGabinetModels(); vm.loadProviders() }
-                        tempestaModels?.let {
+                        // Rarely needed: picking the model of the winds clears these.
+                        var perAgent by rememberSaveable { mutableStateOf(false) }
+                        if (tempestaModels != null || gabinetModels != null) TextButton(onClick = { perAgent = !perAgent },
+                            modifier = Modifier.testTag("models-per-agent")) {
+                            Text((if (idioma == "en") "Advanced: a model per agent" else "Avançat: un model per agent") + if (perAgent) " ▴" else " ▾")
+                        }
+                        if (perAgent) tempestaModels?.let {
                             PrefsSection(t("app.tempesta.title"))
                             TempestaModelsSection(idioma, it, chatModelsOnly(models, meta), onPick = vm::setTempestaModel)
                         }
-                        gabinetModels?.let {
+                        if (perAgent) gabinetModels?.let {
                             PrefsSection(t("app.gabinet.title"))
                             TempestaModelsSection(idioma, it, chatModelsOnly(models, meta),
                                 slots = GabinetModels.SLOTS, keys = "app.gabinet", tags = "gabinet", onPick = vm::setGabinetModel)

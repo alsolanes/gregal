@@ -306,6 +306,13 @@ func (s *Server) handleWindNovetatsRead(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, map[string]any{"ok": true, "marked": marked})
 }
 
+// readConversation reads the notices of a code conversation: opening or
+// deleting it leaves nothing pending. They name no message of any wind, so
+// opening the chat with Gregal never cleared them.
+func (s *Server) readConversation(name string) {
+	s.readNovetats(func(n windNovetat) bool { return n.Conversation != "" && n.Conversation == name })
+}
+
 // readNovetats marca com a llegides les del compte que compleixen match,
 // avisa els altres dispositius (event novetat_read, amb els vents afectats
 // perquè treguin l'avís) i torna els ids canviats.

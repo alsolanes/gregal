@@ -243,6 +243,13 @@ object WindNewsLogic {
  * El text de la insígnia: 1-9 tal qual, «9+» a partir de deu, i buit si no hi
  * ha res pendent (les files sense res pendent no duen insígnia).
  */
+/** The row of the chat list where a notice can be read: a code conversation, a topic or the chat of its wind. */
+internal fun noticeRowKey(n: WindNovetat, shownThread: String): String = when {
+    n.conversation.isNotBlank() -> "code:" + n.conversation
+    n.session.isBlank() || n.session == shownThread -> "wind:" + n.wind
+    else -> topicKey(n.wind, n.session)
+}
+
 internal fun unreadBadge(n: Int): String = when {
     n <= 0 -> ""
     n > 9 -> "9+"

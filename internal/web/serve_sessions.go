@@ -50,6 +50,7 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 			s.convoFile = "" // ja no escrivim en una conversa esborrada
 		}
 		s.mu.Unlock()
+		s.readConversation(name)
 		writeJSON(w, map[string]string{"deleted": name})
 		return
 	}
@@ -504,6 +505,7 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 	activeWs := s.cwd
 	s.mu.Unlock()
 	s.remembers.Clear(webRememberScope)
+	s.readConversation(sess.Name)
 	writeJSON(w, map[string]any{
 		"msgs":       len(sess.Convo),
 		"role":       sess.Role,
