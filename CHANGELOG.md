@@ -17,6 +17,7 @@
 - Les fotos que envies es veuen en miniatura, sense el camí del fitxer: ni al xat, ni al títol de la conversa, ni al camp d’escriure del web.
 - Els avisos d’una conversa de Codi es veuen a la seva fila i a «No llegits», i desapareixen en obrir-la o esborrar-la. Abans comptaven com a missatges de Gregal i no es podien trobar.
 - Quan un vent prova la web o l’app que acaba de fer en aquella feina, ja no demana permís per clicar «Elimina» o «Llista de la compra». A la resta de llocs ho continua demanant.
+- Un vent amb un model lent ja no es talla als 15 minuts si continua avançant. Abans podia entregar un joc o una app a mitges.
 - Cercar imatges ja no falla com si l’eina no existís, i les feines que passen a segon pla conserven els passos fets.
 
 ## v2.1.54 - 2026-12-24 - Un sol model per a tota la feina
