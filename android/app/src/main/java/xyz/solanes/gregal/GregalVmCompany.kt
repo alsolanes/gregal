@@ -139,6 +139,8 @@ private fun GregalViewModel.chooseModel(model: String, winds: Boolean) {
                 if (!isCompanionOrigin(c, epoch)) return@withLock
                 if (winds) {
                     _windsModel.value = selected.optString("selection").ifBlank { model }
+                    // The new default rules: no chat keeps an older choice.
+                    _windChatModel.value = emptyMap()
                     notify(appText("app.vents.modelSelected", _windsModel.value))
                 } else {
                     val after = withContext(Dispatchers.IO) { c.api().getState() }
@@ -449,7 +451,8 @@ internal fun GregalViewModel.flushLateSteer(id: String, rotllana: Boolean) {
 }
 
 internal fun GregalViewModel.setWindNews(list: List<WindNovetat>) {
-    val counts = list.groupingBy { it.wind }.eachCount()
+    // A code conversation is not on the face of any wind.
+    val counts = list.filter { it.conversation.isBlank() }.groupingBy { it.wind }.eachCount()
     _windPending.value = list
     _windNews.value = counts.keys
     _windNewsCount.value = counts

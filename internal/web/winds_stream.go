@@ -1276,7 +1276,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 				} else if err == nil || !tornAturat(err) {
 					// Com al camí d'una en una: si la cerca falla, la veu respon sense
 					// eines, amb un termini propi (la conversa ja hi és).
-					if p, role, ok := s.sideRoleRef(); ok {
+					if p, role, ok := s.windSideRoleRef(); ok {
 						s.mu.Lock()
 						cfg, client := s.cfg, s.client
 						s.mu.Unlock()
@@ -1466,7 +1466,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 				break
 			}
 			// Com al clàssic: la cerca no pot tombar el torn (però sense tokens).
-			p, role, ok2 := s.sideRoleRef()
+			p, role, ok2 := s.windSideRoleRef()
 			if !ok2 {
 				lastErr = errors.New("no side role available")
 				failed = append(failed, sp.Name)

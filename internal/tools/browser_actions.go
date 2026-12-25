@@ -972,6 +972,7 @@ func (b *Browser) batch(a browserArgs) (string, []string, error) {
 	var out []string
 	var imgs []string
 	expected := b.host()
+	own := b.onOwnPreview()
 	for i, s := range steps {
 		sa := browserArgs(s)
 		if dir := a.str("_dir"); dir != "" && !sa.has("_dir") {
@@ -988,6 +989,17 @@ func (b *Browser) batch(a browserArgs) (string, []string, error) {
 		} else if i > 0 && (b.mode == BrowserModeChrome || !BrowserActionSegura(act)) {
 			if host, err := b.liveHost(); err != nil || host != expected {
 				return strings.Join(out, "\n"), imgs, fmt.Errorf("browser: step %d stopped because the destination changed or could not be verified. Earlier steps already ran", i+1)
+			}
+		}
+		switch act {
+		case "open", "goto", "navigate", "tab_new", "back", "forward", "tab_select", "tab_close":
+			own = false // reviewed as any other page
+		}
+		// Approved only because it was the agent's own page: an earlier click
+		// may have led to another one, even on this same computer.
+		if own && lastingEffect(b, act, sa) != "" {
+			if _, err := b.liveHost(); err != nil || !b.onOwnPreview() {
+				return strings.Join(out, "\n"), imgs, fmt.Errorf("browser: step %d stopped because the page is no longer your own preview. Earlier steps already ran", i+1)
 			}
 		}
 		msg, im, err := browserDo(b, act, sa, true)

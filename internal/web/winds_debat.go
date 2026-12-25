@@ -24,7 +24,7 @@ func rotllanaVolDebat(msg string) bool {
 // rotllanaSummary gives the lead one bounded, tool-free call to reconcile
 // actual replies. It never asks the whole group to repeat their arguments.
 func (s *Server) rotllanaSummary(ctx context.Context, rot Rotllana, lead companion.Wind, conversation []llm.Message, msg string) (string, error) {
-	p, role, ok := s.sideRoleRef()
+	p, role, ok := s.windSideRoleRef()
 	if !ok {
 		return "", nil
 	}

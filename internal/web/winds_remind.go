@@ -575,7 +575,7 @@ func windFollowupBrief(w companion.Wind) string {
 	if !w.FollowupsOn() {
 		return ""
 	}
-	return "\n\nPROACTIVE FOLLOW-UP: When the user confirms a personally important upcoming event with a clear date, you may schedule one useful check-in with remind (followup=true, at, text and optional task). Never infer commitments or schedules from tentative plans, examples or drafts. Skip duplicates, resolved matters and unwanted follow-ups. Briefly disclose any scheduled check-in and its time."
+	return "\n\nPROACTIVE FOLLOW-UP: When something that matters to them is coming up on a clear date (an exam, a trip, an appointment), schedule one useful check-in yourself, without being asked, with remind (followup=true, at, text and optional task): just after it, or the day before if you can help them prepare. Never infer commitments or schedules from tentative plans, examples or drafts. Skip duplicates, resolved matters and unwanted follow-ups. Briefly disclose any scheduled check-in and its time."
 }
 
 // looseBool llegeix true, "true", "sí", 1… (els models no sempre respecten el tipus).

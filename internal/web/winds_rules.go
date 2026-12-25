@@ -262,7 +262,7 @@ type cachedVerdict struct {
 
 // windRulesReviewer és la crida al model (substituïble als tests).
 var windRulesReviewer = func(s *Server, ctx context.Context, system, user string) (string, error) {
-	p, role, ok := s.sideRoleRef()
+	p, role, ok := s.windSideRoleRef()
 	if !ok {
 		return "", fmt.Errorf("no side role")
 	}

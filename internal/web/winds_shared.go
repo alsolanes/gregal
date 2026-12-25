@@ -657,7 +657,7 @@ func (s *Server) handleSharedChat(w http.ResponseWriter, r *http.Request) {
 		}
 		if err != nil || strings.TrimSpace(out) == "" {
 			// Sense web: el xat pla, que sempre respon.
-			p, role, ok := s.sideRoleRef()
+			p, role, ok := s.windSideRoleRef()
 			if !ok {
 				break
 			}

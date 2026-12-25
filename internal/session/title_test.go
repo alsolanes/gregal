@@ -28,6 +28,9 @@ func TestTitleFrom(t *testing.T) {
 		{"sense el fitxer adjunt", []llm.Message{
 			{Role: "user", Content: "resumeix això\n\n[@informe.docx]\nun munt de text"},
 		}, "resumeix això"},
+		{"sense la foto ni la seva ruta", []llm.Message{
+			{Role: "user", Content: "![foto.jpg](gregal-image:ab12) @/tmp/gregal-office-1-foto.jpg què hi veus?"},
+		}, "què hi veus?"},
 		{"sense el prefix de l'agent", []llm.Message{
 			{Role: "user", Content: "🤖 afegeix tests"},
 		}, "afegeix tests"},

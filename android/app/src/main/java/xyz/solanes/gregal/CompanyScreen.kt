@@ -420,7 +420,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
             bottomBar = {
                 if (bottomBarShown(typing, searching)) GregalBottomBar(
                     lang, selected, onSelect = ::selectTab,
-                    unread = newsCount.values.sum(), today = avui?.now?.count { it.state == "open" } ?: 0,
+                    unread = pendingNews.size, today = avui?.now?.count { it.state == "open" } ?: 0,
                     work = feinaBadge(vm.windAsks.collectAsState().value.size, windTasks),
                     windsName = VentNom.plural.replaceFirstChar { it.uppercase() },
                 )
@@ -446,7 +446,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         GregalTopBar(navLabel(lang, NavDest.Today), lang, onBack = { tab = NavDest.Chats })
                     } else GregalTopBar(if (backHome) askCopy(lang, tab) else tr(lang, "app.vents.title"), lang, onMenu = openDrawer)
                     if (!manage && !searching) {
-                        if (tab == "chats" && (winds.isNotEmpty() || sessions.isNotEmpty() || threads.isNotEmpty() || rotllanes.isNotEmpty())) VentsInboxFilters(lang, inboxFilter, unread = newsCount.values.sum()) { inboxFilter = it }
+                        if (tab == "chats" && (winds.isNotEmpty() || sessions.isNotEmpty() || threads.isNotEmpty() || rotllanes.isNotEmpty())) VentsInboxFilters(lang, inboxFilter, unread = pendingNews.size) { inboxFilter = it }
                     }
                 }
             },
@@ -458,10 +458,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
             }
             val windSessions by vm.windSessions.collectAsState()
             val drafts = vm.windDrafts.snapshot()
-            val unreadRows = pendingNews.groupingBy { n ->
-                if (n.session.isBlank() || n.session == vm.shownWindThread(n.wind)) "wind:" + n.wind
-                else topicKey(n.wind, n.session)
-            }.eachCount()
+            val unreadRows = pendingNews.groupingBy { noticeRowKey(it, vm.shownWindThread(it.wind)) }.eachCount()
             val inbox = remember(liveInbox, threads, winds, inboxQuery, windSessions, inboxFilter, manage, lang, drafts) {
                 if (!manage && (inboxFilter == "all" || inboxFilter == "unread")) {
                     val topics = topicInbox(liveInbox, threads, winds, inboxQuery, lang, vm::shownWindThread)
@@ -631,14 +628,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     items(winds, key = { it.id }, contentType = { "wind-profile" }) { w ->
                         DirectoryRow(lang, w, onProfile = { profile = w }) { manage = false; vm.openVentsChat("wind:" + w.id) }
                     }
-                    item {
-                        var expanded by rememberSaveable { mutableStateOf(false) }
-                        androidx.compose.material3.TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (expanded) (if (lang == "en") "Hide model settings" else "Amaga els ajustos del model")
-                                else if (lang == "en") "Model settings" else "Ajustos del model")
-                        }
-                        if (expanded) WindsModelRow(vm, lang)
-                    }
+                    item { WindsModelRow(vm, lang, Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) }
                     item { NewCrewMembersCard(vm, lang) }
                     item { SquadsRow(vm, lang) }
                 } else if (tab == "chats" && inboxFilter == "history") {
@@ -731,7 +721,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         }
                     }
                     // Les converses de Codi, a la mateixa llista (abans en un altre mode).
-                    val codeRows = if (inboxFilter == "all" || inboxFilter == "code") codeInbox(sessions, query) else emptyList()
+                    val codeRows = if (inboxFilter == "all" || inboxFilter == "code") codeInbox(sessions, query)
+                        else if (inboxFilter == "unread") codeInbox(sessions, query).filter { "code:" + it.name in unreadRows } else emptyList()
                     if (rows.isEmpty() && codeRows.isEmpty()) item {
                         if (query.isBlank() && inboxFilter == "unread") EmptyInboxFilter(lang, "unread", ventsCopy(lang, "all")) { inboxFilter = "all" }
                         else if (query.isBlank() && inboxFilter == "code") EmptyInboxFilter(lang, "code", codeNewLabel(lang)) { vm.codeInVents() }
@@ -771,8 +762,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                             InboxRow(entry, null)
                         }
                     }
-                    codeChatRows(codeRows, lang, max = if (inboxFilter == "code") Int.MAX_VALUE else 5,
-                        onOpen = { vm.resumeSession(it) }, onAll = { vm.go(Screen.Sessions); vm.loadSessions() }, working = remote.code)
+                    codeChatRows(codeRows, lang, max = if (inboxFilter == "all") 5 else Int.MAX_VALUE, unread = unreadRows,
+                        onOpen = { name -> vm.markWindNewsSeen(pendingNews.filter { it.conversation == name }); vm.resumeSession(name) }, onAll = { vm.go(Screen.Sessions); vm.loadSessions() }, working = remote.code)
                 }
             }
         }
@@ -1044,7 +1035,7 @@ private fun windArgb(hex: String): Long = runCatching {
 
 /** Model per defecte dels vents: fila + diàleg amb el catàleg del servidor. */
 @Composable
-private fun WindsModelRow(vm: GregalViewModel, lang: String) {
+internal fun WindsModelRow(vm: GregalViewModel, lang: String, modifier: Modifier = Modifier) {
     val windsModel by vm.windsModel.collectAsState()
     var picker by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.loadModels() }
@@ -1052,7 +1043,7 @@ private fun WindsModelRow(vm: GregalViewModel, lang: String) {
         shape = RoundedCornerShape(20.dp),
         color = SeaSoft(0.08f),
         border = androidx.compose.foundation.BorderStroke(1.dp, Sea.copy(alpha = 0.30f)),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
+        modifier = modifier.fillMaxWidth().testTag("winds-default-model")
             .clip(RoundedCornerShape(20.dp)).clickable(onClick = { picker = true }),
     ) {
         Row(

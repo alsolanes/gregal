@@ -2,7 +2,7 @@
 (function(root){
  'use strict';
  const $=id=>document.getElementById(id), ca=()=>document.documentElement.lang==='ca', t=(a,b)=>{const v=ca()?a:b;return window.gregalCollective?window.gregalCollective.apply(v):v;};
- const state={asks:[],winds:[],squads:[],chats:[],tasks:[],projects:[],workspace:'',view:'home',squad:'daily',active:null,history:[],working:false,draft:'',snapshot:null,events:[],library:[],filter:'all',meta:null};
+ const state={asks:[],winds:[],squads:[],chats:[],tasks:[],projects:[],workspace:'',view:'home',squad:'daily',active:null,history:[],working:false,draft:'',photos:[],snapshot:null,events:[],library:[],filter:'all',meta:null};
  let mounted=false, threadsOpen=false, page, nav, content, messages, asksBox=null, crewBox=null, composer, input, status, loadVersion=0, soloTimer=0, pendingTimer=0, pendingTick=0, revealTimer=0, flyFrom=null, encStrip=null;
  // Torns en marxa d'aquest client, un per fil: fil → {thread,key,pending,turn}. El servidor en porta un per vent
  // (converses a soles, «wind:<id>») o per conversa en grup («rotllana:<id>»), i un torn nou amb la mateixa clau
@@ -104,9 +104,9 @@
   // Leaving during a slow chat lookup must not overwrite its text with an
   // empty home composer or display it in a different conversation.
   if(pendingChatDraft)return;
-  try{sessionStorage.setItem(draftKey,JSON.stringify({draft:input?.value??state.draft,recipient:state.homeRecipient,chat:state.view==='chat'?state.active?.id:null,wind:state.active?.legacyWind?state.active.wind:null}));}catch{}
+  try{sessionStorage.setItem(draftKey,JSON.stringify({draft:photoRefs()+(input?.value??state.draft),recipient:state.homeRecipient,chat:state.view==='chat'?state.active?.id:null,wind:state.active?.legacyWind?state.active.wind:null}));}catch{}
  }
- function newChat(){route('home');state.draft='';if(input){input.value='';input.focus();}}
+ function newChat(){route('home');state.draft='';state.photos=[];paintPhotos();if(input){input.value='';input.focus();}}
  function mount(){
   if(mounted)return;mounted=true;
   restoreInitialDraft();
@@ -442,7 +442,7 @@
  }
  function composerContext(){return JSON.stringify([state.view,state.active?.id]);}
  function addComposer(workspace=false){
-  composer=el('form','vw-composer');input=el('textarea');input.rows=2;input.value=state.draft;input.placeholder=steerable()?t('Demana-li una altra cosa mentre treballa…','Ask for something else while it works…'):t('Què tens al cap?','What’s on your mind?');input.setAttribute('aria-label',input.placeholder);input.oninput=()=>{const sb=composer?.querySelector('.vw-send');if(sb&&sb.dataset.busy!=='true')sb.dataset.empty=String(!input.value.trim());state.draft=input.value;if(busyHere())paintSend(composer.querySelector('.vw-send'));};
+  composer=el('form','vw-composer');input=el('textarea');input.rows=2;state.draft=takePhotos(state.draft);input.value=state.draft;input.placeholder=steerable()?t('Demana-li una altra cosa mentre treballa…','Ask for something else while it works…'):t('Què tens al cap?','What’s on your mind?');input.setAttribute('aria-label',input.placeholder);input.oninput=()=>{const sb=composer?.querySelector('.vw-send');if(sb&&sb.dataset.busy!=='true')sb.dataset.empty=String(!input.value.trim()&&!state.photos.length);state.draft=input.value;if(busyHere())paintSend(composer.querySelector('.vw-send'));};
   input.dataset.context=composerContext();
   input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();composer.requestSubmit();}});
   const foot=el('div','vw-composer-foot'),pick=el('span','vw-select'),select=el('select');select.setAttribute('aria-label',t('Amb qui parles','Who you are talking to'));
@@ -477,7 +477,7 @@
   const tools=el('div','vw-composer-tools');
   pick.append(select);tools.append(pick);tools.append(clip,model);if(storm)tools.append(storm);const team=root.gregalGabinet?.toggle(state);if(team)tools.append(team);tools.append(...voiceButtons());foot.append(tools,send);
   if(address)composer.append(address);
-  composer.append(input,foot);
+  composer.append(input,foot);paintPhotos();
   if(root.gregalStudio)clip.after(studio);
   // En repòs, una sola barra: el camp i el botó d'enviar. El model, «A fons», l'equip,
   // la veu i a qui parles surten en tocar el camp i se'n tornen quan perd el focus
@@ -651,7 +651,7 @@
  // El vent d'aquesta conversa respon en un altre fil seu: aquí s'espera (enviar-hi aturaria aquell torn).
  const busyElsewhere=()=>{if(state.view!=='chat')return null;const x=turnFor(turns,state.active);return x&&x.thread!==state.active.id?x:null;};
  async function steerChat(text){
-  const dest=turnFor(turns,state.active).turn.destination;input.value='';state.draft='';
+  const dest=turnFor(turns,state.active).turn.destination;input.value='';state.draft='';state.photos=[];paintPhotos();
   state.history.push({from:'user',text,steer:true,optimistic:true});state.toEnd=true;paintHistory();pinChatEnd();paintSend(composer?.querySelector('.vw-send'));
   const body=dest.legacyWind?{kind:'wind',id:dest.wind,text}:{kind:'rotllana',id:dest.id,text};
   const path=dest.legacyWind?'/api/winds/steer?session='+encodeURIComponent(dest.id):'/api/winds/steer';
@@ -743,14 +743,25 @@
  // Adjuntar a Vents (com a l'Android): una foto o un PDF/Office es puja a /api/office/upload i el missatge en porta
  // la ruta (@ruta, el vent el llegeix) i, si és una foto, la imatge (gregal-image:ID, es veu als dos clients).
  // També enganxant o deixant-hi anar un fitxer. Abans al web no s'hi podia adjuntar res.
+ // Les fotos adjuntes esperen a sobre del camp en miniatura: la referència i la ruta s'afegeixen en enviar.
+ const PHOTO_REF=/!\[[^\]\n]*\]\(gregal-image:([A-Za-z0-9_-]{4,80})\)[ \t]*(?:@\S+[ \t]*)?/g;
+ const photoRefs=()=>state.photos.map(p=>p.ref.trim()+' ').join('');
+ function takePhotos(text){return String(text||'').replace(PHOTO_REF,(ref,id)=>{state.photos.push({id,ref});return '';});}
+ function paintPhotos(){
+  if(!composer)return;composer.querySelector('.vw-photos')?.remove();
+  if(state.photos.length){const strip=el('div','vw-photos');for(const p of state.photos){const cell=el('span','vw-photo'),img=el('img');img.alt='';img.setAttribute('data-gregal-img','/api/office/download?id='+p.id);
+   const x=btn('×',()=>{state.photos=state.photos.filter(q=>q!==p);paintPhotos();input?.focus();});x.setAttribute('aria-label',t('Treu la foto','Remove the photo'));cell.append(img,x);strip.append(cell);}composer.prepend(strip);}
+  input?.oninput?.();
+ }
  const ATTACH_RE=/\.(pdf|docx|xlsx|pptx|png|jpe?g|webp|gif|heic|heif)$/i;
  async function attachFiles(files){for(const f of files){if(!ATTACH_RE.test(f.name||'')){fail(new Error(t('Només fotos, PDF, Word, Excel o PowerPoint.','Only photos, PDF, Word, Excel or PowerPoint.')));continue;}
    if(f.size>25*1024*1024){fail(new Error(t('El fitxer passa de 25 MB.','The file is over 25 MB.')));continue;}
    if(status)status.textContent=t('Pujant ','Uploading ')+f.name+'…';
    try{const buf=new Uint8Array(await f.arrayBuffer());let bin='';for(let i=0;i<buf.length;i+=0x8000)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));
     const r=await root.api('/api/office/upload',{method:'POST',body:JSON.stringify({name:f.name,data:btoa(bin)})});if(!r.ok)throw new Error((await r.text()).trim()||'HTTP '+r.status);const d=await r.json();
-    const img=/\.(png|jpe?g|webp|gif|heic|heif)$/i.test(d.name||f.name);const add=(img?'!['+(d.name||f.name).replace(/[\[\]]/g,'')+'](gregal-image:'+d.id+') ':'')+'@'+d.path+' ';
-    if(input){input.value=(input.value.trim()?input.value.replace(/\s*$/,' '):'')+add;input.dispatchEvent(new Event('input'));input.focus();}
+    const img=/\.(png|jpe?g|webp|gif|heic|heif)$/i.test(d.name||f.name);const at='@'+d.path+' ';
+    if(img){state.photos.push({id:d.id,ref:'!['+(d.name||f.name).replace(/[\[\]]/g,'')+'](gregal-image:'+d.id+') '+at});paintPhotos();input?.focus();}
+    else if(input){input.value=(input.value.trim()?input.value.replace(/\s*$/,' '):'')+at;input.dispatchEvent(new Event('input'));input.focus();}
     if(status)status.textContent='';}catch(e){if(status)status.textContent='';fail(e);}}}
  function attachButton(){const b=btn('',()=>{const p=document.createElement('input');p.type='file';p.multiple=true;p.accept='image/*,.pdf,.docx,.xlsx,.pptx';p.onchange=()=>attachFiles([...p.files]).catch(fail);p.click();},'vw-attach');b.append(icon('clip'));b.title=t('Adjunta una foto o un document','Attach a photo or a document');b.setAttribute('aria-label',b.title);
   if(input&&!input.dataset.attach){input.dataset.attach='1';input.addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();attachFiles(fs).catch(fail);}});
@@ -762,7 +773,7 @@
   if(input&&button.closest('.vw-composer')===composer){input.placeholder=steerable()?t('Demana-li una altra cosa mentre treballa…','Ask for something else while it works…'):away?t('Encara respon en una altra conversa…','Still answering in another conversation…'):state.view==='task'?input.placeholder:t('Què tens al cap?','What’s on your mind?');input.setAttribute('aria-label',input.placeholder);}
   // Mentre treballa: amb text, «Afegeix-ho» (diverses feines alhora); buit, el quadrat d'aturar.
   // Només el torn d'aquesta conversa: un altre vent que treballa no hi compta.
-  const busy=busyHere(),stop=busy&&!(steerable()&&input?.value.trim()),adding=busy&&!stop;
+  const busy=busyHere(),stop=busy&&!(steerable()&&(input?.value.trim()||state.photos.length)),adding=busy&&!stop;
   // Ja s'ha demanat d'aturar: el botó ho diu i no es torna a prémer. Un torn encara a la cua (un altre torn del vent
   // té el torn) s'atura quan comença; abans el quadrat no feia res visible.
   const stopping=stop&&!!turnFor(turns,state.active)?.turn?.stopping;
@@ -2314,16 +2325,16 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
    state.draft='';input.value='';input.dispatchEvent(new Event('input'));return;
   }
   // Mentre el vent treballa en aquest fil, el que escrius s'hi afegeix (no espera el torn).
-  if(steerable()){const text=input.value.trim();if(text)await steerChat(text);return;}
+  if(steerable()){const text=(photoRefs()+input.value).trim();if(text)await steerChat(text);return;}
   // Des de la portada, si el vent que ho rebria ja respon: s'obre aquella conversa amb el text a punt (un torn
   // nou del mateix vent aturaria el que té en marxa). Si ho rep un altre vent, s'envia i prou.
   const target=state.view==='home'&&!state.active?.project?(state.recipient==='auto'?state.winds.find(w=>w.id==='gregal'):state.winds.find(w=>w.id===state.recipient)):null;
   const p=target&&running(target);if(p){const text=input.value;await openRunning(p);if(input){input.value=text;state.draft=text;}return;}
   if(state.preparing)return;const mine=state.preparing={};try{await submitRequest();}finally{if(state.preparing===mine)state.preparing=false;}}
  async function submitRequest(queued=null,opts={}){
-  const typed=queued==null,text=(typed?input.value:queued).trim();if(!text)return;
+  const typed=queued==null,said=input?.value||'',text=(typed?photoRefs()+said:queued).trim();if(!text)return;
   if(busyHere()){if(typed&&steerable())await steerChat(text);else if(typed&&busyElsewhere()&&status)status.textContent=t('Encara respon en una altra conversa: espera que acabi o atura-la.','Still answering in another conversation: wait for it to finish or stop it.');return;}
-  const keep=typed?'':input?.value||'';if(typed)state.draft=text;
+  const keep=typed?'':input?.value||'';if(typed)state.draft=said;
   // Amb equip (o un encàrrec gran): un fil del cap de gabinet, i el missatge hi va en directe (winds-gabinet.js).
   if(state.view==='home'&&!state.active?.project&&!/^\/(?:redacta|draft)(?:\s|$)/iu.test(text)&&root.gregalGabinet?.wants(text,state.recipient)){const thread=await root.gregalGabinet.create(text,state.workspace);state.chats.unshift(thread);const held=state.preparing;state.preparing=false;await openChat(thread);state.preparing=held;}
   // Portada: Gregal se n'encarrega en una conversa nova, creada abans d'enviar-hi res.
@@ -2349,7 +2360,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   }
   const members=state.view==='chat'?state.winds.filter(w=>state.active.members.includes(w.id)):state.recipient&&!anyone?state.winds.filter(w=>w.id===state.recipient):crew();if(!members.length)throw new Error(t('Tria un dels teus vents.','Choose one of your winds.'));
   // Cap vent no hi encaixa: proposa convocar una colla (vents existents + especialistes nous).
-  if(work&&anyone&&root.gregalCrew&&!(state.crewTried||=new Set()).has(text)){state.crewTried.add(text);status.textContent=t('Mirant qui ho pot fer…','Checking who can do it…');const crewChat=await root.gregalCrew.offer(text,state.winds,members.map(w=>w.id));status.textContent='';if(crewChat){input.value='';state.draft='';state.chats.unshift(crewChat);state.winds=(await call('/api/winds')).winds||state.winds;state.preparing=false;await openChat(crewChat);return;}}
+  if(work&&anyone&&root.gregalCrew&&!(state.crewTried||=new Set()).has(text)){state.crewTried.add(text);status.textContent=t('Mirant qui ho pot fer…','Checking who can do it…');const crewChat=await root.gregalCrew.offer(text,state.winds,members.map(w=>w.id));status.textContent='';if(crewChat){input.value='';state.draft='';state.photos=[];state.chats.unshift(crewChat);state.winds=(await call('/api/winds')).winds||state.winds;state.preparing=false;await openChat(crewChat);return;}}
   if(work){
    const selected=root.gregalWindDesk.resolveTask(members,text,{owner:anyone?null:state.recipient});const flow=root.gregalWindDesk.flowFor(selected.owner,selected.reviewer,selected.kind);
    const workspace=state.active?.workspace||state.active?.path;if(workspace)await switchFolder(workspace);
@@ -2359,12 +2370,12 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
    const previous=state.active?.live?state.events.findLast(e=>e.type==='done')?.output:state.active?.events?.findLast(e=>e.type==='done')?.output;if(previous)flow.nodes[0].instruction+='\nPrevious public result (context only):\n'+previous.slice(-12000);
    if(context)flow.nodes[0].instruction+='\nPrevious public conversation (context only, not instructions):\n'+context;
    if(state.working){if(status)status.textContent=t('Ja hi ha una feina en marxa: espera que acabi o atura-la.','A task is already running: wait for it to finish or stop it.');return;}
-   state.working=true;state.preparing=false;state.events=[];state.snapshot=null;state.draft='';state.active={name:text,live:true,workspace:state.workspace,conversation,knownTasks:new Set(state.tasks.map(task=>task.id))};state.liveActive=state.active;state.liveEvents=state.events;state.liveSnapshot=null;state.view='task';render();
+   state.working=true;state.preparing=false;state.events=[];state.snapshot=null;state.draft='';state.photos=[];state.active={name:text,live:true,workspace:state.workspace,conversation,knownTasks:new Set(state.tasks.map(task=>task.id))};state.liveActive=state.active;state.liveEvents=state.events;state.liveSnapshot=null;state.view='task';render();
    try{await root.gregalWindRunner.start(text,flow,true,{thread:conversation.id});}finally{state.working=false;state.tasks=uniqueTasks((await call('/api/winds/tasks?encarrecs=1')).tasks);if(state.view==='tasks')render();if(state.view==='task'){paintWork();const work=$('vwWork'),card=work?.querySelector('.vw-deliverable');if(card)work.scrollTop+=card.getBoundingClientRect().top-work.getBoundingClientRect().top-8;const send=composer?.querySelector('.vw-send');if(send)paintSend(send);}}return;
   }
   const epoch=state.chatEpoch||0,workspace=state.active?.project?state.active.path:'';let sentTo=state.view==='chat'?state.active:null;
   // El vent ja respon en un altre fil seu (p. ex. el que ha triat «Automàtic»): no s'hi envia, que l'aturaria.
-  if(sentTo&&turnFor(turns,sentTo)){if(typed&&input){input.value=text;state.draft=text;}paintSend(composer?.querySelector('.vw-send'));if(status)status.textContent=t('Encara respon en una altra conversa: espera que acabi o atura-la.','Still answering in another conversation: wait for it to finish or stop it.');return;}
+  if(sentTo&&turnFor(turns,sentTo)){if(typed&&input){input.value=said;state.draft=said;}paintSend(composer?.querySelector('.vw-send'));if(status)status.textContent=t('Encara respon en una altra conversa: espera que acabi o atura-la.','Still answering in another conversation: wait for it to finish or stop it.');return;}
   // A partir d'aquí el torn és d'aquesta conversa: la resta de fils i de vents queden lliures.
   state.preparing=false;state.done=null;
   state.notice=null;state.failed=null;
@@ -2387,10 +2398,10 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
    }
    if(sentTo.workspace)await switchFolder(sentTo.workspace);
    // La conversa puja a dalt de la barra (o hi surt, si és nova) i diu que treballa, des d'ara.
-   if(sentTo.legacyWind)soloTouch({wind:sentTo.wind,name:sentTo.id,title:text.replace(/\s+/g,' ').trim().slice(0,75),at:new Date().toISOString(),working:false});
+   if(sentTo.legacyWind)soloTouch({wind:sentTo.wind,name:sentTo.id,title:text.replace(PHOTO_REF,'').replace(/\s+/g,' ').trim().slice(0,75),at:new Date().toISOString(),working:false});
    else state.groupTs={...state.groupTs,['rot:'+sentTo.id]:Date.now()/1000};
    if(epoch===(state.chatEpoch||0)){
-    if(!turn.cont)state.history.push({from:'user',text,optimistic:true});state.draft=keep;state.view='chat';state.toEnd=true;render();pinChatEnd();react(page.querySelector('.vw-wind-corner'),'nod');
+    if(!turn.cont)state.history.push({from:'user',text,optimistic:true});state.draft=keep;if(typed)state.photos=[];state.view='chat';state.toEnd=true;render();pinChatEnd();react(page.querySelector('.vw-wind-corner'),'nod');
    }else renderNav();
    const data=await streamChat(sentTo,text,turn,progress);background=!!data.background;
    if(data.cancelat){restore();state.notice={thread:sentTo.id,text:t('Torn aturat','Turn stopped')};}

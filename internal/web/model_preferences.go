@@ -285,3 +285,16 @@ func (s *Server) useConfiguredModelsLocked() string {
 	}
 	return ""
 }
+
+// windSideRoleRef is sideRoleRef for what the winds do on the side (offers,
+// memory, suggestions, notes…). The model chosen for the winds does that too.
+func (s *Server) windSideRoleRef() (config.Provider, config.Role, bool) {
+	s.mu.Lock()
+	chosen := s.modelOverride[windsModelScope] != ""
+	p, r := s.windRoleRef()
+	s.mu.Unlock()
+	if chosen && r.Chosen {
+		return p, r, true
+	}
+	return s.sideRoleRef()
+}

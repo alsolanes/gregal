@@ -151,7 +151,7 @@ func (s *Server) windMemoryLearnRevision(w companion.Wind, question, answer stri
 		return
 	}
 	defer func() { _ = recover() }() // la memòria no pot tombar el xat
-	p, role, ok := s.sideRoleRef()
+	p, role, ok := s.windSideRoleRef()
 	if !ok {
 		return
 	}

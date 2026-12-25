@@ -2,6 +2,7 @@ package xyz.solanes.gregal
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,6 +49,13 @@ class CompanyNavigationTest {
 
     private fun complete(context: android.content.Context, target: String, partial: Boolean = false, error: String = "") {
         GregalNotifications.workFinished(context, error.isEmpty(), "question", "private answer", target, "Private wind", partial, error)
+    }
+
+    @Test
+    fun everyNoticeHasARowWhereItCanBeRead() {
+        assertEquals("code:sessio-1", noticeRowKey(WindNovetat(9, "gregal", "Gregal", "torn", "fet", conversation = "sessio-1"), "company-gregal"))
+        assertEquals("wind:gregal", noticeRowKey(WindNovetat(9, "gregal", "Gregal", "heart", "hola", session = "company-gregal"), "company-gregal"))
+        assertEquals(topicKey("gregal", "company-gregal-s2"), noticeRowKey(WindNovetat(9, "gregal", "Gregal", "heart", "hola", session = "company-gregal-s2"), "company-gregal"))
     }
 
     @Test

@@ -71,7 +71,7 @@ func (s *Server) handleWindSuggest(w http.ResponseWriter, r *http.Request) {
 	}
 	role := strings.TrimSpace(req.Role)
 
-	p, roleRef, ok := s.sideRoleRef()
+	p, roleRef, ok := s.windSideRoleRef()
 	if !ok {
 		http.Error(w, "no side role available", http.StatusServiceUnavailable)
 		return
@@ -120,7 +120,7 @@ func windDescribeSystem(plural, nameRule string, taken []string) string {
 // suggestWindFromDescription respon {name, role, persona, style, color, kit}:
 // tot és una proposta que l'usuari revisa al creador abans de crear el vent.
 func (s *Server) suggestWindFromDescription(w http.ResponseWriter, desc string) {
-	p, roleRef, ok := s.sideRoleRef()
+	p, roleRef, ok := s.windSideRoleRef()
 	if !ok {
 		http.Error(w, "no side role available", http.StatusServiceUnavailable)
 		return

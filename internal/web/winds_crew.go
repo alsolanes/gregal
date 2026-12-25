@@ -923,7 +923,7 @@ var crewWork = func(s *Server, ctx context.Context, rot Rotllana, task string, f
 	// Una colla que fa feina per a la persona treballa a la carpeta de
 	// projectes, no a l'arrel del repo del Gregal.
 	workspace, _ := s.ventWorkspaceLocked()
-	provider, role := s.roleRef()
+	provider, role := s.windRoleRef()
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()
