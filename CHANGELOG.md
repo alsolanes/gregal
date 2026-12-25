@@ -13,6 +13,7 @@
 - Un sol model per als vents: el que tries fa també la feina de fons (ofertes, records, suggeriments, notes i documents). Abans aquesta part feia servir el model de Codi.
 - Android: el model dels vents és a Configuració → Models, i triar-lo substitueix els que havies posat a cada xat. Els models per agent queden plegats a «Avançat».
 - Els vents tornen a tenir iniciativa: programen ells mateixos el seguiment de les coses importants amb data i avisen d’un xoc d’horaris, un termini o un error encara que no ho preguntis.
+- Les fotos que envies es veuen en miniatura, sense el camí del fitxer: ni al xat, ni al títol de la conversa, ni al camp d’escriure del web.
 - Els avisos d’una conversa de Codi es veuen a la seva fila i a «No llegits», i desapareixen en obrir-la o esborrar-la. Abans comptaven com a missatges de Gregal i no es podien trobar.
 - Quan un vent prova la web o l’app que acaba de fer en aquella feina, ja no demana permís per clicar «Elimina» o «Llista de la compra». A la resta de llocs ho continua demanant.
 - Cercar imatges ja no falla com si l’eina no existís, i les feines que passen a segon pla conserven els passos fets.

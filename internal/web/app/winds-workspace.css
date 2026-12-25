@@ -48,6 +48,11 @@ body.shell-winds .side-scroll { overflow:auto; }
 .vw-composer textarea { display:block; width:100%; resize:none; background:transparent; border:0; color:var(--ink); outline:0; font:inherit; font-size:15.5px; line-height:1.6; min-height:30px; max-height:180px; padding:0; field-sizing:content; }
 .vw-composer textarea::placeholder { color:var(--faint); }
 .vw-composer textarea:focus,.vw-composer textarea:focus-visible { outline:none!important; border:0!important; box-shadow:none!important; }
+.vw-photos { display:flex; gap:10px; overflow-x:auto; padding:4px 0 10px; }
+.vw-photo { position:relative; flex:none; }
+.vw-photo img { display:block; width:60px; height:60px; object-fit:cover; border-radius:12px; border:1px solid var(--line); }
+.vw-composer .vw-photo button { position:absolute; top:3px; right:3px; width:22px; height:22px; min-width:0; min-height:0; padding:0; display:grid; place-items:center; border:0; border-radius:50%; background:var(--ink); color:var(--surface); font-size:14px; line-height:1; }
+.vw-message.vw-user .vw-message-text img.gregal-img { display:block; width:auto; max-width:200px; max-height:200px; min-height:0; }
 .vw-composer-foot { display:flex; align-items:center; gap:6px; margin-top:8px; min-width:0; min-height:40px; }
 /* La caixa té sempre la mateixa forma, enfocada o no: abans en repòs era una
    sola barra i en tocar-la s'obria el peu, i tot saltava en clicar el camp.

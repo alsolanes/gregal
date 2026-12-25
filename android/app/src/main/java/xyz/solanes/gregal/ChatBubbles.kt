@@ -220,7 +220,8 @@ internal fun MdImage(url: String, alt: String, link: Color, lang: String) {
     val (bmp, failed) = rememberChatImage(url)
     when {
         bmp != null -> ChatImageFrame(bmp, url, alt, lang)
-        failed -> {}
+        // La foto que vas enviar ja no hi és: el nom, no una bombolla buida.
+        failed -> if (url.startsWith("gregal-image:")) Text("📷 " + alt, color = link, fontSize = GregalSize.caption)
         else -> Surface(
             color = CodeDark, shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().height(160.dp),
@@ -446,7 +447,7 @@ internal fun WindBubble(raw: GregalViewModel.PetMsg, accent: Color, lang: String
                     Modifier.padding(horizontal = GregalChat.bubblePadH, vertical = GregalChat.bubblePadV),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    for (img in ownImages) MdImage(img.url, img.alt, ownText, lang)
+                    for (img in ownImages) Box(Modifier.widthIn(max = 200.dp)) { MdImage(img.url, img.alt, ownText, lang) }
                     // Les adreces que escrius tu també s'obren d'un toc (com les del vent); sense cap
                     // adreça, el text tal qual, i prémer llarg el continua copiant.
                     val ownLinks = remember(ownText2, ownText) {

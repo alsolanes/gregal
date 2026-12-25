@@ -364,7 +364,7 @@ private val mdEmRe = Regex("\\*([^\\s*][^*]*?)\\*")
 /** El text d'un missatge sense les imatges markdown: quan la foto ja es veu,
  *  tornar a ensenyar «![nom](url)» seria soroll. */
 fun stripMarkdownImages(src: String): String =
-    src.replace(Regex("!\\[[^\\]]*\\]\\([^\\)\\s]+\\)"), "")
+    ImageRefs.strip(src).replace(Regex("!\\[[^\\]]*\\]\\([^\\)\\s]+\\)"), "")
         .replace(Regex("\\n{3,}"), "\n\n")
         .trim()
 

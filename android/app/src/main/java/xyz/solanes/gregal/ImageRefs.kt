@@ -40,6 +40,11 @@ import androidx.compose.ui.unit.dp
 internal object ImageRefs {
     private val ONE = Regex("""^!\[[^\]]*\]\(gregal-image:([^)\s]+)\)[ \t]*(?:@\S+[ \t]*)?""")
 
+    private val ANY = Regex("""!\[[^\]]*\]\(gregal-image:[^)\s]+\)[ \t]*(?:@\S+[ \t]*)?""")
+
+    /** El text sense cap foto ni la seva ruta: la ruta és per al vent, no per llegir-la. */
+    fun strip(text: String): String = if ("gregal-image:" in text) text.replace(ANY, "") else text
+
     /** Les referències del principi: (llargada amagada, [(id, inici, fi)]). */
     fun leading(text: String): Pair<Int, List<Triple<String, Int, Int>>> {
         // El 99 % de les tecles no són una foto: ni substring ni regex.

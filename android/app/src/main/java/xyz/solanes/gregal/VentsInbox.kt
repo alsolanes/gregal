@@ -58,7 +58,7 @@ internal fun topicTitle(title: String): String = TOPIC_LINK.replace(title) { mat
  * text pla (abans sortia «| Botiga | Què |» tal qual).
  */
 internal fun inboxPreview(text: String): String = stripMdInline(
-    text.lineSequence().filterNot { TABLE_RULE.containsMatchIn(it) }
+    ImageRefs.strip(text).ifBlank { if ("gregal-image:" in text) "📷" else "" }.lineSequence().filterNot { TABLE_RULE.containsMatchIn(it) }
         .joinToString(" ") { line ->
             if (!line.contains('|')) line
             else line.trim().trim('|').split('|').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" · ")
