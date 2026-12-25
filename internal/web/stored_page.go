@@ -3,6 +3,8 @@ package web
 import (
 	"bytes"
 	"crypto/rand"
+	"crypto/sha256"
+	"fmt"
 	"html"
 	"io/fs"
 	"net/http"
@@ -58,11 +60,34 @@ func servedStored(w http.ResponseWriter, r *http.Request, dir, prefix string, pa
 	return true
 }
 
+// openStored fa el mateix amb una pàgina de la vista prèvia: el que desa va
+// amb la seva carpeta, i no amb la clau de l'enllaç, que pot canviar.
+func openStored(w http.ResponseWriter, r *http.Request, file string) bool {
+	if info, err := os.Lstat(file); err != nil || !info.Mode().IsRegular() || !isPage(file) {
+		return false
+	}
+	page, err := os.ReadFile(file)
+	if err != nil || len(page) > previewShimMax {
+		return false
+	}
+	dir := filepath.Dir(file)
+	return servedStored(w, r, dir, fmt.Sprintf("/p/%x", sha256.Sum256([]byte(dir))), page)
+}
+
 // usesStorage mira si alguna pàgina o script de la web fa servir localStorage.
 func usesStorage(dir string) bool {
-	found := false
+	found, left := false, 2*siteMaxFiles
 	_ = filepath.WalkDir(dir, func(p string, e fs.DirEntry, err error) error {
-		if err != nil || !e.Type().IsRegular() {
+		if left--; left < 0 {
+			return fs.SkipAll
+		}
+		if err != nil {
+			return nil
+		}
+		if e.IsDir() && p != dir && (e.Name() == "node_modules" || strings.HasPrefix(e.Name(), ".")) {
+			return fs.SkipDir
+		}
+		if !e.Type().IsRegular() {
 			return nil
 		}
 		switch strings.ToLower(filepath.Ext(p)) {
