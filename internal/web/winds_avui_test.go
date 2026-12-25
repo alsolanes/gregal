@@ -19,3 +19,14 @@ func TestAvuiQuietHoursWrapMidnight(t *testing.T) {
 		t.Fatal("an empty window is never quiet")
 	}
 }
+
+func TestCardTitleKeepsAddressesAndPrices(t *testing.T) {
+	for text, want := range map[string]string{
+		"La web no respon a l'adreça http://refugi.example/reserves des d'ahir. Ho torno a mirar demà.": "La web no respon a l'adreça http://refugi.example/reserves des d'ahir.",
+		"El bitllet a Lisboa costa ara 74.50 euros. Compra'l avui.":                                     "El bitllet a Lisboa costa ara 74.50 euros.",
+	} {
+		if got := cardTitle(text); got != want {
+			t.Errorf("cardTitle(%q) = %q", text, got)
+		}
+	}
+}

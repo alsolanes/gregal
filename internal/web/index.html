@@ -1360,14 +1360,14 @@ button.tiny.ok { color:var(--green); }
   border-bottom:1px solid var(--line); background:var(--panel); }
 .flow-barra input[type=text], .flow-barra #flowNom, .flow-barra #flowDesc {
   padding:7px 10px; border:1px solid var(--line-hi); border-radius:var(--r-sm); background:var(--surface); color:var(--ink); }
-.flow-barra #flowNom { width:170px; }
-.flow-barra #flowDesc { flex:1; min-width:140px; }
+.flow-barra #flowNom { width:150px; }
+.flow-barra #flowDesc { flex:1; min-width:110px; }
 .flow-barra button { padding:7px 13px; border:1px solid var(--line-hi); border-radius:var(--r-sm);
   background:var(--surface); cursor:pointer; font-size:var(--t3); }
 .flow-barra button:hover:not(:disabled) { background:var(--surface-hi); }
 .flow-barra button.primary { background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:600; }
 .flow-estat { font:var(--t2)/1 var(--mono); color:var(--muted); max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.flow-check { display:flex; align-items:center; gap:5px; font:var(--t2)/1 var(--mono); color:var(--muted); cursor:pointer; }
+.flow-check { display:flex; align-items:center; gap:6px; font-size:var(--t2); white-space:nowrap; color:var(--muted); cursor:pointer; }
 .flow-llenc-marc { flex:1; overflow:auto; position:relative;
   /* Quadrícula: dona referència en arrossegar i fa que els passos alineats
      es vegin alineats. */
@@ -1746,16 +1746,21 @@ body.sense-inspector #inspector { display:none; }
           <h1 class="page-title" data-i18n="jobs.title">Scheduled tasks</h1>
           <p class="page-copy" data-i18n="jobs.lead">Tasks the service runs in the background, with history kept separate from the current conversation.</p>
           <div class="page-card" style="margin-top:20px">
-            <div class="frm" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
-              <input id="jobName" data-i18n-ph="jobs.name" data-i18n-aria="jobs.name" placeholder="Task name" aria-label="Task name">
-              <select id="jobKind" data-i18n-aria="jobs.frequency" aria-label="Frequency"><option value="manual">Manual</option><option value="daily" data-i18n="jobs.daily">Daily</option><option value="interval" data-i18n="jobs.interval">Interval</option></select>
-              <input id="jobTime" data-i18n-ph="jobs.time" data-i18n-aria="jobs.time" placeholder="Time (HH:MM)" aria-label="Time (HH:MM)" value="09:00">
-              <input id="jobInterval" type="number" min="0.1" step="0.1" data-i18n-ph="jobs.intervalHours" data-i18n-aria="jobs.intervalHours" placeholder="Interval in hours" aria-label="Interval in hours">
-              <textarea id="jobPrompt" rows="3" data-i18n-ph="jobs.prompt" data-i18n-aria="jobs.prompt" placeholder="What should Gregal do?" aria-label="What should Gregal do?" style="grid-column:1/-1"></textarea>
-              <div style="grid-column:1/-1;display:flex;gap:8px;align-items:center"><label><input id="jobEnabled" type="checkbox" checked> <span data-i18n="jobs.enabled">Enabled</span></label><label><input id="jobNotify" type="checkbox"> <span data-i18n="jobs.notify">Notify</span></label><span class="spacer"></span><button id="jobSave" class="primary" data-i18n="jobs.save">Save task</button><button id="jobReset" class="ghost" data-i18n="jobs.reset">Clear</button></div>
-            </div>
             <div id="jobNotice" class="activity-empty" hidden role="status" aria-live="polite"></div>
             <div id="jobsPage"><div class="activity-empty" data-i18n="jobs.loading">Loading tasks...</div></div>
+            <details id="jobForm">
+              <summary data-i18n="jobs.new">New task</summary>
+              <div class="frm">
+                <textarea id="jobPrompt" rows="3" data-i18n-ph="jobs.prompt" data-i18n-aria="jobs.prompt" placeholder="What should Gregal do?" aria-label="What should Gregal do?"></textarea>
+                <input id="jobName" data-i18n-ph="jobs.name" data-i18n-aria="jobs.name" placeholder="Task name" aria-label="Task name">
+                <div class="job-when">
+                  <select id="jobKind" data-i18n-aria="jobs.frequency" aria-label="Frequency"><option value="daily" data-i18n="jobs.daily">Daily</option><option value="interval" data-i18n="jobs.interval">Interval</option><option value="manual">Manual</option></select>
+                  <input id="jobTime" type="time" data-i18n-aria="jobs.time" aria-label="Time" value="09:00">
+                  <input id="jobInterval" type="number" min="0.1" step="0.1" data-i18n-ph="jobs.intervalHours" data-i18n-aria="jobs.intervalHours" placeholder="Interval in hours" aria-label="Interval in hours" hidden>
+                </div>
+                <div class="job-end"><label><input id="jobEnabled" type="checkbox" checked> <span data-i18n="jobs.enabled">Enabled</span></label><label><input id="jobNotify" type="checkbox"> <span data-i18n="jobs.notify">Notify</span></label><span class="spacer"></span><button id="jobReset" class="ghost" data-i18n="jobs.reset">Clear</button><button id="jobSave" class="primary" data-i18n="jobs.save">Save task</button></div>
+              </div>
+            </details>
           </div>
         </div>
       </section>
@@ -1785,12 +1790,12 @@ body.sense-inspector #inspector { display:none; }
             <div class="frm" style="display:flex;flex-wrap:wrap;gap:8px">
               <select id="ghTool" data-i18n-aria="gh.type" aria-label="GitHub type"><option value="gh_issue">Issue</option><option value="gh_pr">Pull request</option></select>
               <select id="ghAction" data-i18n-aria="gh.action" aria-label="GitHub action"></select>
-              <input id="ghNumber" type="number" min="1" data-i18n-ph="gh.numberPlaceholder" placeholder="# (optional)" style="width:125px">
+              <input id="ghNumber" type="number" min="1" data-i18n-ph="gh.numberPlaceholder" placeholder="# (optional)" style="width:140px">
               <input id="ghQuery" data-i18n-ph="gh.queryPlaceholder" placeholder="Search (optional)" style="min-width:180px;flex:1">
               <input id="ghRepo" data-i18n-ph="gh.repoPlaceholder" placeholder="owner/repo (optional)" style="min-width:180px;flex:1">
               <button class="primary" id="ghRun" data-i18n="pg.github.run">Query</button>
             </div>
-            <pre id="ghOutput" data-i18n="gh.buit" style="margin-top:14px;min-height:150px;max-height:430px;overflow:auto;white-space:pre-wrap;color:var(--text);font:var(--t2)/1.55 var(--mono)">Pick a query.</pre>
+            <pre id="ghOutput"></pre>
           </article>
         </div>
       </section>

@@ -205,8 +205,12 @@ func plainLine(s string) string {
 func cardTitle(text string) string {
 	for _, line := range strings.Split(text, "\n") {
 		if l := plainLine(line); l != "" {
-			if i := strings.IndexAny(l, ".!?"); i > 24 && i < len(l)-1 {
-				l = l[:i+1]
+			// La primera frase: un punt amb un espai al darrere (no el d'una adreça o un preu).
+			for i := 25; i < len(l)-1; i++ {
+				if strings.ContainsRune(".!?", rune(l[i])) && l[i+1] == ' ' {
+					l = l[:i+1]
+					break
+				}
 			}
 			return oneLine(l, 110)
 		}
@@ -230,7 +234,7 @@ func (s *Server) avuiDefaultActions(source, title string) []avuiAction {
 
 func avuiSectionFor(source string) string {
 	switch {
-	case source == "remind", strings.HasPrefix(source, "feina:"), source == "job":
+	case source == "remind", strings.HasPrefix(source, "feina:"):
 		return avuiNow
 	}
 	return avuiFYI

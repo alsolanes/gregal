@@ -47,23 +47,23 @@
     const summary = !d || !d.summary || d.summary === 'inactiu' || d.summary === 'inactive' ? label(T, 'mcp.inactive', 'Inactive') : d.summary;
     const tools = ((d && d.tools) || []).map(esc).join(' · ');
     const prompts = ((d && d.prompts) || []).map(p => esc(p.command)).join(' · ');
-    const form = '<form class="mcp-add" style="margin-top:18px;display:grid;gap:8px;max-width:640px">' +
+    const form = '<form class="mcp-add">' +
       '<b>' + esc(label(T, 'mcp.add', 'Add a server')) + '</b>' +
-      '<input name="name" required placeholder="' + esc(label(T, 'mcp.addName', 'Name')) + '">' +
-      '<input name="url" placeholder="' + esc(label(T, 'mcp.addUrl', 'URL')) + '">' +
-      '<input name="command" placeholder="' + esc(label(T, 'mcp.addCommand', 'or local command')) + '">' +
+      '<label><span>' + esc(label(T, 'mcp.addName', 'Name')) + '</span><input name="name" required></label>' +
+      '<label><span>' + esc(label(T, 'mcp.addUrl', 'Server address')) + '</span><input name="url" placeholder="https://…/mcp"></label>' +
+      '<label><span>' + esc(label(T, 'mcp.addCommand', 'Or a command on this computer')) + '</span><input name="command" placeholder="npx -y …"></label>' +
       '<div style="display:flex;gap:8px;align-items:center"><button class="primary" type="submit">' + esc(label(T, 'mcp.addSave', 'Add')) + '</button>' +
       '<button class="ghost" type="button" data-mcp-act="refresh">' + esc(label(T, 'mcp.refresh', 'Refresh')) + '</button></div>' +
       '<small style="color:var(--muted)">' + esc(label(T, 'mcp.addHint', '')) + '</small></form>';
     // Base de dades de demo: un clic l'afegeix (mentre no hi sigui).
-    const demo = hasDemo(d) ? '' : '<div class="mcp-demo" style="margin:12px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
-      '<button class="primary" type="button" data-mcp-act="demo">' + esc(label(T, 'mcp.demoAdd', 'Add demo database')) + '</button>' +
+    const demo = hasDemo(d) ? '' : '<div class="mcp-demo">' +
+      '<button class="ghost" type="button" data-mcp-act="demo">' + esc(label(T, 'mcp.demoAdd', 'Add demo database')) + '</button>' +
       '<small style="color:var(--muted);flex:1;min-width:220px">' + esc(label(T, 'mcp.demoHint', '')) + '</small></div>';
-    return '<div class="status-line"><b>' + esc(summary) + '</b></div><div class="mcp-msg" role="status" style="margin:8px 0;color:var(--muted)"></div>' +
-      (rows || '<div class="activity-empty">' + esc(label(T, 'mcp.empty', 'No MCP servers configured.')) + '</div>') + demo +
+    return (rows ? '<div class="status-line"><b>' + esc(summary) + '</b></div>' : '') + '<div class="mcp-msg" role="status" style="margin:8px 0;color:var(--muted)"></div>' +
+      (rows || '<div class="activity-empty">' + esc(label(T, 'mcp.empty', 'No MCP servers configured.')) + '</div>') +
       (tools ? '<p class="page-copy" style="margin-top:12px"><b>' + esc(label(T, 'mcp.tools', 'Tools:')) + '</b> ' + tools + '</p>' : '') +
       (prompts ? '<p class="page-copy"><b>' + esc(label(T, 'mcp.prompts', 'Prompts:')) + '</b> ' + prompts + '</p>' : '') +
-      form;
+      form + demo;
   }
 
   // hasDemo diu si la base de dades de demo ja és entre els servidors.

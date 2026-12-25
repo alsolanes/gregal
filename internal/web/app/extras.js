@@ -238,7 +238,8 @@
       list.replaceChildren();
       if (!notes.length) { const li = document.createElement('li'); li.className = 'faint'; li.textContent = T('extras.mem.none', 'No project notes yet.'); list.append(li); }
       for (const n of notes) { const li = document.createElement('li'); li.textContent = n; list.append(li); }
-      tidy.disabled = notes.length < 2;
+      tidy.disabled = false;
+      tidy.hidden = notes.length < 2;
     };
     const load = async () => {
       try { const r = await G().api('/api/memory/tidy'); if (r.ok) paint((await r.json()).notes || []); } catch (e) {}

@@ -297,24 +297,19 @@ export function renderGlance(box, opts = {}) {
 const worked = c => String(c.source || '').startsWith('feina:') || c.source === 'job';
 
 /**
- * Un per vent que ha fet o proposa alguna cosa, en l'ordre de la safata (Ara toca
- * primer) i després els que només han fet. La mateixa regla que l'Android
- * (AvuiBriefLogic.briefs), perquè les dues apps ensenyin el mateix resum.
- * did: la feina acabada; proposes: la primera altra targeta oberta;
- * act: [targeta, acció] del botó, la de la proposta o, si no, la de la feina.
+ * Un per vent que ha acabat alguna feina. El que proposa ja surt una sola
+ * vegada, a la safata de sota, amb els botons per decidir. La mateixa regla
+ * que l'Android (AvuiBriefLogic.briefs).
+ * did: la feina acabada; act: [targeta, acció] del botó.
  */
 export function briefs(data, winds) {
   const d = data || {}, open = [...(d.now || []), ...(d.fyi || []), ...(d.ahead || [])].filter(c => c.state === 'open');
   const cards = [...open, ...(d.done || [])];
   return [...new Set(cards.map(c => c.wind))].flatMap(id => {
-    const mine = cards.filter(c => c.wind === id);
-    const did = mine.find(worked) || null;
-    const proposes = open.find(c => c.wind === id && c !== did) || null;
-    if (!did && !proposes) return [];
-    // Una vigilància pausada no: el xat no la reprèn, ho fa «Torna-hi» a la seva targeta.
-    const withAct = [proposes, did].find(c => c && c.source !== 'pausa' && c.actions?.length);
-    const wind = (winds || []).find(w => w.id === id) || { id, name: mine[0].wind_name || '' };
-    return [{ wind, did, proposes, act: withAct ? [withAct, withAct.actions[0]] : null }];
+    const did = cards.find(c => c.wind === id && worked(c));
+    if (!did) return [];
+    const wind = (winds || []).find(w => w.id === id) || { id, name: did.wind_name || '' };
+    return [{ wind, did, act: did.actions?.length ? [did, did.actions[0]] : null }];
   });
 }
 
@@ -335,12 +330,6 @@ function briefCard(b, label, art, face, onRun) {
     copy.append(el('span', 'vw-brief-label', tx('Ha fet', 'Done')), el('span', 'vw-brief-what', b.did.title || ''));
     row.append(tick, copy);
     card.append(row);
-  }
-  if (b.proposes) {
-    const box = el('div', 'vw-brief-proposes');
-    box.append(el('span', 'vw-brief-label', tx('Proposa', 'Suggests')), el('strong', 'vw-brief-title', b.proposes.title || ''));
-    if (b.proposes.why) box.append(el('p', 'vw-brief-why', b.proposes.why));
-    card.append(box);
   }
   if (b.act) {
     const [c, a] = b.act, go = btn('', () => onRun?.(c, a), 'vw-brief-act'), arrow = el('span', 'vw-brief-arrow');

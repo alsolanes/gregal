@@ -442,11 +442,6 @@
   /** Pinta la secció de notes dins de content. opts.ask(text) obre el xat amb text. */
   function view(content, opts = {}) {
     S.opts = opts;
-    const head = el('div', 'vw-heading');
-    head.append(el('h1', '', t('Notes', 'Notes')),
-      el('p', '', t('El teu quadern, compartit amb els {vents}: et poden llegir les notes i, si els ho demanes, crear-ne o afegir-hi coses.',
-        'Your notebook, shared with your {vents}: they can read your notes and, when you ask, create them or add to them.')));
-    content.append(head);
     const box = el('div', 'notes-wrap' + (S.open || S.editing ? ' has-note' : ''));
     const side = el('section', 'notes-side');
     const filters = el('div', 'notes-filters');

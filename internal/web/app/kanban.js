@@ -177,8 +177,9 @@ const kb = {
   paint() {
     const b = this.board;
     if (!b) return;
-    $('kbLive').textContent = T('kanban.live', { n: b.live, max: b.max_live });
+    $('kbLive').textContent = b.live ? T('kanban.live', { n: b.live, max: b.max_live }) : '';
     $('kbEmpty').hidden = b.cards.length > 0;
+    $('kbBoard').hidden = !b.cards.length;
     const seen = new Set();
     const lanes = {};
     COLUMNS.forEach(c => { lanes[c] = []; });

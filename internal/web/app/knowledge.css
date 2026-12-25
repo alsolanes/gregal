@@ -18,7 +18,8 @@
 .kb-hits p { margin:6px 0 0; font-size:var(--t2); line-height:1.55; color:var(--text); white-space:pre-wrap; }
 .kb-hits mark { background:var(--accent-soft-hi); color:var(--ink); border-radius:3px; padding:0 1px; }
 .kb-grid { display:grid; grid-template-columns:minmax(220px, 300px) minmax(0, 1fr); gap:18px; align-items:start; }
-@media (max-width:900px) { .kb-grid { grid-template-columns:1fr; } }
+#knowledgePage { container-type:inline-size; }
+@container (max-width:720px) { .kb-grid { grid-template-columns:1fr; } }
 .kb-list { display:grid; gap:16px; }
 .kb-group { display:grid; gap:4px; }
 .kb-group-head { display:flex; flex-direction:column; gap:1px; padding:0 4px 4px; }
