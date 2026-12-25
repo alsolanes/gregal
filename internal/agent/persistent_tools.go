@@ -244,6 +244,11 @@ func (t *persistentTools) observe(ctx context.Context, call llm.ToolCall, rel, t
 			if t.checkState == "passed" {
 				t.checkState = "stale"
 			}
+			// Its output is context for the reviewer (a measured page, a
+			// script's result), without a source: it proves nothing alone.
+			if ctx.Err() == nil && strings.TrimSpace(text) != "" {
+				t.appendProof(name, rel, "ran "+limitedExcerpt(checkCommand(call), 300), "", limitedExcerpt(text, 2000))
+			}
 			return ok
 		}
 		label = "command " + limitedExcerpt(checkCommand(call), 300)
