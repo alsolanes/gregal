@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.56 - 2026-12-25 - Vents més nets, Codi per projectes i Persistent que millora sol
+
 - Persistent: quan la feina ja compleix el que has demanat, la continua millorant mentre els canvis es notin. Compara cada intent amb la millor versió, es queda la bona i acaba quan dos retocs seguits no aporten res.
 - Persistent: el formulari demana què vols, sobre què i quanta estona. La resta és a «Més opcions», també a Android.
 - Persistent fa servir el nivell de permisos que tens triat i espera si el model es reinicia a mitja feina.
