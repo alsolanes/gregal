@@ -17,6 +17,7 @@ import (
 	"gregal/internal/llm"
 	"gregal/internal/lsp"
 	"gregal/internal/mcp"
+	"gregal/internal/tools"
 )
 
 // goalFlags són els flags de `gregal --goal`.
@@ -144,6 +145,7 @@ func runGoalHeadless(cfg *config.Config, cfgPath string, f goalFlags) int {
 	agent.SetLifecycleHooks(cfg.Hooks)
 	agent.SetupPrices(cfg)
 	defer lsp.Default.Close()
+	defer tools.StopOwnedBrowsers()
 	cli := llm.New()
 	cfg.ConfigureClient(cli)
 	agent.SetupDelegate(cfg, cli)

@@ -95,3 +95,7 @@ func (g *windowsProcessGroup) close() {
 		g.job = 0
 	}
 }
+
+// bindToParent no ha de fer res: el job té KILL_ON_JOB_CLOSE i només aquest
+// procés en té el handle, així que Windows mata l'arbre quan el procés mor.
+func bindToParent(*exec.Cmd) (func(), error) { return func() {}, nil }

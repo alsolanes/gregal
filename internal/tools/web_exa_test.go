@@ -14,6 +14,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	paperDeProcesFals()
 	// Cap test no ha de gastar el límit gratuït d'Exa (ni dependre de la
 	// xarxa): els que en volen un el redirigeixen a un servidor fals; la
 	// prova viva, només amb GREGAL_LIVE_WEB.

@@ -18,6 +18,7 @@ import (
 	"gregal/internal/lsp"
 	"gregal/internal/mcp"
 	"gregal/internal/profile"
+	"gregal/internal/tools"
 )
 
 // runEquip: `gregal equip "objectiu"` fa treballar l'equip (un cap per rol,
@@ -86,6 +87,7 @@ func runEquip(args []string) {
 		os.Exit(1)
 	}
 	runErr := r.Run(ctx, st)
+	tools.StopOwnedBrowsers()
 	printEquipState(st, *jsonOut)
 	if runErr != nil {
 		fmt.Fprintln(os.Stderr, "gregal:", runErr)
@@ -119,6 +121,7 @@ func runEquipMaintain(ctx context.Context, r *equip.Runner, cwd string, cfg *con
 	if err == nil && cfg.Team.Maintenance.Propose {
 		rep.Proposed, err = r.Propose(ctx, cwd, cfg)
 	}
+	tools.StopOwnedBrowsers()
 	raw, _ := json.MarshalIndent(rep, "", "  ")
 	fmt.Println(string(raw))
 	if err != nil {

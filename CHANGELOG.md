@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- El navegador que engega Gregal es tanca sempre amb ell, també si el procés s’atura de cop. Abans podien quedar desenes de Chromes invisibles ocupant processador i memòria.
+
 ## v2.1.54 - 2026-12-24 - Un sol model per a tota la feina
 
 - Un sol model: el que tries fa tota la feina. El revisor, el raonament, els subagents, els resums i el model de reserva ja no n’activen cap altre. Les imatges i la veu conserven el seu.
