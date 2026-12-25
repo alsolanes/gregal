@@ -73,6 +73,16 @@ func IsRetryable(err error) bool {
 	return true
 }
 
+// fallbackHelps diu si val la pena provar el fallback. Un compte sense saldo
+// (402) no es reintenta, però un altre compte sí que pot respondre; el mateix
+// compte, no.
+func fallbackHelps(err error, prim, fb Target) bool {
+	if err != nil && strings.Contains(err.Error(), "HTTP 402") {
+		return fb.BaseURL != prim.BaseURL || fb.APIKey != prim.APIKey
+	}
+	return IsRetryable(err)
+}
+
 // ChatWithToolsFO prova prim i, si falla amb error recuperable i hi ha
 // fallback, ho torna a provar allà. Torna usedFb=true si ha respost el
 // fallback (cal mostrar-ho: la resposta ve d'un altre model); a més crida
@@ -83,7 +93,7 @@ func (c *Client) ChatWithToolsFO(ctx context.Context, prim Target, fb *Target, m
 		defer func() { answer = format.finish(answer, tools, failure) }()
 	}
 	content, calls, err := c.ChatWithTools(ctx, prim.BaseURL, prim.APIKey, prim.Model, msgs, temp, maxTokens, specs)
-	if err == nil || fb == nil || !IsRetryable(err) {
+	if err == nil || fb == nil || !fallbackHelps(err, prim, *fb) {
 		return content, calls, false, err
 	}
 	content2, calls2, err2 := c.ChatWithTools(ctx, fb.BaseURL, fb.APIKey, fb.Model, msgs, temp, maxTokens, specs)
@@ -127,7 +137,7 @@ func (c *Client) ChatStreamWithToolsFO(ctx context.Context, prim Target, fb *Tar
 		ctx = WithStreamRestart(ctx, func() { emitted = false; restart() })
 	}
 	content, calls, err := c.ChatStreamWithTools(ctx, prim.BaseURL, prim.APIKey, prim.Model, msgs, temp, maxTokens, specs, wrap, onReason)
-	if err == nil || fb == nil || !IsRetryable(err) {
+	if err == nil || fb == nil || !fallbackHelps(err, prim, *fb) {
 		return content, calls, false, err
 	}
 	if emitted {
@@ -153,7 +163,7 @@ func (c *Client) ChatFO(ctx context.Context, prim Target, fb *Target, msgs []Mes
 		defer func() { answer = format.finish(answer, nil, failure) }()
 	}
 	out, err := c.Chat(ctx, prim.BaseURL, prim.APIKey, prim.Model, msgs, temp, maxTokens)
-	if err == nil || fb == nil || !IsRetryable(err) {
+	if err == nil || fb == nil || !fallbackHelps(err, prim, *fb) {
 		return out, false, err
 	}
 	out2, err2 := c.Chat(ctx, fb.BaseURL, fb.APIKey, fb.Model, msgs, temp, maxTokens)

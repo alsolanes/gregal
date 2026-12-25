@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.60 - 2026-12-25 - La reserva entra quan s'acaba el saldo
+
+- **El model de reserva també entra quan s'acaba el saldo.** Si el compte del proveïdor es queda sense saldo o quota i la reserva és d'un altre compte, el torn continua amb la reserva. Si no n'hi ha, el missatge diu què passa i, al mòbil, on canviar de model.
+
 ## v2.1.59 - 2026-12-25 - Consultar no demana permís
 
 - **Menys permisos falsos.** Buscar paraules com «restart» o «shutdown» en un registre, o consultar l'estat d'un servei, ja no demana permís: només es llegeix. Reiniciar, aturar o esborrar continua demanant-lo.
