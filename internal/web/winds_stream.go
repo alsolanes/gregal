@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -137,27 +136,17 @@ func streamPhase(names string) string {
 	}
 }
 
-// codeBriefFor torna les regles de construir si la conversa (el que s'ha
-// dit i el que diu ara) parla de codi, fitxers, projecte o proves; si no,
-// res. És estable dins d'un fil: quan hi entra, s'hi queda.
-func codeBriefFor(previous []llm.Message, msg string) string {
-	if codeAlHist(previous, msg) {
-		return windCodeBrief
-	}
-	return ""
-}
-
 // codeBriefIn: si la carpeta de treball ja és un projecte de codi (un repo,
 // un go.mod, un package.json…), les regles de tocar codi que ja existeix en
 // lloc de les de construir de zero. A l'A/B del 9-12 les de construir feien
 // que el vent posés les proves fora de la carpeta (i després demanés permís
 // per esborrar-les), enviés un .patch amb send_file i deixés notes del nom
 // antic en un refactor: 12/18 contra 16/18 de Codi, amb el doble de passos.
-func codeBriefIn(ws string, previous []llm.Message, msg string) string {
-	b := codeBriefFor(previous, msg)
-	if b == "" {
-		return b
-	}
+//
+// Every conversation carries them. A word list used to decide who got them, so
+// "make me a minigolf" was built without them while "make me a game" was not.
+func codeBriefIn(ws string) string {
+	b := windCodeBrief
 	if windCodeProject(ws) {
 		b = windRepoBrief()
 	}
@@ -198,23 +187,6 @@ func windRepoBrief() string {
 		"\n3. CHECK with the project's own build and tests (go test ./..., npm test, pytest…), run once and again only for what failed. Do not install linters or type checkers just to check, never into a shared or system environment. A throwaway repro or a copy to compare goes in " + windScratchDir() + " (you may delete it there without asking); never next to the project or in other folders." +
 		"\n4. The change stays in the working folder: no publish, no send_file of a patch, no commits or branches unless they asked." +
 		"\n5. FINISH what was asked in this turn, then the summary (what changed, how you checked it). Something NEW and separate (a new site, game or program) is not built here: it gets its own folder in the projects folder."
-}
-
-var codeRe = regexp.MustCompile(`(?i)/share/|\.(go|kt|kts|java|py|js|ts|tsx|jsx|rs|c|cc|cpp|h|hpp|cs|rb|php|swift|sh|sql|html|css|scss|json|ya?ml|toml|xml|md|txt)\b|` +
-	`\b(blender|3d|glb|gltf|codi|code|funci[oó]n|function|test|tests|compil\w*|build|error|bug|projectes?|projects?|website|webs|jocs?|juegos?|videojocs?|games?|cloudflared|fitxer\w*|file\w*|carpeta|folder|repo\w*|git|commit|terminal|script|api|servidor|server|web|app|aplicaci[o�]|programa|refactor\w*|arregla\w*|trencat|deploy|npm|go test|pytest|gradle|cargo)\b`)
-
-// codeAlHist diu si algun missatge de la persona (l'actual o els d'abans)
-// demana feina de construir o tocar codi.
-func codeAlHist(previous []llm.Message, msg string) bool {
-	if codeRe.MatchString(msg) {
-		return true
-	}
-	for _, m := range previous {
-		if m.Role == "user" && codeRe.MatchString(m.Content) {
-			return true
-		}
-	}
-	return false
 }
 
 // windCodeBrief orienta els vents quan se'ls demana feina de construir: una
@@ -283,11 +255,7 @@ func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous [
 		{"base", companion.WindChatCore(wind, s.windUserName())},
 		{"trade", windTradeBrief(wind)},
 		{"docs", windDocsBrief},
-		// Les regles de construir (web, joc, programa) només van als fils que
-		// en parlen: 3.768 caràcters a cada torn d'una conversa de cuina són
-		// soroll que el model ha de llegir i que dilueix la resta. Un cop el
-		// fil hi entra, s'hi queden (el prefix no canvia a cada torn).
-		{"code", s.projectBrief(ws, previous, msg)},
+		{"code", s.projectBrief(ws, msg)},
 		{"style", windEstilBrief},
 		{"external", windExternalBrief},
 		{"remind", windRemindBrief(wind.ID)},
@@ -663,7 +631,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	} else {
 		blocks := windChatSystemBlocks(s, wind, msg, previous)
 		sysBlocks, convCtx := splitWindContext(blocks)
-		if scope, ok := ctx.Value(interactiveWindKey{}).(windTurnScope); ok && codeAlHist(previous, msg) {
+		if scope, ok := ctx.Value(interactiveWindKey{}).(windTurnScope); ok {
 			convCtx += scope.fileHint()
 		}
 		system := joinPromptBlocks(sysBlocks) + replyRule(ctx)

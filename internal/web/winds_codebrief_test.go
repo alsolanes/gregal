@@ -30,13 +30,13 @@ func TestWindCodeBriefFinishesAndShowsWithoutAsking(t *testing.T) {
 	}
 }
 
-func TestBuildingAGameGetsTheBuildingBrief(t *testing.T) {
-	for _, msg := range []string{"Fes-me un joc de plataformes amb una guineu", "Make me a puzzle game"} {
-		if codeBriefFor(nil, msg) == "" {
-			t.Fatalf("%q no rep les regles de construir", msg)
+// Asking for a thing by its name ("a minigolf") is asking to build it: the rules
+// never depend on the words of the message.
+func TestBuildingRulesDoNotDependOnTheWords(t *testing.T) {
+	s := &Server{cwd: t.TempDir()}
+	for _, msg := range []string{"Fes-me un minigolf", "Make me a puzzle game", "Què puc fer per sopar?"} {
+		if !strings.Contains(s.projectBrief(s.cwd, msg), "BUILDING websites, games or software") {
+			t.Errorf("%q changes the instructions", msg)
 		}
-	}
-	if codeBriefFor(nil, "Què puc fer per sopar amb el que tinc a la nevera?") != "" {
-		t.Fatal("una pregunta de cuina no és una feina de construir")
 	}
 }
