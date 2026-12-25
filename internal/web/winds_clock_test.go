@@ -97,3 +97,25 @@ func TestWindProcessWaitLeavesLongJobsAndParentAlive(t *testing.T) {
 		}
 	}
 }
+
+// Un model lent que va acabant passos continua; si s'encalla, es talla.
+func TestWindTurnClockOnlyCutsATurnThatStopsAdvancing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		withFastWindClock(t, 120*time.Millisecond)
+		ctx, cancel := withWindTurnClock(context.Background())
+		defer cancel()
+		step, stop := context.WithTimeout(ctx, time.Hour)
+		defer stop()
+		for range 5 {
+			time.Sleep(90 * time.Millisecond)
+			windClockProgress(step)
+		}
+		if err := ctx.Err(); err != nil {
+			t.Fatalf("a slow but advancing turn was cut: %v", err)
+		}
+		time.Sleep(150 * time.Millisecond)
+		if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			t.Fatalf("a stuck turn went on: %v", ctx.Err())
+		}
+	})
+}
