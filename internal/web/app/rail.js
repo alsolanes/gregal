@@ -173,6 +173,7 @@
       button.append(Object.assign(document.createElement('span'), {textContent:label}));
       button.setAttribute('aria-label',label);
       button.title = label;
+      button.dataset.product = id;
       if (docsHome ? id === 'docs' : el.actiu()) button.setAttribute('aria-current','page');
       group.append(button);
     }

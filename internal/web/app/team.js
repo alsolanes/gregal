@@ -60,14 +60,14 @@ function render() {
   $('teamStart').disabled = !!controller; $('teamStop').disabled = !controller;
   $('teamTask').disabled = !!controller;
   $('teamStatus').textContent = `${demo ? (lang()==='ca'?'Demo local · ':'Local demo · ') : ''}${t(overall)}`;
-  $('teamProgress').textContent = `${progressSummary(roles, states, lang())} · ${t(overall)}`;
+  $('teamProgress').textContent = `${progressSummary(roles, states, lang())}`;
   let live=$('teamLive');
   if(!live){live=document.createElement('div');live.id='teamLive';live.setAttribute('aria-live','polite');$('teamProgress').parentElement.after(live);}
   const active=roles.filter(role=>states[role]==='working');
   live.replaceChildren();
   const liveTitle=document.createElement('strong');liveTitle.textContent=active.length?(lang()==='ca'?`${active.length} agents treballant`:`${active.length} agents working`):t(overall);live.append(liveTitle);
   for(const role of active){const button=document.createElement('button');button.type='button';button.style.setProperty('--role-color',roleColor(role));button.textContent=`${name(role)} · ${actionLabel(role)}`;button.onclick=()=>goToAgent(role);live.append(button);}
-  live.dataset.active=String(active.length>0);
+  live.dataset.active=String(active.length>0);live.hidden=!active.length;
   const queue = attentionQueue(roles, states);
   const needsBtn = $('teamNeedsMe');
   if (needsBtn) {

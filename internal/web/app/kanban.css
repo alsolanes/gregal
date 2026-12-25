@@ -9,7 +9,7 @@
 .kb-exp { display:inline-flex; align-items:center; gap:6px; padding:3px 9px; border-radius:999px; background:var(--amber-soft); color:var(--amber); }
 .kb-exp::before { content:"⚗"; }
 .kb-actions { display:flex; align-items:center; gap:12px; }
-.kb-live { color:var(--muted); font:var(--t1)/1.3 var(--mono); }
+.kb-live { color:var(--muted); font-size:var(--t1); }
 
 .kb-form { display:flex; flex-direction:column; gap:10px; padding:14px 16px; border:1px solid var(--line-hi); border-radius:var(--r-lg); background:var(--surface); box-shadow:0 10px 30px var(--ombra); }
 .kb-form label { display:flex; flex-direction:column; gap:5px; flex:1; min-width:200px; }
@@ -19,7 +19,7 @@
 .kb-form-foot { display:flex; justify-content:flex-end; align-items:center; gap:10px; }
 .kb-err { margin-right:auto; color:var(--red); font-size:var(--t2); }
 
-.kb-board { display:grid; grid-template-columns:repeat(5,minmax(190px,1fr)); gap:12px; align-items:start; overflow-x:auto; padding-bottom:6px; }
+.kb-board { display:grid; grid-template-columns:repeat(5,minmax(150px,1fr)); gap:12px; align-items:start; overflow-x:auto; padding-bottom:6px; }
 .kb-col { --c:var(--kb-ready); display:flex; flex-direction:column; min-height:220px; border-radius:var(--r-lg); background:color-mix(in srgb,var(--c) 5%,var(--raised)); border:1px solid color-mix(in srgb,var(--c) 14%,var(--line)); transition:border-color .15s, background .15s; }
 .kb-col[data-col="definition"] { --c:var(--kb-def); }
 .kb-col[data-col="progress"] { --c:var(--kb-prog); }
@@ -65,6 +65,7 @@
 @keyframes kb-pulse { 0% { box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 70%,transparent); } 100% { box-shadow:0 0 0 7px transparent; } }
 @keyframes kb-ask { 50% { background:color-mix(in srgb,var(--c) 32%,transparent); } }
 @media (prefers-reduced-motion:reduce) { .kb-card.active .kb-pulse, .kb-overlay.active .kb-pulse, .kb-chip { animation:none !important; } }
+.kb-board[hidden] { display:none; }
 .kb-empty { padding:24px; text-align:center; color:var(--muted); border:1px dashed var(--line-hi); border-radius:var(--r-lg); }
 
 /* Terminal gran */

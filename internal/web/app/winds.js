@@ -1106,5 +1106,5 @@
     mark();
   }
   // The person's avatar in the sidebar foot (user-avatar.js) wears these too.
-  root.gregalWinds={kitIcon:kit => kitIcons[kit] || null, palette:presetDefaults.map(p => ({name:p.name, color:p.color})), inkOn, face, mood:setMood, moodOf, watchNews, hasNews:id => news.has(id), hasThreadNews:session => threadNews.has(session), newsCount, onNewsChange, newsWinds:() => [...news.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]), seen:seenNews, direction, mapStart, mapStep, setAvatarTheme, avatarTheme:() => theme, avatarField, avatarPrefs, avatarPack, barretinaField};
+  root.gregalWinds={kitIcon:kit => kitIcons[kit] || null, palette:presetDefaults.map(p => ({name:p.name, color:p.color})), inkOn, face, mood:setMood, moodOf, watchNews, hasNews:id => news.has(id), hasThreadNews:session => threadNews.has(session), hasCodeNews:() => [...threadNews.keys()].some(s => !/^(company|rotllana)-/.test(s)), newsCount, onNewsChange, newsWinds:() => [...news.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]), seen:seenNews, direction, mapStart, mapStep, setAvatarTheme, avatarTheme:() => theme, avatarField, avatarPrefs, avatarPack, barretinaField};
 })(window);

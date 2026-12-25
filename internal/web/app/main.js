@@ -158,13 +158,15 @@ async function loadJobsPage() {
   if (!box) return;
   const notice = $('jobNotice');
   const showJobNotice = (message, bad = true) => { if (!notice) return; notice.hidden = !message; notice.textContent = message || ''; notice.style.color = bad ? 'var(--red)' : 'var(--muted)'; };
+  const jobWhen = () => { $('jobTime').hidden = $('jobKind').value !== 'daily'; $('jobInterval').hidden = $('jobKind').value !== 'interval'; };
   if (!box.dataset.bound) {
     box.dataset.bound = '1';
-    $('jobReset').onclick = () => { ['jobName','jobTime','jobInterval','jobPrompt'].forEach(id => $(id).value=''); $('jobKind').value='manual'; $('jobEnabled').checked=true; $('jobNotify').checked=false; delete $('jobSave').dataset.id; };
+    $('jobReset').onclick = () => { ['jobName','jobTime','jobInterval','jobPrompt'].forEach(id => $(id).value=''); $('jobKind').value='daily'; $('jobTime').value='09:00'; $('jobEnabled').checked=true; $('jobNotify').checked=false; delete $('jobSave').dataset.id; $('jobForm').firstElementChild.textContent=gregalT('jobs.new'); jobWhen(); };
+    $('jobKind').onchange = jobWhen;
     $('jobSave').onclick = async () => {
       try {
         const body = {id:$('jobSave').dataset.id || '', name:$('jobName').value.trim(), kind:$('jobKind').value, time:$('jobTime').value.trim(), interval_h:Number($('jobInterval').value || 0), prompt:$('jobPrompt').value.trim(), enabled:$('jobEnabled').checked, notify:$('jobNotify').checked};
-        await jobAction('/api/jobs/save', body); showJobNotice(gregalT('jobs.saved'), false); $('jobReset').click(); await loadJobsPage();
+        await jobAction('/api/jobs/save', body); showJobNotice(gregalT('jobs.saved'), false); $('jobReset').click(); $('jobForm').open = false; await loadJobsPage();
       } catch (e) { showJobNotice(gregalT('jobs.saveFailed') + (e.message || e)); }
     };
   }
@@ -173,7 +175,7 @@ async function loadJobsPage() {
     if (!r.ok) throw new Error(await r.text());
     const d = await r.json();
     const jobs = d.jobs || [];
-    box.innerHTML = jobs.length ? jobs.map(j => '<div class="job-row" style="border-bottom:1px solid var(--line)"><div class="status-line" style="padding:10px 0;gap:8px"><span><b>' + escapeHTML(j.name || j.id) + '</b><small style="display:block;color:var(--muted)">' + escapeHTML(j.prompt || '') + '</small></span><span class="spacer"></span><span>' + escapeHTML(gregalT(j.enabled ? 'jobs.active' : 'jobs.paused')) + (j.next_due ? ' · ' + escapeHTML(j.next_due) : '') + '</span><button class="ghost tiny" data-job-run="' + escapeHTML(j.id) + '">' + escapeHTML(gregalT('jobs.run')) + '</button><button class="ghost tiny" data-job-edit="' + escapeHTML(j.id) + '">' + escapeHTML(gregalT('jobs.edit')) + '</button><button class="ghost tiny" data-job-history="' + escapeHTML(j.id) + '">' + escapeHTML(gregalT('jobs.history')) + '</button><button class="ghost tiny" data-job-delete="' + escapeHTML(j.id) + '">' + escapeHTML(gregalT('jobs.delete')) + '</button></div><div data-job-runs-body hidden style="padding:0 10px 10px;color:var(--muted)"></div></div>').join('') : '<div class="activity-empty">' + escapeHTML(gregalT('jobs.empty')) + '</div>';
+    box.innerHTML = jobs.length ? jobs.map(j => '<div class="job-row"><div class="status-line"><span><b>' + escapeHTML(j.name || j.id) + '</b><small style="display:block;color:var(--muted)">' + escapeHTML(j.prompt || '') + '</small></span><span class="spacer"></span><span class="job-state' + (j.enabled ? ' on' : '') + '">' + escapeHTML(gregalT(j.enabled ? 'jobs.active' : 'jobs.paused')) + (j.next_due ? ' · ' + escapeHTML(j.next_due) : '') + '</span><button class="ghost tiny" data-job-run="' + escapeHTML(j.id) + '">' + escapeHTML(gregalT('jobs.run')) + '</button><button class="ghost tiny" data-job-edit="' + escapeHTML(j.id) + '">' + escapeHTML(gregalT('jobs.edit')) + '</button><button class="ghost tiny" data-job-history="' + escapeHTML(j.id) + '">' + escapeHTML(gregalT('jobs.history')) + '</button><button class="ghost tiny" data-job-delete="' + escapeHTML(j.id) + '">' + escapeHTML(gregalT('jobs.delete')) + '</button></div><div data-job-runs-body hidden style="padding:0 10px 10px;color:var(--muted)"></div></div>').join('') : '<div class="activity-empty">' + escapeHTML(gregalT('jobs.empty')) + '</div>';
     box.querySelectorAll('[data-job-run]').forEach(b => b.onclick = async () => {
       try { await jobAction('/api/jobs/run', {id:b.dataset.jobRun}); await loadJobsPage(); }
       catch (e) { showJobNotice(gregalT('jobs.runFailed') + (e.message || e)); }
@@ -197,7 +199,7 @@ async function loadJobsPage() {
         target.innerHTML = runs.length ? runs.map(x => '<div style="padding:5px 0;border-top:1px solid var(--line)"><b>' + escapeHTML(x.status || '—') + '</b> · ' + escapeHTML(x.started_at || '') + (x.error ? ' · ' + escapeHTML(x.error) : '') + (x.output ? '<small style="display:block;white-space:pre-wrap">' + escapeHTML(String(x.output).slice(0, 240)) + '</small>' : '') + '</div>').join('') : escapeHTML(gregalT('jobs.noRuns'));
       } catch (e) { target.textContent = gregalT('jobs.historyFailed') + (e.message || e); }
     });
-    box.querySelectorAll('[data-job-edit]').forEach(b => b.onclick = () => { const j = jobs.find(x => x.id === b.dataset.jobEdit); if (j) { $('jobName').value=j.name||''; $('jobKind').value=j.kind||'manual'; $('jobTime').value=j.time||'09:00'; $('jobInterval').value=j.interval_h||''; $('jobPrompt').value=j.prompt||''; $('jobEnabled').checked=!!j.enabled; $('jobNotify').checked=!!j.notify; $('jobSave').dataset.id=j.id; } });
+    box.querySelectorAll('[data-job-edit]').forEach(b => b.onclick = () => { const j = jobs.find(x => x.id === b.dataset.jobEdit); if (j) { $('jobName').value=j.name||''; $('jobKind').value=j.kind||'manual'; $('jobTime').value=j.time||'09:00'; $('jobInterval').value=j.interval_h||''; $('jobPrompt').value=j.prompt||''; $('jobEnabled').checked=!!j.enabled; $('jobNotify').checked=!!j.notify; $('jobSave').dataset.id=j.id; $('jobForm').firstElementChild.textContent=gregalT('jobs.edit'); jobWhen(); $('jobForm').open = true; $('jobPrompt').focus(); } });
   } catch (e) { box.innerHTML = '<div class="activity-empty">' + escapeHTML(gregalT('jobs.loadFailed')) + escapeHTML(e.message || e) + '</div>'; }
 }
 async function jobAction(path, body) {
@@ -1792,6 +1794,7 @@ document.querySelectorAll('.side-view[data-view]').forEach(b => { if (!productAl
     all.forEach(([p, href, key, fallback]) => {
       const t = document.createElement('button');
       t.type = 'button';
+      t.dataset.product = p;
       t.setAttribute('role', 'tab');
       t.setAttribute('aria-selected', String(p === PRODUCT));
       t.tabIndex = p === PRODUCT ? 0 : -1;

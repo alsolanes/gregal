@@ -207,8 +207,8 @@ test('«Torna-hi» d’una vigilància pausada la reprèn, la targeta marxa i ho
 });
 
 // 134: el resum del dia, a dalt d'Avui (la mateixa regla que l'Android, task 135):
-// una targeta per vent que ha fet (feina acabada: `feina:*` o `job`) o proposa
-// (la seva primera altra targeta oberta) alguna cosa; els vents sense res no hi surten.
+// una targeta per vent que ha acabat una feina (`feina:*` o `job`). El que
+// proposen surt una sola vegada, a la safata.
 const winds = [
   { id: 'garbi', name: 'Garbí', color: '#3FA7D6' },
   { id: 'oratge', name: 'Oratge', color: '#F2A900', specialty: 'weather' },
@@ -217,7 +217,7 @@ const winds = [
 const card = (id, wind, source, title, extra = {}) => ({ id, wind, wind_name: wind, source, state: 'open', title, ...extra });
 const noFace = () => document.createElement('span');
 
-test('el resum té una targeta per vent que ha fet o proposa alguna cosa, i salta el que no', async () => {
+test('el resum té una targeta per vent que ha acabat una feina, i no repeteix les propostes', async () => {
   const data = {
     now: [card('c1', 'garbi', 'responsabilitat', 'Preu del tren', { why: 'Ha baixat un 20 %', actions: [{ label: 'Compra’l', prompt: 'Compra el bitllet' }] })],
     fyi: [], ahead: [],
@@ -228,8 +228,7 @@ test('el resum té una targeta per vent que ha fet o proposa alguna cosa, i salt
     const bs = m.briefs(data, winds);
     assert.deepEqual(bs.map(b => b.wind.id), ['garbi']);
     assert.equal(bs[0].did.id, 'd1');
-    assert.equal(bs[0].proposes.id, 'c1');
-    assert.deepEqual(bs[0].act, [data.now[0], data.now[0].actions[0]], 'el botó és el de la proposta');
+    assert.deepEqual(bs[0].act, [data.done[0], data.done[0].actions[0]]);
 
     const box = document.createElement('div');
     const ran = [];
@@ -240,22 +239,20 @@ test('el resum té una targeta per vent que ha fet o proposa alguna cosa, i salt
     const text = textOf(cards[0]);
     assert.match(text, /Garbí/);
     assert.match(text, /Ha fet .*Informe enviat/);
-    assert.match(text, /Proposa .*Preu del tren/);
-    assert.match(text, /Ha baixat un 20 %/);
+    assert.doesNotMatch(text, /Preu del tren/);
     assert.doesNotMatch(textOf(box), /Xaloc|Bon dia/);
     // Es llisca amb el paginador de la comparació (md.js): la mateixa pista i els mateixos punts.
     assert.equal(byClass(box, 'gx-carousel').length, 1);
     assert.equal(byClass(box, 'gx-track').length, 1);
     assert.equal(byClass(box, 'gx-dots').length, 0, 'una sola targeta no porta punts');
-    all(cards[0], n => n.tagName === 'BUTTON' && textOf(n).includes('Compra’l'))[0].onclick();
-    assert.deepEqual(ran, [['c1', 'Compra’l']]);
+    all(cards[0], n => n.tagName === 'BUTTON' && textOf(n).includes('Obre'))[0].onclick();
+    assert.deepEqual(ran, [['d1', 'Obre']]);
   });
   await withLang('en', m => {
     const box = document.createElement('div');
     m.renderBrief(box, { data, winds, face: noFace, onRun() {} });
     assert.match(textOf(box), /Your winds today/);
     assert.match(textOf(box), /Done .*Informe enviat/);
-    assert.match(textOf(box), /Suggests .*Preu del tren/);
   });
 });
 

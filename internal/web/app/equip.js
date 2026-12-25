@@ -102,7 +102,7 @@ function teamSwitch(t) {
   if (!t || t.error) { w.append(el('span', 'eq-muted', t && t.error)); return w; }
   const b = t.budget || {};
   const limit = b.daily_usd ? ' / ' + money(b.daily_usd) : '';
-  w.append(el('span', 'eq-spent', tx('Avui ', 'Today ') + money(t.spent_today_usd) + limit));
+  if (b.daily_usd || t.spent_today_usd) w.append(el('span', 'eq-spent', tx('Avui ', 'Today ') + money(t.spent_today_usd) + limit));
   if (t.stopped) {
     w.append(el('span', 'eq-badge', tx('Aturat', 'Stopped') + (t.why ? ': ' + t.why : '')),
       btn(tx('Reprèn l’equip', 'Resume the team'), () => act(() => api('/api/v2/team/stop', 'POST', { on: false, why: '' }))));
@@ -110,8 +110,10 @@ function teamSwitch(t) {
     // L'app d'escriptori (Electron) no té prompt(): el motiu va en un camp.
     const why = el('input', 'eq-input eq-why-input');
     why.placeholder = tx('Per què l’atures? (opcional)', 'Why stop it? (optional)');
-    w.append(why, btn(tx('Atura tot l’equip', 'Stop the whole team'),
+    const stop = el('details', 'eq-stop');
+    stop.append(el('summary', 'eq-btn', tx('Atura tot l’equip', 'Stop the whole team')), why, btn(tx('Atura', 'Stop'),
       () => act(() => api('/api/v2/team/stop', 'POST', { on: true, why: why.value.trim() }))));
+    w.append(stop);
   }
   return w;
 }
