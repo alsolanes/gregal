@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Webs, apps i jocs: els vents pensen la feina abans de fer-la, l’obren amb contingut d’exemple que diuen que és inventat i hi posen fotos lliures que trien ells.
+- Demanar «fes-me un minigolf» o «una calculadora d’hipoteques» rep el mateix tracte que demanar un joc o una app. Abans depenia de les paraules del missatge.
+- Una carpeta acabada de crear ja no es confon amb un projecte existent, i el vent hi construeix de zero en lloc de canviar-hi el mínim.
+- Si el model escriu malament una crida d’eina, el vent la repeteix. Abans s’aturava a mitja feina i ensenyava codi intern com a resposta.
+- Les captures d’ordinador diuen quant queda fora de la pantalla, com ja feien les de mòbil, i el vent en té unes quantes a la vista alhora.
+- Els vents segueixen el nivell de raonament que tries a l’app.
+- Cercar imatges ja no falla com si l’eina no existís, i les feines que passen a segon pla conserven els passos fets.
+
 ## v2.1.54 - 2026-12-24 - Un sol model per a tota la feina
 
 - Un sol model: el que tries fa tota la feina. El revisor, el raonament, els subagents, els resums i el model de reserva ja no n’activen cap altre. Les imatges i la veu conserven el seu.
