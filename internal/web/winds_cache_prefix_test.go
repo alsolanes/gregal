@@ -22,7 +22,7 @@ func TestWindTurnPrefixIsStableAcrossTurns(t *testing.T) {
 	for turn := 0; turn < 30; turn++ {
 		start := base.Add(time.Duration(turn) * 3 * time.Minute)
 		msg := "pregunta " + strings.Repeat("p", 300) + " " + string(rune('a'+turn%26))
-		sent := windTurnMessagesAt("SYS", history, msg, start)
+		sent := windTurnMessagesAt("SYS", history, msg, start, 0)
 		if prev != nil {
 			// Tot el que es va enviar al torn anterior, excepte la resposta que
 			// encara no hi era, ha de ser el principi d'aquest.
@@ -68,8 +68,8 @@ func TestWindContextLeavesTheSystemStable(t *testing.T) {
 	}
 	start := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
 	history := []llm.Message{{Role: "user", Content: "fes una web", Ts: start.Unix()}, {Role: "assistant", Content: "feta"}}
-	first := windTurnMessagesCtx("BASE CODE", ctx, nil, "fes una web", start)
-	second := windTurnMessagesCtx("BASE CODE", ctx, history, "canvia el color", start.Add(time.Minute))
+	first := windTurnMessagesCtx("BASE CODE", ctx, nil, "fes una web", start, 0)
+	second := windTurnMessagesCtx("BASE CODE", ctx, history, "canvia el color", start.Add(time.Minute), 0)
 	if first[0].Content != "BASE CODE" || !strings.HasPrefix(first[1].Content, windContextOpen+ctx+windContextClose+"fes una web") {
 		t.Fatalf("primer torn: %#v", first)
 	}

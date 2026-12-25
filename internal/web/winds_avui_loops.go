@@ -171,7 +171,7 @@ func (s *Server) openLoops(now time.Time) ([]openLoop, error) {
 			}
 			h := windHistoryFor(s, in.Name)
 			h.mu.RLock()
-			turns := windChatTurns(h.messages)
+			turns := windChatTurns(h.messages, 0)
 			h.mu.RUnlock()
 			n := len(turns)
 			if n == 0 || turns[n-1].Role != "assistant" || !loopOpen(turns[n-1].Content) {

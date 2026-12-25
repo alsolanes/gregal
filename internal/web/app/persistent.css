@@ -81,7 +81,7 @@ dialog.pr-panel[open]{display:flex;flex-direction:column}
 .pr-alert{color:var(--pr-alert);font-size:13px;padding:10px 16px;background:color-mix(in srgb,var(--pr-alert) 6%,var(--bg))}
 .pr-form,.pr-detail{display:flex;flex-direction:column;gap:18px;min-height:100%;padding:clamp(23px,3vw,42px);overflow-wrap:anywhere}
 .pr-panel .pr-headline p{margin-top:9px;font-size:14px;max-width:62ch}
-.pr-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--pr-soft);padding:4px;border-radius:13px;border:1px solid var(--pr-edge)}
+.pr-switch{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:var(--pr-soft);padding:4px;border-radius:13px;border:1px solid var(--pr-edge)}
 .pr-switch button{background:transparent;color:var(--pr-sub);border-color:transparent;padding:8px 4px;box-shadow:none}
 .pr-switch button[aria-pressed=true]{color:var(--accent-hi);background:var(--surface);border-color:var(--pr-edge);box-shadow:0 2px 6px #0001}
 .pr-panel .pr-help{margin-top:8px;font-size:12.5px}
@@ -224,14 +224,11 @@ dialog.pr-panel[open]{display:flex;flex-direction:column}
  .pr-panel .pr-submit{position:static}
 }
 
-.pr-panel .pr-scope-row.has-shell{display:grid;grid-template-columns:1.55fr 1fr;gap:14px;align-items:end}
-.pr-panel .pr-scope-row.has-shell .pr-switch{min-height:44px}
 .pr-panel .pr-shell{height:44px;text-overflow:ellipsis}
 .pr-panel .pr-shell-label{font:12px var(--mono);color:var(--pr-sub)}
 .pr-panel .pr-test{display:flex;align-items:center;gap:9px;font-size:13px;flex-wrap:wrap}
 .pr-panel .pr-test:not(:last-child){padding:0 0 14px;border-bottom:1px solid var(--pr-edge);margin-bottom:13px}
 .pr-panel .pr-source{display:block;color:var(--pr-sub);font:12px var(--mono);margin:10px 0 3px 15px}
-@media (max-width:570px){.pr-panel .pr-scope-row.has-shell{grid-template-columns:1fr;gap:8px}}
 
 .pr-panel .pr-proposal{margin-top:12px;padding:12px;border-radius:10px;background:var(--surface);border:1px solid var(--pr-edge)}
 .pr-panel .pr-change-name{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:13px;font-weight:600}
@@ -277,3 +274,12 @@ dialog.pr-panel[open]{display:flex;flex-direction:column}
   .pr-activity li small{grid-column:3}
   .pr-activity summary{gap:9px}
 }
+.pr-panel .pr-basics{display:grid;grid-template-columns:1.2fr 1fr;gap:12px}
+.pr-panel .pr-basics .pr-switch{min-height:44px}
+.pr-panel .pr-basics+.pr-help{margin-top:-4px}
+.pr-panel .pr-form .pr-objective{min-height:128px}
+.pr-panel .pr-extra>summary{width:max-content;font-size:13px;font-weight:600;color:var(--pr-sub);cursor:pointer;padding:6px 0}
+.pr-panel .pr-extra[open]{display:flex;flex-direction:column;gap:14px}
+@media (max-width:570px){.pr-panel .pr-basics{grid-template-columns:1fr}}
+
+.pr-improved{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}

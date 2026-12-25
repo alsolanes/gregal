@@ -166,7 +166,7 @@ func TestWebCardReceiptAndHistory(t *testing.T) {
 	if !strings.Contains(card, "projectes/test-page/index.html") || strings.Contains(card, "deadbeef") || strings.Contains(card, s.previewBase()) {
 		t.Fatalf("bad preview: %s", card)
 	}
-	turns := windChatTurns([]llm.Message{{Role: "user", Content: "fes una web"}, {Role: "assistant", Content: card}})
+	turns := windChatTurns([]llm.Message{{Role: "user", Content: "fes una web"}, {Role: "assistant", Content: card}}, 0)
 	if len(turns) != 2 || strings.Contains(turns[1].Content, "/p/") || strings.Contains(turns[1].Content, "gregal-web") {
 		t.Fatal("model received a private preview")
 	}

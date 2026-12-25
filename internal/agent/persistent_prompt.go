@@ -23,9 +23,9 @@ Read named files directly. Group independent reads in one step. Use targeted sea
 	} else if verifyOnly {
 		policy += "\nFile editing tools are disabled. The only allowed shell action is the specified verification, with approval. Run it at the project root on " + runtime.GOOS + "."
 	} else {
-		policy += "\nRead before editing. Make the smallest effective change. Use edit with exact old text for an existing block, patch for multiple changes in one file, write for new files. Do not rewrite an entire file for a small fix. Every mutation requires a fresh approval. Stop if the user denies it."
+		policy += "\nRead before editing. Keep each change focused. Use edit with exact old text for an existing block, patch for multiple changes in one file, write for new files. Do not rewrite an entire file for a small fix. If the user denies an action, stop."
 		if check != "none" {
-			policy += "\nAll shell commands require approval and start at the project root on " + runtime.GOOS + "."
+			policy += "\nShell commands start at the project root on " + runtime.GOOS + "."
 			if check == "" {
 				policy += " Shell: " + shellPerDefecte() + ". Test the change and fix any failures."
 			}

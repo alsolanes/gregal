@@ -170,6 +170,7 @@ type persistentContext struct {
 	roles          map[string]config.Role
 	models         map[string]persistentModel
 	gated          bool
+	mode           string // the permission level chosen for this session
 }
 
 func (s *Server) persistentContext() persistentContext {
@@ -182,7 +183,7 @@ func (s *Server) persistentContext() persistentContext {
 		_, draft = s.roleRefFor("chat")
 	}
 	cfg := s.cfg.For(code)
-	c := persistentContext{cfg: *cfg, workspace: filepath.Clean(s.cwd), gated: s.gated,
+	c := persistentContext{cfg: *cfg, workspace: filepath.Clean(s.cwd), gated: s.gated, mode: s.currentActMode(),
 		roles:  map[string]config.Role{"code": code, "inspect": code, "draft": draft, "reviewer": cfg.Roles[cfg.AutonomousConfig().ReviewerRole]},
 		models: make(map[string]persistentModel)}
 	// Freeze the model map before releasing the configuration lock. In a
@@ -331,6 +332,7 @@ func (p *persistentJobs) start(q *runs.Queue, path string, c persistentContext, 
 		p.live = make(map[string]*persistentJob)
 	}
 	p.live[path] = j
+	policy := agent.PolicyFromConfig(&c.cfg, rec.Workspace)
 	exec := func(ctx context.Context, run runs.Run) error {
 		p.mu.Lock()
 		if j.stop != "" || ctx.Err() != nil {
@@ -346,6 +348,11 @@ func (p *persistentJobs) start(q *runs.Queue, path string, c persistentContext, 
 		outcome := agent.RunPersistent(ctx, llm.New(), &c.cfg, rec.Spec, agent.PersistentOptions{
 			Seed: rec.Result, Dir: rec.Workspace, Worker: c.roles[rec.Spec.Scope], Reviewer: c.roles["reviewer"],
 			Approve: func(ctx context.Context, call llm.ToolCall, why string) bool {
+				// The same rule as in chat: what the chosen level already
+				// allows runs, everything else waits for the person.
+				if d, _ := policy.Decide(c.mode, call.Function.Name, call.Function.Arguments); d == "allow" {
+					return ctx.Err() == nil
+				}
 				return p.approve(ctx, j, call, why, c.cfg.ApprovalTimeout())
 			},
 			Notes: func() []string {
