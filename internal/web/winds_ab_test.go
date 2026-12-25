@@ -84,18 +84,16 @@ func TestWindMayDeleteItsOwnScratchButNothingElseOutside(t *testing.T) {
 func TestWindProjectScopeAtProjectsRoot(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("GREGAL_PROJECTES", root)
-	build := codeBriefIn(root, nil, "Build a website")
+	build := codeBriefIn(root)
 	if !strings.Contains(build, windProjectScope) || !strings.Contains(build, "create a NEW folder") {
 		t.Fatal("missing scope or new project instructions")
 	}
 	if err := os.WriteFile(filepath.Join(root, "index.html"), []byte("<title>Original</title>"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, q := range []string{"Review index.html", "Millora el formulari de la web"} {
-		b := codeBriefIn(root, nil, q)
-		if !strings.Contains(b, windProjectScope) || !strings.Contains(b, windRepoBrief()) || strings.Contains(b, "create a NEW folder") {
-			t.Errorf("wrong scope for %q", q)
-		}
+	b := codeBriefIn(root)
+	if !strings.Contains(b, windProjectScope) || !strings.Contains(b, windRepoBrief()) || strings.Contains(b, "create a NEW folder") {
+		t.Error("wrong scope for an existing project")
 	}
 }
 
@@ -117,7 +115,7 @@ func TestWindFileHintRespectsWorkspace(t *testing.T) {
 	if !strings.Contains(hint, "main.go") || strings.Contains(hint, ".env") || strings.Contains(hint, "private body") || strings.Contains(hint, "subdir") {
 		t.Fatal(hint)
 	}
-	if strings.Contains(codeBriefIn(dir, nil, "review main.go"), dir) {
+	if strings.Contains(codeBriefIn(dir), dir) {
 		t.Fatal("workspace path invalidates the shared prefix")
 	}
 	scope.policy = nil
@@ -131,7 +129,7 @@ func TestExistingCodeProjectGetsTheRepoRules(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module x\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	b := codeBriefIn(repo, nil, "Arregla el bug del 405 a route.go")
+	b := codeBriefIn(repo)
 	if !strings.Contains(b, "CHANGING EXISTING CODE") || strings.Contains(b, "create a NEW folder") {
 		t.Fatalf("un repo rep les regles de construir de zero:\n%s", b)
 	}
@@ -141,11 +139,15 @@ func TestExistingCodeProjectGetsTheRepoRules(t *testing.T) {
 		}
 	}
 	empty := t.TempDir()
-	if b := codeBriefIn(empty, nil, "Fes-me una web de receptes"); !strings.Contains(b, "create a NEW folder") {
+	if b := codeBriefIn(empty); !strings.Contains(b, "create a NEW folder") {
 		t.Fatalf("una carpeta buida ha de tenir les regles de construir")
 	}
-	if b := codeBriefIn(repo, nil, "Què puc fer per sopar?"); b != "" {
-		t.Fatalf("una conversa sense codi no porta regles de codi")
+	// A folder just made with `git init` has no code to respect either.
+	if err := os.Mkdir(filepath.Join(empty, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if b := codeBriefIn(empty); !strings.Contains(b, "create a NEW folder") {
+		t.Fatalf("an empty repository must get the building rules: %q", b)
 	}
 }
 

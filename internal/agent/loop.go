@@ -97,6 +97,7 @@ type Loop struct {
 	// anunciFet, edicions seguides que no s'apliquen, i el mateix lot de
 	// crides amb les mateixes sortides pas rere pas.
 	anunciFet        bool
+	textRetries      int // calls written as text in a row
 	edicionsFallides int
 	blockedSteps     int
 	repeatedSteps    int
@@ -122,7 +123,7 @@ const MotiuEncallat = "stuck repeating the same calls without progress"
 // repetition guards, while independent runs start with a clean slate.
 func (l *Loop) resetTurn() {
 	l.ProgressSteps, l.StalledSteps = 0, 0
-	l.anunciFet = false
+	l.anunciFet, l.textRetries = false, 0
 	l.resetProgress()
 }
 
@@ -329,6 +330,19 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 		}
 		hist = append(hist, msg)
 		if len(calls) == 0 {
+			// A call written as text did nothing: ask for it again instead of
+			// showing the markup as the answer. Same limit as Torn.repFinal.
+			if _, found := SenseEinaText(content); found {
+				if l.textRetries < 2 {
+					l.textRetries++
+					hist = append(hist, llm.Message{Role: "user", Content: GuiaEinaText})
+					if l.EnGuia != nil {
+						l.EnGuia()
+					}
+					continue
+				}
+				return l.tanca(ctx, hist[:len(hist)-1], retallades, MotiuEncallat)
+			}
 			if l.GuiaAnunci && !l.anunciFet && SemblaAnunci(content) {
 				l.anunciFet = true
 				capture.Attach(&hist[len(hist)-1])
@@ -341,6 +355,7 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 			l.Hist = hist
 			return content, hist, nil
 		}
+		l.textRetries = 0
 		var perr error
 		if hist, perr = l.lot(ctx, hist, calls, l.doom); perr != nil {
 			l.Hist = hist
