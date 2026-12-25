@@ -82,6 +82,10 @@ var titleLink = regexp.MustCompile(`(?i)https?://[^\s<>"]+`)
 
 // A photo sent in the chat and the path that lets the model open it.
 var titlePhoto = regexp.MustCompile(`!\[[^\]\n]*\]\(gregal-image:[^)\s]+\)[ \t]*(?:@\S+[ \t]*)?`)
+
+// StripPhotos is the text without the photos it carries.
+func StripPhotos(text string) string { return titlePhoto.ReplaceAllString(text, "") }
+
 var titlePage = regexp.MustCompile(`^\pL[\pL0-9._-]{0,22}$`)
 
 // CompactTitleLinks keeps a useful source name before a generated title
@@ -115,7 +119,7 @@ func TitleFrom(convo []llm.Message) string {
 		if m.Role != "user" {
 			continue
 		}
-		t := strings.TrimSpace(titlePhoto.ReplaceAllString(m.Content, ""))
+		t := strings.TrimSpace(StripPhotos(m.Content))
 		// Les mencions expandides i els blocs adjunts van a part: el títol
 		// surt de la primera línia del que va escriure la persona.
 		if i := strings.Index(t, "\n\n[@"); i > 0 {
