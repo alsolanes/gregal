@@ -71,12 +71,19 @@ class CodiShotsTest {
     }
 
     private fun opening(name: String, pal: GregalPalette) = shot(name, pal) {
-        val now = System.currentTimeMillis()
-        val recents = listOf(
-            SessionInfo("a", 6, "", title = "Afegeix la mitjana a calc.py", at = "2026-12-11T19:40:00Z"),
-            SessionInfo("b", 4, "", title = "Revisa els tests del parser", at = "2026-12-10T11:05:00Z"),
+        val now = java.time.Instant.parse("2026-12-11T20:00:00Z").toEpochMilli()
+        fun chat(id: String, title: String, at: String, dir: String) = SessionInfo(id, 4, "", title, at, workspace = dir)
+        val chats = listOf(
+            chat("a", "El login rebutja tokens caducats", "2026-12-11T19:40:00Z", "/p/botiga").copy(current = true),
+            chat("b", "Formulari de reserves", "2026-12-11T09:12:00Z", "/p/refugi-web"),
+            chat("c", "Pagament amb targeta", "2026-12-10T11:05:00Z", "/p/botiga"),
+            chat("d", "Migració de la base de dades", "2026-12-04T11:05:00Z", "/p/api"),
         )
-        CodeOpening("ca", "Bon vespre", recents, onResume = {}, modifier = Modifier.fillMaxSize(), nowMs = now) { m -> composer(m) }
+        Column(Modifier.fillMaxSize()) {
+            CodiHomeBar("ca", {}, {}, {})
+            CodiHome("ca", codiProjects(chats, emptyList(), "/p/botiga"), "main", true, {}, {}, {}, Modifier.weight(1f), nowMs = now)
+            composer(Modifier.fillMaxWidth())
+        }
     }
 
     private fun thinking(name: String, pal: GregalPalette) = shot(name, pal, tap = "work-thinking") {

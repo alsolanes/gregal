@@ -878,11 +878,6 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         return false
     }
 
-    fun newChat() {
-        _msgs.value = emptyList()
-        go(Screen.Chat)
-    }
-
     fun disconnect() {
         _connected.value = false
         resetServerState()

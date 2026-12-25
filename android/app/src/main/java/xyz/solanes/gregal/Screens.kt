@@ -541,7 +541,11 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val listState = rememberChatList(codeChat, msgs.isNotEmpty())
     val haptic = LocalHapticFeedback.current
     var composerFocused by remember { mutableStateOf(false) }
-    val busy = sending || st.agentBusy
+    // La portada (els projectes) per damunt d'una conversa oberta: què hi ha i com s'hi torna.
+    var home by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(codeChat) { home = false }
+    val working = sending || st.agentBusy
+    val busy = working && !home
 
     val follow = rememberChatFollow(listState, "code", msgs.lastOrNull { it.role == "user" }?.id)
     LaunchedEffect(notice) { if (notice.isNotEmpty()) { snack.showSnackbar(notice); vm.clearNotice() } }
@@ -549,7 +553,8 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
 
     // El compositor i el que l'acompanya (cua, pla, xips). Viu a baix o, amb
     // el xat buit, al mig de la portada; en enviar el primer missatge baixa.
-    val opening = msgs.isEmpty() && !needsProvider
+    val opening = (home || msgs.isEmpty()) && !needsProvider
+    androidx.activity.compose.BackHandler(!opening && msgs.isNotEmpty()) { home = true }
     val model = st.modelName.ifEmpty { prettyModelName(st.model) }.ifEmpty { st.currentRole.ifEmpty { "Gregal" } }
     val composerArea: @Composable (Modifier) -> Unit = { areaModifier ->
             Column(areaModifier) {
@@ -645,7 +650,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         }
                     }
                 }
-                if (!opening) modeChips()
+                modeChips()
                 val queued by vm.queue.collectAsState()
                 QueuedMessages(queued, lang, canSteer = sending, onSteer = { vm.steerQueued(it) }, onRemove = { vm.removeQueued(it) })
                 if (busy && input.isNotBlank()) {
@@ -668,7 +673,8 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                             busy = busy, canSend = input.isNotBlank(), voice = voiceOk, lang = lang,
                             onSend = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                follow.send(); vm.submit(consumeInput())
+                                follow.send()
+                                if (home) vm.newCodeChat { home = false; vm.submit(consumeInput()) } else vm.submit(consumeInput())
                             },
                             onInterrupt = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -706,7 +712,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Sea),
                                 maxLines = 6,
                                 decorationBox = { inner ->
-                                    if (input.isEmpty()) Text(composerHint(st.mode, lang), color = Muted,
+                                    if (input.isEmpty()) Text(if (opening && st.project.isNotBlank()) (if (lang == "en") "What shall we build in " else "Què fem a ") + codeChatTitle(lang, st.project) + "?" else composerHint(st.mode, lang), color = Muted,
                                         style = MaterialTheme.typography.bodyLarge, maxLines = 1,
                                         overflow = TextOverflow.Ellipsis)
                                     inner()
@@ -774,14 +780,9 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         }
                     }
                 }
-                if (opening) modeChips()
             }
     }
-    // Portada neta: la salutació, la lluïssor i el compositor al mig (com a
-    // l'escriptori). Amb el primer missatge, el compositor baixa al seu lloc.
-    val flip = remember { ComposerFlip() }
-    val flipScope = rememberCoroutineScope()
-    val motion = LocalWindMotion.current
+    val scope = rememberCoroutineScope()
     val frost = rememberFrost()
 
     Scaffold(
@@ -792,9 +793,10 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
         topBar = {
             // Una capçalera baixa (CodiFrame.kt): Enrere, el projecte i la branca.
             CappedFontScale(1.3f) {
-                CodiTopBar(
+                if (opening) CodiHomeBar(lang, onMenu, { vm.switchArea(AppArea.Vents) }, { vm.go(Screen.Sessions) }, Modifier.frostGlass(frost))
+                else CodiTopBar(
                     codeChatTitle(lang, st.project), st.branch, lang,
-                    onBack = { vm.back() }, onNew = { vm.codeInVents() }, onMore = onMenu,
+                    onBack = { if (msgs.isEmpty()) vm.back() else home = true }, onNew = { vm.newCodeChat { } }, onMore = onMenu,
                     modifier = Modifier.frostGlass(frost),
                 )
             }
@@ -807,11 +809,10 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 // Mentre falta el proveïdor no hi ha res a enviar, i amb el
                 // teclat obert el composer tapava «Desa i comença».
                 // A la tauleta, el composer té la mateixa amplada de lectura que el xat.
-                if (!(msgs.isEmpty() && needsProvider) && !opening) Box(Modifier.frostGlass(frost).testTag("chat-composer-area")) {
+                if (!(msgs.isEmpty() && needsProvider)) Box(Modifier.frostGlass(frost).testTag("chat-composer-area")) {
                     composerArea(
                         Modifier.navigationBarsPadding().imePadding().fillMaxWidth()
-                            .wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = ChatMaxWidth)
-                            .landing(flip, flipScope, motion),
+                            .wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = ChatMaxWidth),
                     )
                 }
             }
@@ -846,18 +847,17 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     Text(tr(lang, "app.setup.connectModel"), style = GregalType.heading)
                 }
             }
-        } else if (msgs.isEmpty()) {
+        } else if (opening) {
             val sessions by vm.sessions.collectAsState()
+            val folders by vm.workspaces.collectAsState()
             val conn by vm.conn.collectAsState()
-            LaunchedEffect(conn) { vm.loadSessions(quiet = true) }
-            // Escrivint, les recents s'aparten (com a Vents): amb el teclat no hi cabrien.
-            CodeOpening(
-                lang, askGreeting(lang, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), vm.usuari.collectAsState().value),
-                if (composerFocused || input.isNotBlank()) emptyList() else sessions,
-                project = st.cwd,
-                onResume = { vm.resumeSession(it.name) },
-                modifier = Modifier.fillMaxSize().padding(pad),
-            ) { m -> composerArea(m.onGloballyPositioned { flip.from = it.boundsInRoot().bottom }) }
+            LaunchedEffect(conn) { vm.loadSessions(quiet = true); vm.loadWorkspaces() }
+            CodiHome(
+                lang, remember(sessions, folders, st.cwd) { codiProjects(sessions, folders?.list.orEmpty(), st.cwd) }, st.branch, working,
+                onProject = { if (!it.open) vm.triarCarpeta(it.path) },
+                onChat = { if (it.current && msgs.isNotEmpty()) home = false else vm.resumeSession(it.name) },
+                onFolder = { vm.go(Screen.Carpeta) }, bars = pad,
+            )
         } else {
             val (outer, inner) = chatListPadding(pad, frosted = frost != null)
             Box(Modifier.fillMaxSize().padding(outer).frostSource(frost)) {
@@ -907,7 +907,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 }
                 if (follow.behind) {
                     Surface(
-                        onClick = { flipScope.launch { follow.toEnd() } },
+                        onClick = { scope.launch { follow.toEnd() } },
                         shape = CircleShape, color = SuperficieOpaca, shadowElevation = 4.dp,
                         border = BorderStroke(1.dp, Line),
                         modifier = Modifier.align(Alignment.BottomCenter).padding(inner).padding(10.dp).size(44.dp),
@@ -1529,52 +1529,6 @@ fun ModelMenu(
             onClick = { onParallel(); onClose() })
         DropdownMenuItem(text = { Text(tr(lang, "app.menu.refresh"), color = Sea) },
             onClick = { vm.refresh(); vm.loadProviders(); vm.loadModels(refresh = true) })
-    }
-}
-
-/**
- * El xat de Codi buit: la salutació, la lluïssor i el compositor i, a sota,
- * les cinc converses més noves com a la portada de Vents. El model i el projecte ja
- * són a la capçalera.
- */
-@Composable
-internal fun CodeOpening(
-    lang: String,
-    greeting: String,
-    recents: List<SessionInfo>,
-    onResume: (SessionInfo) -> Unit,
-    modifier: Modifier = Modifier,
-    /** La carpeta del projecte obert: només s'hi ensenyen les seves converses. */
-    project: String = "",
-    nowMs: Long = System.currentTimeMillis(),
-    composer: @Composable (Modifier) -> Unit,
-) {
-    val mine = recents.filter { !it.missing && sameProject(it.workspace, project) }.take(5)
-    Box(modifier.testTag("chat-opening")) {
-        BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
-            // Una mica per damunt del centre, com a l'escriptori (abans, pesos
-            // 0,8 i 1,2); desplaçable perquè en horitzontal les recents no hi caben.
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.aligned(BiasAlignment.Vertical(-0.2f)),
-            ) {
-                // La salutació, sobria: tinta, pes mitjà (com la portada de la web a Codi).
-                Text(greeting, style = GregalType.hero.copy(fontSize = GregalSize.display, lineHeight = 32.sp, fontWeight = FontWeight.Medium,
-                    letterSpacing = (-0.4).sp), color = Ink, textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 28.dp).testTag("opening-greeting"))
-                Spacer(Modifier.height(24.dp))
-                composer(Modifier.fillMaxWidth().widthIn(max = ChatMaxWidth))
-                if (mine.isNotEmpty()) {
-                    Spacer(Modifier.height(28.dp))
-                    Box(Modifier.widthIn(max = ChatMaxWidth).padding(horizontal = 16.dp)) {
-                        StartRecents(lang) {
-                            mine.forEach { s -> RecentRow(drawerSessionTitle(s, lang), threadWhen(s.at, lang, nowMs), onClick = { onResume(s) }) }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
