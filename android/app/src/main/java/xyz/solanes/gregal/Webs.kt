@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -419,11 +420,9 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     Scaffold(containerColor = StudioPaper, snackbarHost = { NoticeHost(vm) }, bottomBar = {
         if (bottomBarShown(typing)) GregalBottomBar(lang, NavDest.Projects, vm::openTab)
     }, topBar = {
-        StudioHeader(navLabel(lang, NavDest.Projects), lang, onMenu = onMenu,
+        GregalTopBar(navLabel(lang, NavDest.Projects), lang, onMenu = onMenu,
             actions = {
-                androidx.compose.material3.TextButton(onClick = { vm.go(Screen.Carpeta) }) {
-                    Text(if (en) "+ New project" else "+ Nou projecte", color = Ink)
-                }
+                IconButton(onClick = { vm.go(Screen.Carpeta) }) { Icon(Icons.Rounded.Add, if (en) "New project" else "Nou projecte", tint = Sea) }
                 IconButton(onClick = { vm.loadWebs(); vm.loadWorkspaces(); scope.launch { reloadNamed() } }) { Icon(Icons.Rounded.Refresh, webCopy(lang, "refresh"), tint = Ink) } })
     }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
@@ -473,11 +472,10 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         if (en) "Published websites and apps will appear here with their links."
                         else "Aquí veuràs les webs i les aplicacions que publiquis, amb els seus enllaços."
                     } else if (en) "No results" else "Cap resultat",
-                        color = Muted, fontSize = GregalSize.body, lineHeight = 20.sp,
+                        color = Muted, fontSize = GregalSize.body, lineHeight = 20.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier.padding(vertical = 18.dp).testTag("webs-empty"))
                     if (query.isBlank()) androidx.compose.material3.Button(
-                        onClick = { vm.go(Screen.Carpeta) },
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF00776F), contentColor = Color.White)
+                        onClick = { vm.go(Screen.Carpeta) }
                     ) { Text(if (en) "Choose or create a folder" else "Tria o crea una carpeta") }
                 }
             }

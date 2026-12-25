@@ -145,7 +145,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     fun openThread(task: WindTask) = vm.openTaskResult(task)
     val typing = rememberKeyboardOpen()
     Scaffold(containerColor = Pagina, snackbarHost = { NoticeHost(vm) },
-        modifier = Modifier.sectionNavigation(NavDest.Work, bottomBarShown(typing), vm::openTab),
+        modifier = Modifier.sectionNavigation(NavDest.Chats, bottomBarShown(typing), vm::openTab),
         topBar = {
             GregalTopBar(tr(lang, "app.feines.title"), lang, onMenu = onMenu, actions = {
                 // El que es repeteix (rutines, feines programades i grafs) i el que han fet els vents.
@@ -153,7 +153,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 IconButton(onClick = { vm.openWindActivity("") }) { Icon(Icons.Rounded.History, tr(lang, "winds.activity.title"), tint = Ink) }
             })
         },
-        bottomBar = { if (bottomBarShown(typing)) GregalBottomBar(lang, NavDest.Work, onSelect = { vm.openTab(it) }, work = feinaBadge(asks.size, tasks)) },
+        bottomBar = { if (bottomBarShown(typing)) GregalBottomBar(lang, NavDest.Chats, onSelect = { vm.openTab(it) }, work = feinaBadge(asks.size, tasks)) },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             Column(Modifier.fillMaxSize().testTag("feina-screen")) {
@@ -260,7 +260,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
 }
 
 @Composable
-private fun FeinesSection(title: String, count: Int) {
+internal fun FeinesSection(title: String, count: Int) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold)
         if (count > 0) {
@@ -277,7 +277,7 @@ private fun FeinesSection(title: String, count: Int) {
  * «En marxa»; en tocar-la s'obre al lloc amb els fitxers que n'han sortit i el fil.
  */
 @Composable
-private fun FeinaCard(lang: String, t: WindTask, owner: Wind?, onFile: (String) -> Unit, onThread: () -> Unit) {
+internal fun FeinaCard(lang: String, t: WindTask, owner: Wind?, onFile: (String) -> Unit, onThread: () -> Unit) {
     var open by rememberSaveable(t.id) { mutableStateOf(false) }
     val color = owner?.let { Color(it.argb) } ?: Sea
     val shape = RoundedCornerShape(18.dp)

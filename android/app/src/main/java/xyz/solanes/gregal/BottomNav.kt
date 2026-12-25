@@ -58,11 +58,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
- * La barra de baix: les quatre parts dels Vents (Inici, Avui, Xats i l'equip
- * de vents) i Codi, l'altre mode, a un toc. Abans Avui i Xats només eren al
- * calaix des de la portada i canviar a Codi demanava obrir el calaix i el
- * selector de mode. La mateixa barra surt al xat de Codi (portada i converses),
- * amb Codi triat, perquè tornar sigui el mateix gest.
+ * La barra de baix: Gregal, Xats (que comença pel que t'espera i el que treballa)
+ * i l'equip de vents. La resta és al calaix.
  */
 internal object NavDest {
     const val Home = "home"
@@ -73,7 +70,7 @@ internal object NavDest {
     const val Code = "code"
     /** Codi ja no és una pestanya: les seves converses són a Xats. */
     const val Projects = "projects"
-    val phone = listOf(Home, Winds, Chats, Work)
+    val phone = listOf(Home, Chats, Winds)
     val all = listOf(Home, Today, Chats, Projects, Work, Winds)
 }
 
@@ -154,7 +151,7 @@ internal fun GregalBottomBar(
     unread: Int = 0,
     /** Coses d'avui per decidir (insígnia a Avui). */
     today: Int = 0,
-    /** Feines que t'esperen o que corren (insígnia a Feina). */
+    /** Feines que t'esperen o que corren: són a dalt de Xats, i en sumen la insígnia. */
     work: Int = 0,
     windsName: String = "",
 ) {
@@ -169,7 +166,7 @@ internal fun GregalBottomBar(
     ) {
         NavDest.phone.forEach { dest ->
             val on = dest == current
-            val badge = when (dest) { NavDest.Chats -> unread; NavDest.Today -> today; NavDest.Work -> work; else -> 0 }
+            val badge = when (dest) { NavDest.Chats -> unread + work; NavDest.Today -> today; else -> 0 }
             val motion = windMotionEnabled()
             val tint by animateColorAsState(if (on) Sea else Muted,
                 if (motion) tween(150) else snap(), label = "nav-tint")
@@ -213,7 +210,6 @@ internal fun GregalBottomBar(
                 }
                 val label = when {
                     dest == NavDest.Home -> "Gregal"
-                    dest == NavDest.Work && lang == "ca" -> "Feines"
                     else -> navLabel(lang, dest, if (dest == NavDest.Winds) windsName else "")
                 }
                 Text(label, color = tint,

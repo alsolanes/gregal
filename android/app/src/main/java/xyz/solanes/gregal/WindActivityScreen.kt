@@ -96,7 +96,7 @@ fun WindActivityRow(lang: String, item: WindActivityItem, wind: Wind?, onOpen: (
 @Composable
 private fun ActivityStatusChip(lang: String, status: String) {
     val color = when (status) {
-        "done", "ok", "read" -> Algua
+        "done", "ok", "read" -> Green
         "failed", "error", "interrupted" -> Red
         "running", "unread" -> Sea
         else -> Muted

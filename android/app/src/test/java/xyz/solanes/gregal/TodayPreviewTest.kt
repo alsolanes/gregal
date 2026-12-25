@@ -13,19 +13,29 @@ class TodayPreviewTest {
             AvuiEvent("2026-12-13T12:00:00Z", "2026-12-13T13:00:00Z", "Dinar", ""),
             AvuiEvent("2026-12-13T11:00:00Z", "2026-12-13T11:30:00Z", "Reunió", ""))))
 
-    @Test fun nearbyPreviewExpiresAndKeepsPrioritiesFirst() {
-        val local = AvuiFollow("news", "local_news", "Girona", title = "Exposició", at = now.minusHours(71).toString())
-        val day = view.copy(fyi = emptyList(), glance = AvuiGlance(follows = listOf(local)))
-        assertEquals("Revisa la web", todayPreviewText("ca", day, now))
-        assertEquals("Exposició", todayPreviewText("ca", day.copy(now = emptyList()), now))
-        assertEquals("Obre el resum del dia", todayPreviewText("ca", day.copy(now = emptyList()), now.plusHours(2)))
+    private fun lines(v: AvuiView, at: ZonedDateTime = now) = todayLines("ca", v, at).map { listOf(it.time, it.text).filter(String::isNotBlank).joinToString(" · ") }
+
+    @Test fun decisionsComeFirstThenTheCalendarThenNews() {
+        assertEquals(listOf("Revisa la web", "11:00 · Reunió", "12:00 · Dinar"), lines(view))
+        val done = view.copy(now = listOf(item.copy(state = "done")))
+        assertEquals(listOf("11:00 · Reunió", "12:00 · Dinar", "Novetat"), lines(done))
+        assertEquals(listOf("Novetat"), lines(done, now.plusHours(4)))
+        // El resum d'un altre dia no es fa passar per avui.
+        assertEquals(emptyList<String>(), lines(view, now.plusDays(1)))
     }
 
-    @Test fun priorityThenCalendarThenNews() {
-        assertEquals("Revisa la web", todayPreviewText("ca", view, now))
-        val done = view.copy(now = listOf(item.copy(state = "done")))
-        assertEquals("11:00 · Reunió", todayPreviewText("ca", done, now))
-        assertEquals("Novetat", todayPreviewText("ca", done, now.plusHours(4)))
-        assertEquals("Obre el resum del dia", todayPreviewText("ca", view, now.plusDays(1)))
+    @Test fun nearbyNewsExpires() {
+        val local = AvuiFollow("news", "local_news", "Girona", title = "Exposició", at = now.minusHours(71).toString())
+        val day = view.copy(now = emptyList(), fyi = emptyList(), glance = AvuiGlance(follows = listOf(local)))
+        assertEquals(listOf("Exposició"), lines(day))
+        assertEquals(emptyList<String>(), lines(day, now.plusHours(2)))
+    }
+
+    @Test fun theWeatherSaysOnlyTheRainStillToCome() {
+        fun day(vararg rain: String) = view.copy(now = emptyList(), fyi = emptyList(), glance = AvuiGlance(
+            AvuiWeather("Girona", 13.6, 8.0, 15.0, 1.0, rain.toList(), 3, "", "")))
+        assertEquals(listOf("14°, no plourà"), lines(day()))
+        assertEquals(listOf("14°, no plourà"), lines(day("07")))
+        assertEquals(listOf("14°, pluja a partir de les 16 h"), lines(day("07", "16", "17")))
     }
 }

@@ -8,6 +8,9 @@
 - Escriptori: Programat, Agents, Equip, Backlog, Kanban, Connectors, GitHub, Grafs, Coneixement, Memòria i els panells de Canvis i Navegador, més nets, amb textos clars i sense res tallat en finestres estretes.
 - Android: tots els menús d'opcions surten de baix, curts i amb la mateixa forma.
 - Android, mode Codi: la portada és la llista de projectes amb els seus xats, i el que escrius a baix comença una conversa nova al projecte obert. El menú lateral només hi porta converses, projectes i GitHub.
+- Android: la portada dels Vents ensenya només el que cal ara: la pregunta que t'espera, qui treballa i el dia en tres línies.
+- Android: Xats comença per qui t'espera i qui treballa. La barra de baix passa a tres llocs (Gregal, Xats i Vents) i les feines queden al menú lateral.
+- Android: Projectes, Automatitzacions, Notes, Docs i la configuració, més nets i amb els mateixos colors.
 - Un vent recorda tota la conversa quan el model hi té lloc. Abans només en llegia els últims 24 missatges.
 - Dues tasques programades al mateix segon ja no es sobreescriuen, i una de diària acabada de crear espera la seva hora en comptes de córrer de seguida.
 

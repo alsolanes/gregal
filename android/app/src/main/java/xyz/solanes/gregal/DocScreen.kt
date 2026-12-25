@@ -200,7 +200,7 @@ private fun NewDocRow(vm: GregalViewModel, lang: String) {
                 border = BorderStroke(1.dp, Line), modifier = Modifier.weight(1f).widthIn(min = 104.dp).semantics { contentDescription = tr(lang, key) }.testTag(tag)) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 14.dp)) {
                     KindBadge(kind, 36.dp)
-                    Text(kindLabel(lang, kind), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    Text(if (kind == "sheet") tr(lang, "docs.sheetName") else kindLabel(lang, kind), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
                     Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Add, null, tint = kindTint(kind), modifier = Modifier.size(14.dp))
