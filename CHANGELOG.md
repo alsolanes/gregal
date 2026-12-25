@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.58 - 2026-12-25 - Provar una web ja no t'obre el correu
+
+- **Un vent que prova una web ja no t'obre el correu.** Si un formulari o un enllaç de la web crida una altra app (correu, telèfon…), el navegador de l'agent no la llança i el vent sap què hauria passat.
+- **Pantalles més netes a Android:** Automatitzacions, Tasques programades, Backlog, Office, Grafs i Retro, sense comptadors a zero ni títols repetits.
+- **Escriptori alineat:** Agents no es mou en canviar de pestanya, la barra de Grafs cap en una línia i Drassana i GitHub segueixen la mateixa graella.
+
 ## v2.1.57 - 2026-12-25 - Les apps que et fan els vents desen de debò
 
 - **Les apps publicades desen de debò.** El que hi escrius es queda al teu dispositiu i hi és quan tornes, tant a l’enllaç publicat com a la vista prèvia. La web continua aïllada de Gregal i cada visitant només veu les seves dades.

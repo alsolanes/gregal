@@ -171,7 +171,7 @@ fun RetroScreen(vm: GregalViewModel, onMenu: () -> Unit, onBack: () -> Unit) {
                 ch == null && (state == "loading" || state == "starting") -> RetroWaiting(
                     if (state == "starting") tr(lang, "app.retro.starting") else tr(lang, "app.ui.loading"))
                 ch == null -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    EmptyBoard(Icons.Rounded.Tag, tr(lang, "app.retro.title"), state.ifBlank { tr(lang, "app.retro.none") })
+                    EmptyBoard(Icons.Rounded.Tag, state.ifBlank { tr(lang, "app.retro.none") }, "")
                     androidx.compose.material3.OutlinedButton(onClick = { vm.openRetro() }) { Text(tr(lang, "app.chat.retry")) }
                 }
                 else -> LazyColumn(Modifier.fillMaxSize().keepChatEnd(follow), state = list) {

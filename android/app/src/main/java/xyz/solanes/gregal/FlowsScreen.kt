@@ -87,7 +87,7 @@ fun FlowsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 LazyColumn(Modifier.fillMaxSize().padding(pad).pullToRefresh(carregant) { vm.loadFlows() }.padding(12.dp)) {
                     if (flows.isEmpty() && carregant) item { LoadingBoard(lang) }
                     else if (flows.isEmpty()) item {
-                        EmptyBoard(Icons.Rounded.AccountTree, tr(lang, "graphs.title"), tr(lang, "graphs.lead"))
+                        EmptyBoard(Icons.Rounded.AccountTree, tr(lang, "app.flow.none"), tr(lang, "graphs.lead"))
                     }
                     items(flows, key = { it.slug.ifBlank { it.name } }) { fl ->
                         Card(

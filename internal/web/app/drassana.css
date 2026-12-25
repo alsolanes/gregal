@@ -1,7 +1,7 @@
 /* Drassana: el mode de llarg recorregut sobre GitHub/Gitea (app/drassana.js). */
 #drassanaPage { overflow:auto; }
 .dr { --p-queued:var(--faint); --p-work:var(--accent); --p-wait:var(--amber); --p-done:var(--green); --p-blocked:var(--red);
-  display:flex; flex-direction:column; gap:18px; padding:8px 0 36px; max-width:1100px; }
+  display:flex; flex-direction:column; gap:18px; padding:8px 0 36px; width:min(920px,100%); margin:0 auto; }
 .dr-head { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; }
 .dr-head h1 { margin:0; }
 .dr-muted { color:var(--muted); }

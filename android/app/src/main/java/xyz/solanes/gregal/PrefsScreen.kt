@@ -195,7 +195,7 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         // One model for everything the winds do, in the background too.
                         WindsModelRow(vm, idioma, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                         SettingsRow(Icons.Rounded.Code, if (idioma == "en") "Code" else "Codi",
-                            st.provider.ifBlank { "—" } + if (st.model.isNotBlank()) " · " + st.model else "")
+                            listOf(st.provider, st.model).filter { it.isNotBlank() }.joinToString(" · "))
                         if (conn.local || admin) PrefsLink(PrefsPage.Provider, idioma, st.provider, ::open)
                         // Imatges: d'on surten (servei gratuït, un model triat o cap). Només si el servidor ho diu.
                         val images by vm.imagesSetting.collectAsState()

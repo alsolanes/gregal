@@ -1112,7 +1112,7 @@ export const CA = {
   'graphs.noInstructions': 'sense instruccions',
   'graphs.unsaved': 'sense desar',
   'graphs.savedTo': 'desat a ',
-  'graphs.noSaved': 'Encara no n’hi ha cap. Els que facis es desaran a ',
+  'graphs.noSaved': 'Encara no n’hi ha cap.',
   'graphs.steps.one': 'pas',
   'graphs.steps.many': 'passos',
   'graphs.stopConfirm': 'Hi ha un graf executant-se. L’aturo?',
@@ -1429,7 +1429,6 @@ export const CA = {
   // Textos que encara eren escrits a mà a la pàgina i als mòduls (passada d'idioma).
   'pg.files.projectTitle': 'Canvia el projecte d’aquesta sessió',
   'graphs.desc.aria': 'Descripció',
-  'graphs.noSavedSuffix': ' i viatjaran amb el repositori.',
   'graphs.id.tool': 'eina',
   'graphs.id.note': 'nota',
   'graphs.id.step': 'pas',

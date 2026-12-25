@@ -46,10 +46,30 @@ const jsInstrument = `(() => {
   window.prompt = function (m, d) { const r = ans('prompt', m, null); return r === true ? (d == null ? '' : d) : r; };
 })()`
 
+// jsStayInside: al navegador propi de l'agent, un enllaç o un formulari que
+// obriria una altra app de l'ordinador (mailto:, tel:…) no l'obre: queda
+// apuntat com un diàleg i l'agent sap què hauria passat.
+const jsStayInside = `(() => {
+  const g = window.__gregal;
+  if (!g || g.inside) return;
+  g.inside = true;
+  const leaves = u => { try { u = new URL(u, document.baseURI); } catch (e) { return false; }
+    if (/^(https?|file|blob|data|about|javascript|chrome|chrome-error|devtools):$/.test(u.protocol)) return false;
+    g.dialogs.push({kind: 'app', msg: u.href.slice(0, 300), v: ''}); return true; };
+  addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (a && !e.defaultPrevented && leaves(a.href)) e.preventDefault(); });
+  if (window.navigation) navigation.addEventListener('navigate', e => { if (e.cancelable && leaves(e.destination.url)) e.preventDefault(); });
+  const open = window.open;
+  window.open = function (u) { return u && leaves(u) ? null : open.apply(this, arguments); };
+})()`
+
 // instrument posa jsInstrument a la pàgina actual i a les que vindran.
 func (b *Browser) instrument() {
-	_, _ = b.call("Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": jsInstrument})
-	_, _ = b.eval(jsInstrument)
+	js := jsInstrument
+	if b.oc != nil {
+		js += ";\n" + jsStayInside
+	}
+	_, _ = b.call("Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": js})
+	_, _ = b.eval(js)
 }
 
 // pageNews és el que la pàgina ha dit des de l'última acció: diàlegs i
@@ -77,6 +97,10 @@ func (b *Browser) pageNews() string {
 	}
 	var out []string
 	for _, d := range news.D {
+		if d.Kind == "app" {
+			out = append(out, fmt.Sprintf("The page handed this to another app (mail, phone…): %q. For a visitor it opens there; here nothing was opened or sent.", d.Msg))
+			continue
+		}
 		line := fmt.Sprintf("A %s dialog appeared: %q", d.Kind, d.Msg)
 		if d.Kind == "confirm" && d.V == "false" {
 			line += " → it was CANCELLED. If it must be accepted: first dialog accept:true, then repeat the action (one call: batch [{action:dialog, accept:true}, {action:click, target:…}])."

@@ -152,7 +152,7 @@ fun BacklogScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             snackbarHost = { NoticeHost(vm) },
         ) { pad ->
             LazyColumn(Modifier.fillMaxSize().padding(pad).pullToRefresh(carregant) { vm.loadBacklog() }.padding(horizontal = 12.dp)) {
-                item {
+                if (items.isNotEmpty()) item {
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("open" to bx(lang, "Obertes", "Open"), "done" to bx(lang, "Fetes", "Done"), "all" to bx(lang, "Totes", "All")).forEach { (k, l) ->
                             val n = items.count { if (k == "open") it.open else if (k == "all") true else it.status == k }

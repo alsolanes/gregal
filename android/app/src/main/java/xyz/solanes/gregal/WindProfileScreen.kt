@@ -233,7 +233,7 @@ internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Wind, p
                         bgHealthRow(lang, vm)
                         heartbeatRow(lang, vm, wind)
                         followupsRow(lang, vm, wind)
-                        WindAutomationList(vm, lang, wind.id, showSummary = false)
+                        WindAutomationList(vm, lang, wind.id)
                     }
                 }
             }
