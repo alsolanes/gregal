@@ -60,6 +60,12 @@ func TestLiveBrowserEngine(t *testing.T) {
 			fmt.Fprint(w, `<!doctype html><title>Marc</title><p>Contingut del marc</p><button onclick="document.getElementById('f').textContent='Clicat al marc'">Dins del marc</button><p id="f"></p>`)
 			return
 		}
+		if r.URL.Path == "/apps" { // un protocol inventat: si fallés, no s'obriria res de ningú
+			fmt.Fprint(w, `<title>Contacte</title><a id="a" href="gregalprova:enllac">u</a> <a id="t" target="_blank" href="gregalprova:pestanya">dos</a>
+<form action="gregalprova:formulari" method="post" enctype="text/plain"><button id="f">tres</button></form>
+<button id="l" onclick="location.href='gregalprova:script'">quatre</button><button id="w" onclick="window.open('gregalprova:finestra')">cinc</button>`)
+			return
+		}
 		if r.URL.Path == "/other" {
 			fmt.Fprint(w, `<!doctype html><title>Una altra</title><h1>Pestanya nova</h1>`)
 			return
@@ -82,6 +88,14 @@ func TestLiveBrowserEngine(t *testing.T) {
 		}
 		t.Logf("── %s (%v)\n%s", action, time.Since(t0).Round(time.Millisecond), out)
 		return out
+	}
+
+	// Cap enllaç ni formulari no obre una altra app de l'ordinador.
+	do("open", map[string]any{"url": srv.URL + "/apps"})
+	for id, link := range map[string]string{"a": "enllac", "t": "pestanya", "f": "formulari", "l": "script", "w": "finestra"} {
+		if out := do("click", map[string]any{"target": "#" + id}); strings.Count(out, "gregalprova:"+link) != 1 || !strings.Contains(out, "nothing was opened or sent") {
+			t.Errorf("%s:\n%s", id, out)
+		}
 	}
 
 	page := do("open", map[string]any{"url": srv.URL + "/"})

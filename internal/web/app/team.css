@@ -19,8 +19,8 @@
 #teamPage h2 { color:var(--ink); font-size:var(--t3); margin:12px 0; }
 #teamExamples { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 12px; }
 #teamExamples button {
-  min-height:34px; padding:7px 12px; border:1px solid color-mix(in srgb, var(--team-terracotta) 32%, var(--line));
-  border-radius:4px; background:var(--surface); color:var(--text); cursor:pointer; font:inherit; font-size:var(--t2);
+  min-height:34px; padding:7px 12px; border:1px solid var(--line-hi);
+  border-radius:var(--r-sm); background:var(--surface); color:var(--text); cursor:pointer; font:inherit; font-size:var(--t2);
   transition:transform .16s ease, border-color .16s ease, background-color .16s ease;
 }
 #teamExamples button:hover { border-color:var(--accent); background:var(--hover); }
@@ -88,7 +88,7 @@
 #teamTask { width:100%; resize:vertical; min-height:64px; max-height:180px; box-sizing:border-box; background:var(--surface); color:var(--ink); border:1px solid var(--line-hi); border-radius:var(--r-sm); padding:10px 12px; font:inherit; font-size:var(--t3); line-height:1.5; }
 #teamTask:focus { outline:2px solid var(--accent-hi); outline-offset:2px; }
 .team-actions { display:flex; align-items:center; gap:8px; }
-#teamForm button { min-height:32px; border:1px solid var(--line-hi); border-radius:4px; padding:6px 11px; background:var(--surface); color:var(--ink); font:inherit; font-size:var(--t2); cursor:pointer; }
+#teamForm button { min-height:32px; border:1px solid var(--line-hi); border-radius:var(--r-sm); padding:6px 11px; background:var(--surface); color:var(--ink); font:inherit; font-size:var(--t2); cursor:pointer; }
 #teamForm #teamStart { background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:600; }
 #teamForm button:disabled { opacity:.45; cursor:default; }
 #teamModel { margin-right:auto; color:var(--muted); font-size:var(--t2); overflow-wrap:anywhere; }
@@ -171,11 +171,9 @@
 #teamArtifactTools:empty { display:none; }
 #teamArtifactTools button { padding:7px 10px; border:1px solid var(--line-hi); border-radius:4px; background:var(--panel); color:var(--ink); font:inherit; cursor:pointer; }
 #teamArtifactTools button:hover { border-color:var(--accent); color:var(--accent); }
-#teamExamples button, #teamNeedsMe { background:var(--panel); color:var(--ink); border:1px solid var(--line-hi); border-radius:4px; }
-#teamExamples button:hover, #teamNeedsMe:hover:not(:disabled) { background:var(--hover); }
+#teamNeedsMe { background:var(--surface); color:var(--ink); border:1px solid var(--line-hi); border-radius:var(--r-sm); }
+#teamNeedsMe:hover:not(:disabled) { background:var(--hover); }
 #teamAgents button[aria-pressed=true] { background:color-mix(in srgb, var(--role-color) 15%, var(--panel)); }
-#teamForm button { background:var(--panel); }
-#teamForm #teamStart { background:var(--accent); }
 
 /* Rols amb eines: interruptor, aprovacions dins de la pàgina i agents definits. */
 .team-tools-toggle { display:inline-flex; align-items:center; gap:6px; font-size:var(--t2); color:var(--muted); margin-right:8px; }

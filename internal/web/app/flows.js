@@ -101,7 +101,7 @@ export const flows = {
       const d = await j('/api/flows');
       const ll = d.flows || [];
       if (!ll.length) {
-        cont.innerHTML = '<p class="page-copy" style="padding:8px 2px">' + esc(T('graphs.noSaved')) + '<code>' + esc(d.dir) + '</code>' + esc(T('graphs.noSavedSuffix')) + '</p>';
+        cont.innerHTML = '<p class="page-copy" style="padding:8px 2px" title="' + esc(d.dir) + '">' + esc(T('graphs.noSaved')) + '</p>';
         return;
       }
       cont.innerHTML = ll.map(f => `

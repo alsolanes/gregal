@@ -84,7 +84,7 @@ async function act(body, ok, errSlot) {
 function render() {
   const box = $('backlogInner');
   if (!box || !data) return;
-  box.replaceChildren(head(), toolbar(), body());
+  box.replaceChildren(head(), ...(items().length ? [toolbar()] : []), body());
 }
 
 function head() {

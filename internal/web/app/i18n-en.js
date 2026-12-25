@@ -1118,7 +1118,7 @@ export const EN = {
   'graphs.noInstructions': 'no instructions',
   'graphs.unsaved': 'Unsaved',
   'graphs.savedTo': 'Saved to ',
-  'graphs.noSaved': 'No graphs yet. New ones are saved to ',
+  'graphs.noSaved': 'No graphs yet.',
   'graphs.steps.one': 'step',
   'graphs.steps.many': 'steps',
   'graphs.stopConfirm': 'A graph is running. Stop it?',
@@ -1444,7 +1444,6 @@ export const EN = {
   // Textos que encara eren escrits a mà a la pàgina i als mòduls (passada d'idioma).
   'pg.files.projectTitle': 'Change this session’s project',
   'graphs.desc.aria': 'Description',
-  'graphs.noSavedSuffix': ' and travel with the repository.',
   'graphs.id.tool': 'tool',
   'graphs.id.note': 'note',
   'graphs.id.step': 'step',
