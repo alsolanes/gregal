@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.55 - 2026-12-25 - Webs, apps i jocs més acabats
+
 - Webs, apps i jocs: els vents pensen la feina abans de fer-la, l’obren amb contingut d’exemple que diuen que és inventat i hi posen fotos lliures que trien ells.
 - Demanar «fes-me un minigolf» o «una calculadora d’hipoteques» rep el mateix tracte que demanar un joc o una app. Abans depenia de les paraules del missatge.
 - Una carpeta acabada de crear ja no es confon amb un projecte existent, i el vent hi construeix de zero en lloc de canviar-hi el mínim.
