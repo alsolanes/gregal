@@ -27,7 +27,7 @@ type persistentTools struct {
 	proofs                   []persistentProof
 	readVersions             map[string]tools.ReadVersion
 	check, checkState        string
-	verifyOnly               bool
+	verifyOnly, fresh        bool
 	checks, unverified       []string
 	round, limit, executions int
 	exhausted, failedSave    bool
@@ -224,8 +224,8 @@ func (t *persistentTools) observe(ctx context.Context, call llm.ToolCall, rel, t
 		// Require an explicit read of the written file, even after a resume.
 		// Keep the pending flag even on an interrupted or failed write.
 		// Some executors can partially change a file before reporting error.
-		t.proofs = nil
 		delete(t.readVersions, rel)
+		t.dropStale()
 		if t.checkState == "passed" {
 			t.checkState = "stale"
 		}
@@ -234,10 +234,9 @@ func (t *persistentTools) observe(ctx context.Context, call llm.ToolCall, rel, t
 	if name == "bash" {
 		ok = ok && !unfinishedCommand(text)
 		if !check {
-			// A general shell command may have changed any file: what was
-			// observed stands only while the files read are still the same.
+			// A general shell command may have changed any file.
 			if len(t.readVersions) == 0 || changedObservation(t.opts.Dir, t.readVersions) != "" {
-				t.proofs = nil
+				t.dropStale()
 			}
 			if t.checkState == "passed" {
 				t.checkState = "stale"
@@ -263,6 +262,15 @@ func (t *persistentTools) observe(ctx context.Context, call llm.ToolCall, rel, t
 		t.appendProof(name, rel, label, sourceName, text)
 	}
 	return ok
+}
+
+// dropStale forgets what a change made obsolete: every search and command
+// output, and the files that are no longer what was read.
+func (t *persistentTools) dropStale() {
+	t.proofs = slices.DeleteFunc(t.proofs, func(p persistentProof) bool {
+		version, ok := t.readVersions[p.source]
+		return !ok || p.label != "read "+p.source || changedObservation(t.opts.Dir, map[string]tools.ReadVersion{p.source: version}) != ""
+	})
 }
 
 func (t *persistentTools) observeCheck(call llm.ToolCall, ok bool) string {
@@ -316,6 +324,7 @@ func (t *persistentTools) appendProof(name, rel, label, sourceName, text string)
 		sourceName = rel
 		t.unverified = setPending(t.unverified, rel, false)
 	}
+	t.fresh = t.fresh || sourceName != ""
 	t.proofs = append(t.proofs, newPersistentProof(label, sourceName, source, firstLine))
 	if len(t.proofs) > 32 {
 		t.proofs = t.proofs[len(t.proofs)-32:]
@@ -341,7 +350,7 @@ func (t *persistentTools) evidence(out *PersistentResult) (string, string) {
 		return proof, "readback"
 	case t.requiresCheck() && t.checkState != "passed":
 		return proof, "required_check"
-	case !slices.ContainsFunc(t.proofs, func(p persistentProof) bool { return p.source != "" }):
+	case !t.fresh || !slices.ContainsFunc(t.proofs, func(p persistentProof) bool { return p.source != "" }):
 		return "", "evidence"
 	default:
 		return proof, ""

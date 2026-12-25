@@ -435,6 +435,9 @@ type persistentRun struct {
 	spec        PersistentSpec
 	limits      config.AutonomousCfg
 	out         *PersistentResult
+	// What earlier rounds read, for a round that only touches one file.
+	seen     []persistentProof
+	versions map[string]tools.ReadVersion
 }
 
 func (p *persistentRun) modelIssue() string {
@@ -559,6 +562,7 @@ func (p *persistentRun) work(ctx, roundCtx context.Context, a *persistentAttempt
 		a.gap = "storage"
 	}
 	a.observations, row.Check, a.versions = t.proofs, t.checkState, t.readVersions
+	p.seen, p.versions = t.proofs, t.readVersions
 	if row.Check != "" {
 		row.CheckCommand = s.Check
 	}
@@ -579,6 +583,11 @@ func (p *persistentRun) roundTools(n, left int, stop context.CancelFunc) *persis
 	if t.requiresCheck() {
 		t.checkState = "pending"
 	}
+	t.proofs, t.readVersions = slices.Clone(p.seen), maps.Clone(p.versions)
+	t.dropStale()
+	maps.DeleteFunc(t.readVersions, func(path string, _ tools.ReadVersion) bool {
+		return !slices.ContainsFunc(t.proofs, func(p persistentProof) bool { return p.source == path })
+	})
 	if o.Checkpoint != nil {
 		t.record = func(paths, checks []string) error {
 			snap := *out

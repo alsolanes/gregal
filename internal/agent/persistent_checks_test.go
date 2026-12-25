@@ -121,13 +121,20 @@ func TestPersistentRequiredCheckNeedsApprovalAndExpiresOnWrite(t *testing.T) {
 	if proof, _ := tools.evidence(out); strings.Contains(proof, "Title = 2") {
 		t.Fatal("kept a file that a command changed")
 	}
+	if err := run("read", read, false); err != nil {
+		t.Fatal(err)
+	}
 	if err := run("write", `{"path":"b.txt","content":"New version"}`, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := run("read", `{"path":"b.txt"}`, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, gap := tools.evidence(out); gap != "required_check" || tools.checkState != "stale" || n != 4 {
+	next := (&persistentRun{spec: PersistentSpec{Scope: "code"}, opts: tools.opts, out: out, seen: tools.proofs, versions: tools.readVersions}).roundTools(2, 9, cancel)
+	if proof, gap := next.evidence(out); gap != "evidence" || !strings.Contains(strings.Join(proofTexts(next.proofs), ""), "Title = 3") {
+		t.Fatalf("a new round must look for itself, gap %q in %q", gap, proof)
+	}
+	if proof, gap := tools.evidence(out); gap != "required_check" || tools.checkState != "stale" || n != 4 || strings.Contains(proof, "example.org/check") || !strings.Contains(proof, "Title = 3") {
 		t.Fatalf("status %q (%d approvals) gap %q", tools.checkState, n, gap)
 	}
 }
@@ -294,4 +301,11 @@ func TestPersistentShowsAFailedImprovisedCheckButItProvesNothing(t *testing.T) {
 	if proof, _ := tools.evidence(out); strings.Contains(proof, "FAILED") {
 		t.Fatal("the failure survived a passing rerun")
 	}
+}
+
+func proofTexts(proofs []persistentProof) (out []string) {
+	for _, p := range proofs {
+		out = append(out, p.text())
+	}
+	return out
 }
