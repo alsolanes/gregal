@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.59 - 2026-12-25 - Consultar no demana permís
+
+- **Menys permisos falsos.** Buscar paraules com «restart» o «shutdown» en un registre, o consultar l'estat d'un servei, ja no demana permís: només es llegeix. Reiniciar, aturar o esborrar continua demanant-lo.
+
 ## v2.1.58 - 2026-12-25 - Provar una web ja no t'obre el correu
 
 - **Un vent que prova una web ja no t'obre el correu.** Si un formulari o un enllaç de la web crida una altra app (correu, telèfon…), el navegador de l'agent no la llança i el vent sap què hauria passat.

@@ -284,7 +284,7 @@ func ordreSegura(cmd, projecte string, allow, deny []string) bool {
 	if d, _ := tools.ClassifyWith(cmd, allow, deny); d == "deny" {
 		return false
 	}
-	if perillosa.MatchString(cmd) {
+	if perillosa.MatchString(tools.WithoutSearchText(cmd)) {
 		return false
 	}
 	return !escriuFora(cmd, projecte)
