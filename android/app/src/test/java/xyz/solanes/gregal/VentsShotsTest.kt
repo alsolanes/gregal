@@ -159,7 +159,7 @@ class VentsShotsTest {
         ui.mainClock.advanceTimeBy(300)
         save("studio-chats")
         ui.mainClock.autoAdvance = true
-        ui.onNodeWithTag("today-preview").performClick()
+        ui.runOnUiThread { vm.openVentsPanel(NavDest.Today) }
         ui.waitForIdle()
         ui.mainClock.advanceTimeBy(600)
         save("studio-today")
@@ -169,7 +169,25 @@ class VentsShotsTest {
         ui.onNodeWithTag("avui-date", useUnmergedTree = true).assertExists()
         ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
         ui.mainClock.advanceTimeBy(600)
-        ui.onNodeWithTag("today-preview").assertExists()
+        ui.onNodeWithTag("nav-chats").assertExists()
+    }
+
+    @Test fun theInboxStartsWithWhoWaitsAndWhoWorks() {
+        setUp()
+        vm.openTab(NavDest.Chats)
+        show(false) { VentsHome(vm, "ca", openDrawer = {}, openPet = {}) }
+        ui.runOnUiThread { studioData() }
+        ui.mainClock.advanceTimeBy(900)
+        ui.runOnUiThread {
+            flow<List<GregalApi.WindAsk>>("_windAsks").value = listOf(GregalApi.WindAsk(key = "a1", type = "question", wind = "xaloc",
+                name = "Xaloc", query = "Quin dia reservo la sala?", options = listOf("Dijous" to "", "Divendres" to "")))
+            flow<List<WindTask>?>("_windTasks").value = listOf(WindTask("web", "Prova la web del refugi al mòbil", "", "wind:gregal",
+                System.currentTimeMillis(), System.currentTimeMillis(), "running", listOf("Gregal"), emptyList(), "", ""))
+        }
+        ui.mainClock.advanceTimeBy(300)
+        save("studio-inbox-active")
+        ui.onNodeWithText("Quin dia reservo la sala?").assertExists()
+        ui.onNodeWithTag("feina-card").assertExists()
     }
 
     @Test fun studioDirectory() {

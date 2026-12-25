@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
@@ -649,7 +650,8 @@ private fun NotesList(vm: GregalViewModel, lang: String, page: NotesPage?, onMen
             }
             item(key = "shortcuts") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AssistChip(onClick = onMeeting, label = { Text("🗓 " + tr(lang, "notes.meeting")) })
+                    AssistChip(onClick = onMeeting, label = { Text(tr(lang, "notes.meeting")) },
+                        leadingIcon = { Icon(Icons.Rounded.Event, null, Modifier.size(18.dp)) })
                 }
             }
             item(key = "search") {
@@ -925,7 +927,7 @@ private fun ProjectFilterChip(vm: GregalViewModel, lang: String, page: NotesPage
     val counts = page.projects.associate { it.name to it.count }
     fun pick(v: String) { open = false; if (v != q.project) vm.loadNotes(q.copy(project = v)) }
     Box {
-        FilterChip(q.project.isNotBlank(), { open = true }, { Text("📁 $label", fontSize = GregalSize.small, maxLines = 1) },
+        FilterChip(q.project.isNotBlank(), { open = true }, { Text(label, fontSize = GregalSize.small, maxLines = 1) },
             trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, tr(lang, "notes.project"), Modifier.size(18.dp)) })
         DropdownMenu(open, { open = false }) {
             // El projecte triat porta el ✓: el filtre no es llegeix només pel xip.

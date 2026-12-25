@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,6 +54,12 @@ class TopBarsTest {
         }
     }
 
+    @Test fun anIndexPageIsNamedAfterItsFolder() {
+        assertEquals("botiga", webTitle("index.html", "projectes/botiga/index.html"))
+        assertEquals("preus.html", webTitle("preus.html", "botiga/preus.html"))
+        assertEquals("index.html", webTitle("index.html", "index.html"))
+    }
+
     @Test fun everyDrawerScreenUsesTheSharedTopBar() {
         val vm = vm()
         val screens: List<Pair<String, @Composable () -> Unit>> = listOf(
@@ -60,7 +67,7 @@ class TopBarsTest {
             tr("ca", "nav.convs") to { SessionsScreen(vm) {} },
             "Backlog" to { BacklogScreen(vm) {} },
             tr("ca", "act.title") to { AutomatitzacionsScreen(vm) {} },
-            tr("ca", "nav.activity") to { JobsScreen(vm) {} },
+            tr("ca", "jobs.title") to { JobsScreen(vm) {} },
             tr("ca", "graphs.title") to { FlowsScreen(vm) {} },
             tr("ca", "app.carpeta.title") to { CarpetaScreen(vm) {} },
             tr("ca", "notes.title") to { NotesScreen(vm) {} },

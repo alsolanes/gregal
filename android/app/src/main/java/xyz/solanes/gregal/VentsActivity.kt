@@ -156,7 +156,7 @@ fun automationWhen(lang: String, iso: String, today: LocalDate = LocalDate.now()
 
 /** La periodicitat en paraules. Pura. */
 fun automationRepeat(lang: String, a: WindAutomation): String = when (a.repeat) {
-    "daily" -> tr(lang, "act.daily", a.time)
+    "daily" -> tr(lang, "act.daily", a.time).trim()
     "interval" -> tr(lang, "act.every", if (a.intervalH % 1.0 == 0.0) a.intervalH.toInt().toString() else a.intervalH.toString())
     "watch" -> tr(lang, "act.watchRepeat")
     else -> tr(lang, "act.once")
@@ -190,7 +190,7 @@ private fun KindBadge(lang: String, kind: String) {
     // amb els cinc temes en comptes de trencar-los.
     val color = when (kind) {
         "followup" -> Sea
-        "watch" -> Algua
+        "watch" -> Green
         "routine" -> Lila
         else -> Sand
     }
@@ -226,8 +226,8 @@ fun WindAutomationRow(lang: String, a: WindAutomation, showWind: Boolean, winds:
                         KindBadge(lang, a.kind)
                         // Absoluta i, si és a prop, també relativa: «avui 18:00 · d'aquí a 2 h».
                         val whenText = if (!a.enabled) tr(lang, "act.paused")
-                            else listOf(automationWhen(lang, a.nextAt), automationRelative(lang, a.nextAt)).filter { it.isNotBlank() }.joinToString(" · ")
-                        Text(listOfNotNull(if (showWind) a.windName else null, whenText.ifBlank { null }, automationRepeat(lang, a).takeIf { a.repeat != "once" })
+                            else listOf(automationWhen(lang, a.nextAt), if (a.repeat == "once") automationRelative(lang, a.nextAt) else "").filter { it.isNotBlank() }.joinToString(" · ")
+                        Text(listOfNotNull(if (showWind) a.windName else null, whenText.ifBlank { null }, automationRepeat(lang, if (a.nextAt.isBlank()) a else a.copy(time = "")).takeIf { a.repeat != "once" })
                             .joinToString(" · "), color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -461,7 +461,7 @@ internal fun DesatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             item(key = "notes") {
                 SavedNotes(lang, savedNotes, query, kind, onQuery = { query = it }, onKind = { kind = it }, onOpen = { vm.openSavedNote(it.id) })
             }
-            item(key = "help") { Text(tr(lang, "saved.help"), color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp) }
+            item(key = "help") { Text(tr(lang, "saved.help"), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp)) }
             item(key = "gallery") { WindSavedGallery(vm, lang) }
         }
     }

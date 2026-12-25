@@ -187,9 +187,7 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         Spacer(Modifier.height(18.dp))
                     }
                     PrefsPage.Names -> VentNamesForm(vm, idioma)
-                    PrefsPage.Notifications -> {
-                        if (!conn.local) PushStatusRow(conn, idioma)
-                    }
+                    PrefsPage.Notifications -> PushStatusRow(conn, idioma)
                     PrefsPage.Provider -> {
                         if (conn.local || admin) ProviderSetup(vm, current = st.provider, change = true)
                     }
@@ -214,7 +212,7 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                     Box(Modifier.size(36.dp).background(Green.copy(alpha = 0.14f), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
                                         Icon(Icons.Rounded.Verified, null, tint = Green, modifier = Modifier.size(20.dp))
                                     }
-                                    Text(t("prefs.verify.help"), color = Tinta, fontSize = GregalSize.body, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+                                    Text(t("prefs.verify.help"), color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp, modifier = Modifier.weight(1f))
                                     Switch(checked = st.verify == "auto", onCheckedChange = null,
                                         colors = SwitchDefaults.colors(checkedTrackColor = Sea, checkedThumbColor = OnSea))
                                 }
@@ -277,7 +275,7 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                 Box(Modifier.size(36.dp).background(Sand.copy(alpha = 0.14f), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
                                     Icon(Icons.Rounded.Lock, null, tint = Sand, modifier = Modifier.size(20.dp))
                                 }
-                                Text(t("prefs.reviewer.help"), color = Tinta, fontSize = GregalSize.body, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+                                Text(t("prefs.reviewer.help"), color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp, modifier = Modifier.weight(1f))
                                 Switch(checked = st.autoReview, onCheckedChange = null,
                                     colors = SwitchDefaults.colors(checkedTrackColor = Sea, checkedThumbColor = OnSea))
                             }

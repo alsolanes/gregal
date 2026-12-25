@@ -169,6 +169,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     // Feines en marxa: es tornen a mirar cada 8 s (i cada minut si no n'hi ha
     // cap), així el progrés es reprèn en obrir l'app i l'avís arriba en acabar.
     // Només amb la pantalla visible: en segon pla ja vigila WindWatch.
+    val openAsks by vm.windAsks.collectAsState()
     val anyRunning = windTasks.orEmpty().any { it.running }
     LifecyclePoll(anyRunning) {
         while (true) {
@@ -388,7 +389,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
             modifier = Modifier.sectionNavigation(selected, bottomBarShown(typing, searching) && !exploreOpen, ::selectTab),
             floatingActionButton = {
                 if (!manage && tab == "chats" && !typing) Box {
-                    FloatingActionButton(onClick = { menu = true }, containerColor = StudioTeal, contentColor = Color.White,
+                    FloatingActionButton(onClick = { menu = true }, containerColor = Sea, contentColor = MaterialTheme.colorScheme.onPrimary,
                         shape = RoundedCornerShape(20.dp)) {
                         Icon(Icons.Rounded.Edit, tr(lang, "app.vents.create"))
                     }
@@ -436,7 +437,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 } else Column {
                     val backHome = !manage && tab != "home"
                     if (manage) StudioHeader(navLabel(lang, NavDest.Winds), lang, null) {
-                        IconButton(onClick = { vm.showWindCreator(true) }, modifier = Modifier.size(42.dp).background(StudioTeal, CircleShape)) {
+                        IconButton(onClick = { vm.showWindCreator(true) }, modifier = Modifier.size(42.dp).background(Sea, CircleShape)) {
                             Icon(Icons.Rounded.Add, tr(lang, "app.company.windNew"), tint = Color.White)
                         }
                     } else if (tab == "chats" || (tab == "home" && winds.isEmpty())) {
@@ -516,30 +517,22 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         onAllWinds = { vm.openVentsPanel("directory") },
                         progress = progress, onWork = {
                             if (activeWind != null && activeWind in localBusy) vm.openVentsChat("wind:$activeWind")
-                            else vm.openTab(NavDest.Work)
+                            else { inboxFilter = "all"; tab = "chats" }
                         },
                         onAllThreads = { inboxFilter = if (threads.isEmpty()) "all" else "history"; tab = "chats" },
                         team = inbox, onTeamRow = { row ->
                             row.history?.let { vm.resumeWindThread(it.wind, it.name) } ?: vm.openVentsChat(row.key)
                         },
                         aboveComposer = {
-                            if (asks.isNotEmpty()) {
-                                val single = asks.singleOrNull()
-                                val who = winds.firstOrNull { it.id == single?.wind }?.name
-                                androidx.compose.material3.FilledTonalButton(onClick = { vm.openTab(NavDest.Work) },
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp), shape = RoundedCornerShape(16.dp)) {
-                                    Text(if (single != null && who != null)
-                                        who + " · " + when (single.type) {
-                                            "question" -> if (lang == "en") "Answer a question" else "Respon una pregunta"
-                                            "connection" -> if (lang == "en") "Check connection" else "Revisa la connexió"
-                                            "secret", "handoff" -> if (lang == "en") "Continue securely" else "Continua de manera segura"
-                                            else -> approvePlan(lang, single.kind, single.what, single.name).question
-                                        } + " ›"
-                                    else if (lang == "en") "Waiting for you · ${asks.size} ›" else "Et necessiten · ${asks.size} ›",
-                                        maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = GregalType.bodySmall)
-                                }
+                            // Una pregunta cada vegada, amb els seus botons; la resta espera a Xats.
+                            WindAskCards(vm, lang, Sea, busy = false, maxVisible = 1)
+                            if (asks.size > 1) TextButton(onClick = { inboxFilter = "all"; tab = "chats" },
+                                modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                                Text(if (lang == "en") "${asks.size - 1} more waiting" else "N’hi ha ${asks.size - 1} més que t’esperen", color = Sea)
                             }
                         },
+                        today = remember(lang, avui) { todayLines(lang, avui, java.time.ZonedDateTime.now()) },
+                        onToday = { vm.openVentsPanel(NavDest.Today) },
                         remote = !conn.local,
                     )
                 }
@@ -654,16 +647,24 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     // Portada: el Ventet fixat a dalt i les converses just a sota. Els
                     // personatges són al directori; programats, biblioteca i feines,
                     // al menú «+»; la feina en marxa, una línia que només surt si n'hi ha.
+                    // Primer qui t'espera, després qui treballa i a sota la resta.
                     if (tab == NavDest.Chats && !searching && inboxFilter == "all") {
-                        item(key = "daily-summary", contentType = "today") {
-                            TodayPreview(lang, avui) { vm.openVentsPanel(NavDest.Today) }
+                        // La llista s'ancora a la primera fila: amb una de fixa, el que arriba a dalt es veu.
+                        item(key = "inbox-top") { Spacer(Modifier.height(1.dp)) }
+                        if (openAsks.isNotEmpty()) item(key = "inbox-asks") {
+                            FeinesSection(tr(lang, "app.feines.sec.waiting"), openAsks.size)
+                            WindAskCards(vm, lang, Sea, busy = false)
+                        }
+                        val running = windTasks.orEmpty().latestWork().filter { it.running && !it.paused }
+                        if (running.isNotEmpty()) {
+                            item(key = "inbox-running") { FeinesSection(tr(lang, "app.feines.sec.now"), running.size) }
+                            items(running, key = { "running:" + it.id }) { t ->
+                                FeinaCard(lang, t, winds.firstOrNull { it.name == t.agents.firstOrNull() },
+                                    onFile = { vm.go(Screen.Feina) }, onThread = { vm.openTaskResult(t) })
+                            }
                         }
                     }
                     if (query.isBlank() && capHome && inboxFilter == "all") item { VentetRow(lang, capUi, summaries["cap"]) { vm.openVentsChat("cap") } }
-                    // El Racó: la pàgina que fan els vents sols.
-                    if (query.isBlank() && anyRunning) item {
-                        RunningWorkLine(lang, feinaBadge(0, windTasks)) { vm.go(Screen.Feina) }
-                    }
                     /** Fila amb favorit: estrella viva si hi és, i el menú llarg la marca. */
                     @Composable
                     fun InboxRow(entry: VentsInboxRow, showSectionHeader: String?) {
@@ -894,7 +895,6 @@ private fun VentsWelcome(vm: GregalViewModel, lang: String) {
         }
         if (daily == null) {
             androidx.compose.material3.Button(onClick = { vm.showWindCreator(true) },
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF00776F), contentColor = Color.White),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = RoundedCornerShape(16.dp)) {
                 Text(if (en) "Create an assistant" else "Crea un assistent")
             }

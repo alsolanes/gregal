@@ -1,0 +1,97 @@
+package xyz.solanes.gregal
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.os.Looper
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.LooperMode
+import java.io.File
+
+/**
+ * Totes les pantalles amb dades d'un servidor de debò, a `build/gallery/`, per
+ * revisar el disseny d'una passada. Només corre amb GREGAL_GALLERY=host:port.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w393dp-h851dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@LooperMode(LooperMode.Mode.PAUSED)
+class GalleryTest {
+    @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    @Composable private fun page(s: Screen, vm: GregalViewModel, pal: GregalPalette) = when (s) {
+        Screen.Chat -> CodiTheme(pal) { ChatScreen(vm) {} }
+        Screen.Sessions -> CodiTheme(pal) { SessionsScreen(vm) {} }
+        Screen.Work -> CodiTheme(pal) { WorkScreen(vm) {} }
+        Screen.Carpeta -> CodiTheme(pal) { CarpetaScreen(vm) {} }
+        Screen.Company -> CompanyScreen(vm) {}
+        Screen.Ventet -> VentetScreen(vm) {}
+        Screen.Backlog -> BacklogScreen(vm) {}
+        Screen.Jobs -> JobsScreen(vm) {}
+        Screen.Office -> OfficeScreen(vm, {}) {}
+        Screen.Flows -> FlowsScreen(vm) {}
+        Screen.Automatitzacions -> AutomatitzacionsScreen(vm) {}
+        Screen.Desat -> DesatScreen(vm) {}
+        Screen.Activitat -> WindActivityScreen(vm) {}
+        Screen.Notes -> NotesScreen(vm) {}
+        Screen.Webs -> WebsScreen(vm) {}
+        Screen.Docs -> DocScreen(vm) {}
+        Screen.Prefs -> PrefsScreen(vm) {}
+        Screen.Settings -> SettingsScreen(vm) {}
+        Screen.Feina -> FeinaScreen(vm) {}
+        Screen.Retro -> RetroScreen(vm, {}) {}
+        else -> Unit
+    }
+
+    private fun gallery(name: String, pal: GregalPalette) {
+        val at = System.getenv("GREGAL_GALLERY").orEmpty()
+        assumeTrue(at.contains(':'))
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = GregalViewModel(app).also {
+            it.attachPrefs(Prefs(app))
+            it.setIdioma("ca")
+            it.setConn(Conn(at.substringBefore(':'), at.substringAfter(':'), "", local = true))
+        }
+        val now = mutableStateOf(Screen.Chat)
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false, LocalAvatarTheme provides "pelut") {
+                MaterialTheme(colorScheme = pal.scheme()) { GregalBg { key(now.value) { page(now.value, vm, pal) } } }
+            }
+        }
+        fun shoot(file: String, s: Screen, before: () -> Unit = {}) {
+            vm._screen.value = s
+            now.value = s
+            before()
+            repeat(20) { Thread.sleep(80); shadowOf(Looper.getMainLooper()).idle(); ui.mainClock.advanceTimeBy(120) }
+            val view = ui.activity.window.decorView
+            val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            ui.runOnUiThread { view.draw(android.graphics.Canvas(bmp)) }
+            File("build/gallery/$name-$file.png").also { it.parentFile?.mkdirs() }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        for (s in Screen.entries.filter { it !in setOf(Screen.Pairing, Screen.Goals, Screen.Preview, Screen.Ventet) }) {
+            shoot(s.name, s) { if (s == Screen.Activitat) vm.loadWindActivity() }
+        }
+        for (p in PrefsPage.entries) if (p != PrefsPage.Index) shoot("Prefs-$p", Screen.Prefs) { vm.openPreferences(p) }
+        for (d in listOf(NavDest.Today, NavDest.Chats, NavDest.Winds)) shoot("Vents-$d", Screen.Company) { vm.openTab(d) }
+        shoot("Vents-explore", Screen.Company) { vm.openVentsPanel("explore") }
+        shoot("Vents-guide", Screen.Company) { vm.openVentsPanel("guide") }
+        shoot("Vents-xat", Screen.Company) { vm.openTab(NavDest.Chats); vm.openVentsChat("wind:mestral") }
+    }
+
+    @Test fun light() = gallery("clar", CodiClar)
+    @Test fun dark() = gallery("fosc", CodiFosc)
+}

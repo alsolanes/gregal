@@ -112,7 +112,7 @@ fun JobsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     GregalBg {
         Scaffold(
             containerColor = Color.Transparent,
-            topBar = { GregalTopBar(tr(lang, "nav.activity"), lang, onMenu = onMenu, actions = { RefreshAction(lang, carregant) { vm.loadJobs(); vm.loadRuns() } }) },
+            topBar = { GregalTopBar(tr(lang, "jobs.title"), lang, onMenu = onMenu, actions = { RefreshAction(lang, carregant) { vm.loadJobs(); vm.loadRuns() } }) },
             snackbarHost = { NoticeHost(vm) },
             floatingActionButton = {
                 FloatingActionButton(onClick = {
