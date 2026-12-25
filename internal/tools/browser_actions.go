@@ -345,21 +345,25 @@ func (b *Browser) ScreenshotAtSize(width, height float64) (string, string, error
 	if mobile {
 		note += " (phone emulation)"
 	}
+	note += layoutNote(metrics, evalErr)
+	return img, note + " · the browser is back to its normal size; do not click x/y from this image", nil
+}
+
+// layoutNote says what the person would have to scroll to: the image alone
+// ends at the fold and does not show that a board or a button lies below it.
+func layoutNote(metrics string, err error) string {
 	var layout struct {
 		Overflow string
 		Below    *int
 	}
-	if evalErr != nil || json.Unmarshal([]byte(metrics), &layout) != nil || layout.Below == nil {
-		note += " · layout measurements unavailable"
-	} else {
-		if layout.Overflow != "" {
-			note += " · OVERFLOW: " + layout.Overflow
-		} else {
-			note += " · nothing overflows horizontally"
-		}
-		note += fmt.Sprintf(" · %d px of vertical scroll", *layout.Below)
+	if err != nil || json.Unmarshal([]byte(metrics), &layout) != nil || layout.Below == nil {
+		return " · layout measurements unavailable"
 	}
-	return img, note + " · the browser is back to its normal size; do not click x/y from this image", nil
+	sides := " · nothing overflows horizontally"
+	if layout.Overflow != "" {
+		sides = " · OVERFLOW: " + layout.Overflow
+	}
+	return sides + fmt.Sprintf(" · %d px of vertical scroll", *layout.Below)
 }
 
 func viewportSize(width, height float64) (w, h int, mobile bool) {
@@ -791,6 +795,12 @@ func browserDo(b *Browser, action string, a browserArgs, quiet bool) (string, []
 		img, note, err := b.ScreenshotRegion(region)
 		if err != nil {
 			return "", nil, err
+		}
+		if region == nil {
+			if size, err := b.evalString("innerWidth + ' px wide × ' + innerHeight + ' px high'"); err == nil {
+				note = " at " + size
+			}
+			note += layoutNote(b.evalString(jsOverflow))
 		}
 		return "screenshot attached" + note + " · " + b.On() + ". For canvas apps, click x/y uses this image's pixels.", []string{img}, nil
 	case "back", "forward", "reload":

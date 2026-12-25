@@ -83,11 +83,19 @@ func TestLiveBrowserMobileScreenshot(t *testing.T) {
 		t.Fatalf("el xat ha de rebre una captura, en té %d", len(got))
 	}
 	size, err := jpeg.DecodeConfig(bytes.NewReader(got[0].Image))
-	if err != nil || size.Width != 360 || size.Height != 654 {
+	if err != nil || size.Width != 720 || size.Height != 1308 {
 		t.Fatalf("la captura del fil ha de ser la que ha comprovat el model: %dx%d %v", size.Width, size.Height, err)
 	}
 	txt, _, err = BrowserAction(t.Context(), "screenshot", map[string]any{"width": 360})
 	if err != nil || !strings.Contains(txt, "0 px of vertical scroll") {
 		t.Fatalf("sense alçada explícita el joc hi cap: %v %s", err, txt)
+	}
+	// On a computer too: what lies below the fold is not in the image.
+	if _, _, err := BrowserAction(t.Context(), "open", map[string]any{"url": page("tauler.html", `<body style="margin:0"><div style="height:5000px">Tauler</div>`)}); err != nil {
+		t.Fatal(err)
+	}
+	txt, _, err = BrowserAction(t.Context(), "screenshot", map[string]any{})
+	if err != nil || !strings.Contains(txt, "px high") || !strings.Contains(txt, "px of vertical scroll") || strings.Contains(txt, " 0 px of vertical scroll") {
+		t.Fatalf("a plain screenshot must say how much is below the fold: %v %s", err, txt)
 	}
 }
