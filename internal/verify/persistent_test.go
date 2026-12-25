@@ -23,13 +23,17 @@ func TestPersistentReviewRequiresCompleteGroundedDecision(t *testing.T) {
 		{"12", "14"}, {"s'han venut 12", "12"}, {`,"next":""`, ""}, {`"next":""`, `"next":null`},
 		{`"id":1`, `"id":2`}, {`"id":1`, `"ID":1`}, {`"status":"MET"`, `"status":"OPEN"`},
 		{`"id":1`, `"id":2,"id":1`}, {`"verdict"`, `"verdict":"BLOCKED","verdict"`},
-		{`"next":""`, `"next":"wait"`}, {`"verdict":"MET"`, `"verdict":"CONTINUE"`},
+		{`"verdict":"MET"`, `"verdict":"CONTINUE"`},
 		{`"next":""`, `"next":"","complete":true`},
 	} {
 		raw := strings.Replace(yes, pair[0], pair[1], 1)
 		if _, e := ParsePersistentReview(raw, 1, proof); e == nil {
 			t.Errorf("accepted %s", raw)
 		}
+	}
+	// Met, with something still worth improving.
+	if v, e := ParsePersistentReview(strings.Replace(yes, `"next":""`, `"next":"Digues qui les va comprar"`, 1), 1, proof); e != nil || v.Verdict != PersistentMet || v.Next == "" {
+		t.Errorf("%+v %v", v, e)
 	}
 	for _, raw := range []string{"MET", yes + " " + yes, yes + " extra", "I think " + yes, "", yes[:len(yes)-1]} {
 		if _, e := ParsePersistentReview(raw, 1, proof); e == nil {

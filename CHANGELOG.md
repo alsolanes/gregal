@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Persistent: quan la feina ja compleix el que has demanat, la continua millorant mentre els canvis es notin. Compara cada intent amb la millor versió, es queda la bona i acaba quan dos retocs seguits no aporten res.
+- Persistent: el formulari demana què vols, sobre què i quanta estona. La resta és a «Més opcions», també a Android.
+- Persistent fa servir el nivell de permisos que tens triat i espera si el model es reinicia a mitja feina.
+- Un vent recorda tota la conversa quan el model hi té lloc. Abans només en llegia els últims 24 missatges.
+- Dues tasques programades al mateix segon ja no es sobreescriuen, i una de diària acabada de crear espera la seva hora en comptes de córrer de seguida.
+
 ## v2.1.55 - 2026-12-25 - Webs, apps i jocs més acabats
 
 - Webs, apps i jocs: els vents pensen la feina abans de fer-la, l’obren amb contingut d’exemple que diuen que és inventat i hi posen fotos lliures que trien ells.
@@ -11,7 +17,6 @@
 - Les captures d’ordinador diuen quant queda fora de la pantalla, com ja feien les de mòbil, i el vent en té unes quantes a la vista alhora.
 - Els vents segueixen el nivell de raonament que tries a l’app.
 - Un sol model per als vents: el que tries fa també la feina de fons (ofertes, records, suggeriments, notes i documents). Abans aquesta part feia servir el model de Codi.
-- Android: el model dels vents és a Configuració → Models, i triar-lo substitueix els que havies posat a cada xat. Els models per agent queden plegats a «Avançat».
 - Els vents tornen a tenir iniciativa: programen ells mateixos el seguiment de les coses importants amb data i avisen d’un xoc d’horaris, un termini o un error encara que no ho preguntis.
 - Cada conversa porta un títol que diu de què va, també a Codi. Abans era la primera frase que escrivies, retallada: «Hola» o mitja petició.
 - Les fotos que envies es veuen en miniatura, sense el camí del fitxer: ni al xat, ni al títol de la conversa, ni al camp d’escriure del web.

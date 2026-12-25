@@ -32,6 +32,23 @@ func TestDueRemindNotEarly(t *testing.T) {
 	}
 }
 
+func TestNewDailyWaitsForItsFirstSlot(t *testing.T) {
+	created := time.Date(2026, 10, 23, 13, 57, 0, 0, time.Local)
+	for hm, want := range map[string]time.Time{
+		"22:00": time.Date(2026, 10, 23, 22, 0, 0, 0, time.Local),
+		"08:00": time.Date(2026, 10, 24, 8, 0, 0, 0, time.Local),
+	} {
+		j := Job{ID: "a", Name: "n", Kind: "daily", Time: hm, Enabled: true, CreatedAt: created}
+		if got := NextDue(j, created.Add(time.Minute)); !got.Equal(want) {
+			t.Errorf("%s creada a les 13:57: esperada %v, tinc %v", hm, want, got)
+		}
+		// Amb l'ordinador apagat a l'hora, la primera franja sí que es recupera.
+		if !Due(j, want.Add(3*time.Hour)) {
+			t.Errorf("%s: la franja perduda s'ha de recuperar", hm)
+		}
+	}
+}
+
 // TestDueDailyAtSlot: una diària de les 09:00 corre a les 09:00 o just
 // després, no a les 08:59; i un cop coberta, no torna fins demà. Abans, amb
 // el minut de gràcia, un tick de les 08:59:30 la disparava i, si l'execució

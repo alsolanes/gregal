@@ -118,6 +118,8 @@ function mark(){
   el.innerHTML='<svg viewBox="-2 0 38 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M17 12Q11 4 7.7 4a8 8 0 0 0 0 16Q11 20 17 12T26.3 4a8 8 0 1 1 0 16Q23 20 17 12Z"/></svg>';
   return el;
 }
+// Time is the limit people set. The round cap only stops a runaway loop.
+const MAX_ROUNDS=60;
 function showPersistent({compose=false,taskID='',seed}={}) {
   if(opened?.open){if(taskID)openFromAlert?.(taskID);return;}
   // The dialog's close event runs in a later task. An alert can arrive
@@ -157,7 +159,7 @@ function showPersistent({compose=false,taskID='',seed}={}) {
   };
   const baseScope=seed||document.documentElement.dataset.product==='vents'?'draft':'code';
   const baseText=baseScope==='draft'?document.querySelector('.vw-welcome textarea,.vw-composer textarea')?.value:document.getElementById('in')?.value;
-  const draft={scope:baseScope,task:seed?.task||(compose?baseText||'':''),criteria:seed?.criteria||'',rounds:8,minutes:120,reviewer:false};
+  const draft={scope:baseScope,task:seed?.task||(compose?baseText||'':''),criteria:seed?.criteria||'',rounds:MAX_ROUNDS,minutes:120,reviewer:false};
   const pane=append(tag('div','pr-main'),message,view);
   dlg.append(bar,append(tag('div','pr-layout'),history,pane));
   document.body.append(dlg);dlg.showModal();

@@ -33,7 +33,7 @@ func TestWindChatTurnsBudget(t *testing.T) {
 		prev = append(prev, llm.Message{Role: role, Content: strings.Repeat("x", 5000)})
 	}
 	prev = append(prev, llm.Message{Role: "user", Content: "l'últim"})
-	got := windChatTurns(prev)
+	got := windChatTurns(prev, 0)
 	total := 0
 	for _, m := range got {
 		total += len(m.Content)
@@ -41,7 +41,25 @@ func TestWindChatTurnsBudget(t *testing.T) {
 			t.Fatalf("missatge massa llarg: %d", len(m.Content))
 		}
 	}
-	if total > windTurnsMaxChars+windTurnMaxChars || got[len(got)-1].Content != "l'últim" || got[0].Role != "user" {
+	if total > windTurnsMinChars+windTurnMaxChars || got[len(got)-1].Content != "l'últim" || got[0].Role != "user" {
 		t.Fatalf("total=%d n=%d", total, len(got))
+	}
+}
+
+// Amb un model de finestra gran, el vent recorda tot el xat desat.
+func TestWindChatTurnsKeepsALongChatWhenTheModelHasRoom(t *testing.T) {
+	prev := []llm.Message{{Role: "user", Content: "la contrasenya del joc és Nespra"}}
+	for i := range 80 {
+		role := "assistant"
+		if i%2 == 1 {
+			role = "user"
+		}
+		prev = append(prev, llm.Message{Role: role, Content: strings.Repeat("x", 500)})
+	}
+	if got := windChatTurns(prev, 131072); !strings.Contains(got[0].Content, "Nespra") {
+		t.Fatalf("the start of the chat was dropped: %d turns", len(got))
+	}
+	if got := windChatTurns(prev, 4000); strings.Contains(got[0].Content, "Nespra") {
+		t.Fatal("a small window must still trim")
 	}
 }

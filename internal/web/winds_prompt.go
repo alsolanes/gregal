@@ -8,7 +8,9 @@ import (
 	"sync"
 	"time"
 
+	"gregal/internal/agent"
 	"gregal/internal/companion"
+	"gregal/internal/config"
 	"gregal/internal/llm"
 )
 
@@ -38,8 +40,8 @@ func windPromptOf(ctx context.Context) []llm.Message {
 }
 
 const (
-	windTurnsMaxMsgs  = 24
-	windTurnsMaxChars = 14000
+	windTurnsMinChars = 14000
+	windTurnsMaxChars = 60000
 	windTurnMaxChars  = 3000
 	// windStoreMaxMsgs és el sostre de l'historial PERSISTIT (disc + memòria):
 	// el prompt de cada torn només llegeix els recents (windChatTurns), però
@@ -62,6 +64,11 @@ func podaHistorialVent(history []llm.Message) []llm.Message {
 	return out
 }
 
+// windHistoryRoom és quanta conversa hi cap, en caràcters: una vuitena part de
+// la finestra del model. Abans era fixa i, en un xat llarg, el vent oblidava
+// el que s'havia dit feia una dotzena de missatges encara que hi cabés tot.
+func windHistoryRoom(cfg *config.Config, r config.Role) int { return agent.Window(cfg, r) / 2 }
+
 // windChatTurns converteix l'historial desat en torns reals: només usuari i
 // assistent amb text, els més recents dins del pressupost, cada missatge
 // retallat, torns seguits del mateix rol units (un avís del vent seguit d'una
@@ -76,45 +83,23 @@ func podaHistorialVent(history []llm.Message) []llm.Message {
 //   - quan l'historial passa del pressupost no llisca un torn cada vegada:
 //     retalla de cop windTurnsCutStep missatges i es queda quiet fins que hi
 //     torna a passar (windTurnsStart).
-func windChatTurns(previous []llm.Message) []llm.Message {
+func windChatTurns(previous []llm.Message, room int) []llm.Message {
+	room = min(max(room, windTurnsMinChars), windTurnsMaxChars)
 	type cand struct {
 		m    llm.Message
 		text string
 	}
 	var all []cand
 	for _, m := range previous {
-		if m.Role != "user" && m.Role != "assistant" || m.Kind == memoryKind || m.Kind == consultKind || m.Kind == windProgressKind {
-			continue
+		if text := windTurnText(m); text != "" {
+			all = append(all, cand{m, text})
 		}
-		text := strings.TrimSpace(withoutWebCapabilities(m.Content))
-		// El text de l'avís no és una resposta. Mantén, però, la separació
-		// dels torns: ajuntar les dues ordres faria semblar vigent l'anterior.
-		switch m.Kind {
-		case windPendingKind:
-			text = "[This request was left pending. Do not repeat its actions or assume approval.]"
-		case turnErrorKind:
-			text = "[This turn ended without a confirmed result. Check saved work before retrying.]"
-		}
-		if text == "" {
-			continue
-		}
-		// Un vent convidat (winds_invite.go): no ho va dir el vent d'aquest fil.
-		if m.Kind == guestKind && m.SpeakerName != "" {
-			text = "[" + m.SpeakerName + ", another wind the user invited into this chat, said:] " + text
-		}
-		if r := []rune(text); len(r) > windTurnMaxChars {
-			text = string(r[:windTurnMaxChars]) + " […]"
-		}
-		if m.Role == "user" && m.Kind == "" && m.Ts > 0 {
-			text += windTurnTag(time.Unix(m.Ts, 0), strings.TrimSpace(m.Content))
-		}
-		all = append(all, cand{m, text})
 	}
 	// Inici natural: els més recents que caben (com a mínim l'últim).
 	start, total := len(all), 0
-	for start > 0 && len(all)-start < windTurnsMaxMsgs {
+	for start > 0 {
 		n := len(all[start-1].text)
-		if total+n > windTurnsMaxChars && start < len(all) {
+		if total+n > room && start < len(all) {
 			break
 		}
 		total += n
@@ -137,6 +122,36 @@ func windChatTurns(previous []llm.Message) []llm.Message {
 		out = append([]llm.Message{{Role: "user", Content: "(earlier conversation)"}}, out...)
 	}
 	return out
+}
+
+// windTurnText és el que el model llegeix d'un missatge desat; buit si no hi va.
+func windTurnText(m llm.Message) string {
+	if m.Role != "user" && m.Role != "assistant" || m.Kind == memoryKind || m.Kind == consultKind || m.Kind == windProgressKind {
+		return ""
+	}
+	text := strings.TrimSpace(withoutWebCapabilities(m.Content))
+	// El text de l'avís no és una resposta. Mantén, però, la separació
+	// dels torns: ajuntar les dues ordres faria semblar vigent l'anterior.
+	switch m.Kind {
+	case windPendingKind:
+		text = "[This request was left pending. Do not repeat its actions or assume approval.]"
+	case turnErrorKind:
+		text = "[This turn ended without a confirmed result. Check saved work before retrying.]"
+	}
+	if text == "" {
+		return ""
+	}
+	// Un vent convidat (winds_invite.go): no ho va dir el vent d'aquest fil.
+	if m.Kind == guestKind && m.SpeakerName != "" {
+		text = "[" + m.SpeakerName + ", another wind the user invited into this chat, said:] " + text
+	}
+	if r := []rune(text); len(r) > windTurnMaxChars {
+		text = string(r[:windTurnMaxChars]) + " […]"
+	}
+	if m.Role == "user" && m.Kind == "" && m.Ts > 0 {
+		text += windTurnTag(time.Unix(m.Ts, 0), strings.TrimSpace(m.Content))
+	}
+	return text
 }
 
 // windTurnsCutStep és quants missatges es retallen de cop quan l'historial
@@ -240,22 +255,22 @@ func withWindContext(msgs []llm.Message, ctx string) []llm.Message {
 }
 
 // windTurnMessagesCtx és windTurnMessagesAt amb el context de la conversa.
-func windTurnMessagesCtx(system, ctx string, previous []llm.Message, msg string, now time.Time) []llm.Message {
-	return withWindContext(windTurnMessagesAt(system, previous, msg, now), ctx)
+func windTurnMessagesCtx(system, ctx string, previous []llm.Message, msg string, now time.Time, room int) []llm.Message {
+	return withWindContext(windTurnMessagesAt(system, previous, msg, now, room), ctx)
 }
 
 // windTurnMessages munta system + torns + missatge nou. Si l'últim torn desat
 // ja és de l'usuari (un missatge sense resposta), s'hi enganxa el nou.
 func windTurnMessages(system string, previous []llm.Message, msg string) []llm.Message {
-	return windTurnMessagesAt(system, previous, msg, time.Now())
+	return windTurnMessagesAt(system, previous, msg, time.Now(), 0)
 }
 
 // windTurnMessagesAt és windTurnMessages amb l'hora del torn: la mateixa amb
 // què es desa el missatge (Ts), perquè al torn següent torni idèntic.
-func windTurnMessagesAt(system string, previous []llm.Message, msg string, now time.Time) []llm.Message {
+func windTurnMessagesAt(system string, previous []llm.Message, msg string, now time.Time, room int) []llm.Message {
 	msgs := []llm.Message{{Role: "system", Content: system}}
 	msg += windTurnTag(now, msg)
-	turns := windChatTurns(previous)
+	turns := windChatTurns(previous, room)
 	if n := len(turns); n > 0 && turns[n-1].Role == "user" {
 		turns[n-1].Content += "\n\n" + msg
 		return append(msgs, turns...)
@@ -266,7 +281,7 @@ func windTurnMessagesAt(system string, previous []llm.Message, msg string, now t
 // windContinueHistory és l'historial per a «Continua»: abans s'enviava la
 // conversa desada sense cap system, i la continuació perdia la persona i
 // les regles. Ara porta el mateix system que el torn normal.
-func windContinueHistory(s *Server, wind companion.Wind, previous []llm.Message) []llm.Message {
+func windContinueHistory(s *Server, wind companion.Wind, previous []llm.Message, room int) []llm.Message {
 	last := ""
 	for i := len(previous) - 1; i >= 0; i-- {
 		if previous[i].Role == "user" {
@@ -274,7 +289,7 @@ func windContinueHistory(s *Server, wind companion.Wind, previous []llm.Message)
 			break
 		}
 	}
-	turns := windChatTurns(previous)
+	turns := windChatTurns(previous, room)
 	// La parcial que es reprèn va sencera: retallada, el model no sabria on parava.
 	if n, m := len(turns), len(previous); n > 0 && m > 0 && turns[n-1].Role == "assistant" && previous[m-1].Role == "assistant" {
 		turns[n-1].Content = strings.TrimSpace(withoutWebCapabilities(previous[m-1].Content))

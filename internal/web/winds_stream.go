@@ -622,7 +622,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		if picked != nil {
 			p, role = picked.p, picked.role
 		}
-		messages := windContinueHistory(s, wind, previous)
+		messages := windContinueHistory(s, wind, previous, windHistoryRoom(s.cfg, role))
 		if stream {
 			res, err = s.runReadOnlyLoopForRoleStream(withWindTrace(ctx), "", windTurnSteps, p, role, emitTokens, messages)
 		} else {
@@ -637,7 +637,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		system := joinPromptBlocks(sysBlocks) + replyRule(ctx)
 		recordPromptStats(wind.ID, sysBlocks)
 		brief := windBriefFromSystem(joinPromptBlocks(blocks), previous, msg)
-		prompt := windTurnMessagesCtx(system, convCtx, previous, msg, turnStart)
+		prompt := windTurnMessagesCtx(system, convCtx, previous, msg, turnStart, windHistoryRoom(s.cfg, logRole))
 		setTurnLanguage(ctx, &prompt[len(prompt)-1], msg)
 		proposal := acceptedWindChange(msg, previous)
 		if !req.Tempesta && intent != "review" && (windWantsEncarrec(intent, msg) || proposal != "") {
