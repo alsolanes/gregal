@@ -234,8 +234,11 @@ func (t *persistentTools) observe(ctx context.Context, call llm.ToolCall, rel, t
 	if name == "bash" {
 		ok = ok && !unfinishedCommand(text)
 		if !check {
-			// A general shell command may have changed any file.
-			t.proofs = nil
+			// A general shell command may have changed any file: what was
+			// observed stands only while the files read are still the same.
+			if len(t.readVersions) == 0 || changedObservation(t.opts.Dir, t.readVersions) != "" {
+				t.proofs = nil
+			}
 			if t.checkState == "passed" {
 				t.checkState = "stale"
 			}
@@ -247,6 +250,14 @@ func (t *persistentTools) observe(ctx context.Context, call llm.ToolCall, rel, t
 		if ok && strings.TrimSpace(text) == "" {
 			text = "Process exited successfully (exit code 0)."
 		}
+		t.proofs = slices.DeleteFunc(t.proofs, func(p persistentProof) bool { return p.label == "FAILED "+label })
+		if !ok && ctx.Err() == nil {
+			// Without a source nothing can be proven by quoting it.
+			if err != nil {
+				text += "\n" + err.Error()
+			}
+			t.appendProof(name, rel, "FAILED "+label, "", text)
+		}
 	}
 	if ok && strings.TrimSpace(text) != "" && !strings.HasPrefix(text, "unchanged: you already read") {
 		t.appendProof(name, rel, label, sourceName, text)
@@ -256,6 +267,12 @@ func (t *persistentTools) observe(ctx context.Context, call llm.ToolCall, rel, t
 
 func (t *persistentTools) observeCheck(call llm.ToolCall, ok bool) string {
 	t.checks = setPending(t.checks, digestOf(checkCommand(call)), !ok)
+	// Only a project check must pass itself before finishing. An improvised
+	// one may never pass (a mistake in the script, a tool this computer lacks):
+	// the reviewer sees that it failed and judges the work.
+	t.checks = slices.DeleteFunc(t.checks, func(d string) bool {
+		return !slices.ContainsFunc(PersistentChecks(), func(c string) bool { return digestOf(c) == d })
+	})
 	if !t.requiresCheck() {
 		return "bash"
 	}
@@ -316,7 +333,7 @@ func (t *persistentTools) evidence(out *PersistentResult) (string, string) {
 		lines[i] = p.text()
 	}
 	slices.Sort(lines)
-	proof := limitedExcerpt(strings.Join(slices.Compact(lines), "\n\n"), 18000)
+	proof := limitedExcerpt(strings.Join(slices.Compact(lines), "\n\n"), 48000)
 	switch {
 	case len(t.checks) > 0:
 		return proof, "checks"
@@ -324,7 +341,7 @@ func (t *persistentTools) evidence(out *PersistentResult) (string, string) {
 		return proof, "readback"
 	case t.requiresCheck() && t.checkState != "passed":
 		return proof, "required_check"
-	case proof == "":
+	case !slices.ContainsFunc(t.proofs, func(p persistentProof) bool { return p.source != "" }):
 		return "", "evidence"
 	default:
 		return proof, ""

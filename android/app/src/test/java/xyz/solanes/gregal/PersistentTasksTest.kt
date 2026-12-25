@@ -92,7 +92,7 @@ class PersistentTasksTest {
         assertTrue(persistentUnconfirmed(ApiException("HTTP 500: lost")))
         assertFalse(persistentUnconfirmed(ApiException("HTTP 409: changed")))
         assertEquals("En revisió", persistentStatus("running", "review", false))
-        assertEquals("Validada", persistentStatus("done", "work", false))
+        assertEquals("A punt", persistentStatus("done", "work", false))
         assertEquals("Cal intervenir", persistentStatus("blocked", "work", false))
         assertEquals("bad\\u202etxt", visiblePersistentText("bad\u202etxt"))
     }

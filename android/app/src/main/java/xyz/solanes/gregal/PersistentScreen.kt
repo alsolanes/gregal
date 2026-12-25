@@ -53,7 +53,7 @@ internal fun persistentLabel(key: String, en: Boolean): String = when (key) {
     "running", "work" -> if (en) "In progress" else "En marxa"
     "stopping" -> if (en) "Stopping…" else "Aturant…"
     "stopped" -> if (en) "Stopped" else "Aturada"
-    "done" -> if (en) "Verified" else "Validada"
+    "done" -> if (en) "Ready" else "A punt"
     "paused" -> if (en) "Paused" else "En pausa"
     "limit" -> if (en) "Limit reached" else "Límit assolit"
     "stalled" -> if (en) "No further progress" else "Sense avenços"
@@ -318,11 +318,10 @@ private fun PersistentList(index: PersistentIndex, lang: String, open: (String) 
         item {
             Column(Modifier.fillMaxWidth().background(Sea.copy(alpha = .085f), RoundedCornerShape(22.dp)).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(if (en) "Work and review" else "Treball i revisió", color = Sea, style = GregalType.heading)
                 Text(when {
                     index.gated -> if (en) "Finish setting up the server to start a task." else "Acaba de configurar el servidor per començar una tasca."
-                    else -> if (en) "Define the result and how to check it. Gregal works in rounds until it meets your criteria, needs help or reaches a limit."
-                        else "Defineix el resultat i com comprovar-lo. Gregal fa rondes de treball i revisió fins que compleix els criteris, necessita ajuda o arriba al límit."
+                    else -> if (en) "Say what you want and how long it can take. Gregal does it, checks it and keeps improving it while the changes are worth it."
+                        else "Digues què vols i quanta estona hi pot treballar. Gregal ho fa, ho revisa i ho continua millorant mentre els canvis es notin."
                 }, color = Ink, style = GregalType.bodySmall)
             }
         }

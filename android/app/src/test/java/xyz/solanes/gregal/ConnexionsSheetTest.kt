@@ -84,7 +84,7 @@ class ConnexionsSheetTest {
     }
 
     @Test fun copyExistsInBothLanguages() {
-        val keys = listOf("title", "help", "open", "openHelp", "empty", "available", "connecting", "connected", "needs_session", "error",
+        val keys = listOf("title", "help", "empty", "available", "connecting", "connected", "needs_session", "error",
             "disconnected", "notChecked", "checkedAt", "svc.mcp", "svc.calendar-ics", "svc.mail-imap", "svc.browser", "canRead", "canPrepare",
             "canSend", "paused", "check", "reconnect", "disconnect", "remove", "allowSend", "grantActions", "readOnly", "connectOf", "browserHelp", "noBrowser",
             "needsClientId", "opening", "done", "failed", "close", "waitTitle", "waitSub", "waitOpen", "cancel")

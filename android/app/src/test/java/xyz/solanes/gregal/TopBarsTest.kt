@@ -98,7 +98,8 @@ class TopBarsTest {
         val open = GregalViewModel::class.java.getDeclaredField("_openNote").apply { isAccessible = true }.get(vm)
             as MutableStateFlow<NoteDetail?>
         ui.runOnIdle { open.value = NoteDetail(Note("n1", "Llista de la compra"), emptyList()) }
-        ui.onNodeWithTag(GregalTopBarTitle).assertTextEquals("Llista de la compra")
+        ui.onNodeWithTag(GregalTopBarTitle).assertTextEquals(tr("ca", "notes.title"))
+        ui.onNodeWithText("Llista de la compra").assertExists()
         ui.onNodeWithContentDescription(tr("ca", "notes.edit")).performClick()
         ui.onNodeWithTag(GregalTopBarTitle).assertTextEquals(tr("ca", "notes.edit"))
     }

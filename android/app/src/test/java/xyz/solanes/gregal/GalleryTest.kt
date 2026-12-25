@@ -65,19 +65,23 @@ class GalleryTest {
             it.setIdioma("ca")
             it.setConn(Conn(at.substringBefore(':'), at.substringAfter(':'), "", local = true))
         }
+        app.getSharedPreferences("gregal_guide", 0).edit().putBoolean("seen", true).apply()
         val now = mutableStateOf(Screen.Chat)
+        val instead = mutableStateOf<(@Composable () -> Unit)?>(null)
         ui.mainClock.autoAdvance = false
         ui.setContent {
             CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false, LocalAvatarTheme provides "pelut") {
-                MaterialTheme(colorScheme = pal.scheme()) { GregalBg { key(now.value) { page(now.value, vm, pal) } } }
+                MaterialTheme(colorScheme = pal.scheme()) { GregalBg { key(now.value, instead.value) { instead.value?.invoke() ?: page(now.value, vm, pal) } } }
             }
         }
-        fun shoot(file: String, s: Screen, before: () -> Unit = {}) {
+        fun shoot(file: String, s: Screen, other: (@Composable () -> Unit)? = null, before: () -> Unit = {}) {
+            instead.value = other
             vm._screen.value = s
             now.value = s
             before()
             repeat(20) { Thread.sleep(80); shadowOf(Looper.getMainLooper()).idle(); ui.mainClock.advanceTimeBy(120) }
-            val view = ui.activity.window.decorView
+            // Un diàleg o un full viu en una finestra pròpia: es captura la de sobre de tot.
+            val view = android.view.inspector.WindowInspector.getGlobalWindowViews().last()
             val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             ui.runOnUiThread { view.draw(android.graphics.Canvas(bmp)) }
             File("build/gallery/$name-$file.png").also { it.parentFile?.mkdirs() }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -90,6 +94,12 @@ class GalleryTest {
         shoot("Vents-explore", Screen.Company) { vm.openVentsPanel("explore") }
         shoot("Vents-guide", Screen.Company) { vm.openVentsPanel("guide") }
         shoot("Vents-xat", Screen.Company) { vm.openTab(NavDest.Chats); vm.openVentsChat("wind:mestral") }
+        shoot("Calaix", Screen.Company, { GregalDrawerContent(vm, "ca", Screen.Company, false, "casa", "botiga", "main", {}) {} })
+        shoot("Calaix-Codi", Screen.Chat, { CodiTheme(pal) { GregalDrawerContent(vm, "ca", Screen.Chat, false, "casa", "botiga", "main", {}) {} } })
+        shoot("Persistent", Screen.Feina, { PersistentScreen(vm.conn.value, "ca") {} })
+        vm.winds.value.firstOrNull { it.id == "mestral" }?.let { w -> shoot("Perfil", Screen.Company, { WindProfileDialog(vm, "ca", w) {} }) }
+        shoot("Nota", Screen.Notes) { vm.notes.value?.notes?.firstOrNull()?.let { vm.openNote(it.id) } }
+        shoot("Doc", Screen.Docs) { vm.docs.value.firstOrNull()?.let { vm.openDoc(it) } }
     }
 
     @Test fun light() = gallery("clar", CodiClar)

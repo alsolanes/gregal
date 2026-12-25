@@ -86,6 +86,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -122,8 +123,10 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             },
             snackbarHost = { NoticeHost(vm) },
         ) { pad ->
+            // Les files ja porten la seva vora; les pàgines fetes de camps solts la reben d'aquí. Tot queda alineat a 16.
+            val loose = page in setOf(PrefsPage.Appearance, PrefsPage.Theme, PrefsPage.Palette, PrefsPage.Chats, PrefsPage.Provider)
             Column(Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(scroll)
-                .padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+                .padding(start = if (loose) 16.dp else 0.dp, end = if (loose) 16.dp else 0.dp, bottom = 32.dp)) {
                 when (page) {
                     PrefsPage.Index -> {
                         // Normalment no es veu: l'índex és Configuració (SettingsScreen). Queda com a recurs.
@@ -141,9 +144,9 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     PrefsPage.About -> AppVersionBlock(vm, idioma)
                     PrefsPage.Appearance -> {
                         // Tot en una pàgina: el tema, la paleta i el fons del xat són a Configuració.
-                        PreferenceSwitchRow(t("prefs.capHome"), t("prefs.capHomeHelp"), capHome) { vm.setCapHome(it) }
-                        PreferenceSwitchRow(t("prefs.glass"), t("prefs.glassHelp"), glass) { vm.setGlass(it) }
-                        PreferenceSwitchRow(t("prefs.motion"), t("prefs.motionHelp"), expressiveMotion) { vm.setExpressiveMotion(it) }
+                        PreferenceSwitchRow(inset = 0.dp, title = t("prefs.capHome"), help = t("prefs.capHomeHelp"), checked = capHome) { vm.setCapHome(it) }
+                        PreferenceSwitchRow(inset = 0.dp, title = t("prefs.glass"), help = t("prefs.glassHelp"), checked = glass) { vm.setGlass(it) }
+                        PreferenceSwitchRow(inset = 0.dp, title = t("prefs.motion"), help = t("prefs.motionHelp"), checked = expressiveMotion) { vm.setExpressiveMotion(it) }
                         Spacer(Modifier.height(14.dp))
                         Text(t("winds.avatars"), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
                         Text(t("winds.avatarsHelp"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
@@ -153,8 +156,6 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     }
                     PrefsPage.Chats -> ChatLookPrefs(vm, idioma)
                     PrefsPage.Theme -> {
-                        Text(t("prefs.theme"), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(10.dp))
                         ChoicePills(listOf("sistema" to t("prefs.theme.system"), "fosc" to t("prefs.theme.dark"), "clar" to t("prefs.theme.light")), tema, { vm.setTema(it) })
                         Spacer(Modifier.height(8.dp))
                         Text(t("app.prefs.themeHelp"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
@@ -186,39 +187,20 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         AccentTria(accent, foscAra, { t("prefs.accent." + it) }) { vm.setAccent(it) }
                         Spacer(Modifier.height(18.dp))
                     }
-                    PrefsPage.Names -> VentNamesForm(vm, idioma)
                     PrefsPage.Notifications -> PushStatusRow(conn, idioma)
                     PrefsPage.Provider -> {
                         if (conn.local || admin) ProviderSetup(vm, current = st.provider, change = true)
                     }
                     PrefsPage.Models -> {
                         // One model for everything the winds do, in the background too.
-                        WindsModelRow(vm, idioma, Modifier.padding(vertical = 8.dp))
+                        WindsModelRow(vm, idioma, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                         SettingsRow(Icons.Rounded.Code, if (idioma == "en") "Code" else "Codi",
                             st.provider.ifBlank { "—" } + if (st.model.isNotBlank()) " · " + st.model else "")
                         if (conn.local || admin) PrefsLink(PrefsPage.Provider, idioma, st.provider, ::open)
                         // Imatges: d'on surten (servei gratuït, un model triat o cap). Només si el servidor ho diu.
                         val images by vm.imagesSetting.collectAsState()
                         images?.let { PrefsLink(PrefsPage.Images, idioma, imagesSourceLabel(idioma, it), ::open) }
-                        // Abans només en mode Codi; ara no hi ha modes.
-                        Column {
-                            PrefsSection(t("prefs.verify"))
-                            PrefsGroup(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 4.dp)) {
-                                Row(
-                                    Modifier.fillMaxWidth().toggleable(st.verify == "auto", role = Role.Switch) { vm.setVerify(it) }
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                ) {
-                                    Box(Modifier.size(36.dp).background(Green.copy(alpha = 0.14f), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Rounded.Verified, null, tint = Green, modifier = Modifier.size(20.dp))
-                                    }
-                                    Text(t("prefs.verify.help"), color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp, modifier = Modifier.weight(1f))
-                                    Switch(checked = st.verify == "auto", onCheckedChange = null,
-                                        colors = SwitchDefaults.colors(checkedTrackColor = Sea, checkedThumbColor = OnSea))
-                                }
-                            }
-
-                        }
+                        PreferenceSwitchRow(t("prefs.verify"), t("prefs.verify.help"), st.verify == "auto") { vm.setVerify(it) }
                         val tempestaModels by vm.tempestaModels.collectAsState()
                         val models by vm.models.collectAsState()
                         val meta by vm.modelMeta.collectAsState()
@@ -265,31 +247,18 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                             }
                         }
 
-                        PrefsSection(t("prefs.reviewer"))
-                        PrefsGroup(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 4.dp)) {
-                            Row(
-                                Modifier.fillMaxWidth().toggleable(st.autoReview, role = Role.Switch) { vm.setReviewer(it) }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                Box(Modifier.size(36.dp).background(Sand.copy(alpha = 0.14f), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.Lock, null, tint = Sand, modifier = Modifier.size(20.dp))
-                                }
-                                Text(t("prefs.reviewer.help"), color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp, modifier = Modifier.weight(1f))
-                                Switch(checked = st.autoReview, onCheckedChange = null,
-                                    colors = SwitchDefaults.colors(checkedTrackColor = Sea, checkedThumbColor = OnSea))
-                            }
-                        }
+                        PreferenceSwitchRow(t("prefs.reviewer"), t("prefs.reviewer.help"), st.autoReview) { vm.setReviewer(it) }
                     }
                     PrefsPage.Connections -> {
-                        GoogleCard(conn, idioma, onNoGoogle = { open(PrefsPage.CalendarMail) }, onConnectServer = { vm.switchServer() })
+                        Column(Modifier.padding(horizontal = 16.dp)) {
+                            GoogleCard(conn, idioma, onNoGoogle = { open(PrefsPage.CalendarMail) }, onConnectServer = { vm.switchServer() })
+                        }
                         Spacer(Modifier.height(8.dp))
                         OtherAccountsRow(conn, idioma)
                     }
-                    PrefsPage.Accounts -> ConnexionsEntry(conn, idioma)
                     PrefsPage.CalendarMail -> {
-                        PrefsLink(PrefsPage.Calendar, idioma, t("app.conn.calName"), ::open)
-                        PrefsLink(PrefsPage.Mail, idioma, t("app.conn.mailUser"), ::open)
+                        PrefsLink(PrefsPage.Calendar, idioma, if (idioma == "en") "So the winds know what you have on" else "Perquè els vents sàpiguen què tens", ::open)
+                        PrefsLink(PrefsPage.Mail, idioma, if (idioma == "en") "Read only: they never send anything" else "Només llegir: mai no envien res", ::open)
                         PrefsLink(PrefsPage.Briefing, idioma, t("app.conn.briefHelp"), ::open)
                     }
                     PrefsPage.Calendar, PrefsPage.Mail, PrefsPage.Briefing -> ConnectionsCard(vm, idioma, page)
@@ -316,7 +285,7 @@ internal fun PrefsLink(page: PrefsPage, lang: String, detail: String, open: (Pre
         PrefsPage.Models -> Icons.Rounded.AutoAwesome
         PrefsPage.Images -> Icons.Rounded.Image
         PrefsPage.Permissions -> Icons.Rounded.Lock
-        PrefsPage.Connections, PrefsPage.Accounts -> Icons.Rounded.Link
+        PrefsPage.Connections -> Icons.Rounded.Link
         PrefsPage.CalendarMail, PrefsPage.Calendar -> Icons.Rounded.CalendarMonth
         PrefsPage.Mail -> Icons.Rounded.MailOutline
         PrefsPage.Server -> Icons.Rounded.Dns
@@ -327,7 +296,7 @@ internal fun PrefsLink(page: PrefsPage, lang: String, detail: String, open: (Pre
         Icon(icon, null, tint = Muted, modifier = Modifier.size(24.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(page.title(lang), color = Ink, fontSize = GregalSize.body)
-            Text(detail, color = Muted, fontSize = GregalSize.caption, lineHeight = 18.sp)
+            if (detail.isNotBlank()) Text(detail, color = Muted, fontSize = GregalSize.caption, lineHeight = 18.sp)
         }
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Muted)
     }
@@ -342,8 +311,8 @@ internal fun PrefsSection(text: String) {
 }
 
 @Composable
-internal fun PreferenceSwitchRow(title: String, help: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChecked).padding(horizontal = 16.dp, vertical = 12.dp),
+internal fun PreferenceSwitchRow(title: String, help: String, checked: Boolean, inset: Dp = 16.dp, onChecked: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChecked).padding(horizontal = inset, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
@@ -619,7 +588,7 @@ private fun ConnectionsCard(vm: GregalViewModel, lang: String, page: PrefsPage) 
             androidx.compose.material3.OutlinedTextField(mailPass, { mailPass = it }, label = { Text(tr(lang, if (cs.mailConnected) "app.conn.mailPassSaved" else "app.conn.mailPass")) },
                 singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.OutlinedButton(onClick = {
+                androidx.compose.material3.Button(onClick = {
                     vm.saveConnections(org.json.JSONObject().put("mail", org.json.JSONObject().put("host", "imap.gmail.com").put("port", 993).put("user", mailUser).put("password", mailPass)), tr(lang, "app.conn.mailOk"))
                     mailPass = ""
                 }, enabled = mailUser.isNotBlank() && (mailPass.isNotBlank() || cs.mailConnected), shape = RoundedCornerShape(14.dp)) {
@@ -736,9 +705,9 @@ private fun VentNamesForm(vm: GregalViewModel, idioma: String) {
     var nomPlur by remember { mutableStateOf(VentNom.plural) }
     var nomsDesats by remember { mutableStateOf(false) }
     Column {
-        PrefsSection(t("prefs.ventsName"))
-        PrefsGroup(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 10.dp)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(t("prefs.ventsName"), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 22.dp))
+        PrefsGroup(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 4.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(t("prefs.ventsNameHelp"), color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     androidx.compose.material3.OutlinedTextField(nomSing, { nomSing = it.take(20) }, singleLine = true,

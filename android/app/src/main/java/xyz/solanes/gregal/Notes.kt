@@ -756,7 +756,7 @@ private fun NoteView(vm: GregalViewModel, lang: String, d: NoteDetail, onEdit: (
     var aiBusy by remember(n.id) { mutableStateOf(false) }
     var proposal by remember(n.id) { mutableStateOf<String?>(null) }
     Scaffold(containerColor = Color.Transparent, snackbarHost = { NoticeHost(vm) }, topBar = {
-        GregalTopBar(n.title, lang, onBack = { vm.closeNote() },
+        GregalTopBar(tr(lang, "notes.title"), lang, onBack = { vm.closeNote() },
             actions = {
                 NoteAIButton(lang, aiBusy) { action, instruction ->
                     if (action != "custom" && n.body.isBlank()) vm.notify(tr(lang, "notes.ai.empty"))
