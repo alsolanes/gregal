@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -44,7 +45,7 @@ class MenuLookTest {
                 MaterialTheme(colorScheme = pal.scheme()) {
                     Box(Modifier.fillMaxSize().background(Pagina), contentAlignment = Alignment.Center) {
                         Surface(shape = RoundedCornerShape(12.dp), color = SuperficieAlta,
-                            shadowElevation = 6.dp, modifier = Modifier.width(280.dp).padding(8.dp)) {
+                            shadowElevation = 6.dp, modifier = Modifier.width(380.dp)) {
                             Column { content() }
                         }
                     }
@@ -60,7 +61,7 @@ class MenuLookTest {
     }
 
     private fun chat(clar: Boolean) = shot(if (clar) "xat-clar" else "xat-fosc", if (clar) LightPal else DarkPal) {
-        ChatActionsItems("ca", {}, onProfile = {}, onSessions = {}, onWiki = {}, onComputer = {},
+        ChatActionsItems("ca", {}, onProfile = {}, name = "Mestral", accent = Color(0xFF2FA7C9), onSessions = {}, onPersistent = {}, onWiki = {}, onComputer = {},
             onWallpaper = {}, autonomous = true, onAutonomy = {}, access = "edits", onPerm = {},
             onTransfer = {})
     }

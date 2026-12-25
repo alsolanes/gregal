@@ -92,10 +92,9 @@ internal fun VentsInboxFilters(lang: String, selected: String, unread: Int = 0, 
             androidx.compose.material3.IconButton(onClick = { more = true }) {
                 Icon(Icons.Rounded.Tune, if (lang == "en") "More filters" else "Més filtres", tint = Muted)
             }
-            androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+            GregalMenu(expanded = more, onDismissRequest = { more = false }) {
                 extra.forEach { key ->
-                    androidx.compose.material3.DropdownMenuItem(text = { Text(label(key)) },
-                        onClick = { more = false; onSelected(key) })
+                    GregalMenuItem(label(key), { more = false; onSelected(key) })
                 }
             }
         }

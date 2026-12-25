@@ -6,6 +6,7 @@
 - Persistent: el formulari demana què vols, sobre què i quanta estona. La resta és a «Més opcions», també a Android.
 - Persistent fa servir el nivell de permisos que tens triat i espera si el model es reinicia a mitja feina.
 - Escriptori: Programat, Agents, Equip, Backlog, Kanban, Connectors, GitHub, Grafs, Coneixement, Memòria i els panells de Canvis i Navegador, més nets, amb textos clars i sense res tallat en finestres estretes.
+- Android: tots els menús d'opcions surten de baix, curts i amb la mateixa forma.
 - Un vent recorda tota la conversa quan el model hi té lloc. Abans només en llegia els últims 24 missatges.
 - Dues tasques programades al mateix segon ja no es sobreescriuen, i una de diària acabada de crear espera la seva hora en comptes de córrer de seguida.
 

@@ -986,18 +986,10 @@ private fun NoteAIButton(lang: String, busy: Boolean, onRun: (action: String, in
     var asking by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, enabled = !busy) { Icon(Icons.Rounded.AutoAwesome, tr(lang, "notes.ai"), tint = if (busy) Faint else Sea) }
-        DropdownMenu(open, { open = false }) {
-            for (a in NOTE_AI_ACTIONS) DropdownMenuItem(
-                text = {
-                    Column {
-                        Text(tr(lang, "notes.ai.$a"), fontWeight = FontWeight.Medium)
-                        Text(tr(lang, "notes.ai.$a.help"), color = Muted, fontSize = GregalSize.caption)
-                    }
-                },
-                onClick = { open = false; onRun(a, "") },
-            )
-            HorizontalDivider(color = Line)
-            DropdownMenuItem(text = { Text(tr(lang, "notes.ai.custom")) }, onClick = { open = false; asking = true })
+        GregalMenu(open, { open = false }) {
+            for (a in NOTE_AI_ACTIONS) GregalMenuItem(tr(lang, "notes.ai.$a"), { open = false; onRun(a, "") }, help = tr(lang, "notes.ai.$a.help"))
+            MenuDivider()
+            GregalMenuItem(tr(lang, "notes.ai.custom"), { open = false; asking = true })
         }
     }
     if (asking) {

@@ -32,8 +32,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
@@ -214,7 +212,7 @@ fun JobCard(j: JobItem, vm: GregalViewModel, onEdit: (JobItem) -> Unit, lang: St
                         IconButton(onClick = { menu = true }) {
                             Icon(Icons.Rounded.MoreVert, tr(lang, "app.jobs.more"), tint = Muted)
                         }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        GregalMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             GregalMenuItem(tr(lang, "app.jobs.edit"), { menu = false; onEdit(j) }, icon = Icons.Rounded.Edit)
                             // Esborrar una feina és definitiu: en vermell, que no es toqui per error.
                             GregalMenuItem(tr(lang, "btn.delete"), { menu = false; vm.deleteJob(j.id) },

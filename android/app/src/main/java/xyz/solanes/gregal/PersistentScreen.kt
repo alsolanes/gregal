@@ -356,12 +356,13 @@ private fun PersistentForm(
     var scope by rememberSaveable { mutableStateOf(spec?.scope ?: "draft") }
     var task by rememberSaveable { mutableStateOf(spec?.task ?: seed) }
     var criteria by rememberSaveable { mutableStateOf(spec?.criteria?.joinToString("\n").orEmpty()) }
-    var minutes by rememberSaveable { mutableStateOf(minOf(index.maxMinutes, spec?.minutes ?: 30).toString()) }
-    var rounds by rememberSaveable { mutableStateOf(minOf(index.maxRounds, spec?.rounds ?: 4).toString()) }
-    var check by rememberSaveable(scope) { mutableStateOf(spec?.check ?: if (scope == "code") "none" else "") }
+    var minutes by rememberSaveable { mutableStateOf(minOf(index.maxMinutes, spec?.minutes ?: 120).toString()) }
+    var rounds by rememberSaveable { mutableStateOf(minOf(index.maxRounds, spec?.rounds ?: index.maxRounds).toString()) }
+    var check by rememberSaveable(scope) { mutableStateOf(spec?.check.orEmpty()) }
     var separate by rememberSaveable { mutableStateOf(spec?.reviewer == true) }
     var picked by rememberSaveable(scope) { mutableStateOf(previous?.worker) }
     var review by rememberSaveable { mutableStateOf(previous?.reviewer) }
+    var more by rememberSaveable { mutableStateOf(false) }
     var catalog by remember { mutableStateOf<PersistentCatalog?>(null) }
     var looking by remember { mutableStateOf(false) }
     val coroutine = rememberCoroutineScope()
@@ -375,77 +376,93 @@ private fun PersistentForm(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 22.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (previous == null) {
-            PairTabs(listOf("draft", "inspect", "code").map { it to persistentLabel(it, en) }, scope) { if (!sending) scope = it }
+            PairTabs(listOf("draft" to (if (en) "A text" else "Un text"), "code" to (if (en) "The project" else "El projecte")),
+                if (scope == "draft") "draft" else "code") { if (!sending) scope = it }
         }
         Text(when {
             spec?.verifyOnly == true -> if (en) "Only run the selected check." else "Només executa la comprovació triada."
-            scope == "draft" -> if (en) "Write and revise using your instructions. No files or web access." else "Escriu i revisa a partir del que li donis. Sense accés als fitxers ni a la web."
+            scope == "draft" -> if (en) "Makes it, reviews it with fresh eyes and improves it, version after version." else "Ho fa, ho revisa amb ulls nous i ho millora, una versió darrere l’altra."
             scope == "inspect" -> if (en) "Read the project and check the evidence. No changes." else "Llegeix el projecte i contrasta les proves sense fer canvis."
-            else -> if (en) "Work on the project below. Review each requested change before allowing it." else "Treballa en aquest projecte. Revisa cada canvi que et demani abans d’autoritzar-lo."
+            else -> if (en) "Works on this project with the permission level you chose." else "Treballa en aquest projecte amb el nivell de permís que tens triat."
         }, color = Muted, style = GregalType.bodySmall)
         if (scope != "draft") Text(visiblePersistentText(index.workspace), color = Ink, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
         if (previous == null) {
             OutlinedTextField(task, { task = it }, Modifier.fillMaxWidth().testTag("persistent-task"),
                 enabled = !sending, minLines = 3, maxLines = 10, shape = RoundedCornerShape(16.dp),
-                label = { Text(if (en) "What do you need?" else "Què vols aconseguir?") })
-            OutlinedTextField(criteria, { criteria = it }, Modifier.fillMaxWidth().testTag("persistent-criteria"),
-                enabled = !sending, minLines = 2, maxLines = 8, shape = RoundedCornerShape(16.dp),
-                label = { Text(if (en) "How should it check?" else "Com ho ha de comprovar?") },
-                supportingText = { Text(if (en) "One requirement per line, up to 6." else "Un criteri per línia, fins a 6.") })
+                label = { Text(if (en) "What should I make or improve?" else "Què vols que faci o millori?") })
         } else {
             Text(previous.spec.task, color = Ink, fontWeight = FontWeight.SemiBold)
             if (criteria.isNotBlank()) Text(criteria, color = Muted, style = GregalType.bodySmall)
             Text(if (en) "Set fresh limits for the next run." else "Estableix els límits per a les rondes següents.", color = Muted)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(minutes, { if (it.length <= 4 && it.all(Char::isDigit)) minutes = it },
-                Modifier.weight(1f).testTag("persistent-minutes"), singleLine = true, enabled = !sending,
-                label = { Text(if (en) "Minutes" else "Minuts") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                isError = (minutes.toIntOrNull() ?: 0) !in 1..index.maxMinutes)
-            OutlinedTextField(rounds, { if (it.length <= 3 && it.all(Char::isDigit)) rounds = it },
-                Modifier.weight(1f).testTag("persistent-rounds"), singleLine = true, enabled = !sending,
-                label = { Text(if (en) "Rounds" else "Rondes") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                isError = (rounds.toIntOrNull() ?: 0) !in 1..index.maxRounds)
+        PairTabs(listOf(30, 120, 480).filter { it <= index.maxMinutes }.map { it to when (it) {
+            30 -> "30 min"; 120 -> "2 h"; else -> if (en) "Overnight" else "Tota la nit"
+        } }, minutes.toIntOrNull() ?: 0) { if (!sending) minutes = it.toString() }
+        TextButton(onClick = { more = !more }, modifier = Modifier.testTag("persistent-more")) {
+            Text(if (en) "More options" else "Més opcions")
+            Icon(if (more) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
         }
-        val limits = listOfNotNull(
-            index.maxSteps.takeIf { it > 0 }?.let { persistentSteps(it, en) },
-            index.maxCost.takeIf { it > 0 }?.let { "$it USD" },
-        )
-        if (limits.isNotEmpty()) Text((if (en) "Up to " else "Fins a ") + limits.joinToString(" · "),
-            style = GregalType.caption, color = Muted)
-        if (scope == "code") {
-            val none = if (en) "No shell" else "Sense terminal"
-            val legacy = if (en) "Ask before running commands" else "Pregunta abans d’executar ordres"
-            if (previous == null) PersistentPicker(if (en) "Required check" else "Prova obligatòria",
-                if (check == "none") none else check, listOf("none" to none) + index.checks.map { it to it }) { check = it }
-            else Text(when (check) { "" -> legacy; "none" -> none; else -> check }, color = Ink)
-        }
-        if (index.hasLocal) {
-            TextButton(onClick = {
-                looking = true
-                coroutine.launch {
-                    try {
-                        catalog = withContext(Dispatchers.IO) { conn.api().persistentCatalog() }
-                    } catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { catalog = PersistentCatalog(offline = 1) }
-                    finally { looking = false }
+        if (more) {
+            if (previous == null) {
+                OutlinedTextField(criteria, { criteria = it }, Modifier.fillMaxWidth().testTag("persistent-criteria"),
+                    enabled = !sending, minLines = 2, maxLines = 8, shape = RoundedCornerShape(16.dp),
+                    label = { Text(if (en) "Must have" else "Què no pot faltar") },
+                    supportingText = { Text(if (en) "One requirement per line, up to 6." else "Un criteri per línia, fins a 6.") })
+                if (scope != "draft") Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (en) "Only look, change nothing" else "Només mirar, sense canviar res", color = Ink, modifier = Modifier.weight(1f))
+                    Switch(scope == "inspect", { scope = if (it) "inspect" else "code" }, enabled = !sending)
                 }
-            }, enabled = !looking && !sending) {
-                Text(if (looking) (if (en) "Loading…" else "Carregant…") else (if (en) "Find local models" else "Cerca models locals"))
             }
-            if ((catalog?.offline ?: 0) > 0) Text(if (en) "Some local models could not be loaded." else "No s’han pogut carregar tots els models locals.", color = WaitAmber, style = GregalType.caption)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(minutes, { if (it.length <= 4 && it.all(Char::isDigit)) minutes = it },
+                    Modifier.weight(1f).testTag("persistent-minutes"), singleLine = true, enabled = !sending,
+                    label = { Text(if (en) "Minutes" else "Minuts") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    isError = (minutes.toIntOrNull() ?: 0) !in 1..index.maxMinutes)
+                OutlinedTextField(rounds, { if (it.length <= 3 && it.all(Char::isDigit)) rounds = it },
+                    Modifier.weight(1f).testTag("persistent-rounds"), singleLine = true, enabled = !sending,
+                    label = { Text(if (en) "Rounds" else "Rondes") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    isError = (rounds.toIntOrNull() ?: 0) !in 1..index.maxRounds)
+            }
+            val limits = listOfNotNull(
+                index.maxSteps.takeIf { it > 0 }?.let { persistentSteps(it, en) },
+                index.maxCost.takeIf { it > 0 }?.let { "$it USD" },
+            )
+            if (limits.isNotEmpty()) Text((if (en) "Up to " else "Fins a ") + limits.joinToString(" · "),
+                style = GregalType.caption, color = Muted)
+            if (scope == "code") {
+                val none = if (en) "No shell" else "Sense terminal"
+                val legacy = if (en) "Whatever it needs" else "Les que calguin"
+                if (previous == null) PersistentPicker(if (en) "Checks" else "Proves",
+                    when (check) { "" -> legacy; "none" -> none; else -> check }, listOf("" to legacy, "none" to none) + index.checks.map { it to it }) { check = it }
+                else Text(when (check) { "" -> legacy; "none" -> none; else -> check }, color = Ink)
+            }
+            if (index.hasLocal) {
+                TextButton(onClick = {
+                    looking = true
+                    coroutine.launch {
+                        try {
+                            catalog = withContext(Dispatchers.IO) { conn.api().persistentCatalog() }
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { catalog = PersistentCatalog(offline = 1) }
+                        finally { looking = false }
+                    }
+                }, enabled = !looking && !sending) {
+                    Text(if (looking) (if (en) "Loading…" else "Carregant…") else (if (en) "Find local models" else "Cerca models locals"))
+                }
+                if ((catalog?.offline ?: 0) > 0) Text(if (en) "Some local models could not be loaded." else "No s’han pogut carregar tots els models locals.", color = WaitAmber, style = GregalType.caption)
+            }
+            val choices = catalog?.models.orEmpty()
+            PersistentModelPicker(en, false, workers, worker, choices) { picked = it }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (en) "Use a different reviewer" else "Tria un altre revisor", color = Ink, modifier = Modifier.weight(1f))
+                Switch(separate, { separate = it }, enabled = !sending)
+            }
+            if (separate) PersistentModelPicker(en, true, reviewers, reviewer, choices) { review = it }
+            else Text(if (en) "A separate review uses the same model." else "El mateix model revisarà la feina en una crida separada.",
+                color = Muted, style = GregalType.caption)
         }
-        val choices = catalog?.models.orEmpty()
-        PersistentModelPicker(en, false, workers, worker, choices) { picked = it }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (en) "Use a different reviewer" else "Tria un altre revisor", color = Ink, modifier = Modifier.weight(1f))
-            Switch(separate, { separate = it }, enabled = !sending)
-        }
-        if (separate) PersistentModelPicker(en, true, reviewers, reviewer, choices) { review = it }
-        else Text(if (en) "A separate review uses the same model." else "El mateix model revisarà la feina en una crida separada.",
-            color = Muted, style = GregalType.caption)
         if (req == null && task.isNotBlank()) Text(when {
             previous != null && previous.workspace.isNotEmpty() && previous.workspace != index.workspace ->
                 if (en) "Open the original project to resume." else "Obre el projecte original per reprendre la tasca."
@@ -560,6 +577,10 @@ internal fun PersistentProgress(
             listOf(result.reason, result.history.lastOrNull()?.reason.orEmpty()).distinct().forEach { reason ->
                 persistentReason(reason, en)?.let { Text(it, color = Ink, style = GregalType.bodySmall) }
             }
+        }
+        if (result.improved.isNotEmpty()) {
+            Text(if (en) "Improvements" else "Millores", color = Sea, style = GregalType.heading)
+            result.improved.forEach { Text("• $it", color = Ink) }
         }
         if (result.next.isNotBlank() && result.status != "done") {
             Text(if (en) "Next step" else "Pas següent", style = GregalType.heading, color = Ink)
