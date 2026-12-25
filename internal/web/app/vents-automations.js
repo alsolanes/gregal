@@ -204,9 +204,10 @@ async function render(box) {
 }
 
 window.gregalAutomations = {
-  async load() {
-    const box = $('automatitzacionsInner');
+  // box: dins de l'espai dels vents; sense, la pàgina pròpia.
+  async load(box = $('automatitzacionsInner')) {
     if (!box) return;
+    if (box.id !== 'automatitzacionsInner') $('automatitzacionsInner')?.replaceChildren();
     try { await render(box); } catch (e) { const p = el('p', 'auto-help', tx('No s’han pogut carregar les automatitzacions: ', 'Could not load the automations: ') + (e.message || e)); p.setAttribute('role', 'alert'); box.replaceChildren(p); }
   },
 };

@@ -267,7 +267,7 @@ export async function renderSaved(box, opts = {}) {
       return;
     }
     const kinds = new Set(items.map(i => i.kind));
-    const options = [['', tx('Feina feta', 'Made')], ...Object.keys(SAVED).filter(k => kinds.has(k)).map(k => [k, SAVED[k][0] + ' ' + tx(SAVED[k][1], SAVED[k][2])])];
+    const options = [['', tx('Feina feta', 'Made')], ...Object.keys(SAVED).filter(k => kinds.has(k)).map(k => [k, tx(SAVED[k][1], SAVED[k][2])])];
     box.append(chips(options, kind, k => { kind = k; draw(); }));
     if (!wind) {
       const winds = [...new Map(items.map(i => [i.wind, i.wind_name])).entries()];

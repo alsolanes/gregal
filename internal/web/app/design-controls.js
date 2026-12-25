@@ -103,7 +103,7 @@ export function controls(t,items,insert=false){
           <input hidden data-file type="file" accept="image/png,image/webp,image/jpeg">
           ${group(tool('text','text',kinds.text,true),tool('photo','image',t('Foto','Photo'),true),tool('flux','sparkles','Flux',true))}
           <div class="ds-shapes">${SHAPES.slice(0,8).map((shape,i)=>`<button data-do="shape-${shape}" title="${names[i]}" aria-label="${names[i]}"><canvas width="48" height="48"></canvas></button>`).join('')}${tool('moreElements','plus',t('Tots els elements','All elements'))}</div>
-          ${group(tool('qr','qr',t('Codi QR','QR code'),true),tool('data','table',t('Taula o gràfic','Table or chart'),true))}
+          ${group(tool('qr','qr',t('Codi QR','QR code'),true),tool('data','table',t('Dades','Data'),true))}
           ${tool('rewrite','sparkles',t('Adapta els textos','Adapt the text'),true)}
           ${tool('series','table',t('Crea en sèrie','Bulk create'),true)}
           ${tool('pasteLayers','duplicate',t('Enganxa la selecció','Paste selection'),true,'hidden')}

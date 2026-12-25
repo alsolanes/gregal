@@ -291,103 +291,6 @@ export function renderGlance(box, opts = {}) {
   }
 }
 
-// --- el resum del dia (com el Daily Brief de Duet) ---
-
-/** Feina delegada acabada o una rutina que ha corregut: el que el vent ha fet. */
-const worked = c => String(c.source || '').startsWith('feina:') || c.source === 'job';
-
-/**
- * Un per vent que ha acabat alguna feina. El que proposa ja surt una sola
- * vegada, a la safata de sota, amb els botons per decidir. La mateixa regla
- * que l'Android (AvuiBriefLogic.briefs).
- * did: la feina acabada; act: [targeta, acció] del botó.
- */
-export function briefs(data, winds) {
-  const d = data || {}, open = [...(d.now || []), ...(d.fyi || []), ...(d.ahead || [])].filter(c => c.state === 'open');
-  const cards = [...open, ...(d.done || [])];
-  return [...new Set(cards.map(c => c.wind))].flatMap(id => {
-    const did = cards.find(c => c.wind === id && worked(c));
-    if (!did) return [];
-    const wind = (winds || []).find(w => w.id === id) || { id, name: did.wind_name || '' };
-    return [{ wind, did, act: did.actions?.length ? [did, did.actions[0]] : null }];
-  });
-}
-
-function briefCard(b, label, art, face, onRun) {
-  const card = el('article', 'vw-brief-card');
-  card.dataset.wind = b.wind.id;
-  card.setAttribute('aria-label', label);
-  if (b.wind.color) card.style.setProperty('--wind', b.wind.color);
-  const head = el('div', 'vw-brief-head'), pic = el('span', 'vw-brief-face'), f = face?.(b.wind);
-  if (f) pic.append(f);
-  head.append(pic, el('strong', 'vw-brief-name', b.wind.name || ''));
-  if (art) { const a = el('span', 'vw-brief-art'); a.innerHTML = art; head.append(a); }
-  card.append(head);
-  if (b.did) {
-    const row = el('p', 'vw-brief-did'), tick = el('span', 'vw-brief-tick');
-    tick.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
-    const copy = el('span', 'vw-brief-copy');
-    copy.append(el('span', 'vw-brief-label', tx('Ha fet', 'Done')), el('span', 'vw-brief-what', b.did.title || ''));
-    row.append(tick, copy);
-    card.append(row);
-  }
-  if (b.act) {
-    const [c, a] = b.act, go = btn('', () => onRun?.(c, a), 'vw-brief-act'), arrow = el('span', 'vw-brief-arrow');
-    arrow.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>';
-    go.append(el('span', '', a.label || ''), arrow);
-    card.append(go);
-  }
-  return card;
-}
-
-/**
- * El resum a dalt d'Avui: una targeta per vent que es llisca amb el paginador de
- * les comparacions (md.js escolta `.gx-carousel` a tot el document: fletxes,
- * punts i lliscar). Sense cap vent amb res, la caixa queda amagada.
- * opts: {data (GET /api/winds/avui), winds, glance, settings, face(w), onRun(card, action), now}.
- */
-export function renderBrief(box, opts = {}) {
-  const list = briefs(opts.data, opts.winds), g = opts.glance || {}, now = opts.now || new Date();
-  box.hidden = !list.length;
-  if (!list.length) { box.replaceChildren(); return; }
-  // Els dibuixos: el vent del temps porta el cel d'avui; el que segueix un equip, el partit.
-  const wx = g.weather && (opts.winds || []).find(w => w.kit === 'weather' || w.specialty === 'weather');
-  const teams = new Set([...(opts.settings?.follows || []), ...(g.follows || [])].filter(f => f.kind === 'team' && f.wind).map(f => f.wind));
-  const art = w => (wx && w.id === wx.id ? weatherIcon(weatherKind(Number(g.weather.code)), isDay(g.weather, now)) : teams.has(w.id) ? matchArt() : '');
-  const title = tx('El dia dels teus vents', 'Your winds today');
-  const track = el('div', 'gx-track');
-  track.tabIndex = 0;
-  track.setAttribute('role', 'region');
-  track.setAttribute('aria-label', title);
-  track.style.setProperty('--gx-rows', '1');
-  list.forEach((b, i) => {
-    const c = briefCard(b, b.wind.name + ' · ' + (i + 1) + ' / ' + list.length, art(b.wind), opts.face, opts.onRun);
-    c.style.setProperty('--i', String(i));
-    track.append(c);
-  });
-  // md.js mira les fletxes en passar-hi el ratolí: hi han de ser encara que només hi hagi una targeta.
-  const step = (dir, label) => { const b = btn('‹›'[dir > 0 ? 1 : 0], null, 'gx-step ' + (dir > 0 ? 'gx-next' : 'gx-prev')); b.dataset.gxStep = String(dir); b.setAttribute('aria-label', label); return b; };
-  const prev = step(-1, tx('Anterior', 'Previous')), next = step(1, tx('Següent', 'Next'));
-  prev.disabled = true;
-  next.disabled = list.length < 2;
-  const car = el('div', 'gx-carousel');
-  car.append(track, prev, next);
-  if (list.length > 1) {
-    const dots = el('div', 'gx-dots');
-    list.forEach((b, i) => {
-      const d = btn('', null);
-      d.dataset.gxDot = String(i);
-      d.setAttribute('aria-label', b.wind.name || String(i + 1));
-      if (!i) d.setAttribute('aria-current', 'true');
-      dots.append(d);
-    });
-    car.append(dots);
-  }
-  box.className = 'vw-brief gregal-compare';
-  box.setAttribute('aria-label', title);
-  box.replaceChildren(el('h3', 'vw-glance-kicker', title), car);
-}
-
 /**
  * El botó d'una targeta `pausa` (una vigilància que s'ha pausat sola): la
  * reprèn amb POST resume, no pas demanant-ho al xat del vent, que no ho pot fer.
@@ -407,4 +310,4 @@ export function resumeButton(card, status, onResumed) {
   return b;
 }
 
-window.gregalAvuiGlance = { renderGlance, glancePending, resumeButton, renderBrief };
+window.gregalAvuiGlance = { renderGlance, glancePending, resumeButton };
