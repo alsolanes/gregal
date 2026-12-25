@@ -6,16 +6,24 @@ import (
 	"gregal/internal/llm"
 )
 
+// seenImageBytes és quant poden ocupar (en base64) les imatges d'eina que el
+// model ja ha vist: una desena de captures de pantalla.
+const seenImageBytes = 1 << 20
+
 // DropSeenToolImages treu de l'historial les imatges de respostes d'eina
-// que el model ja ha vist (n'hi ha una resposta de l'assistent després) i
-// hi deixa una nota. Les imatges noves (encara sense resposta) i les que
-// ha adjuntat l'usuari es queden.
+// més velles quan les que el model ja ha vist passen de seenImageBytes, i hi
+// deixa una nota. Les noves (encara sense resposta de l'assistent) i les que
+// ha adjuntat l'usuari es queden sempre.
 //
-// Vist en viu el 2026-10-28: pdf_read detail=images d'un PDF de 10 pàgines
-// va afegir una imatge de 847 KB que s'enviava a cada pas següent. Amb un
-// model local el prefill d'aquella imatge passava dels ~100 s de
-// Cloudflare: tres HTTP 524 seguits (2 min cadascun) i el torn mort. El
-// model ja havia descrit què hi veia; tornar-la a enviar no aportava res.
+// Vist en viu el 2026-10-28: una pàgina de PDF de 847 KB reenviada a cada pas
+// matava el torn amb un model local. Però treure-les totes de seguida deixava
+// el model amb una sola captura a la vista: no podia comparar l'abans i el
+// després ni l'escriptori i el mòbil, i cada captura nova canviava un missatge
+// anterior i trencava la caché de prefix.
+//
+// En passar-se en treu fins a la meitat, no d'una en una: així el prefix només
+// canvia de tant en tant. Repassa l'historial en ordre, de manera que amb més
+// missatges al final pren les mateixes decisions sobre els d'abans.
 //
 // No modifica h: torna una còpia quan cal canviar algun missatge.
 func DropSeenToolImages(h []llm.Message) []llm.Message {
@@ -26,20 +34,32 @@ func DropSeenToolImages(h []llm.Message) []llm.Message {
 			break
 		}
 	}
-	var out []llm.Message
-	for i, m := range h {
-		if m.Role != "tool" || len(m.Images) == 0 || i > lastAssistant {
+	size := func(m llm.Message) (n int) {
+		for _, img := range m.Images {
+			n += len(img)
+		}
+		return n
+	}
+	var kept []int
+	total, out := 0, h
+	for i := 0; i < lastAssistant; i++ {
+		if h[i].Role != "tool" || len(h[i].Images) == 0 {
 			continue
 		}
-		if out == nil {
-			out = append([]llm.Message{}, h...)
+		kept = append(kept, i)
+		if total += size(h[i]); total <= seenImageBytes {
+			continue
 		}
-		m.Content += fmt.Sprintf("\n\n[%d imatge(s) d'aquesta eina ja vista(es) en un pas anterior: s'han tret de l'historial perquè no es tornin a enviar a cada pas. Si les tornes a necessitar, torna a cridar l'eina.]", len(m.Images))
-		m.Images = nil
-		out[i] = m
-	}
-	if out == nil {
-		return h
+		for len(kept) > 0 && total > seenImageBytes/2 {
+			if &out[0] == &h[0] {
+				out = append([]llm.Message{}, h...)
+			}
+			m := &out[kept[0]]
+			total -= size(*m)
+			m.Content += fmt.Sprintf("\n\n[%d imatge(s) d'aquesta eina ja vista(es) en un pas anterior: s'han tret de l'historial perquè no es tornin a enviar a cada pas. Si les tornes a necessitar, torna a cridar l'eina.]", len(m.Images))
+			m.Images = nil
+			kept = kept[1:]
+		}
 	}
 	return out
 }

@@ -147,6 +147,8 @@ func continuaTallatDe(ctx context.Context, clau string, msgs []Message, maxToken
 		if d := limitPerDefecte(clau); d > 0 {
 			budget, posat = d, true
 		}
+	} else if room := reasoningRoom(ctx, clau); eines && room > budget {
+		budget, posat = room, true
 	}
 	emet := func(s string) {
 		if s != "" && onToken != nil {
@@ -176,9 +178,13 @@ func continuaTallatDe(ctx context.Context, clau string, msgs []Message, maxToken
 			// El proveïdor no accepta el pressupost que hi hem posat nosaltres
 			// (un model amb sortida més curta): es baixa al màxim que diu
 			// l'error o, si no en diu cap, es torna al seu límit.
-			posat, budget = false, limitDeLError(err, budget)
-			recordaLimit(clau, budget)
+			limit := limitDeLError(err, budget)
+			budget = max(limit, maxTokens)
 			text, calls, err = do(dctx, cur, budget, tok)
+			// Si amb menys pressupost també el refusa, el problema era un altre.
+			if limit > 0 || err == nil || hiHaTall(err) {
+				recordaLimit(clau, limit)
+			}
 		}
 		durada := time.Since(inici)
 		buida()
@@ -226,6 +232,27 @@ func continuaTallatDe(ctx context.Context, clau string, msgs []Message, maxToken
 // PresupostSenseLimit és el max_tokens del reintent d'un tall quan el rol no
 // en té cap.
 const PresupostSenseLimit = 16384
+
+type reasoningRoomKey struct{}
+
+// WithReasoningRoom diu quants tokens de sortida caben en aquest pas. El
+// max_tokens del rol mesura la resposta, però el proveïdor hi compta també el
+// raonament: un model que rumia un joc sencer abans d'escriure'l se'l menjava
+// tot i el pas es tallava. Només val per a passos amb eines que raonen.
+func WithReasoningRoom(ctx context.Context, room int) context.Context {
+	return context.WithValue(ctx, reasoningRoomKey{}, room)
+}
+
+func reasoningRoom(ctx context.Context, clau string) int {
+	room, _ := ctx.Value(reasoningRoomKey{}).(int)
+	if mode := thinkMode(ctx); clau == "" || mode == "no" || mode == "none" {
+		return 0
+	}
+	if v, ok := limitsAcceptats.Load(clau); ok {
+		room = min(room, v.(int))
+	}
+	return room
+}
 
 // clauLimit és la clau de limitsAcceptats, o "" (no posar cap límit) per als
 // protocols natius, que ja tenen el seu per defecte (Anthropic, 8.192).

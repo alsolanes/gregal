@@ -122,7 +122,7 @@ func BlenderHint() string {
 			if !e.AlPath {
 				cmd = strconv.Quote(filepath.ToSlash(e.Ruta))
 			}
-			return "For 3D work use " + cmd + " --background --factory-startup --disable-autoexec --python-exit-code 1 --python scene.py with your own project script. Save an editable .blend, check the render and verify any requested GLB by reimporting it. Check exposure and framing once, correct concrete defects, then stop when checks pass. Avoid repeated cosmetic re-renders."
+			return "For 3D models use " + cmd + " --background --factory-startup --disable-autoexec --python-exit-code 1 --python scene.py with your own project script. Save an editable .blend, check the render and verify any requested GLB by reimporting it."
 		}
 	}
 	return ""

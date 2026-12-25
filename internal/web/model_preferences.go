@@ -40,7 +40,7 @@ func (s *Server) windRouteRole(task string) (config.Provider, config.Role, strin
 	if _, ok := s.cfg.Roles[rol]; !ok {
 		return p, r, ""
 	}
-	rp, rr := s.roleRefBase(rol)
+	rp, rr := s.roleRefFor(rol)
 	return rp, rr, motiu
 }
 
@@ -60,12 +60,19 @@ func (s *Server) windTurnModel(sel string) (*routedRole, error) {
 	if !found {
 		return nil, fmt.Errorf("provider desconegut")
 	}
-	_, r := s.windRoleRef()
-	return &routedRole{p: prov, role: r.UseModel(pp, strings.TrimSpace(m))}, nil
+	_, r := s.windRoleBase()
+	return &routedRole{p: prov, role: s.withThinkLevel(s.role, r.UseModel(pp, strings.TrimSpace(m)))}, nil
 }
 
+// windRoleRef segueix el nivell de raonament triat a l'app, com la resta: amb
+// el think: no de la configuració els vents feien la feina sense pensar-la.
 func (s *Server) windRoleRef() (config.Provider, config.Role) {
-	p, r := s.roleRefBase(s.role) // els vents no segueixen el nivell de raonament de la feina
+	p, r := s.windRoleBase()
+	return p, s.withThinkLevel(s.role, r)
+}
+
+func (s *Server) windRoleBase() (config.Provider, config.Role) {
+	p, r := s.roleRefBase(s.role)
 	ov, ok := s.modelOverride[windsModelScope]
 	if !ok {
 		return p, r

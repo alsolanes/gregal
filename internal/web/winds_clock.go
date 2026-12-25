@@ -32,6 +32,7 @@ type windTurnClock struct {
 	pausedAt   time.Time
 	pausedDur  time.Duration
 	expired    bool
+	yields     bool
 }
 
 func (c *windTurnClock) active(now time.Time) time.Duration {
@@ -61,11 +62,31 @@ func (c *windTurnClock) pause() func() {
 	}
 }
 
+// yieldBetweenSteps: qui porta el bucle plega quan el pas en curs acaba
+// (roundOver). Tallar-lo a mitges llençava minuts de feina del model, que el
+// tram següent havia de refer. El tall de debò queda per a un pas penjat.
+func (c *windTurnClock) yieldBetweenSteps() {
+	c.mu.Lock()
+	c.yields = true
+	c.mu.Unlock()
+}
+
+// roundOver diu si la ronda ja ha gastat el seu temps.
+func (c *windTurnClock) roundOver() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.active(time.Now()) > c.limit
+}
+
 // overdue marca el rellotge com a vençut si la ronda ha passat del límit.
 func (c *windTurnClock) overdue() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !c.expired && c.active(time.Now()) > c.limit {
+	limit := c.limit
+	if c.yields {
+		limit *= 2
+	}
+	if !c.expired && c.active(time.Now()) > limit {
 		c.expired = true
 	}
 	return c.expired

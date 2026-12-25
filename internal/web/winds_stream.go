@@ -184,8 +184,7 @@ func windCodeProject(ws string) bool {
 }
 
 // Folder contents identify material to inspect, never permission to change it.
-const windProjectScope = "\n\nPROJECT SCOPE: Use local files only for tasks that need them. Read known paths directly, batch independent reads, use glob or grep for discovery. Do not list the folder again or use shell for file discovery. " +
-	"Answer questions and give examples in chat. Write only requested changes, verify with the smallest relevant check and keep temporary checks out of the project."
+const windProjectScope = "\n\nPROJECT SCOPE: Use local files only for tasks that need them. Read known paths directly, batch independent reads, use glob or grep for discovery."
 
 // windRepoBrief: canviar codi que ja existeix, com ho fa Codi.
 func windRepoBrief() string {
@@ -198,7 +197,7 @@ func windRepoBrief() string {
 }
 
 var codeRe = regexp.MustCompile(`(?i)/share/|\.(go|kt|kts|java|py|js|ts|tsx|jsx|rs|c|cc|cpp|h|hpp|cs|rb|php|swift|sh|sql|html|css|scss|json|ya?ml|toml|xml|md|txt)\b|` +
-	`\b(blender|3d|glb|gltf|codi|code|funci[oó]n|function|test|tests|compil\w*|build|error|bug|projectes?|projects?|website|webs|cloudflared|fitxer\w*|file\w*|carpeta|folder|repo\w*|git|commit|terminal|script|api|servidor|server|web|app|aplicaci[o�]|programa|refactor\w*|arregla\w*|trencat|deploy|npm|go test|pytest|gradle|cargo)\b`)
+	`\b(blender|3d|glb|gltf|codi|code|funci[oó]n|function|test|tests|compil\w*|build|error|bug|projectes?|projects?|website|webs|jocs?|juegos?|videojocs?|games?|cloudflared|fitxer\w*|file\w*|carpeta|folder|repo\w*|git|commit|terminal|script|api|servidor|server|web|app|aplicaci[o�]|programa|refactor\w*|arregla\w*|trencat|deploy|npm|go test|pytest|gradle|cargo)\b`)
 
 // codeAlHist diu si algun missatge de la persona (l'actual o els d'abans)
 // demana feina de construir o tocar codi.
@@ -222,13 +221,13 @@ func codeAlHist(previous []llm.Message, msg string) bool {
 // sistema, esborrar fora del projecte), o una aclariment al principi si de
 // debò canvia el resultat. Abans la regla 6 feia parar cada torn en una
 // «primera versió» amb botons, i la persona havia de dir «endavant» cada vegada.
-const windCodeBrief = "\n\nBUILDING websites, games or software. FINISH what was asked, check the result, fix defects, then show it. Ask via question only for a material ambiguity." +
-	"\n- Only when asked for a separate new project, create a NEW folder PROJECTS FOLDER/<slug>/ for everything, test scripts and checks included. If that folder exists and is not the project you made earlier in this conversation, choose another slug. Batch independent reads or writes. Prefer edit for small changes and write for complete files." +
-	"\n- Match the request. Never invent facts, sponsors, venues, prices, contacts, schedules or promises. Omit unknowns. Use an intentional visual hierarchy and custom CSS or SVG illustrations for the subject. Avoid emoji placeholders, redundant labels and repeated titles. Proofread visible copy in the user's language against the brief BEFORE delivering or publishing." +
-	"\n- When building STATIC PAGES and GAMES: use responsive HTML, CSS and JS with relative assets. Preserve supplied labels, spelling and values. Use write or edit directly, no shell or build setup. Then browser {action:open,url:\"project:<slug>/index.html\"}. In one browser batch test controls by ref, read results and finish with {action:screenshot,width:360,height:654} (or requested size). Check overflow and keep game controls and board on screen. Fix failures and retest affected steps. Never use eval, shell Chrome or test pages for viewport checks. The chat shows previews automatically." +
-	"\n- After code changes, use relevant existing checks. Server apps: app {action:start,name,dir,command} listening on 127.0.0.1:$PORT, then test endpoints. Never launch servers with bash. Install only if authorized and necessary, inside the project. Never ask for passwords in chat." +
+const windCodeBrief = "\n\nBUILDING websites, games or software. FINISH what was asked and make it something the person will be glad to show. Before writing, think through what a great version of this particular thing has: how a game plays, looks, sounds and grows; a site's own identity and the depth of content its visitors need; an app's whole flow, its states and its saved data. Build all of it. Then use it as they would and improve whatever is broken, thin, generic or awkward. Quality matters more than speed or few steps. Ask via question only for a material ambiguity." +
+	"\n- Only when asked for a separate new project, create a NEW folder PROJECTS FOLDER/<slug>/ for everything, test scripts and checks included. If that folder exists and is not the project you made earlier in this conversation, choose another slug. Use several files when the project is large." +
+	"\n- Keep the names, labels and values they gave you. Where the result needs details they did not give (prices, contacts, dates, people), write plausible sample content and list in your reply what is invented. Never make up proof such as reviews, awards, sponsors or figures. Proofread the visible copy." +
+	"\n- Static pages and games need no server: relative assets, then browser {action:open,url:\"project:<slug>/index.html\"}. There you can click, type, press keys and take screenshots. Look at the screenshots critically, on desktop and on a phone (width:360,height:654), and play a game long enough to know it is fun and can be won. The chat shows previews automatically." +
+	"\n- Server apps: app {action:start,name,dir,command} listening on 127.0.0.1:$PORT, then test it. Never launch servers with bash. Install only if authorized and necessary, inside the project. Never ask for passwords in chat." +
 	"\n- Publish only on request, once verified: publish {dir,name,visibility}. Specify lan for the local network. PUBLIC only when they ask (first time requires confirmation). A staged owner preview requires a name, preview:true and visibility:private. Omitting visibility defaults to public. Never create a tunnel unasked. Report the exact returned link once. A 127.0.0.1 or localhost link only works on that machine or through a configured forwarding connection, even with lan visibility." +
-	"\n- Once verified, give the result and STOP. Never use question to offer extras, ask whether to finish or suggest a reminder. If blocked, identify exactly what remains. Never generate a gregal-web block, a preview URL or a made-up link."
+	"\n- When it is good, give the result, without extras they did not ask for (READMEs, zips, leftover test files). Never use question to offer extras or ask whether to finish. If blocked, identify exactly what remains. Never generate a gregal-web block, a preview URL or a made-up link."
 
 // windEstilBrief és com s'informa d'una feina feta (fitxers, ordres,
 // publicar): el que la persona llegeix al mòbil. Sense això els vents

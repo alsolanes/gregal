@@ -272,9 +272,9 @@ func (l *Loop) corre(ctx context.Context, hist []llm.Message) (string, []llm.Mes
 			warnedStep = i
 			hist = AmbAvisPassos(hist, i+1, max)
 		}
-		// Les captures que el model ja ha vist no es tornen a enviar: en una
-		// web amb el navegador, cada captura quedava a l'historial i el prompt
-		// arribava a 4 MB, amb passos de més d'un minut (images_seen.go).
+		// Les captures velles surten de l'historial: en una web amb el
+		// navegador el prompt arribava a 4 MB, amb passos de més d'un minut
+		// (images_seen.go).
 		hist = DropSeenToolImages(hist)
 		stepCtx, request := l.requestHistory(ctx, hist, retallades)
 		capture := &llm.ReasoningCapture{}
