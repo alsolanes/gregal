@@ -11,6 +11,7 @@
 - Android: la portada dels Vents ensenya només el que cal ara: la pregunta que t'espera, qui treballa i el dia en tres línies.
 - Android: Xats comença per qui t'espera i qui treballa. La barra de baix passa a tres llocs (Gregal, Xats i Vents) i les feines queden al menú lateral.
 - Android: Projectes, Automatitzacions, Notes, Docs i la configuració, més nets i amb els mateixos colors.
+- Escriptori: les Automatitzacions i les Comparticions s’obren dins dels Vents, les icones de Docs es veuen bé amb el tema fosc i la guia «Què pot fer Gregal» fa servir les icones de l’app.
 - Un vent recorda tota la conversa quan el model hi té lloc. Abans només en llegia els últims 24 missatges.
 - Dues tasques programades al mateix segon ja no es sobreescriuen, i una de diària acabada de crear espera la seva hora en comptes de córrer de seguida.
 

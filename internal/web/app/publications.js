@@ -8,9 +8,11 @@ const G = () => window.gregal;
 export const publications = {
   active: 'links',
   back: null,
-  async load(previousView) {
-    const page = $('publicacionsPage'), body = $('publicationsBody');
+  // host: dins de l'espai dels vents; sense, la pàgina pròpia.
+  async load(previousView, host) {
+    const page = host || $('publicacionsPage'), body = host || $('publicationsBody');
     if (!page || !body) return;
+    if (host) $('publicationsBody').replaceChildren();
     if (previousView && previousView !== 'publicacions') this.back = previousView;
     $('publicationsBack').textContent = T('library.back');
     $('publicationsBack').onclick = () => G().setView(this.back || (window.gregalProduct === 'vents' ? 'vents' : 'agent'));

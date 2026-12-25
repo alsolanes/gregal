@@ -209,8 +209,9 @@ html body.shell-winds :is(.vw-page-tab,.vw-tabs button) { min-height:38px; paddi
 html body.shell-winds :is(.vw-page-tab.on,.vw-tabs button[data-selected="true"]) { color:var(--ink); box-shadow:inset 0 -2px 0 var(--ink)!important; }
 html body.shell-winds :is(.vw-page-tab,.vw-tabs button):hover { color:var(--ink); }
 /* L'acció principal d'una pàgina, en tinta com «Permet». */
-html body.shell-winds :is(button,a).vw-primary { background:var(--ink); color:var(--bg); border-radius:999px; padding:6px 18px; }
-html body.shell-winds :is(button,a).vw-primary:not(:disabled):hover { background:var(--text); }
+html body.shell-winds :is(button,a).vw-primary { background:var(--accent); color:var(--on-accent); border-radius:999px; padding:6px 18px; }
+html body.shell-winds :is(button,a).vw-primary:not(:disabled):hover { background:var(--accent-hi); }
+html body .vw-embed .auto-head { display:none; }
 html body.shell-winds .vw-subtitle { color:var(--ink); font-size:15px; font-weight:600; margin:28px 0 12px; }
 html body.shell-winds .vw-crew-more { display:flex; gap:8px; margin:-6px 0 4px; }
 html body.shell-winds .vw-crew-go { display:inline-flex; align-items:center; gap:8px; min-height:32px; padding:0 12px; border:1px solid var(--line-hi); border-radius:999px; background:transparent; color:var(--muted); font-size:13px; }
@@ -236,6 +237,7 @@ html body.shell-winds .vw-feina-h { color:var(--ink); font-size:15px; margin:28p
 html body.shell-winds .vw-feina-n { padding:0; background:none; color:var(--muted); font-weight:500; font-size:14px; }
 html body.shell-winds .vw-feina-auto .auto-row { padding:14px 16px; border:1px solid var(--line); border-radius:16px; }
 html body.shell-winds .vw-feina-auto .auto-row + .auto-row { margin-top:10px; }
+html body.shell-winds .vw-feina-auto .auto-actions { margin-left:auto; justify-content:flex-end; }
 html body.shell-winds .vw-feina-auto .auto-btn { min-height:30px; padding:0 12px; border-radius:999px; font-size:13px; }
 @media (hover:hover) {
   html body.shell-winds .vw-feina-auto .auto-row .auto-btn.subtle { order:-1; opacity:0; transition:opacity .15s ease; }

@@ -59,10 +59,10 @@
  const squadName=id=>{const s=state.squads.find(s=>s.id===id);return s?(ca()?s.ca:s.en):t('Els teus vents','Your winds');};
  const crew=()=>state.winds.filter(w=>w.squad===state.squad);
  // Eines accessibles des de la secció Espai de treball.
- const SETTINGS_VIEWS=['library','wiki','memoria','publicacions'];
+ const SETTINGS_VIEWS=['library','wiki','memoria'];
  // Etiquetes curtes: a 375 px cada pestanya té uns 54 px («Playground» sortia «Playgro…»; la barra lateral el diu sencer).
  // Pàgines que ja es diuen al menú i al seu títol: la capçalera no hi torna a posar el nom.
- const NAMED_BY_PAGE=['home','today','tasks','fes','saved','notes','crew'];
+ const NAMED_BY_PAGE=['home','today','tasks','fes','saved','notes','crew','activitat','automatitzacions','publicacions'];
  const MOBILE_NAV=[['home','Inici','Home'],['today','Avui','Today'],['tasks','Feina','Work'],['saved','Desat','Saved'],['pati','El pati','Play'],['crew','Vents','Winds']];
  // Group replies are stored as "Name: text" for the model's context; the face and name already say who speaks.
  const withoutSpeaker=(text,name)=>{let out=String(text||'');const prefix=String(name||'').trim().toLowerCase()+':';if(prefix.length<2)return out;while(out.slice(0,prefix.length).toLowerCase()===prefix)out=out.slice(prefix.length).trimStart();return out;};
@@ -225,11 +225,11 @@
   // When the workspaces rail already says Vents, distinguish the crew
   // from that destination. Compact shells keep the usual section name.
   const crewRow=navRow(document.body.classList.contains('studio-spaces')?['crew','El meu equip','My team']:['crew','Vents','Winds'],['crew','pati']);crewRow.classList.add('vw-nav-more');crewRow.append(el('small','vw-nav-count',String(state.winds.length)));
-  const work=navRow(['tasks','Feina','Work'],['tasks','task','fes','activitat']);
+  const work=navRow(['tasks','Feina','Work'],['tasks','task','fes','activitat','automatitzacions']);
   // Feina diu quantes coses estan en marxa i quantes t'esperen, sense haver-hi d'entrar.
   const live=(state.tasks||[]).filter(x=>['started','working','running'].includes(x.status)).length,wait=(state.asks||[]).length;
   if(wait){const m=el('small','vw-nav-badge vw-nav-wait',String(wait));m.title=t('T’esperen','Waiting for you');work.append(m);}else if(live){const m=el('small','vw-nav-badge vw-nav-live',String(live));m.title=t('En marxa','Running');work.append(m);}
-  places.append(navRow(['today','Avui','Today']),crewRow,work,navRow(['saved','Desat','Saved'],['saved','notes']));
+  places.append(navRow(['today','Avui','Today']),crewRow,work,navRow(['saved','Desat','Saved'],['saved','notes','publicacions']));
   nav.append(places);
   renderThreads(nav);
   // Xats compartits amb altres persones del servidor (winds-shared.js): la secció només hi és si n'hi ha.
@@ -426,6 +426,8 @@
   content=el('div','vw-content');page.append(content);status=el('div','vw-status');status.setAttribute('role','status');status.textContent=state.notice?.thread===state.active?.id?state.notice?.text||'':'';page.append(status);
   if(state.view==='home')home();else if(state.view==='today')todayView();else if(state.view==='crew')team();else if(state.view==='library')library();else if(state.view==='project')projectView();else if(state.view==='tasks')tasks();else if(state.view==='chat')chatView();else if(state.view==='task')taskView();else if(state.view==='wiki')wikiView();else if(state.view==='pati')patiView();else if(state.view==='saved')savedView();else if(state.view==='notes')notesView();else if(state.view==='fes')fesView();else if(state.view==='shared')root.gregalShared?.view(content,{chat:state.active,back:()=>route('home')});
   if(state.view==='activitat')activityView();
+  if(state.view==='automatitzacions')automationsView();
+  if(state.view==='publicacions')sharingView();
   // Al mòbil, sis destinacions amb icona; la biblioteca i la wiki són a Configuració, a la barra lateral.
   const bottom=el('nav','vw-mobile-nav');bottom.setAttribute('aria-label',t('Seccions dels vents','Winds sections'));for(const [id,a,b]of MOBILE_NAV){const n=btn('',()=>route(id));n.append(navIcon(id),el('span','',t(a,b)));n.dataset.selected=String(state.view===id);if(state.view===id)n.setAttribute('aria-current','page');bottom.append(n);}page.append(bottom);
   root.gregalPromptNav?.attachVents(page.querySelector('.vw-messages'));
@@ -1097,8 +1099,6 @@
   const head=el('header','vw-avui-head'),title=el('div','vw-avui-title');title.append(el('h2','',t('Avui','Today')),el('span','vw-avui-date',date));
   head.append(title,iconOnly('tune',t('Ajusta Avui','Tune Today'),()=>avuiSettings(data.settings,()=>paintAvui(feed)),'vw-small'));
   const body=[head];
-  // El resum del dia (vents-avui-glance.js): una targeta lliscant per vent que ha fet o proposa alguna cosa.
-  if(root.gregalAvuiGlance){const brief=el('section');root.gregalAvuiGlance.renderBrief(brief,{data,winds:state.winds,glance:data.glance,settings:data.settings,face:w=>face(w),onRun:(c,a)=>runAvui(state.winds.find(w=>w.id===c.wind),a).catch(fail)});if(!brief.hidden)body.push(brief);}
   // D'una ullada (vents-avui-glance.js): el temps, el calendari i el que segueixes, abans de la safata.
   if(data.glance&&root.gregalAvuiGlance){const g=el('section','vw-glance');g.setAttribute('aria-label',t('D’una ullada','At a glance'));root.gregalAvuiGlance.renderGlance(g,{glance:data.glance,settings:data.settings,onChange:()=>paintAvui(feed).catch(fail)});body.push(g);
    // Mentre es busca (un seguiment nou, el temps del lloc) torna a mirar sol; si escrius al formulari, espera.
@@ -1120,7 +1120,7 @@
   const foot=el('footer','vw-avui-end');
   if(shown){const done=(data.done||[]).length;foot.append(el('p','vw-avui-fin',t('Això és tot per avui.','That’s all for today.')+(done?' '+t(done===1?'Una cosa feta.':done+' coses fetes.',done===1?'One thing done.':done+' things done.'):'')));}
   else{foot.append(el('p','vw-avui-fin',t('Res pendent per avui. Quan un vent tingui alguna cosa per tu, sortirà aquí.','Nothing waiting today. When a wind has something for you, it shows up here.')));
-   const conn=await call('/api/connections').catch(()=>null);if(!conn?.briefing?.enabled){const b=btn('',()=>root.setView?.('automatitzacions'),'vw-button vw-avui-cta');b.append(icon('sun'),el('span','',t('Activa el resum del matí','Turn on the morning brief')));foot.append(b);}}
+   const conn=await call('/api/connections').catch(()=>null);if(!conn?.briefing?.enabled){const b=btn('',()=>root.gregalWindWorkspace.open('automatitzacions'),'vw-button vw-avui-cta');b.append(icon('sun'),el('span','',t('Activa el resum del matí','Turn on the morning brief')));foot.append(b);}}
   foot.append(btn(t('Ajusta el de demà','Tune tomorrow'),()=>avuiSettings(data.settings,()=>paintAvui(feed),true),'vw-avui-tune'));
   body.push(foot);
   // Per reprendre: les converses recents, discretes al final.
@@ -1128,7 +1128,7 @@
   if(resume.length){const row=el('div','vw-avui-resume');row.append(el('span','',t('Per reprendre','Pick up')));for(const r of resume){const b=btn('',r.go,'vw-crew-chip');if(r.w)b.append(face(r.w,null,26));b.append(el('span','',r.label||''));row.append(b);}body.push(row);}
   if(content!==target||!feed.isConnected)return;feed.replaceChildren(...body);
  }
- // L'acció d'una targeta d'Avui (o del resum de dalt): un fil obert torna a aquella conversa; les altres en comencen una amb el prompt.
+ // L'acció d'una targeta d'Avui: un fil obert torna a aquella conversa; les altres en comencen una amb el prompt.
  async function runAvui(w,a){if(!w)return;if(a.thread){await openThread(w,a.thread).catch(fail);return;}const thread=await call('/api/winds/sessions','POST',{wind:w.id});showWindThread(w,thread.name,[]);if(input){input.value=a.prompt;composer.requestSubmit();}}
  function avuiCard(c,feed){
   const w=state.winds.find(w=>w.id===c.wind),card=el('article','vw-avui-card');card.dataset.id=c.id;card.dataset.source=c.source;
@@ -1159,7 +1159,7 @@
   const lab=el('label','vw-check'),calm=el('input');calm.type='checkbox';calm.checked=st?.level==='calm';lab.append(calm,el('span','',t('Mode tranquil: durant el dia, només el resum del matí, els recordatoris i les feines fan sonar el mòbil.','Calm mode: during the day only the morning brief, reminders and finished work ring the phone.')));d.append(lab);
   const tune=field(d,t('Què vols que tingui en compte el resum de demà?','What should tomorrow’s brief take into account?'),st?.tune||'',true);tune.placeholder=t('Per exemple: més esport, menys notícies, recorda’m el gimnàs els dimarts…','For example: more sport, less news, remind me about the gym on Tuesdays…');
   // «A prop teu» (vents-local.js): novetats de la zona, a Automatitzacions.
-  const near=btn('',()=>{d.close();root.setView?.('automatitzacions');setTimeout(()=>document.getElementById('autoLocal')?.scrollIntoView({block:'start'}),300);},'vw-avui-tune vw-avui-local');near.append(icon('mapPin'),el('span','',t('A prop teu: concerts, festes i novetats de la zona…','Near you: concerts, festivals and local news…')));d.append(near);
+  const near=btn('',()=>{d.close();root.gregalWindWorkspace.open('automatitzacions');setTimeout(()=>document.getElementById('autoLocal')?.scrollIntoView({block:'start'}),300);},'vw-avui-tune vw-avui-local');near.append(icon('mapPin'),el('span','',t('A prop teu: concerts, festes i novetats de la zona…','Near you: concerts, festivals and local news…')));d.append(near);
   d.append(el('p','vw-error'));
   const foot=el('div','vw-dialog-foot');foot.append(btn(t('Cancel·la','Cancel'),()=>d.close(),'vw-button'),btn(t('Desa','Save'),async()=>{await call('/api/winds/avui/settings','POST',{quiet_from:from.value,quiet_to:to.value,level:calm.checked?'calm':'normal',tune:tune.value});d.close();after?.();},'vw-primary'));d.append(foot);
   if(focusTune)setTimeout(()=>tune.focus(),0);
@@ -1174,10 +1174,10 @@
   const [prog,conn]=await Promise.all([call('/api/winds/programats').catch(()=>({})),call('/api/connections').catch(()=>null)]);
   if(content!==target||!feed.isConnected)return;
   const when=at=>{try{return new Date(at).toLocaleString(ca()?'ca':'en',{weekday:'short',hour:'2-digit',minute:'2-digit'});}catch{return String(at);}};
-  for(const r of (prog.reminders||[]).slice(0,2))cards.push(card('bell',t('Recordatori · ','Reminder · ')+when(r.at),r.text,r.wind_name||'',()=>root.setView?.('automatitzacions'),'vw-card-soft'));
-  const b=conn?.briefing;if(b)cards.push(card('sun',t('Resum del matí','Morning briefing'),b.enabled?t('Cada dia a les ','Every day at ')+b.time:t('Encara no està activat','Not turned on yet'),b.enabled?t('Calendari i correu, en dues línies','Calendar and email, in two lines'):t('Connecta el calendari i el correu','Connect your calendar and email'),()=>root.setView?.('automatitzacions'),'vw-card-soft'));
+  for(const r of (prog.reminders||[]).slice(0,2))cards.push(card('bell',t('Recordatori · ','Reminder · ')+when(r.at),r.text,r.wind_name||'',()=>root.gregalWindWorkspace.open('automatitzacions'),'vw-card-soft'));
+  const b=conn?.briefing;if(b)cards.push(card('sun',t('Resum del matí','Morning briefing'),b.enabled?t('Cada dia a les ','Every day at ')+b.time:t('Encara no està activat','Not turned on yet'),b.enabled?t('Calendari i correu, en dues línies','Calendar and email, in two lines'):t('Connecta el calendari i el correu','Connect your calendar and email'),()=>root.gregalWindWorkspace.open('automatitzacions'),'vw-card-soft'));
   if(!cards.length)return;
-  const head=el('div','vw-today-head');const more=btn('',()=>root.setView?.('automatitzacions'),'vw-today-more');more.append(el('span','',t('Automatitzacions','Automations')),icon('arrow'));head.append(el('h2','',t('Avui','Today')),more);
+  const head=el('div','vw-today-head');const more=btn('',()=>root.gregalWindWorkspace.open('automatitzacions'),'vw-today-more');more.append(el('span','',t('Automatitzacions','Automations')),icon('arrow'));head.append(el('h2','',t('Avui','Today')),more);
   const grid=el('div','vw-cards');grid.append(...cards);feed.replaceChildren(head,grid);
  }
  async function activate(id){await call('/api/winds/squads','POST',{id,lang:ca()?'ca':'en'});state.winds=(await call('/api/winds')).winds;renderNav();}
@@ -1267,7 +1267,7 @@
   const chip=btn(bits.join(', ')+' · '+t('Posa ordre','Tidy up'),()=>tidyDialog(rep),'vw-tidy-chip');chip.title=t('Tens ','You have ')+rep.total+t(' vents',' winds');
   content.append(chip);
  }
- function team(){heading(t('Tothom té alguna cosa a aportar.','Everyone brings something.'),t('Especialistes amb memòria pròpia i coneixement que pots conservar.','Specialists with their own memory and knowledge you can keep.'));tidyBanner();loadAsks();
+ function team(){heading(t('El meu equip','My team'),t('Especialistes amb memòria pròpia i coneixement que pots conservar.','Specialists with their own memory and knowledge you can keep.'));tidyBanner();loadAsks();
   // El pati i els xats amb altres persones viuen aquí: a la barra eren dues entrades més per a coses que s'obren poc.
   {const more=el('div','vw-crew-more'),go=(icon,label,action)=>{const b=btn('',action,'vw-button vw-crew-go');b.append(navIcon(icon),el('span','',label));return b;};more.append(go('pati',t('El pati','Playground'),()=>route('pati')));
    if(root.gregalCollective)more.append(go('crew',t('Nom dels ajudants','Name your helpers'),()=>root.gregalCollective.ask({manual:true})));
@@ -1281,7 +1281,7 @@
    if(missing.length){const card=el('div','vw-newcomers'),faces=el('span','vw-owner-faces');for(const m of missing)faces.append(root.gregalWinds.face({name:m.name,color:m.color,style:m.style,kit:m.key},false));const copy=el('span','');copy.append(el('strong','',t('Vents nous a l’equip: ','New winds in the team: ')),document.createTextNode(missing.map(m=>m.name+' ('+(ca()?m.ca:m.en).toLowerCase()+')').join(t(' i ',' and '))));
     card.append(faces,copy,btn(t('Afegeix-los','Add them'),async()=>{await activate(state.squad);render();},'vw-primary'));content.append(card);}}
   const tabs=el('div','vw-tabs');tabs.setAttribute('aria-label',t('Equips','Squads'));for(const s of state.squads){const b=btn(ca()?s.ca:s.en,()=>{state.squad=s.id;render();});b.dataset.selected=String(s.id===state.squad);b.setAttribute('aria-pressed',String(s.id===state.squad));tabs.append(b);}content.append(tabs);
-  const roster=crew();if(!roster.length){const empty=el('div','vw-empty');empty.append(face(),el('h2','',t('Els teus vents, a punt.','Your winds, ready to help.')),el('p','',t('Activa l’equip amb un sol clic. Les especialitats ja venen preparades.','Activate this squad in one click. Specialties are already defined.')),btn(t('Prepara aquest equip','Prepare this squad'),async()=>{await activate(state.squad);render();},'vw-primary'));content.append(empty);}
+  const roster=crew();if(!roster.length){const empty=el('div','vw-empty');empty.append(face(),el('h2','',ca()?state.squads.find(s=>s.id===state.squad)?.ca||'':state.squads.find(s=>s.id===state.squad)?.en||''),el('p','',t('Un equip d’especialistes ja preparat. S’afegeix als teus vents amb un clic.','A ready-made team of specialists. One click adds it to your winds.')),btn(t('Prepara aquest equip','Prepare this squad'),async()=>{await activate(state.squad);render();},'vw-primary'));content.append(empty);}
   if(roster.length){const grid=el('div','vw-crew-grid');for(const w of roster)member(w,grid);content.append(grid);}
  }
  function dialog(title){const d=el('dialog','vw-dialog');d.setAttribute('aria-label',title);const head=el('header');head.append(el('h2','',title),iconOnly('close',t('Tanca','Close'),()=>d.close(),'vw-close'));d.append(head);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal();return d;}
@@ -1373,8 +1373,8 @@
  // Pestanyes dins d'un grup de la barra: Feina (en marxa · Fes ·
  // Automatitzacions) i Desat (desat · notes · comparticions). Així la barra
  // té poques entrades i res no queda amagat.
- const WORK_TABS=[['tasks','En marxa','In progress'],['fes','Fes','Do'],['activitat','Activitat','Activity',()=>route('activitat',{name:t('Activitat','Activity')})],['automatitzacions','Automatitzacions','Automations',()=>root.gregal.setView('automatitzacions')]];
- const SAVED_TABS=[['saved','Respostes','Replies'],['notes','Notes','Notes'],['publicacions','Comparticions','Sharing',()=>root.gregal.setView('publicacions')]];
+ const WORK_TABS=[['tasks','En marxa','In progress'],['fes','Fes','Do'],['activitat','Activitat','Activity',()=>route('activitat',{name:t('Activitat','Activity')})],['automatitzacions','Automatitzacions','Automations',()=>root.gregalWindWorkspace.open('automatitzacions')]];
+ const SAVED_TABS=[['saved','Respostes','Replies'],['notes','Notes','Notes'],['publicacions','Comparticions','Sharing',()=>root.gregalWindWorkspace.open('publicacions')]];
  function pageTabs(items){const bar=el('div','vw-page-tabs');bar.setAttribute('role','tablist');for(const [id,a,b,go]of items){const on=state.view===id;const x=btn(t(a,b),go||(()=>route(id)),'vw-page-tab'+(on?' on':''));x.setAttribute('role','tab');x.setAttribute('aria-selected',String(on));bar.append(x);}content.append(bar);}
  function uniqueTasks(tasks=[]){
   return [...new Map(tasks.map(task=>[task.id||task,task])).values()];
@@ -1455,6 +1455,9 @@
   head.onclick=()=>{const open=!expandedWorkCards.has(id);if(open)expandedWorkCards.add(id);else expandedWorkCards.delete(id);setOpen(open);};
   card.append(head,body);return card;}
  // Activitat (vents-activity.js): el que els vents han fet pel seu compte, de més nou a més vell.
+ // Automatitzacions i Comparticions tenen pàgina pròpia a Codi; aquí es pinten dins del marc dels vents, amb les seves pestanyes.
+ function automationsView(){heading(t('Feina','Work'),t('El que els teus vents fan sols: el resum del matí, els recordatoris, les rutines i el que vigilen.','What your winds do on their own: the morning briefing, reminders, routines and what they keep an eye on.'));pageTabs(WORK_TABS);const box=el('div','vw-embed');content.append(box);root.gregalAutomations?.load(box);}
+ function sharingView(){heading(t('Desat','Saved'),t('Els enllaços que has compartit i les webs publicades.','The links you shared and the sites you published.'));pageTabs(SAVED_TABS);const box=el('div','vw-embed');content.append(box);root.gregalPublications?.load('',box);}
  function activityView(){heading(t('Feina','Work'),t('El que els vents han fet mentre no hi eres: feines, novetats, rutines i recordatoris.','What your winds did while you were away: work, news, routines and reminders.'));pageTabs(WORK_TABS);const box=el('div','act-list');content.append(box);root.gregalVentsActivity?.renderActivity(box,{winds:state.winds,onOpen:(it,k)=>openActivity(it,k).catch(fail)});}
  // Una novetat, un cor o un recordatori han parlat al xat del vent; una feina s'obre com des de Feina.
  // Una novetat és un missatge del fil (message_id): s'hi va i queda llegida. Només se'n guarden les 100 últimes:
@@ -2503,7 +2506,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
  root.gregalWindsNotes=openNotes;
  // Les notes (winds-notes.js) fan servir les mateixes icones.
  root.gregalWindIcon=icon;
- root.gregalWindWorkspace={mountSetting,update(snapshot){if(snapshot.source!=='winds')return;state.liveSnapshot=snapshot;if(state.active?.live)state.snapshot=snapshot;paintWork();},event(event){const events=state.liveEvents||state.events;events.push(event);if(events.length>160)events.shift();paintWork();},load};
+ root.gregalWindWorkspace={mountSetting,open(view){if(root.gregal?.viewActual?.()!=='vents')root.gregal.setView('vents');route(view);},update(snapshot){if(snapshot.source!=='winds')return;state.liveSnapshot=snapshot;if(state.active?.live)state.snapshot=snapshot;paintWork();},event(event){const events=state.liveEvents||state.events;events.push(event);if(events.length>160)events.shift();paintWork();},load};
  // Error de connexió del proveïdor traduït a humà (mateixa taula que Go i l'app).
  root.gregalFriendlyRunError=function(raw){const e=(raw||'').trim();if(!e)return e;const l=e.toLowerCase();const m=e.match(/lookup ([a-z0-9.-]+)/i);const host=m?m[1]:'';if(l.includes('no such host')||l.includes('dns'))return host?t('No s’ha pogut arribar al proveïdor: el dispositiu no resol l’adreça '+host+'. Comprova que hi ha internet i torna-ho a provar.','Could not reach the provider: the device cannot resolve '+host+'. Check the connection and try again.'):t('No s’ha pogut arribar al proveïdor: no es resol la seva adreça. Comprova que hi ha internet i torna-ho a provar.','Could not reach the provider: its address cannot be resolved. Check the connection and try again.');if(l.includes('connection refused'))return t('No s’ha pogut arribar al proveïdor (connexió refusada). Pot ser un tall puntual: torna-ho a provar més tard.','Could not reach the provider (connection refused). Might be a transient outage: try again later.');if(l.includes('context deadline exceeded')||l.includes('timeout'))return t('El proveïdor ha trigat massa a respondre. Torna-ho a provar: si continua així, pot estar saturat.','The provider took too long to respond. Try again: if it persists it may be overloaded.');if(l.includes('certificate')||l.includes('x509'))return t('El proveïdor presenta un certificat que no es confia. Comprova la data/hora del dispositiu.','The provider certificate is not trusted. Check the device date/time.');if(l.includes('401')||l.includes('unauthorized'))return t('El proveïdor ha rebutjat la clau (401). Revisa la clau API a la configuració.','The provider rejected the key (401). Check the API key in settings.');if(l.includes('429')||l.includes('too many requests'))return t('El proveïdor ha limitat les peticions (429). Espera una mica i torna-ho a provar.','The provider is rate limiting (429). Wait a bit and try again.');if(l.includes('no route to host')||l.includes('network is unreachable'))return t('No hi ha ruta cap al servidor. Comprova que hi ha internet i torna-ho a provar.','No route to the server. Check the connection and try again.');if(l==='eof'||l.endsWith('eof'))return t('La connexió amb el proveïdor s’ha tallat a mig camí. Torna-ho a provar.','The connection to the provider was cut midway. Try again.');return e;};
  root.loadWindsPage=load;

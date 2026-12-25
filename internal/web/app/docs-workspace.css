@@ -242,11 +242,11 @@ body.docs-studio-on :is(#side,#top,#sessionTabs,#conversationPane,#inspector,#li
 #docsPanel #docsBody .gd-library :is(.ds-new,.ds-recent) .ds-card{
   display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center;gap:3px 14px;padding:16px;
 }
-.gd-doc-symbol{display:grid;place-items:center;flex:none;width:40px;height:40px;grid-row:span 2;border-radius:11px;color:var(--gc);background:var(--gb)}
-.gd-doc-symbol.gd-doc{--gc:#2c60ac;--gb:#e1edff}
-.gd-doc-symbol.gd-deck{--gc:#b54c24;--gb:#ffe9db}
-.gd-doc-symbol.gd-sheet{--gc:#1a7457;--gb:#dbf3e8}
-.gd-doc-symbol.gd-open{--gc:var(--accent);--gb:var(--gd-selected)}
+.gd-doc-symbol{display:grid;place-items:center;flex:none;width:40px;height:40px;grid-row:span 2;border-radius:11px;color:color-mix(in srgb,var(--gc) 72%,var(--gd-ink));background:color-mix(in srgb,var(--gc) 15%,transparent)}
+.gd-doc-symbol.gd-doc{--gc:#2f6fd0}
+.gd-doc-symbol.gd-deck{--gc:#d9622f}
+.gd-doc-symbol.gd-sheet{--gc:#1f9a72}
+.gd-doc-symbol.gd-open{--gc:var(--accent)}
 .gd-doc-symbol svg{width:23px;height:23px}
 .gd-library .gd-split{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(360px,1fr);grid-template-areas:'files samples';gap:40px}
 .gd-library .gd-previous{grid-area:files}

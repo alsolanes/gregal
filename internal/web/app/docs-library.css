@@ -55,10 +55,10 @@
 #docsPanel .gl-library .gl-file time{flex:none;font-size:12px;color:var(--gd-secondary);margin:0 18px 0 10px}
 #docsPanel .gl-library .gl-name{display:flex;align-items:center;gap:13px;min-width:0;flex:1;padding:9px 0;border:none;text-align:left;background:none;color:inherit;height:auto;white-space:normal}
 #docsPanel .gl-library button.gl-name{cursor:pointer}
-#docsPanel .gl-library .gl-symbol{display:grid;place-items:center;flex:none;width:36px;height:39px;border-radius:10px;color:#245fad;background:#e4eeff}
+#docsPanel .gl-library .gl-symbol{display:grid;place-items:center;flex:none;width:36px;height:39px;border-radius:10px;--gc:#2f6fd0;color:color-mix(in srgb,var(--gc) 72%,var(--gd-ink));background:color-mix(in srgb,var(--gc) 15%,transparent)}
 #docsPanel .gl-library .gl-symbol svg{width:20px;height:20px}
-#docsPanel .gl-library .gl-symbol[data-kind=deck]{color:#a8420f;background:#ffe8d9}
-#docsPanel .gl-library .gl-symbol[data-kind=sheet]{color:#107058;background:#d9f3e7}
+#docsPanel .gl-library .gl-symbol[data-kind=deck]{--gc:#d9622f}
+#docsPanel .gl-library .gl-symbol[data-kind=sheet]{--gc:#1f9a72}
 #docsPanel .gl-library .gl-text{display:grid;min-width:0;gap:3px}
 #docsPanel .gl-library .gl-text strong{font:600 14px/1.45 var(--gd-font);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #docsPanel .gl-library .gl-text small{color:var(--gd-secondary);font:400 12px/1.35 var(--gd-font);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
