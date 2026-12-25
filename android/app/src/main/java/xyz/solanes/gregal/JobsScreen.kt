@@ -146,10 +146,6 @@ fun JobsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 if (conn.local && jobs.any { it.enabled && it.kind != "manual" }) item {
                     BackgroundJobsCard(lang)
                 }
-                if (jobs.isNotEmpty()) item {
-                    Text(tr(lang, "app.jobs.scheduled"), color = Muted, fontSize = GregalSize.small,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
-                }
                 items(jobs, key = { "job:${it.id}" }, contentType = { "job" }) { j -> JobCard(j, vm, onEdit = { editing = it }, lang = lang) }
                 } else {
                 if (runs.isEmpty() && !carregant) item {
@@ -379,8 +375,7 @@ fun TemplatePicker(lang: String, onPick: (JobItem) -> Unit) {
 
 /**
  * Què cal perquè els jobs corrin amb l'app tancada: alarmes exactes,
- * notificacions i, només si el fabricant atura l'app igualment, treure-li
- * les restriccions de bateria. Es torna a mirar en tornar de la configuració.
+ * notificacions i, quan això ja hi és, treure-li les restriccions de bateria. Es torna a mirar en tornar de la configuració.
  */
 @Composable
 fun BackgroundJobsCard(lang: String) {
@@ -418,7 +413,7 @@ fun BackgroundJobsCard(lang: String) {
                 open(JobAlarms.notificationSettings(ctx))
             }
             if (health.exactAlarms && health.notifications) line(tr(lang, "app.jobs.bg.ok"), null)
-            if (!health.unrestrictedBattery) line(tr(lang, "app.jobs.bg.battery"), tr(lang, "app.jobs.bg.batteryBtn")) {
+            if (health.exactAlarms && health.notifications && !health.unrestrictedBattery) line(tr(lang, "app.jobs.bg.battery"), tr(lang, "app.jobs.bg.batteryBtn")) {
                 open(JobAlarms.batterySettings(ctx))
             }
         }

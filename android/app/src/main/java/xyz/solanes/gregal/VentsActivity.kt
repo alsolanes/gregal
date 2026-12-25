@@ -261,24 +261,9 @@ fun WindAutomationRow(lang: String, a: WindAutomation, showWind: Boolean, winds:
     }
 }
 
-/** Resum de dalt: què passarà avui, aquesta setmana i què hi ha en pausa. */
-@Composable
-fun WindAutomationSummary(lang: String, c: WindAutomationCounts) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for ((label, n) in listOf(tr(lang, "act.sumToday") to c.today, tr(lang, "act.sumWeek") to c.week, tr(lang, "act.sumPaused") to c.paused)) {
-            Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium, modifier = Modifier.weight(1f)) {
-                Column(Modifier.padding(vertical = 10.dp, horizontal = 12.dp)) {
-                    Text(n.toString(), color = Ink, fontSize = GregalSize.title, fontWeight = FontWeight.SemiBold)
-                    Text(label, color = Muted, fontSize = GregalSize.caption)
-                }
-            }
-        }
-    }
-}
-
 /** La llista d'activitat amb filtres; `wind` buit = tots els vents. */
 @Composable
-fun WindAutomationList(vm: GregalViewModel, lang: String, wind: String = "", showSummary: Boolean = true) {
+fun WindAutomationList(vm: GregalViewModel, lang: String, wind: String = "") {
     val data by vm.automations.collectAsState()
     val winds by vm.winds.collectAsState()
     LaunchedEffect(wind) { vm.loadAutomations(wind) }
@@ -306,7 +291,6 @@ fun WindAutomationList(vm: GregalViewModel, lang: String, wind: String = "", sho
             }
             return@Column
         }
-        if (showSummary) WindAutomationSummary(lang, got.counts)
         val kinds = got.items.map { it.kind }.toSet()
         val options = buildList {
             add("all" to tr(lang, "act.f.all"))
