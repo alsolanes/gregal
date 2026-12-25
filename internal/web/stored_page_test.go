@@ -2,6 +2,9 @@ package web
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -34,5 +37,34 @@ func TestPublishedPageKeepsWhatItSavesOnTheVisitorsDevice(t *testing.T) {
 	// Nothing to keep: no frame.
 	if page, csp = open("forn", "document"); !strings.Contains(csp, "sandbox") || strings.Contains(page, "gregal_site:") {
 		t.Fatalf("plain site: %s", page)
+	}
+}
+
+func TestPreviewLinkKeepsWhatThePageSaves(t *testing.T) {
+	proj, _ := projectesTest(t)
+	s, h := exportTestServer(t)
+	dir := filepath.Join(proj, "torns", "js")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for file, body := range map[string]string{filepath.Join(proj, "torns", "index.html"): "<title>Torns</title><p>Hola", filepath.Join(dir, "app.js"): `localStorage.setItem("a", 1)`} {
+		if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, link := range []string{s.sitePreviewURL(s.previewRoots()[0], "torns/index.html"), s.previewBase() + "projectes/torns/index.html"} {
+		get := func(dest string) *httptest.ResponseRecorder {
+			q := httptest.NewRequest("GET", link, nil)
+			q.Header.Set("Sec-Fetch-Dest", dest)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, q)
+			return rec
+		}
+		if top := get("document"); !strings.Contains(top.Body.String(), `"gregal_site:/p/`) || strings.Contains(top.Body.String(), "Hola") {
+			t.Fatalf("%s: %d %s", link, top.Code, top.Body)
+		}
+		if page := get("iframe"); !strings.Contains(page.Body.String(), "Hola") || !strings.HasPrefix(page.Header().Get("Content-Security-Policy"), "sandbox ") {
+			t.Fatalf("%s: %s", link, page.Body)
+		}
 	}
 }
