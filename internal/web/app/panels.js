@@ -551,6 +551,7 @@ export const changes = {
       this.data = await j('/api/diff');
     } catch (e) {
       box.innerHTML = '<div class="activity-empty">' + esc(T('changes.loadFailed')) + esc(e.message) + '</div>';
+      for (const id of ['changesSummary', 'changesCommit', 'changesPR']) if ($(id)) $(id).hidden = true;
       return;
     }
     this.render();

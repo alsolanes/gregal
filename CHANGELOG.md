@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.69 - 2026-12-26 - Menys passos perduts i pàgines que diuen què passa
+
+- **Menys passos en les feines llargues.** L'agent actualitza la llista de tasques alhora que continua treballant, en lloc de gastar-hi un pas sencer.
+- **A l'escriptori, sense connexió, cada pàgina ho diu.** Agents, Memòria, Canvis, Coneixement, Backlog, Kanban i Documents ja no es queden a mig carregar ni semblen buits.
+- **Al mòbil, Feines i Projectes** ensenyen els errors de càrrega com la resta de pantalles, amb un botó per tornar-ho a provar.
+
 ## v2.1.68 - 2026-12-26 - Vents amb el mateix nom i aspectes diferents
 
 - **Vents amb el mateix nom.** A Android i al web pots crear dos vents que es diguin igual. Cada vent conserva el seu color, la seva forma i les seves converses quan edites l’altre.

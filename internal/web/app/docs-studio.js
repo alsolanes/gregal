@@ -282,11 +282,11 @@
       const term = q('.ds-search').value.trim().toLowerCase();
       const items = all.filter(d => (filter === 'all' || (d.kind || 'doc') === filter) && (!term || String(d.title).toLowerCase().includes(term)));
       const grid = q('.ds-recent');
-      if (lists.mine === null) act.error(tx('No s\'han pogut llegir els teus documents.', 'Your documents could not be read.'));
+      const unread = lists.mine === null || lists.project?.items === null ? tx('No s\'han pogut llegir els documents.', 'Your documents could not be read.') : '';
       grid.innerHTML = items.length ? (act.library&&!term?items.slice(0,8):items).map(d => '<button type="button" class="ds-card ds-doc ds-card-' + esc(d.kind || 'doc') + '" data-open="' + esc(d.id) + '" data-scope="' + esc(d.scope) + '">' +
         tileSymbol(d.kind || 'doc') + '<span class="ds-card-title">' + esc(d.title) + '</span>' +
         '<span class="ds-card-meta">' + esc([KIND[d.kind || 'doc'][en ? 1 : 0], d.scope ? tx('Personal','Personal') : (lists.project && lists.project.name)].filter(Boolean).join(' · ')) + '</span><time>' + esc(when(d.updated_at || d.updated, lang)) + '</time></button>').join('')
-        : '<p class="ds-empty">' + esc(term ? tx('Cap document amb aquest nom.', 'No document with that name.') : tx('Encara no hi ha cap document. Crea\'n un a dalt, o demana-ho a Gregal.', 'No documents yet. Make one above, or ask Gregal.')) + '</p>';
+        : '<p class="ds-empty">' + esc(unread || (term ? tx('Cap document amb aquest nom.', 'No document with that name.') : tx('Encara no hi ha cap document. Crea\'n un a dalt, o demana-ho a Gregal.', 'No documents yet. Make one above, or ask Gregal.'))) + '</p>';
     };
     paintRecent();
     q('.ds-search').addEventListener('input', paintRecent);
