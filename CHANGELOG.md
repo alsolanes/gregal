@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.67 - 2026-12-26 - Sense connexió, tot al seu lloc
+
 - **Al mòbil, sense connexió ja no sembla que ho hagis perdut tot.** Xats, Vents, Converses, Notes, Desat, Docs i Projectes diuen que no s'arriba al servidor en lloc de «Encara no tens…», i es tornen a carregar sols quan torna.
 - **Els errors de xarxa surten en català clar** a Activitat i Automatitzacions, sense adreces ni missatges tècnics.
 - **A l'escriptori, «Avui» ja no es queda en blanc** ni Notes a «Carregant…» si falla la connexió: ho diuen i hi ha un botó per tornar-ho a provar.
