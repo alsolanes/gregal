@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Menys permisos per netejar.** Si un vent esborra la seva carpeta de proves i l'escriu en una variable, ja no pregunta. Si no es pot saber què s'esborrarà, continua preguntant.
+- **Un forat tancat:** `rm -rf "$tmp"/…` amb una variable buida ja no es confon amb la carpeta temporal i demana permís.
+- **Les cerques tornen camins que s'obren** quan busquen fora de la carpeta de treball.
+- **A Windows, els vents saben que les ordres van amb Git Bash** i no proven sintaxi de cmd.
+
 ## v2.1.63 - 2026-12-26 - Els vents recorden el que fan
 
 - **Els vents recorden què han fet.** En el missatge següent ja saben quins fitxers han canviat i què hi deia abans: «torna-ho a deixar com estava» funciona sense tornar-ho a buscar tot.
