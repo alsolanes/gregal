@@ -18,11 +18,19 @@ var (
 // literal value counts, and only if the name is never mentioned again without
 // the dollar: read, for or a second assignment could have changed it.
 func knownVars(cmd string) string {
+	vars := literalVars(cmd)
+	if len(vars) == 0 {
+		return cmd
+	}
+	return writeVars(cmd, vars)
+}
+
+func literalVars(cmd string) map[string]string {
 	vars := map[string]string{}
 	for at := 0; ; {
 		m := reVarSet.FindStringSubmatchIndex(cmd[at:])
 		if m == nil {
-			break
+			return vars
 		}
 		name, before := cmd[at+m[2]:at+m[3]], reQuoted.ReplaceAllString(cmd[:at+m[2]], "")
 		if len(bareUses(cmd, name)) == 1 && !reConditional.MatchString(before) {
@@ -34,9 +42,10 @@ func knownVars(cmd string) string {
 		}
 		at += m[1] - 1 // the separator also starts the next one
 	}
-	if len(vars) == 0 {
-		return cmd
-	}
+}
+
+// writeVars puts the values in place, except where the shell would not.
+func writeVars(cmd string, vars map[string]string) string {
 	var out strings.Builder
 	var quote byte
 	for i := 0; i < len(cmd); i++ {
