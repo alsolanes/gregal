@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Als Vents de l'escriptori, si una pàgina no es pot carregar ho diu igual a tot arreu,** amb un botó per tornar-ho a provar. Automatitzacions ja no diu que el resum del matí està desactivat quan no ho sap.
+
 ## v2.1.69 - 2026-12-26 - Menys passos perduts i pàgines que diuen què passa
 
 - **Menys passos en les feines llargues.** L'agent actualitza la llista de tasques alhora que continua treballant, en lloc de gastar-hi un pas sencer.
