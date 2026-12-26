@@ -394,6 +394,13 @@ data class AvuiCard(
     val days: Int = 0,
 )
 
+data class WindInterest(
+    val id: String, val name: String, val topic: String, val confirmed: Boolean,
+    val extended: Boolean, val strength: Int, val question: String, val next: Long,
+)
+
+data class AgendaChange(val id: String, val topic: String, val action: String)
+
 data class AvuiSettings(
     val quietFrom: String = "22:00",
     val quietTo: String = "08:00",
@@ -404,6 +411,10 @@ data class AvuiSettings(
     val place: String = "",
     /** El que segueixes: id, kind (team | other), name i, si cal, el vent que ho mira. */
     val follows: List<AvuiFollow> = emptyList(),
+    val agendaLimit: Int? = null,
+    val interests: List<WindInterest> = emptyList(),
+    val agendaChange: AgendaChange? = null,
+    val newLimit: Int? = null,
 ) {
     val calm: Boolean get() = level == "calm"
 }

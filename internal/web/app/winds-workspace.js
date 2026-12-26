@@ -1154,6 +1154,40 @@
  // Ajusta Avui: hores tranquil·les, mode tranquil i el que vols que tingui en compte el resum de demà.
  function avuiSettings(st,after,focusTune){
   const d=dialog(t('Ajusta Avui','Tune Today'));
+  if(st?.agenda){
+   const section=el('details','vw-agenda');
+   const draw=a=>{
+    section.replaceChildren(el('summary','',t('Interessos dels vents','Wind interests')+' · '+a.items.length));
+    const error=el('p','vw-error');
+    const change=async agenda=>{
+     try{
+      const saved=await call('/api/winds/avui/settings','POST',{agenda});
+      st.agenda=saved.agenda;draw(st.agenda);
+     }catch(e){error.textContent=e.message||String(e);}
+    };
+    const cap=el('select');
+    for(const n of [0,1,3,6,12]){
+     const option=el('option','',n?String(n):t('Desactivat','Off'));
+     option.value=n;option.selected=n===a.limit;cap.append(option);
+    }
+    cap.onchange=()=>change({limit:Number(cap.value)});
+    const label=el('label','vw-check',t('Missatges espontanis al dia entre tots els vents','Daily spontaneous messages across all winds'));
+    label.append(cap);section.append(label,error);
+    section.append(el('p','vw-muted',t('Els vents aprenen dels xats. Les fonts locals es filtren al dispositiu. La cerca ampliada envia només el tema a Google News i Bing News. Els canvis es desen al moment.','Winds learn from chats. Local feeds are filtered on the device. Extended search sends only the topic to Google News and Bing News. Changes save immediately.')));
+    for(const item of a.items){
+     const box=el('div','vw-agenda-item');
+     const topic=field(box,item.name+' · '+(item.confirmed?t('Confirmat','Confirmed'):t('Deduït','Inferred'))+' · '+item.strength+'/5',item.topic);
+     topic.maxLength=72;
+     if(item.question)box.append(el('p','vw-muted',item.question));
+     if(item.next)box.append(el('small','vw-muted',t('Propera revisió prevista ','Next review due ')+new Date(item.next*1000).toLocaleString()));
+     const actions=el('div','vw-avui-hours');
+     const act=(title,action)=>btn(title,()=>change({id:item.id,topic:topic.value,action}),'vw-button');
+     actions.append(act(t('Desa en local','Save locally'),'confirm'),act(item.public?t('Atura la cerca ampliada','Stop extended search'):t('Amplia la cerca','Extend search'),item.public?'local':'public'),act(t('Oblida','Forget'),'forget'));
+     box.append(actions);section.append(box);
+    }
+   };
+   draw(st.agenda);d.append(section);
+  }
   d.append(el('p','vw-muted',t('En hores tranquil·les els vents no fan sonar el mòbil: el que trobin t’espera aquí. Els recordatoris i les feines acabades sí que avisen.','During quiet hours winds don’t ring your phone: what they find waits here. Reminders and finished work still notify you.')));
   const row=el('div','vw-avui-hours');const from=field(row,t('Hores tranquil·les des de','Quiet from'),st?.quiet_from||'22:00'),to=field(row,t('fins a','until'),st?.quiet_to||'08:00');from.type='time';to.type='time';d.append(row);
   const lab=el('label','vw-check'),calm=el('input');calm.type='checkbox';calm.checked=st?.level==='calm';lab.append(calm,el('span','',t('Mode tranquil: durant el dia, només el resum del matí, els recordatoris i les feines fan sonar el mòbil.','Calm mode: during the day only the morning brief, reminders and finished work ring the phone.')));d.append(lab);

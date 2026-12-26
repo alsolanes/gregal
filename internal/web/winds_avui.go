@@ -77,8 +77,9 @@ type avuiCard struct {
 }
 
 type avuiSettings struct {
-	QuietFrom string `json:"quiet_from"`
-	QuietTo   string `json:"quiet_to"`
+	Agenda    *agendaView `json:"agenda,omitempty"`
+	QuietFrom string      `json:"quiet_from"`
+	QuietTo   string      `json:"quiet_to"`
 	// Level: «calm» (només el resum, els recordatoris i les feines fan sonar
 	// el mòbil; la resta espera a la safata) o «normal».
 	Level string `json:"level"`
@@ -92,13 +93,14 @@ type avuiSettings struct {
 
 // avuiSettingsReq: el que arriba per canviar-la (Tune nil = no el toquis).
 type avuiSettingsReq struct {
-	QuietFrom string      `json:"quiet_from"`
-	QuietTo   string      `json:"quiet_to"`
-	Level     string      `json:"level"`
-	Tune      *string     `json:"tune"`
-	Place     *string     `json:"place"`
-	Follow    *avuiFollow `json:"follow"`
-	Unfollow  string      `json:"unfollow"`
+	Agenda    *agendaChange `json:"agenda"`
+	QuietFrom string        `json:"quiet_from"`
+	QuietTo   string        `json:"quiet_to"`
+	Level     string        `json:"level"`
+	Tune      *string       `json:"tune"`
+	Place     *string       `json:"place"`
+	Follow    *avuiFollow   `json:"follow"`
+	Unfollow  string        `json:"unfollow"`
 }
 
 // avuiMu protegeix avui.json també entre processos (crosslock.go).
@@ -255,7 +257,7 @@ func (s *Server) avuiFromVoice(w companion.Wind, source, job, text string) (stri
 	}
 	// «A prop teu» i «Prep» ja han posat la seva targeta (winds_local.go,
 	// winds_avui_prep.go): aquí només es decideix si sona.
-	if source == localSourceName || source == avuiPrepSource {
+	if source == localSourceName || source == avuiPrepSource || source == curiositySource {
 		return "", !quiet
 	}
 	title := cardTitle(text)
@@ -462,7 +464,7 @@ func (s *Server) avuiView() map[string]any {
 	sort.SliceStable(done, func(i, j int) bool { return done[i].Updated > done[j].Updated })
 	return map[string]any{
 		"date": today.Format("2006-01-02"), "now": sections[avuiNow], "fyi": sections[avuiFYI],
-		"ahead": sections[avuiAhead], "done": done, "held": held, "settings": s.avuiSettings(),
+		"ahead": sections[avuiAhead], "done": done, "held": held, "settings": s.withAgenda(s.avuiSettings()),
 	}
 }
 
@@ -633,7 +635,7 @@ func (s *Server) handleWindsAvui(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleWindsAvuiSettings(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		writeJSON(w, s.avuiSettings())
+		writeJSON(w, s.withAgenda(s.avuiSettings()))
 	case http.MethodPost:
 		var req avuiSettingsReq
 		if !decodeSmall(w, r, &req) {
@@ -660,6 +662,12 @@ func (s *Server) handleWindsAvuiSettings(w http.ResponseWriter, r *http.Request)
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		if req.Agenda != nil {
+			if err := s.changeAgenda(*req.Agenda); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+		}
 		if err := s.saveAvuiSettings(st); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -672,7 +680,7 @@ func (s *Server) handleWindsAvuiSettings(w http.ResponseWriter, r *http.Request)
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		writeJSON(w, st)
+		writeJSON(w, s.withAgenda(st))
 	default:
 		http.Error(w, "GET or POST", http.StatusMethodNotAllowed)
 	}
