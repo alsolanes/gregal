@@ -2096,3 +2096,9 @@ html body .vw-wind-mark[data-mark="working"] { max-width:min(36vw,26ch); overflo
 .vw-agenda summary,.vw-forecast summary {cursor:pointer;font-weight:600;margin:8px 0}
 .vw-agenda-item,.vw-forecast {border-top:1px solid color-mix(in srgb,currentColor 15%,transparent);padding:8px 0}
 .vw-agenda .vw-avui-hours {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.vw-forecast {font-size:13px;width:100%;min-width:0}
+.vw-forecast-strip {display:flex;overflow-x:auto;gap:6px;padding-bottom:8px}
+.vw-forecast-hour {display:grid;justify-items:center;gap:4px;padding:8px;min-width:76px;border-radius:12px;background:color-mix(in srgb,var(--gl-tint) 9%,transparent)}
+.vw-forecast-hour .vw-glance-icon {height:28px;width:28px}
+.vw-forecast-day {display:grid;grid-template-columns:1fr 1.5fr auto;gap:4px;padding:8px 0;border-top:1px solid color-mix(in srgb,currentColor 10%,transparent)}
+.vw-forecast-day small {grid-column:1/-1;opacity:.8}

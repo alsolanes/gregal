@@ -1210,3 +1210,13 @@ An ordinary interactive chat has one tool loop with up to 12 model steps and a t
 A direct chat's final SSE `done` event may include `outcome` with one of `done`, `partial`, `needs_user` or `background`. Errors still use the `error` event. Older clients can continue reading `parcial`, `waiting` and `background`. Finishing a task demotes its pending acknowledgement to progress in the same thread.
 
 Turn logs distinguish changed tool batches from blocked or repeating batches with `progress_steps` and `stalled_steps`. A changed batch is not proof of success. `hidden_retries` counts excess metered model requests over model steps. Zero counters can be absent.
+
+## Wind interests and forecasts
+
+The Today settings response includes `agenda: {limit, items}` per account. Each interest has an ID, wind ID and name, topic, confirmation flag, public search flag, strength from 0 to 5, pending question, and Unix timestamps for the last check and next review. Zero means unscheduled or unchecked.
+
+POST to `/api/winds/avui/settings` with `{"agenda":{"limit":3}}` to set the daily chat allowance across winds. Supported values are 0, 1, 3, 6 and 12. Zero stops the new checks and questions. Existing reminders and requested jobs are independent. Send `{"agenda":{"id":"…","action":"confirm","topic":"Astronomia"}}` to edit and use local filtering. The action `public` enables Google News and Bing News searches for that topic. The actions `local` and `forget` require only the id. Forgetting removes the interest and retains a digest to avoid suggesting it again. Existing chat and Today history stay intact.
+
+Every half hour outside quiet hours, the account job checks one due interest. Local filtering matches the topic against fixed ARA and VilaWeb feeds. At most every two hours the configured model can study recent turns from one wind with follow-ups enabled. The model also rates fresh articles. Scores below 55 are discarded, 55–74 go to Today, and 75–100 may also reach chat within the allowance. Questions are spaced at least 36 hours apart. Calm mode silences the phone.
+
+The `glance.weather` object can include `feels`, `wind`, up to 12 `hours` and up to 7 `days`. Temperatures use °C, wind and gusts use km/h, and rain in these arrays is a percentage. Missing optional observations can be omitted.

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.64 - 2026-12-26 - Vents amb iniciativa i previsió del temps ampliada
+
+- **Els vents et coneixen millor.** A partir de les converses poden fer una pregunta puntual, seguir interessos i escriure quan hi ha una novetat útil amb font. A Avui pots editar o oblidar temes, ampliar la cerca i limitar els missatges entre tots els vents o desactivar-los.
+- **El temps a Avui.** Desplega les pròximes dotze hores i set dies amb sensació tèrmica, pluja, vent, ratxes i índex UV.
+
 ## v2.1.63 - 2026-12-26 - Els vents recorden el que fan
 
 - **Els vents recorden què han fet.** En el missatge següent ja saben quins fitxers han canviat i què hi deia abans: «torna-ho a deixar com estava» funciona sense tornar-ho a buscar tot.
