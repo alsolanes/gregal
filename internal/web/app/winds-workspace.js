@@ -1241,7 +1241,7 @@
   const d=dialog(t('Posa ordre als vents','Tidy up your winds'));
   d.classList.add('vw-tidy');
   const body=el('div','vw-tidy-body');d.append(body);
-  body.append(el('p','vw-muted',t('Ajuntar porta tot el d’un vent a l’altre (memòria, converses, rutines i grups) i arxiva el que sobra. Arxivat vol dir que el pots recuperar des de la biblioteca.','Merging moves everything from one wind into the other (memory, chats, routines and groups) and archives the leftover. Archived means you can restore it from the library.')));
+  body.append(el('p','vw-muted',t('En ajuntar vents, es traslladen les converses, les rutines i els grups. Si la memòria o el coneixement no hi caben, es prioritzen les notes més recents. La biblioteca conserva els originals sencers.','Merging moves chats, routines and groups. If memory or knowledge exceeds the available space, recent notes take priority. The library keeps both originals in full.')));
   const status=el('p','vw-tidy-status');status.setAttribute('role','status');
   const reload=async()=>{d.close();await load();render();const fresh=await call('/api/winds/tidy').catch(()=>null);if(fresh&&(fresh.groups.length||fresh.test.length||fresh.unused.length))tidyDialog(fresh);};
   for(const g of rep.groups){
@@ -1251,7 +1251,7 @@
    for(const w of g.winds){const row=el('label','vw-tidy-row');const r=el('input');r.type='radio';r.name=name;r.value=w.id;r.checked=w.id===keep;r.onchange=()=>{keep=w.id;go.textContent=t('Ajunta-les a ','Merge into ')+(g.winds.find(x=>x.id===keep)?.name||'');};const ww=state.winds.find(x=>x.id===w.id);const txt=el('span','');txt.append(el('strong','',w.name),el('small','',tidyLine(w)));row.append(r);if(ww)row.append(face(ww));row.append(txt);box.append(row);}
    const go=btn(t('Ajunta-les a ','Merge into ')+(g.winds.find(x=>x.id===keep)?.name||''),async()=>{
     const others=g.winds.filter(w=>w.id!==keep);const into=g.winds.find(w=>w.id===keep);
-    if(!await (globalThis.gregalConfirm||confirm)(t('Tot el de ','Everything from ')+others.map(w=>w.name).join(', ')+t(' passarà a ',' will move into ')+into.name+t('. Després s’arxivaran (es poden recuperar). Endavant?','. Then they will be archived (they can be restored). Go ahead?')))return;
+    if(!await (globalThis.gregalConfirm||confirm)(t('Ajuntaràs ','Merge ')+others.map(w=>w.name).join(', ')+t(' a ',' into ')+into.name+t('. Es compactaran les notes i s’arxivaran els vents absorbits. Endavant?','? Notes will be compacted and the merged winds archived.')))return;
     go.disabled=true;status.textContent=t('Ajuntant…','Merging…');
     try{for(const o of others)await call('/api/winds/tidy','POST',{action:'merge',keep,from:o.id});status.textContent=t('Fet.','Done.');await reload();}catch(e){status.textContent=e.message||String(e);go.disabled=false;}
    },'vw-primary');

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## v2.1.62 - 2026-12-26 - Els vents recorden el que fan
+## v2.1.63 - 2026-12-26 - Els vents recorden el que fan
 
 - **Els vents recorden què han fet.** En el missatge següent ja saben quins fitxers han canviat i què hi deia abans: «torna-ho a deixar com estava» funciona sense tornar-ho a buscar tot.
 - **La resposta del vent arriba tal com l'ha escrita.** Ja no se substitueix una feina acabada per «encara falta comprovar el canvi». «No publiquis» i «només en local» es continuen respectant.
@@ -10,6 +10,11 @@
 - **A Windows, els programes que escriu l'agent troben els fitxers.** Gregal canviava els camins `C:/…` dins del codi i el feia fallar a la primera.
 - **L'escriptori cap en una finestra petita:** Models, Biblioteca, Agents i Grafs, i el tauler lateral ja no estreny la pantalla.
 - **La cerca (Ctrl+K) dels Vents troba converses,** i ja no hi surt cap conversa en blanc.
+
+## v2.1.62 - 2026-12-26 - Ajunta vents encara que tinguin la memòria plena
+
+- **Posa ordre** permet ajuntar dos vents encara que la suma de les seves notes superi la capacitat de memòria o de coneixement. Elimina les notes repetides i prioritza les més recents de tots dos vents quan falta espai.
+- La biblioteca conserva els dos originals sencers. El web i Gregal Vents per a Android expliquen la compactació abans de confirmar la fusió.
 
 ## v2.1.61 - 2026-12-26 - Cada pantalla, repassada
 

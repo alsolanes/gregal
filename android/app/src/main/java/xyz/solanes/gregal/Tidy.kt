@@ -91,8 +91,8 @@ internal fun TidySheet(vm: GregalViewModel, lang: String, onDismiss: () -> Unit)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp).testTag("tidy-sheet"),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (en) "Tidy up your winds" else "Posa ordre als vents", color = Ink, fontSize = GregalSize.title, fontWeight = FontWeight.SemiBold)
-            Text(if (en) "Merging moves everything from one wind into the other (memory, chats, routines and groups) and archives the leftover. Archived winds can be restored from the library."
-                else "Ajuntar porta tot el d'un vent a l'altre (memòria, converses, rutines i grups) i arxiva el que sobra. Arxivat vol dir que el pots recuperar des de la biblioteca.",
+            Text(if (en) "Merging moves chats, routines and groups. If memory or knowledge exceeds the available space, recent notes take priority. The library keeps both originals in full."
+                else "En ajuntar vents, es traslladen les converses, les rutines i els grups. Si la memòria o el coneixement no hi caben, es prioritzen les notes més recents. La biblioteca conserva els originals sencers.",
                 color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp)
             val r = report
             if (r == null) {
@@ -112,9 +112,9 @@ internal fun TidySheet(vm: GregalViewModel, lang: String, onDismiss: () -> Unit)
                         val into = g.winds.firstOrNull { it.id == keep }
                         Button(onClick = {
                             val others = g.winds.filter { it.id != keep }
-                            confirm = ((if (en) "Everything from " else "Tot el de ") + others.joinToString(", ") { it.name } +
-                                (if (en) " will move into " else " passarà a ") + into?.name.orEmpty() +
-                                (if (en) ". Then they will be archived (they can be restored)." else ". Després s'arxivaran (es poden recuperar).")) to {
+                            confirm = ((if (en) "Merge " else "Ajuntaràs ") + others.joinToString(", ") { it.name } +
+                                (if (en) " into " else " a ") + into?.name.orEmpty() +
+                                (if (en) "? Notes will be compacted and the merged winds archived." else ". Es compactaran les notes i s'arxivaran els vents absorbits.")) to {
                                 others.forEach { o -> TidyLogic.merge(vm.conn.value.api(), keep, o.id) }
                             }
                         }, enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Sea, contentColor = OnSea),
