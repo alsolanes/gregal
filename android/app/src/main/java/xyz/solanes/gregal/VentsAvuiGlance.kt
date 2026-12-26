@@ -82,7 +82,15 @@ data class AvuiWeather(
     val place: String, val nowC: Double, val minC: Double, val maxC: Double, val rainMm: Double,
     /** Les hores d'avui amb pluja, «HH». */
     val rainHours: List<String>, val code: Int, val sunrise: String, val sunset: String,
+    val feels: Double? = null, val wind: Double? = null,
+    val hours: List<ForecastHour> = emptyList(), val days: List<ForecastDay> = emptyList(),
 )
+
+@Serializable
+data class ForecastHour(val time: String, val temp: Double, val rain: Double, val wind: Double, val code: Int)
+
+@Serializable
+data class ForecastDay(val date: String, val low: Double, val high: Double, val rain: Double, val gust: Double, val uv: Double, val code: Int)
 
 /** Una cita del calendari, en RFC 3339; [end] buit si no té durada. */
 data class AvuiEvent(val start: String, val end: String, val title: String, val calendar: String)
@@ -109,6 +117,8 @@ internal class AvuiWeatherDto(
     @SerialName("max_c") val maxC: Double = 0.0, @SerialName("rain_mm") val rainMm: Double = 0.0,
     @SerialName("rain_hours") val rainHours: List<String> = emptyList(), val code: Int = 0,
     val sunrise: String = "", val sunset: String = "",
+    val feels: Double? = null, val wind: Double? = null,
+    val hours: List<ForecastHour> = emptyList(), val days: List<ForecastDay> = emptyList(),
 )
 
 @Serializable internal class AvuiEventDto(val start: String = "", val end: String = "", val title: String = "", val calendar: String = "")
@@ -133,7 +143,7 @@ internal fun glanceFollow(j: AvuiFollowDto) = AvuiFollow(
 internal fun glance(o: AvuiGlanceDto?): AvuiGlance {
     if (o == null) return AvuiGlance()
     return AvuiGlance(
-        weather = o.weather?.let { AvuiWeather(it.place, it.nowC, it.minC, it.maxC, it.rainMm, it.rainHours, it.code, it.sunrise, it.sunset) },
+        weather = o.weather?.let { AvuiWeather(it.place, it.nowC, it.minC, it.maxC, it.rainMm, it.rainHours, it.code, it.sunrise, it.sunset, it.feels, it.wind, it.hours, it.days) },
         events = o.events.filter { it.start.isNotBlank() && it.title.isNotBlank() }.map { AvuiEvent(it.start, it.end, it.title, it.calendar) },
         follows = o.follows.map(::glanceFollow).filter { it.id.isNotBlank() },
         weatherError = o.weatherError,
@@ -352,6 +362,39 @@ private fun GlanceWeather(lang: String, w: AvuiWeather, now: ZonedDateTime, moti
             }
             val mm = Math.round(w.rainMm)
             if (mm >= 1) Text("$mm mm", color = Muted, style = GregalType.caption, modifier = Modifier.padding(start = 4.dp))
+        }
+        if (w.hours.isNotEmpty() || w.days.isNotEmpty()) {
+            val en = lang == "en"
+            var expanded by remember(w.place) { mutableStateOf(false) }
+            Text((if (en) "Hourly and daily forecast" else "Previsió per hores i dies") + if (expanded) " −" else " +",
+                color = Ink, style = GregalType.bodySmall,
+                modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 12.dp))
+            if (expanded) {
+                val info = listOfNotNull(
+                    w.feels?.let { (if (en) "Feels like " else "Sensació ") + WeatherJson.deg(it) },
+                    w.wind?.let { (if (en) "Wind " else "Vent ") + Math.round(it) + " km/h" },
+                )
+                Text(info.joinToString(" · "), color = Ink, style = GregalType.bodySmall)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    w.hours.forEach { h ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(h.time, color = Muted, style = GregalType.caption)
+                            GlanceSky(WeatherJson.sky(h.code), h.time < w.sunrise || h.time >= w.sunset, 26.dp, false)
+                            Text(WeatherJson.deg(h.temp), color = Ink, style = GregalType.bodySmall)
+                            Text("${Math.round(h.rain)}% · ${Math.round(h.wind)} km/h", color = Muted, style = GregalType.caption)
+                        }
+                    }
+                }
+                val fmt = java.time.format.DateTimeFormatter.ofPattern("EEE d", java.util.Locale.forLanguageTag(lang))
+                w.days.forEach { day ->
+                    val date = runCatching { java.time.LocalDate.parse(day.date).format(fmt) }.getOrDefault(day.date)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(date + " · " + tr(lang, "app.weather.sky." + WeatherJson.sky(day.code).name.lowercase()), color = Ink, style = GregalType.bodySmall, modifier = Modifier.weight(1f))
+                        Text(WeatherJson.deg(day.low) + " / " + WeatherJson.deg(day.high), color = Ink, style = GregalType.bodySmall)
+                    }
+                    Text((if (en) "Rain " else "Pluja ") + Math.round(day.rain) + "% · " + (if (en) "Gusts " else "Ratxes ") + Math.round(day.gust) + " km/h · UV " + Math.round(day.uv), color = Muted, style = GregalType.caption)
+                }
+            }
         }
     }
 }

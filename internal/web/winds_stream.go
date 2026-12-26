@@ -920,6 +920,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 				s.startWindMemoryLearnInThread(wind, msg, reply, hist)
 			}
 			s.startWindOffer(wind, msg, reply)
+			if wind.Followups != "off" {
+				_ = s.ensureCuriosity()
+			}
 		}
 	}
 	steerLeft()

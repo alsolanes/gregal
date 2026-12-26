@@ -156,6 +156,34 @@ function weatherCard(w, now, openPlace) {
   const sun = el('p', 'vw-glance-sunline');
   sun.append(el('span', 'vw-glance-rise', tx('Surt ', 'Sunrise ') + clock(w.sunrise)), el('span', 'vw-glance-set', tx('Es pon ', 'Sunset ') + clock(w.sunset)));
   card.append(top, where, bar, rain, sun);
+  if (w.hours?.length || w.days?.length) {
+    const details = el('details', 'vw-forecast');
+    const summary = el('summary', '', tx('Previsió per hores i dies', 'Hourly and daily forecast'));
+    details.append(summary);
+    const conditions = [];
+    if (w.feels != null) conditions.push(tx('Sensació ', 'Feels like ') + Math.round(w.feels) + '°');
+    if (w.wind != null) conditions.push(tx('Vent ', 'Wind ') + Math.round(w.wind) + ' km/h');
+    details.append(el('p', '', conditions.join(' · ')));
+    const strip = el('div', 'vw-forecast-strip');
+    strip.tabIndex = 0;
+    for (const h of w.hours || []) {
+      const cell = el('div', 'vw-forecast-hour');
+      const sky = el('span', 'vw-glance-icon');
+      sky.innerHTML = weatherIcon(weatherKind(h.code), h.time >= w.sunrise && h.time < w.sunset);
+      sky.title = kindName(weatherKind(h.code));
+      cell.append(el('time', '', h.time), sky, el('strong', '', Math.round(h.temp) + '°'), el('span', '', Math.round(h.rain) + '%'), el('small', '', Math.round(h.wind) + ' km/h'));
+      strip.append(cell);
+    }
+    if (strip.childElementCount) details.append(strip);
+    const date = new Intl.DateTimeFormat(tx('ca', 'en'), {weekday:'short', day:'numeric'});
+    for (const d of w.days || []) {
+      const row = el('div', 'vw-forecast-day');
+      row.append(el('strong', '', date.format(new Date(d.date + 'T12:00'))), el('span', '', kindName(weatherKind(d.code))), el('b', '', Math.round(d.low) + '° / ' + Math.round(d.high) + '°'));
+      row.append(el('small', '', tx('Pluja ', 'Rain ') + Math.round(d.rain) + '% · ' + tx('Ratxes ', 'Gusts ') + Math.round(d.gust) + ' km/h · UV ' + Math.round(d.uv)));
+      details.append(row);
+    }
+    card.append(details);
+  }
   return card;
 }
 
