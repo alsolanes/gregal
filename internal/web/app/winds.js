@@ -839,10 +839,19 @@
   // Pelut (155): a round ball of short fur in the wind's colour, a smooth face
   // with big eyes, small feet. It shows while its clay sheets load (characters.js)
   // or if they cannot: swept tufts round the edge give it the fur's soft outline.
-  function pelut(svg, s, fill, ink, large, small) {
+  function pelut(svg, s, fill, ink, large, small, shape) {
     const full = !!large, id = 'wf' + (++faceSerial), defs = svgNode('defs', {}), url = suffix => 'url(#' + id + suffix + ')';
     const cx = 40, cy = 45, R = 23, tuft = small ? 2 : 2.4, n = small ? 26 : 60, deep = mix(fill, '#1B1530', .4);
-    const at = (a, r) => num(cx + r * Math.cos(a)) + ' ' + num(cy + r * Math.sin(a)), step = 2 * Math.PI / n;
+    // Keep the tufts on the chosen silhouette, including the static thumbnail.
+    const at = (a, r) => {
+      const x = Math.cos(a), y = Math.sin(a);
+      if (shape === 'n') r += 2.8 * Math.cos(6 * a) + 2 * x * x;
+      if (shape === 's') r += 3 * Math.sin(3 * a + .6);
+      if (shape === 'g') r += 8 * Math.pow(Math.max(0, -y), 8) + 3 * y * x * x;
+      if (shape === 'u') r += 7 * Math.pow(Math.max(0, Math.cos(9 * a)), 2);
+      const wave = shape === 'w' ? 5 * Math.sin(x * 3.6) : 0;
+      return num(cx + x * r * (shape === 'w' ? 1.22 : 1)) + ' ' + num(cy + y * r * (shape === 'w' ? .86 : 1) + wave);
+    }, step = 2 * Math.PI / n;
     let outline = 'M' + at(0, R);
     for (let i = 0; i < n; i++) {
       const a = i * step, out = R + tuft * (i % 3 === 1 ? 1.3 : 1);
@@ -855,6 +864,7 @@
       shapes(svgNode('clipPath', { id:id + 'c' }), [['path', { d:outline }]]));
     svg.append(defs);
     svg.setAttribute('data-avatar', 'pelut');
+    svg.setAttribute('data-shape', shape);
     if (large === true) {
       const ground = mix(fill, '#0B0C14', .72);
       defs.append(shapes(svgNode('radialGradient', { id:id + 'g' }), stops([[0, ground, .5], [1, ground, 0]])));
@@ -935,7 +945,8 @@
     // The pelut is clay at every size: a large face plays its sheet, a smaller one
     // holds its still frame. A scene's figure keeps the drawing, whose mood it changes.
     if (pack === 'pelut') {
-      const drawn = setMood(pelut(svg, s, fill, ink, large, size < 28), mood, key);
+      const shape = String(w.style || '')[2];
+      const drawn = setMood(pelut(svg, s, fill, ink, large, size < 28, 'nsguw'.includes(shape) ? shape : 'o'), mood, key);
       return large === 'figure' || !root.gregalCharacters ? drawn : root.gregalCharacters.play(drawn, w, large !== true);
     }
     const small = size < 28;

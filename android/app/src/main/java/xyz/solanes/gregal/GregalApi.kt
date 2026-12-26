@@ -781,7 +781,7 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
     fun saveWind(name: String, color: String, role: String, style: String = "pso", persona: String = "", id: String = "", avatar: String = "") {
         val payload = JSONObject(WindRequests.save(name, color, role, style, persona, avatar = avatar))
         if (id.isNotBlank()) payload.put("id", id)
-        post("/api/winds", payload)
+        post(if (id.isBlank()) "/api/winds?create=1" else "/api/winds", payload)
     }
 
     fun getWindProfile(id: String): WindProfile = WindProfile.parse(

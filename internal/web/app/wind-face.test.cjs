@@ -315,3 +315,17 @@ test('Peluts is the default pack; Llegendes (folk): a felt character per wind, t
   }
   assert.ok(cast.size > 1, 'more than one character among six winds');
 });
+test('Peluts with the same name keep their own tint and all six silhouettes', () => {
+  const { winds } = load();
+  winds.setAvatarTheme('pelut');
+  const bodies = new Set();
+  for (const shape of 'onsguw') {
+    const color = shape === 'o' ? '#27292F' : '#20BE92';
+    const svg = winds.face({id:'gregal-'+shape, name:'Gregal', color, style:'ps'+shape}, true);
+    assert.equal(svg.getAttribute('data-wind'), 'gregal-'+shape);
+    assert.equal(svg.getAttribute('data-shape'), shape);
+    assert.ok(svg.all().some(n => n.attrs['stop-color'] === color));
+    bodies.add(svg.querySelector('.wf-body').attrs.d);
+  }
+  assert.equal(bodies.size, 6);
+});

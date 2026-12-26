@@ -250,3 +250,11 @@ test('the player pauses off screen and while the tab is hidden', async () => {
 
 
 
+test('a custom Pelut silhouette is never replaced with the round animation', async () => {
+  const env = load();
+  const { svg, box } = svgFace(env, 'idle', { 'data-avatar':'pelut', 'data-shape':'w' });
+  env.chars.play(svg, { ...wind, style:'psw' });
+  await settle();
+  assert.equal(box.children[0], svg);
+  assert.equal(env.fetched.length, 0);
+});

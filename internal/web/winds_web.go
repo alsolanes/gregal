@@ -246,7 +246,12 @@ func (s *Server) handleWinds(w http.ResponseWriter, r *http.Request) {
 		}
 		var saved companion.Wind
 		var err error
-		if id, fresh := s.freshWindID(req); fresh {
+		create := r.URL.Query().Get("create") == "1"
+		if create && req.ID != "" {
+			http.Error(w, "creation does not accept an id", http.StatusBadRequest)
+			return
+		}
+		if id, fresh := s.freshWindID(req, create); fresh {
 			saved, err = s.winds.SaveNew(req, id)
 		} else {
 			saved, err = s.winds.Save(req)
@@ -423,13 +428,18 @@ func (s *Server) handleWindChat(w http.ResponseWriter, r *http.Request) {
 // l'historial ni la memòria (abans, crear «Llevant» després d'arxivar-ne un
 // altre feia que el nou recordés converses que mai havia tingut). Si l'id que
 // li tocaria encara té rastre al disc, en tria un de lliure («llevant-2»).
-func (s *Server) freshWindID(req companion.Wind) (string, bool) {
+func (s *Server) freshWindID(req companion.Wind, create bool) (string, bool) {
 	if strings.TrimSpace(req.ID) != "" || strings.TrimSpace(req.Name) == "" {
 		return "", false
 	}
 	base := companion.Slug(req.Name)
-	if _, exists := s.winds.ByID(base); exists || !s.windHasResidue(base) {
+	if base == "" && create {
+		base = "wind"
+	}
+	if _, exists := s.winds.ByID(base); exists && !create {
 		return "", false
+	} else if !exists && !s.windHasResidue(base) {
+		return base, create
 	}
 	for n := 2; n < 1000; n++ {
 		id := fmt.Sprintf("%s-%d", base, n)
@@ -437,7 +447,8 @@ func (s *Server) freshWindID(req companion.Wind) (string, bool) {
 			return id, true
 		}
 	}
-	return "", false
+	// Never fall back to updating the first wind when all suffixes are taken.
+	return "w-" + respHash(base, avuiID()), true
 }
 
 // windHasResidue diu si un id de vent encara té historial o estat al disc.
