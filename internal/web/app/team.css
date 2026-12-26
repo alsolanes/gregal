@@ -87,7 +87,8 @@
 #teamTaskLabel { font-size:var(--t2); color:var(--muted); }
 #teamTask { width:100%; resize:vertical; min-height:64px; max-height:180px; box-sizing:border-box; background:var(--surface); color:var(--ink); border:1px solid var(--line-hi); border-radius:var(--r-sm); padding:10px 12px; font:inherit; font-size:var(--t3); line-height:1.5; }
 #teamTask:focus { outline:2px solid var(--accent-hi); outline-offset:2px; }
-.team-actions { display:flex; align-items:center; gap:8px; }
+.team-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.team-actions button { white-space:nowrap; }
 #teamForm button { min-height:32px; border:1px solid var(--line-hi); border-radius:var(--r-sm); padding:6px 11px; background:var(--surface); color:var(--ink); font:inherit; font-size:var(--t2); cursor:pointer; }
 #teamForm #teamStart { background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:600; }
 #teamForm button:disabled { opacity:.45; cursor:default; }

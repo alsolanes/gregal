@@ -107,7 +107,7 @@ function lligaModeDev(cos) {
 }
 
 // Destins de prefs.obre() que no són un grup sencer.
-const ANCORES = { voice: 'prefsVoiceSec', models: 'prefsModelRow', places: 'prefsPlace' };
+const ANCORES = { voice: 'prefsVoiceSec', places: 'prefsPlace' };
 
 // El teu nom i el color del teu avatar (el peu de la barra lateral, user-avatar.js).
 function perfilHTML() {

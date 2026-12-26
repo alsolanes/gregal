@@ -1384,7 +1384,9 @@ button.tiny.ok { color:var(--green); }
 #flowEdges .flow-cond.sel rect { stroke:var(--accent); }
 #flowEdges .flow-cond text { fill:var(--muted); font:var(--t2)/1 var(--mono); }
 #flowEdges .flow-temp { stroke:var(--accent); stroke-width:2; stroke-dasharray:5 4; fill:none; }
-#flowBuit { position:absolute; left:50%; top:80px; transform:translateX(-50%); text-align:center; max-width:340px; }
+/* Centrat al que es veu del llenç, que és més ample que la finestra. */
+.flow-llenc-marc { container-type:inline-size; }
+#flowBuit { position:absolute; left:50cqw; top:80px; transform:translateX(-50%); text-align:center; width:max-content; max-width:min(340px, 90cqw); }
 .flow-node { position:absolute; width:210px; min-height:74px; padding:9px 11px 13px;
   border:1px solid var(--line-hi); border-left:3px solid var(--mena); border-radius:var(--r-lg);
   background:var(--surface); box-shadow:none; cursor:grab; user-select:none; }
