@@ -20,15 +20,37 @@ import (
 //	glance: {weather?, weather_error?, events:[{start, end?, title, calendar}], follows:[…]}
 
 type glanceWeather struct {
-	Place     string   `json:"place"`
-	NowC      float64  `json:"now_c"`
-	MinC      float64  `json:"min_c"`
-	MaxC      float64  `json:"max_c"`
-	RainMM    float64  `json:"rain_mm"`
-	RainHours []string `json:"rain_hours"`
-	Code      int      `json:"code"`
-	Sunrise   string   `json:"sunrise"`
-	Sunset    string   `json:"sunset"`
+	Feels     *float64     `json:"feels,omitempty"`
+	Wind      *float64     `json:"wind,omitempty"`
+	Hours     []glanceHour `json:"hours,omitempty"`
+	Days      []glanceDay  `json:"days,omitempty"`
+	Place     string       `json:"place"`
+	NowC      float64      `json:"now_c"`
+	MinC      float64      `json:"min_c"`
+	MaxC      float64      `json:"max_c"`
+	RainMM    float64      `json:"rain_mm"`
+	RainHours []string     `json:"rain_hours"`
+	Code      int          `json:"code"`
+	Sunrise   string       `json:"sunrise"`
+	Sunset    string       `json:"sunset"`
+}
+
+type glanceHour struct {
+	Time string  `json:"time"`
+	Temp float64 `json:"temp"`
+	Rain float64 `json:"rain"`
+	Wind float64 `json:"wind"`
+	Code int     `json:"code"`
+}
+
+type glanceDay struct {
+	Date string  `json:"date"`
+	Low  float64 `json:"low"`
+	High float64 `json:"high"`
+	Rain float64 `json:"rain"`
+	Gust float64 `json:"gust"`
+	UV   float64 `json:"uv"`
+	Code int     `json:"code"`
 }
 
 type glanceEvent struct {
@@ -204,20 +226,31 @@ func weatherToday(place string, data map[string]any) (*glanceWeather, error) {
 	}
 	var f struct {
 		Current struct {
-			Temp float64 `json:"temperature_2m"`
+			Temp  float64  `json:"temperature_2m"`
+			Feels *float64 `json:"apparent_temperature"`
+			Wind  *float64 `json:"wind_speed_10m"`
+			Code  *int     `json:"weather_code"`
+			Time  string   `json:"time"`
 		} `json:"current"`
 		Hourly struct {
-			Time   []string  `json:"time"`
-			Precip []float64 `json:"precipitation"`
+			Time   []string   `json:"time"`
+			Precip []float64  `json:"precipitation"`
+			Temp   []*float64 `json:"temperature_2m"`
+			Wind   []*float64 `json:"wind_speed_10m"`
+			Chance []*float64 `json:"precipitation_probability"`
+			Code   []*int     `json:"weather_code"`
 		} `json:"hourly"`
 		Daily struct {
-			Time    []string  `json:"time"`
-			Code    []float64 `json:"weather_code"`
-			Max     []float64 `json:"temperature_2m_max"`
-			Min     []float64 `json:"temperature_2m_min"`
-			Rain    []float64 `json:"precipitation_sum"`
-			Sunrise []string  `json:"sunrise"`
-			Sunset  []string  `json:"sunset"`
+			Time    []string   `json:"time"`
+			Code    []float64  `json:"weather_code"`
+			Max     []float64  `json:"temperature_2m_max"`
+			Min     []float64  `json:"temperature_2m_min"`
+			Rain    []float64  `json:"precipitation_sum"`
+			Chance  []*float64 `json:"precipitation_probability_max"`
+			Gust    []*float64 `json:"wind_gusts_10m_max"`
+			UV      []*float64 `json:"uv_index_max"`
+			Sunrise []string   `json:"sunrise"`
+			Sunset  []string   `json:"sunset"`
 		} `json:"daily"`
 	}
 	if err := json.Unmarshal(raw, &f); err != nil {
@@ -229,7 +262,24 @@ func weatherToday(place string, data map[string]any) (*glanceWeather, error) {
 	}
 	w := &glanceWeather{Place: place, NowC: f.Current.Temp, MinC: d.Min[0], MaxC: d.Max[0], RainMM: d.Rain[0],
 		RainHours: []string{}, Code: int(d.Code[0]), Sunrise: clockOf(d.Sunrise[0]), Sunset: clockOf(d.Sunset[0])}
+	w.Feels, w.Wind = f.Current.Feels, f.Current.Wind
+	if f.Current.Code != nil {
+		w.Code = *f.Current.Code
+	}
+	for i := 0; i < min(7, len(d.Time), len(d.Min), len(d.Max), len(d.Code), len(d.Chance), len(d.Gust), len(d.UV)); i++ {
+		if d.Chance[i] == nil || d.Gust[i] == nil || d.UV[i] == nil {
+			continue
+		}
+		if _, err := time.Parse(time.DateOnly, d.Time[i]); err != nil {
+			continue
+		}
+		w.Days = append(w.Days, glanceDay{d.Time[i], d.Min[i], d.Max[i], *d.Chance[i], *d.Gust[i], *d.UV[i], int(d.Code[i])})
+	}
+	h := f.Hourly
 	for i, t := range f.Hourly.Time {
+		if len(w.Hours) < 12 && len(t) >= 16 && (len(f.Current.Time) < 13 || t[:13] >= f.Current.Time[:13]) && i < min(len(h.Temp), len(h.Wind), len(h.Chance), len(h.Code)) && h.Temp[i] != nil && h.Wind[i] != nil && h.Chance[i] != nil && h.Code[i] != nil {
+			w.Hours = append(w.Hours, glanceHour{t[11:16], *h.Temp[i], *h.Chance[i], *h.Wind[i], *h.Code[i]})
+		}
 		if strings.HasPrefix(t, d.Time[0]+"T") && len(t) >= 13 && i < len(f.Hourly.Precip) && f.Hourly.Precip[i] >= 0.1 {
 			w.RainHours = append(w.RainHours, t[11:13])
 		}

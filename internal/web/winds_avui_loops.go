@@ -128,6 +128,9 @@ func (s *Server) ensureNightJobs() {
 		}
 	}
 	for _, a := range accounts {
+		if err := a.ensureCuriosity(); err != nil {
+			log.Printf("vents agenda: %v", err)
+		}
 		if err := a.syncLoopsJob(); err != nil {
 			log.Printf("avui loops %s: %v", a.usuari(), err)
 		}
