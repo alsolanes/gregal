@@ -8,7 +8,6 @@
 - **Les cerques tornen camins que s'obren** quan busquen fora de la carpeta de treball.
 - **Els vents veuen les subcarpetes del projecte** quan comencen, i ja no donen per fet que els fitxers de l'arrel són tots.
 - **A Windows, els vents saben que les ordres van amb Git Bash** i no proven sintaxi de cmd.
-
 ## v2.1.63 - 2026-12-26 - Els vents recorden el que fan
 
 - **Els vents recorden què han fet.** En el missatge següent ja saben quins fitxers han canviat i què hi deia abans: «torna-ho a deixar com estava» funciona sense tornar-ho a buscar tot.

@@ -2092,3 +2092,7 @@ html body .vw-wind-mark[data-mark="working"] { max-width:min(36vw,26ch); overflo
   :is(#top,.vw-top) .space-switcher .rail-btn { min-width:36px; min-height:36px; justify-content:center; padding:0; }
   :is(#top,.vw-top) .space-switcher .rail-btn span { display:none; }
 }
+.vw-agenda {max-height:42vh;overflow:auto;padding:10px 0}
+.vw-agenda summary,.vw-forecast summary {cursor:pointer;font-weight:600;margin:8px 0}
+.vw-agenda-item,.vw-forecast {border-top:1px solid color-mix(in srgb,currentColor 15%,transparent);padding:8px 0}
+.vw-agenda .vw-avui-hours {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
