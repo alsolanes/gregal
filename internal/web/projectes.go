@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 
+	"gregal/internal/agent"
 	"gregal/internal/profile"
 	"gregal/internal/tools"
 )
@@ -155,6 +157,9 @@ func windProjectesBrief(ws string) string {
 		return ""
 	}
 	out := "\n\nWORKING FOLDER FOR THIS TURN: " + ws
+	if runtime.GOOS == "windows" {
+		out += "\nSHELL: " + agent.ShellName()
+	}
 	if dir != ws {
 		out += "\nPROJECTS FOLDER: " + dir + " (a new project is a folder inside it)"
 	} else {

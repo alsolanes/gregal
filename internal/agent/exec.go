@@ -487,7 +487,7 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		}
 		// Els .env del projecte es busquen; els de fora, no (tools/secrets.go).
 		out, err := tools.GrepProjecte(a.Pattern, a.Dir, a.Include, 50, procDirOr(dir))
-		return tools.CaminsRelatius(out, dir), nil, err
+		return shortPaths(out, dir, a.Dir), nil, err
 	case "glob":
 		var a struct {
 			Pattern string `json:"pattern"`
@@ -497,7 +497,7 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 			return "", nil, err
 		}
 		out, err := tools.Glob(a.Pattern, a.Dir, 100)
-		return tools.CaminsRelatius(out, dir), nil, err
+		return shortPaths(out, dir, a.Dir), nil, err
 	case "symbols":
 		out, err := symbolsTool(dir, argsJSON)
 		return out, nil, err
@@ -823,4 +823,17 @@ func browserSafeRead(argsJSON string) bool {
 		return false
 	}
 	return tools.BrowserCallSegura(m)
+}
+
+// shortPaths writes search results relative to the working folder. A search
+// that starts above or beside it keeps full paths: read against the folder
+// searched, a shortened one names a file that does not exist.
+func shortPaths(out, dir, searched string) string {
+	if searched != "" && !tools.IsRooted(searched) {
+		searched = filepath.Join(dir, searched)
+	}
+	if searched != "" && !InsideProject(dir, searched) {
+		return out
+	}
+	return tools.CaminsRelatius(out, dir)
 }

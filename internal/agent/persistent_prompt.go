@@ -27,7 +27,7 @@ Read named files directly. Group independent reads in one step. Use targeted sea
 		if check != "none" {
 			policy += "\nShell commands start at the project root on " + runtime.GOOS + "."
 			if check == "" {
-				policy += " Shell: " + shellPerDefecte() + ". Test the change and fix any failures."
+				policy += " Shell: " + ShellName() + ". Test the change and fix any failures."
 			}
 		}
 	}
