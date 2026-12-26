@@ -300,10 +300,15 @@ function avatarBoot(theme) {
   const mine = [{ id: 'xaloc', name: 'Xaloc', color: '#F5B45D', role: 'Música', style: 'pso', avatar: 'esperit' }, winds[1],
     { id: 'ponent', name: 'Ponent', color: '#EACF87', style: 'msn' }, { id: 'mestral', name: 'Mestral', color: '#BFCFA4', style: 'esn' }];
   const ok = data => ({ ok: true, status: 200, json: async () => data });
-  return boot({ api: r => r.url === '/api/winds' && r.method === 'GET' ? ok({ winds: mine, avatarTheme: theme }) : r.url === '/api/winds' ? ok({ wind: r.body })
+  return boot({ api: r => r.url === '/api/winds' && r.method === 'GET' ? ok({ winds: mine, avatarTheme: theme }) : isWindPost(r) ? ok({ wind: r.body })
     : r.url === '/api/winds/tidy' ? ok({ groups: [], test: [], unused: [] }) : null });
 }
-const lastWindPost = f => f.requests.findLast(r => r.url === '/api/winds' && r.method === 'POST').body;
+const isWindPost = r => r.method === 'POST' && ['/api/winds', '/api/winds?create=1'].includes(r.url);
+const lastWindPost = f => {
+  const request = f.requests.findLast(isWindPost);
+  assert.equal(request.url, request.body.id ? '/api/winds' : '/api/winds?create=1');
+  return request.body;
+};
 
 test('in Free mode a wind’s profile and the create dialog let you pick its avatar pack', async () => {
   const f = await avatarBoot('free');
@@ -330,7 +335,7 @@ const changed = n => { for (const f of n.listeners.change || []) f({ target: n }
 // 165: una frase omple el vent sencer; es revisa abans de crear-lo.
 function creatorBoot(suggest) {
   const ok = data => ({ ok: true, status: 200, json: async () => data });
-  return boot({ api: r => r.url === '/api/winds/suggest' ? suggest(r) : r.url === '/api/winds' && r.method === 'POST' ? ok({ wind: r.body })
+  return boot({ api: r => r.url === '/api/winds/suggest' ? suggest(r) : isWindPost(r) ? ok({ wind: r.body })
     : r.url === '/api/winds/tidy' ? ok({ groups: [], test: [], unused: [] }) : null });
 }
 async function openCreator(f) {
@@ -356,7 +361,7 @@ test('describing a wind fills the creator and its preview, and nothing is create
   assert.deepEqual([c.name.value, c.role.value, c.persona.value, c.tint.value, c.eyes.value, c.mouth.value, c.shape.value], ['Fogó', 'Cuina de temporada', 'Cuino amb calma.', '#e8a040', 'e', 't', 'n']);
   const preview = d.querySelector('.vw-wind-preview').querySelector('svg');
   assert.deepEqual([preview.dataset.wind, preview.dataset.style, preview.dataset.kit, preview.dataset.large], ['Fogó', 'etn', 'cooking', 'true'], 'the large clay face, with its trade');
-  assert.ok(!f.requests.some(r => r.url === '/api/winds' && r.method === 'POST'), 'nothing created yet');
+  assert.ok(!f.requests.some(isWindPost), 'nothing created yet');
   await byText(d, 'button', 'Create wind').click();
   assert.deepEqual(lastWindPost(f), { name: 'Fogó', role: 'Cuina de temporada', persona: 'Cuino amb calma.', color: '#e8a040', style: 'etn' });
 });
