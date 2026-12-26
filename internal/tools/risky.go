@@ -61,7 +61,9 @@ func RiskyIn(cmd, projectDir, workDir, home string) (Risk, bool) {
 func RiskyAll(cmd, projectDir, home string) []Risk {
 	var out []Risk
 	riskyWalk(cmd, projectDir, "", home, func(r Risk) bool {
-		out = append(out, r)
+		if !slices.Contains(out, r) {
+			out = append(out, r)
+		}
 		return true
 	})
 	return out
@@ -69,8 +71,9 @@ func RiskyAll(cmd, projectDir, home string) []Risk {
 
 // riskyWalk passa per fn cada tros arriscat de l'ordre, en ordre, fins que fn
 // torna false.
-func riskyWalk(cmd, projectDir, workDir, home string, fn func(Risk) bool) {
+func riskyWalk(cmd, projectDir, workDir, home string, fn func(Risk) bool) bool {
 	cmd = WithoutSearchText(stripHeredocs(cmd))
+	start := workDir
 	// workDir segueix els «cd» de l'ordre: «cd C:/altre && rm -f x.txt»
 	// esborra C:/altre/x.txt, no x.txt del projecte. Abans els camins relatius
 	// sempre es resolien contra el projecte i aquest esborrat passava per «dins».
@@ -81,14 +84,21 @@ func riskyWalk(cmd, projectDir, workDir, home string, fn func(Risk) bool) {
 			continue
 		}
 		if !riskyEach(seg, projectDir, workDir, home, 0, fn) {
-			return
+			return false
 		}
 	}
+	for _, inner := range substitutions(cmd) {
+		if !riskyWalk(inner, projectDir, start, home, fn) {
+			return false
+		}
+	}
+	return true
 }
 
 // riskyEach és riskySegment amb tots els trossos d'un «sh -c "…"», no només
 // el primer. Torna false si fn ha demanat parar.
 func riskyEach(seg, projectDir, workDir, home string, depth int, fn func(Risk) bool) bool {
+	seg = launched(seg)
 	if m := reShellC.FindStringSubmatch(seg); m != nil && depth < 3 {
 		inner := strings.Trim(strings.TrimSpace(m[1]), `"'`)
 		for _, s := range reSegSplit.Split(inner, -1) {
