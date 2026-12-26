@@ -166,7 +166,7 @@ func resolCandidat(nom, cand string) string {
 func FetsEntorn() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "SYSTEM: %s/%s", runtime.GOOS, runtime.GOARCH)
-	if sh := shellPerDefecte(); sh != "" {
+	if sh := ShellName(); sh != "" {
 		b.WriteString(" · bash commands run with " + sh)
 	}
 	// Des d'on corren: sense dir-ho, el model posava «cd <camí absolut> &&»
@@ -204,10 +204,10 @@ func descriuEina(e einaTrobada) string {
 		e.Nom, filepath.ToSlash(e.Ruta), filepath.ToSlash(filepath.Dir(e.Ruta)))
 }
 
-// shellPerDefecte diu amb què s'executen les ordres, que a Windows no és
+// ShellName diu amb què s'executen les ordres, que a Windows no és
 // evident: és Git Bash, no cmd ni PowerShell, i l'agent escrivia ordres de
 // cmd que fallaven.
-func shellPerDefecte() string {
+func ShellName() string {
 	if runtime.GOOS != "windows" {
 		return "sh"
 	}

@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 
+	"gregal/internal/agent"
 	"gregal/internal/profile"
 	"gregal/internal/tools"
 )
@@ -130,11 +132,14 @@ func (s windTurnScope) fileHint() string {
 		if len(names) == 16 {
 			break
 		}
-		if !entry.Type().IsRegular() || strings.HasPrefix(name, ".") || len(name) > 96 || tools.ClasseSecret(name, s.workspace) != tools.SecretCap {
+		if !entry.IsDir() && !entry.Type().IsRegular() || strings.HasPrefix(name, ".") || tools.CarpetaDependencies(name) || len(name) > 96 || tools.ClasseSecret(name, s.workspace) != tools.SecretCap {
 			continue
 		}
 		args, _ := json.Marshal(map[string]string{"path": name})
 		if decision, _ := s.policy.Decide(s.mode, "read", string(args)); decision == "allow" {
+			if entry.IsDir() {
+				name += "/" // unlisted, the wind takes the files here for all there is
+			}
 			names = append(names, name)
 		}
 	}
@@ -155,6 +160,9 @@ func windProjectesBrief(ws string) string {
 		return ""
 	}
 	out := "\n\nWORKING FOLDER FOR THIS TURN: " + ws
+	if runtime.GOOS == "windows" {
+		out += "\nSHELL: " + agent.ShellName()
+	}
 	if dir != ws {
 		out += "\nPROJECTS FOLDER: " + dir + " (a new project is a folder inside it)"
 	} else {

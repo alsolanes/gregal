@@ -300,8 +300,9 @@ var encarrecLegRound = time.Hour
 // sobre, el bucle poda les sortides d'eina velles (agent.Loop.Finestra).
 const encarrecMaxWindow = 240_000
 
-// encarrecMaxChecks: quantes vegades es torna a la feina per falta de proves.
-var encarrecMaxChecks = 2
+// encarrecMaxChecks: how often a failed test sends the wind back to work. Once
+// it has been told, its own answer stands: it knows more than this check does.
+var encarrecMaxChecks = 1
 
 // encarrecCheckPrompt torna el vent a la feina quan vol acabar amb una prova
 // que ha fallat i no ha tornat a passar.
@@ -326,9 +327,7 @@ func outstandingWindTests(outcomes []agent.ToolOutcome) bool {
 		if !windTestCommand.MatchString(key) {
 			continue
 		}
-		if m := gradleSuite.FindStringSubmatch(key); m != nil {
-			key = m[1] + " " + m[2]
-		}
+		key = testSuite(key)
 		if o.Failed() {
 			failed[key] = o.Batch
 		} else if b, ok := failed[key]; ok && b < o.Batch && o.HasResult() {
@@ -336,6 +335,27 @@ func outstandingWindTests(outcomes []agent.ToolOutcome) bool {
 		}
 	}
 	return len(failed) > 0
+}
+
+// testSuite names what a command tests, whatever else runs around it: agents
+// rewrite the command between a failure and the run that passes.
+func testSuite(command string) string {
+	if m := gradleSuite.FindStringSubmatch(command); m != nil {
+		return m[1] + " " + m[2]
+	}
+	var suite []string
+	for _, w := range strings.Fields(command[windTestCommand.FindStringIndex(command)[0]:]) {
+		if strings.ContainsAny(w[:1], "|&;>") {
+			break
+		}
+		if !strings.HasPrefix(w, "-") {
+			suite = append(suite, strings.TrimRight(w, ";"))
+		}
+		if strings.HasSuffix(w, ";") {
+			break
+		}
+	}
+	return strings.Join(suite, " ")
 }
 
 // One targeted recovery per task, only when the checkpoint contains
@@ -615,7 +635,8 @@ func encarrecCommandKey(c llm.ToolCall) string {
 	if json.Unmarshal([]byte(c.Function.Arguments), &a) != nil {
 		return ""
 	}
-	return strings.Join(strings.Fields(a.Command), " ")
+	// A line break ends a command: written out, it survives the join.
+	return strings.Join(strings.Fields(strings.ReplaceAll(strings.TrimSpace(a.Command), "\n", " ; ")), " ")
 }
 
 // encarrecNudgePrompt: el que se li diu un cop abans de donar-lo per encallat.
@@ -1156,9 +1177,6 @@ func (run *encarrecRun) final(leg encarrecLegOut) (bool, error) {
 	}
 	if rest, ok := strings.CutPrefix(strings.TrimSpace(reply), "BLOCKED:"); ok {
 		return run.end(encBlocked, "", capitalized(rest), leg.shots)
-	}
-	if outstandingWindTests(agent.ToolOutcomes(res.hist)) {
-		return run.end(encBlocked, "unverified", s.tr("He desat el progrés, però encara falten proves per confirmar el resultat. En reprendre la feina, cal revisar les proves pendents.", "Progress is saved but the result is still unverified. Resume to review the outstanding checks."), leg.shots)
 	}
 	reply += s.encarrecDeliver(leg.lctx, run.e, run.wind.ID, reply)
 	reply = s.windWebReply(run.e.snapshot().Created, reply, res.hist)

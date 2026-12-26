@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ThumbDown
@@ -371,40 +372,6 @@ private fun AvuiSettingsCard(lang: String, s: AvuiSettings, onSettings: (AvuiSet
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(tr(lang, "app.avui.tune"), color = Ink, style = GregalType.bodySmall.copy(fontWeight = FontWeight.SemiBold))
-        s.agendaLimit?.let { limit ->
-            val en = lang == "en"
-            var open by remember { mutableStateOf(false) }
-            TextButton(onClick = { open = !open }) {
-                Text((if (en) "Wind interests" else "Interessos dels vents") + " · ${s.interests.size} " + if (open) "−" else "+", color = p.sea)
-            }
-            if (open) {
-                Text(if (en) "Spontaneous messages per day across all winds · 0 turns this off" else "Missatges espontanis al dia entre tots els vents · 0 ho desactiva", color = Ink, style = GregalType.bodySmall)
-                Row(Modifier.fillMaxWidth()) {
-                    listOf(0, 1, 3, 6, 12).forEach { n ->
-                        TextButton(onClick = { onSettings(s.copy(newLimit = n), null) }, modifier = Modifier.weight(1f)) {
-                            Text(if (limit == n) "✓$n" else "$n", color = if (limit == n) p.sea else Ink)
-                        }
-                    }
-                }
-                Text(if (en) "Winds learn from chats. Extended search sends the topic to Google News and Bing News." else "Els vents aprenen dels xats. La cerca ampliada envia el tema a Google News i Bing News.", color = Muted, style = GregalType.caption)
-                s.interests.forEach { item ->
-                    var topic by remember(item.id, item.topic) { mutableStateOf(item.topic) }
-                    val status = if (item.confirmed) (if (en) "Confirmed" else "Confirmat") else (if (en) "Inferred" else "Deduït")
-                    Text("${item.name} · $status · ${item.strength}/5", color = Ink, style = GregalType.bodySmall)
-                    OutlinedTextField(topic, { topic = it.take(72) }, singleLine = true, modifier = Modifier.fillMaxWidth(), textStyle = GregalType.bodySmall.copy(color = Ink))
-                    if (item.question.isNotBlank()) Text(item.question, color = Muted, style = GregalType.caption)
-                    if (item.next > 0) Text((if (en) "Next review due " else "Propera revisió prevista ") + java.text.DateFormat.getDateTimeInstance(3, 3).format(java.util.Date(item.next * 1000)), color = Muted, style = GregalType.caption)
-                    val change = { action: String -> onSettings(s.copy(agendaChange = AgendaChange(item.id, topic, action)), null) }
-                    Row {
-                        TextButton(onClick = { change("confirm") }) { Text(if (en) "Save locally" else "Desa en local", color = p.sea) }
-                        TextButton(onClick = { change("forget") }) { Text(if (en) "Forget" else "Oblida", color = p.sea) }
-                    }
-                    TextButton(onClick = { change(if (item.extended) "local" else "public") }) {
-                        Text(if (item.extended) (if (en) "Stop extended search" else "Atura la cerca ampliada") else (if (en) "Extend search" else "Amplia la cerca"), color = p.sea)
-                    }
-                }
-            }
-        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 tune, { tune = it; savedTune = false }, maxLines = 3,
@@ -449,10 +416,59 @@ private fun AvuiSettingsCard(lang: String, s: AvuiSettings, onSettings: (AvuiSet
                 modifier = Modifier.testTag("avui-calm"),
             )
         }
+        s.agendaLimit?.let { AvuiInterests(lang, s, it) { next -> onSettings(next, null) } }
     }
     if (editHours) QuietHoursDialog(lang, s, onDismiss = { editHours = false }) { from, to ->
         editHours = false
         onSettings(s.copy(quietFrom = from, quietTo = to), null)
+    }
+}
+
+/** Què han après els vents que t'interessa, i quants missatges poden enviar pel seu compte. */
+@Composable
+private fun AvuiInterests(lang: String, s: AvuiSettings, limit: Int, onSettings: (AvuiSettings) -> Unit) {
+    val p = LocalPal.current
+    val en = lang == "en"
+    var open by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clip(GregalShape.sm).clickable { open = !open }.padding(vertical = 4.dp).testTag("avui-interests"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Icons.Rounded.Lightbulb, null, tint = Muted, modifier = Modifier.size(18.dp))
+        Column(Modifier.weight(1f)) {
+            Text(if (en) "Wind interests" else "Interessos dels vents", color = Ink, style = GregalType.bodySmall.copy(fontWeight = FontWeight.Medium))
+            Text(if (en) "What they have learned from your chats" else "El que han après dels teus xats", color = Muted, style = GregalType.caption)
+        }
+        if (s.interests.isNotEmpty()) Text("${s.interests.size}", color = Muted, style = GregalType.bodySmall)
+        Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = Muted, modifier = Modifier.size(20.dp))
+    }
+    if (!open) return
+    Text(if (en) "Spontaneous messages per day, all winds" else "Missatges espontanis al dia, entre tots", color = Ink, style = GregalType.bodySmall)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(0, 1, 3, 6, 12).forEach { n ->
+            AvuiButton(if (n > 0) "$n" else if (en) "None" else "Cap", null, filled = limit == n, tag = "avui-limit-$n") { onSettings(s.copy(newLimit = n)) }
+        }
+    }
+    Text(if (en) "Extended search sends only the topic to Google News and Bing News." else "La cerca ampliada envia només el tema a Google News i Bing News.", color = Muted, style = GregalType.caption)
+    s.interests.forEach { item -> AvuiInterest(en, item) { topic, action -> onSettings(s.copy(agendaChange = AgendaChange(item.id, topic, action))) } }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AvuiInterest(en: Boolean, item: WindInterest, change: (String, String) -> Unit) {
+    var topic by remember(item.id, item.topic) { mutableStateOf(item.topic) }
+    Column(Modifier.fillMaxWidth().clip(GregalShape.sm).border(1.dp, Line, GregalShape.sm).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(item.name + " · " + if (item.confirmed) (if (en) "Confirmed" else "Confirmat") else (if (en) "Inferred" else "Deduït"), color = Muted, style = GregalType.caption)
+        OutlinedTextField(topic, { topic = it.take(72) }, singleLine = true, shape = GregalShape.sm, modifier = Modifier.fillMaxWidth(), textStyle = GregalType.bodySmall.copy(color = Ink))
+        if (item.question.isNotBlank()) Text(item.question, color = Muted, style = GregalType.caption)
+        if (item.next > 0) Text((if (en) "Next review " else "Propera revisió ") + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(item.next * 1000)), color = Muted, style = GregalType.caption)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AvuiButton(if (en) "Save locally" else "Desa en local", null, filled = true, tag = "avui-interest-save") { change(topic, "confirm") }
+            AvuiButton(if (item.extended) (if (en) "Stop extended search" else "Atura la cerca ampliada") else (if (en) "Extend search" else "Amplia la cerca"), null, tag = "avui-interest-extend") {
+                change(topic, if (item.extended) "local" else "public")
+            }
+            AvuiButton(if (en) "Forget" else "Oblida", null, tag = "avui-interest-forget") { change(topic, "forget") }
+        }
     }
 }
 

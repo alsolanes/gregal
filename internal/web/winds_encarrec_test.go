@@ -484,15 +484,17 @@ func TestEncarrecDoesNotFinishWithAFailingTest(t *testing.T) {
 	}
 }
 
-func TestEncarrecStopsWhenAFailingTestIsNotFixed(t *testing.T) {
+// Told once about the failed test, the wind has the last word: its answer
+// arrives and the task ends, instead of staying blocked behind a fixed text.
+func TestEncarrecEndsAfterOneReminderOfAFailedTest(t *testing.T) {
 	shortEncarrec(t)
 	tools := failFirstTest(t)
 	s := decisionServer(t, encarrecModel(t))
 
 	windChat(t, s, "Fes-me una app de notes EDITA FALLA NOPROVA")
 	rec := waitEncarrec(t, s, true)
-	if rec.State != encBlocked || rec.Reason != "unverified" || len(rec.Hist) == 0 {
-		t.Fatalf("cal conservar el punt de represa: %+v", rec)
+	if rec.State != encDone || !strings.Contains(threadText(s), "Llest: l'app ja funciona.") {
+		t.Fatalf("the answer did not arrive: %+v\n%s", rec, threadText(s))
 	}
 	if got := tools.commands(); len(got) != 2 {
 		t.Fatalf("crides: %q", got)
@@ -507,6 +509,8 @@ func TestEncarrecOutstandingTests(t *testing.T) {
 	gradle := encTC("10", "bash", `{"command":"cd android && timeout 1200 ./gradlew :app:testDebugUnitTest"}`)
 	py := encTC("11", "bash", `{"command":"python taller/test_calc.py"}`)
 	js := encTC("12", "bash", `{"command":"node ./test.js"}`)
+	npm := encTC("13", "bash", `{"command":"set -e\ncd app\nnpm test\nnode cli.js 'a"}`)
+	npm2 := encTC("14", "bash", `{"command":"cd app && npm test -- --silent && node cli.js a"}`)
 	fail := agent.ToolMsg(py, "ERROR: exit status 1")
 	bad := agent.ToolMsg(gradle, "4 tests completed, 1 failed")
 	cases := []struct {
@@ -518,6 +522,7 @@ func TestEncarrecOutstandingTests(t *testing.T) {
 		{"direct node", []llm.Message{msg(code), ok(code), msg(js), ok(js)}, false},
 		{"other test cannot clear failure", []llm.Message{msg(py), fail, msg(js), ok(js)}, true},
 		{"fixed test", []llm.Message{msg(py), fail, msg(code), ok(code), msg(py), ok(py)}, false},
+		{"same test written another way", []llm.Message{msg(npm), agent.ToolMsg(npm, "ERROR: exit status 1"), msg(npm2), ok(npm2)}, false},
 		{"failed shell test", []llm.Message{msg(gradle), bad, msg(build), ok(build)}, true},
 		{"passed retry", []llm.Message{msg(gradle), bad, msg(gradle), ok(gradle)}, false},
 		{"codi sense provar", []llm.Message{msg(build), ok(build), msg(code), ok(code)}, false},

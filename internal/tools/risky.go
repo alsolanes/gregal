@@ -72,7 +72,7 @@ func RiskyAll(cmd, projectDir, home string) []Risk {
 // riskyWalk passa per fn cada tros arriscat de l'ordre, en ordre, fins que fn
 // torna false.
 func riskyWalk(cmd, projectDir, workDir, home string, fn func(Risk) bool) bool {
-	cmd = WithoutSearchText(stripHeredocs(cmd))
+	cmd = knownVars(WithoutSearchText(stripHeredocs(cmd)))
 	start := workDir
 	// workDir segueix els «cd» de l'ordre: «cd C:/altre && rm -f x.txt»
 	// esborra C:/altre/x.txt, no x.txt del projecte. Abans els camins relatius
@@ -704,7 +704,7 @@ func insideDir(p, projectDir, home string) bool { return insideDirRoot(p, projec
 func insideTemp(p string, roots ...string) bool {
 	p = strings.TrimSpace(strings.Trim(p, `"'`))
 	for _, v := range []string{"$TMPDIR", "${TMPDIR}", "$TEMP", "${TEMP}", "$TMP", "${TMP}", "%TEMP%", "%TMP%", "$env:TEMP", "$env:TMP"} {
-		if len(p) > len(v) && strings.EqualFold(p[:len(v)], v) && (p[len(v)] == '/' || p[len(v)] == '\\') {
+		if len(p) > len(v) && (p[:len(v)] == v || !isShellVar(v) && strings.EqualFold(p[:len(v)], v)) && (p[len(v)] == '/' || p[len(v)] == '\\') {
 			return tempChild(p[len(v)+1:])
 		}
 	}

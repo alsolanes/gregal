@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## v2.1.65 - 2026-12-26 - Feines que acaben i menys permisos
+
+- **Una feina acabada ja no es queda bloquejada per una prova antiga.** Si una prova falla i després passa, compta encara que l'ordre estigui escrita diferent. Si no ha tornat a passar, el vent rep un sol avís i la seva resposta t'arriba.
+- **Menys permisos per netejar.** Si un vent esborra la seva carpeta de proves i l'escriu en una variable, ja no pregunta. Si no es pot saber què s'esborrarà, continua preguntant.
+- **Un forat tancat:** `rm -rf "$tmp"/…` amb una variable buida ja no es confon amb la carpeta temporal i demana permís.
+- **Les cerques tornen camins que s'obren** quan busquen fora de la carpeta de treball.
+- **Els vents veuen les subcarpetes del projecte** quan comencen, i ja no donen per fet que els fitxers de l'arrel són tots.
+- **A Windows, els vents saben que les ordres van amb Git Bash** i no proven sintaxi de cmd.
+- **Els interessos dels vents es llegeixen millor** a «Ajusta Avui»: plegats al final, cada tema en una targeta i amb botons clars, a l'escriptori i al mòbil.
+- **La previsió del temps, més clara:** cada dia en una fila amb la seva icona, les hores sense fons i la pluja només quan n'hi pot haver.
+
 ## v2.1.64 - 2026-12-26 - Vents amb iniciativa i previsió del temps ampliada
 
 - **Els vents et coneixen millor.** A partir de les converses poden fer una pregunta puntual, seguir interessos i escriure quan hi ha una novetat útil amb font. A Avui pots editar o oblidar temes, ampliar la cerca i limitar els missatges entre tots els vents o desactivar-los.

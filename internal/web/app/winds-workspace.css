@@ -675,6 +675,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-avui-body { display:none; margin:10px 0 2px; padding-top:10px; border-top:1px solid var(--line); font-size:var(--t3); }
 .vw-avui-card.is-open .vw-avui-body { display:block; }
 .vw-avui-acts { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:10px; }
+.vw-agenda-acts .vw-button { padding:5px 10px; font-size:var(--t1); }
 .vw-avui-chip { min-height:30px; padding:3px 12px; border:1px solid var(--line); border-radius:999px; background:transparent; color:var(--text); font-size:var(--t2)!important; font-weight:500; }
 .vw-avui-chip:hover { border-color:var(--line-hi); background:var(--hover); color:var(--ink); }
 .vw-avui-decide { display:flex; align-items:center; gap:2px; margin-left:auto; }
@@ -2092,13 +2093,25 @@ html body .vw-wind-mark[data-mark="working"] { max-width:min(36vw,26ch); overflo
   :is(#top,.vw-top) .space-switcher .rail-btn { min-width:36px; min-height:36px; justify-content:center; padding:0; }
   :is(#top,.vw-top) .space-switcher .rail-btn span { display:none; }
 }
-.vw-agenda {max-height:42vh;overflow:auto;padding:10px 0}
-.vw-agenda summary,.vw-forecast summary {cursor:pointer;font-weight:600;margin:8px 0}
-.vw-agenda-item,.vw-forecast {border-top:1px solid color-mix(in srgb,currentColor 15%,transparent);padding:8px 0}
-.vw-agenda .vw-avui-hours {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.vw-forecast {font-size:13px;width:100%;min-width:0}
-.vw-forecast-strip {display:flex;overflow-x:auto;gap:6px;padding-bottom:8px}
-.vw-forecast-hour {display:grid;justify-items:center;gap:4px;padding:8px;min-width:76px;border-radius:12px;background:color-mix(in srgb,var(--gl-tint) 9%,transparent)}
-.vw-forecast-hour .vw-glance-icon {height:28px;width:28px}
-.vw-forecast-day {display:grid;grid-template-columns:1fr 1.5fr auto;gap:4px;padding:8px 0;border-top:1px solid color-mix(in srgb,currentColor 10%,transparent)}
-.vw-forecast-day small {grid-column:1/-1;opacity:.8}
+.vw-agenda { margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
+.vw-agenda summary,.vw-forecast summary { cursor:pointer; font-weight:600; margin:8px 0; }
+.vw-agenda .vw-error:empty { display:none; }
+.vw-agenda-limit { display:flex; align-items:center; justify-content:space-between; gap:16px; font-size:var(--t2); }
+.vw-agenda-limit select { width:auto; min-width:120px; margin:0; }
+.vw-agenda-item { margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:var(--r-lg); }
+.vw-agenda-item p,.vw-agenda-item small { display:block; margin:6px 0 0; }
+.vw-agenda-item > label:first-child { margin-top:0; }
+.vw-agenda-acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.vw-forecast {font-size:13px;width:100%;min-width:0;border-top:1px solid var(--line);padding:8px 0 0}
+.vw-forecast > p {color:var(--muted);margin:0 0 6px}
+.vw-forecast-strip {display:flex;overflow-x:auto;gap:4px;padding:4px 0 10px}
+.vw-forecast-hour {display:grid;flex:0 0 58px;justify-items:center;gap:3px}
+.vw-forecast-hour time,.vw-forecast small {color:var(--muted);font-size:var(--t1)}
+.vw-forecast-hour .vw-glance-icon {height:26px;width:26px}
+.vw-forecast-rain {min-height:1.4em;color:var(--gl-rain)}
+.vw-forecast-day {display:grid;grid-template-columns:52px 26px 1fr auto;column-gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.vw-forecast-day .vw-glance-icon {height:24px;width:24px;grid-row:1/3;grid-column:2}
+.vw-forecast-day strong,.vw-forecast-day b {grid-row:1/3}
+.vw-forecast-day b {grid-column:4}
+.vw-forecast-day small {grid-column:3}
+.vw-glance-row:has(.vw-forecast[open]) {align-items:start}
