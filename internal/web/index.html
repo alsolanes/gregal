@@ -1791,14 +1791,14 @@ body.sense-inspector #inspector { display:none; }
         <div class="page-inner">
           <div class="page-kicker" data-i18n="pg.github.kicker">Read-only integration</div>
           <h1 class="page-title">GitHub</h1>
-          <p class="page-copy" data-i18n-html="gh.lead">Read issues, pull requests, diffs and checks without exposing an arbitrary shell. Needs the <code>gh</code> CLI signed in.</p>
+          <p class="page-copy" data-i18n-html="gh.lead">Read issues, pull requests, diffs and checks. Needs the <code>gh</code> CLI signed in.</p>
           <article class="page-card" style="margin-top:28px">
             <div class="frm" style="display:flex;flex-wrap:wrap;gap:8px">
               <select id="ghTool" data-i18n-aria="gh.type" aria-label="GitHub type"><option value="gh_issue">Issue</option><option value="gh_pr">Pull request</option></select>
               <select id="ghAction" data-i18n-aria="gh.action" aria-label="GitHub action"></select>
-              <input id="ghNumber" type="number" min="1" data-i18n-ph="gh.numberPlaceholder" placeholder="# (optional)" style="width:140px">
-              <input id="ghQuery" data-i18n-ph="gh.queryPlaceholder" placeholder="Search (optional)" style="min-width:180px;flex:1">
-              <input id="ghRepo" data-i18n-ph="gh.repoPlaceholder" placeholder="owner/repo (optional)" style="min-width:180px;flex:1">
+              <input id="ghNumber" type="number" min="1" data-i18n-ph="gh.numberPlaceholder" placeholder="# (optional)" style="width:136px">
+              <input id="ghQuery" data-i18n-ph="gh.queryPlaceholder" placeholder="Search (optional)" style="min-width:140px;flex:1">
+              <input id="ghRepo" data-i18n-ph="gh.repoPlaceholder" placeholder="owner/repo (optional)" style="min-width:140px;flex:1">
               <button class="primary" id="ghRun" data-i18n="pg.github.run">Query</button>
             </div>
             <pre id="ghOutput"></pre>
