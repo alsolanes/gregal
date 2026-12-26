@@ -9,6 +9,7 @@ func TestDeleteThroughVariableIsJudgedByItsPath(t *testing.T) {
 		`tmp=/tmp/prova; rm -rf "$tmp"; mkdir -p "$tmp"`:         false,
 		"a='/tmp/x'\nb=/tmp/y && rm -rf \"${a}/z\" $b":           false,
 		`tmp=/tmp/prova; cd "$tmp" && rm -rf dades`:              false,
+		"set -e\nscratch=/tmp/my-scratch\nrm -rf \"$scratch/a\"": false,
 		`tmp=/var/lib/x; rm -rf "$tmp"`:                          true,
 		`tmp=/tmp; rm -rf "$tmp"`:                                true,
 		`tmp=/tmp; rm -rf "$tmp"/*`:                              true,

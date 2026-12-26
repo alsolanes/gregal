@@ -7,6 +7,7 @@ import (
 
 var (
 	reLeadingVar = regexp.MustCompile(`^\s*([A-Za-z_]\w*)=(?:"([^"$` + "`" + `\\]*)"|'([^']*)'|([^\s"'$` + "`" + `\\;&|<>()*?\[]*))[ \t]*(?:;|&&|\n)`)
+	reSetFlags   = regexp.MustCompile(`^\s*set -\w+(?: pipefail)?[ \t]*(?:;|&&|\n)`)
 	reVarUse     = regexp.MustCompile(`^\$(?:(\w+)|\{(\w+)\})`)
 )
 
@@ -16,7 +17,7 @@ var (
 // the dollar: read, for or a second assignment could have changed it.
 func knownVars(cmd string) string {
 	vars := map[string]string{}
-	for rest := cmd; ; {
+	for rest := reSetFlags.ReplaceAllString(cmd, ""); ; {
 		m := reLeadingVar.FindStringSubmatch(rest)
 		if m == nil {
 			break
@@ -60,8 +61,8 @@ func knownVars(cmd string) string {
 func bareUses(cmd, name string) []int {
 	var at []int
 	for _, m := range regexp.MustCompile(`\b`+name+`\b`).FindAllStringIndex(cmd, -1) {
-		// The word inside a path (/tmp/x) is not the variable either.
-		plain := strings.HasSuffix(cmd[:m[0]], "$") || strings.HasSuffix(cmd[:m[0]], "/") ||
+		// The word inside a path (/tmp/my-x) is not the variable either.
+		plain := m[0] > 0 && strings.ContainsRune("$/-.", rune(cmd[m[0]-1])) ||
 			strings.HasSuffix(cmd[:m[0]], "${") && strings.HasPrefix(cmd[m[1]:], "}")
 		if !plain {
 			at = append(at, m[0])

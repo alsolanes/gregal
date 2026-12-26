@@ -112,7 +112,7 @@ func TestWindFileHintRespectsWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	hint := scope.fileHint()
-	if !strings.Contains(hint, "main.go") || strings.Contains(hint, ".env") || strings.Contains(hint, "private body") || strings.Contains(hint, "subdir") {
+	if !strings.Contains(hint, "main.go") || strings.Contains(hint, ".env") || strings.Contains(hint, "private body") || !strings.Contains(hint, `"subdir/"`) {
 		t.Fatal(hint)
 	}
 	if strings.Contains(codeBriefIn(dir), dir) {

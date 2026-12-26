@@ -132,11 +132,14 @@ func (s windTurnScope) fileHint() string {
 		if len(names) == 16 {
 			break
 		}
-		if !entry.Type().IsRegular() || strings.HasPrefix(name, ".") || len(name) > 96 || tools.ClasseSecret(name, s.workspace) != tools.SecretCap {
+		if !entry.IsDir() && !entry.Type().IsRegular() || strings.HasPrefix(name, ".") || tools.CarpetaDependencies(name) || len(name) > 96 || tools.ClasseSecret(name, s.workspace) != tools.SecretCap {
 			continue
 		}
 		args, _ := json.Marshal(map[string]string{"path": name})
 		if decision, _ := s.policy.Decide(s.mode, "read", string(args)); decision == "allow" {
+			if entry.IsDir() {
+				name += "/" // unlisted, the wind takes the files here for all there is
+			}
 			names = append(names, name)
 		}
 	}
