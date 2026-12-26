@@ -81,7 +81,6 @@
   font-size:var(--t2); font-weight:600; letter-spacing:0; text-transform:none; color:var(--faint);
 }
 #side .vw-section-label { padding:20px 4px 6px 6px; }
-.vw-today-head h2 { font-size:var(--t2); letter-spacing:0; text-transform:none; }
 #side .conv-grup { font-size:var(--t1); font-weight:600; color:var(--faint); }
 #convSearch { border-radius:var(--r-sm); background:var(--hover); border-color:transparent; }
 #convSearch:focus { background:var(--surface); border-color:var(--line-hi); }

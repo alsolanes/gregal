@@ -471,7 +471,7 @@
     content.append(box, status);
     S.box = box;
     paintList(); paintNote();
-    loadList().catch(fail);
+    loadList().catch(e => { fail(e); if (!S.list) side.querySelector('.notes-list')?.replaceChildren(el('p', 'vw-muted', e.message || String(e)), btn(t('Torna-ho a provar', 'Try again'), loadList)); });
     if (opts.open) openNote(opts.open).catch(fail);
     // Entrar a Notes és per apuntar: un full en blanc a punt, amb les altres notes al costat.
     else if (!S.open && !S.editing) newNote();

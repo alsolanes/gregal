@@ -1094,7 +1094,8 @@
  async function openThread(w,name){if(running(w)){await talkTo(w,name);return;}const data=await call('/api/winds/session/open','POST',{wind:w.id,name});showWindThread(w,data.name,data.history||[]);if(data.inflight)watchResumed({wind:w.id,inflight:true,progress:data.progress});}
  // «Avui» a la barra: la safata, com a l'Android (abans portava a la conversa de
  // Gregal, igual que la fila «Gregal», i si ja hi eres semblava que no feia res).
- function todayView(){content.classList.add('vw-today-page');const feed=el('section','vw-avui');feed.setAttribute('aria-label',t('Avui','Today'));content.append(feed);paintAvui(feed).catch(()=>paintToday(feed).catch(()=>{}));}
+ function todayView(){content.classList.add('vw-today-page');const feed=el('section','vw-avui');feed.setAttribute('aria-label',t('Avui','Today'));content.append(feed);
+  const load=()=>paintAvui(feed).catch(e=>feed.replaceChildren(el('h2','',t('Avui','Today')),el('p','vw-muted',e.message||String(e)),btn(t('Torna-ho a provar','Try again'),load,'vw-button')));load();}
  // ---- «Avui»: la safata dels vents (winds_avui.go), a l'estil de Duet i del Daily Brief ----
  // Tot el que un vent t'ha dit pel seu compte és una targeta amb una decisió; la safata s'acaba.
  async function paintAvui(feed){
@@ -1201,22 +1202,6 @@
   d.append(el('p','vw-error'));
   const foot=el('div','vw-dialog-foot');foot.append(btn(t('Cancel·la','Cancel'),()=>d.close(),'vw-button'),btn(t('Desa','Save'),async()=>{await call('/api/winds/avui/settings','POST',{quiet_from:from.value,quiet_to:to.value,level:calm.checked?'calm':'normal',tune:tune.value});d.close();after?.();},'vw-primary'));d.append(foot);
   if(focusTune)setTimeout(()=>tune.focus(),0);
- }
- // «Avui» (abans de la safata): converses per reprendre, la feina, els recordatoris que vénen i el resum del matí.
- async function paintToday(feed){
-  const cards=[];
-  const card=(ic0,kicker,title,sub,action,cls='')=>{const c=btn('',action,'vw-card '+cls);const ic=el('span','vw-card-ic');ic.append(typeof ic0==='string'?icon(ic0):ic0);const copy=el('span','vw-card-copy');copy.append(el('small','',kicker),el('strong','',title));if(sub)copy.append(el('span','',sub));c.append(ic,copy);return c;};
-  for(const c of state.chats.filter(c=>!c.workspace).slice(0,3)){const w=state.winds.find(w=>(c.members||[]).includes(w.id));cards.push(card(w?face(w):'chat',t('Repren','Pick up'),c.name,(c.members||[]).length>1?t('En grup','As a group'):w?.name||'',()=>openChat(c)));}
-  for(const task of state.tasks.slice(0,2))cards.push(card('work',t('Feina','Work'),task.task||t('Feina','Work'),taskStateName(task),()=>openTaskItem(task)));
-  const target=content;
-  const [prog,conn]=await Promise.all([call('/api/winds/programats').catch(()=>({})),call('/api/connections').catch(()=>null)]);
-  if(content!==target||!feed.isConnected)return;
-  const when=at=>{try{return new Date(at).toLocaleString(ca()?'ca':'en',{weekday:'short',hour:'2-digit',minute:'2-digit'});}catch{return String(at);}};
-  for(const r of (prog.reminders||[]).slice(0,2))cards.push(card('bell',t('Recordatori · ','Reminder · ')+when(r.at),r.text,r.wind_name||'',()=>root.gregalWindWorkspace.open('automatitzacions'),'vw-card-soft'));
-  const b=conn?.briefing;if(b)cards.push(card('sun',t('Resum del matí','Morning briefing'),b.enabled?t('Cada dia a les ','Every day at ')+b.time:t('Encara no està activat','Not turned on yet'),b.enabled?t('Calendari i correu, en dues línies','Calendar and email, in two lines'):t('Connecta el calendari i el correu','Connect your calendar and email'),()=>root.gregalWindWorkspace.open('automatitzacions'),'vw-card-soft'));
-  if(!cards.length)return;
-  const head=el('div','vw-today-head');const more=btn('',()=>root.gregalWindWorkspace.open('automatitzacions'),'vw-today-more');more.append(el('span','',t('Automatitzacions','Automations')),icon('arrow'));head.append(el('h2','',t('Avui','Today')),more);
-  const grid=el('div','vw-cards');grid.append(...cards);feed.replaceChildren(head,grid);
  }
  async function activate(id){await call('/api/winds/squads','POST',{id,lang:ca()?'ca':'en'});state.winds=(await call('/api/winds')).winds;renderNav();}
  async function bestWind(text){

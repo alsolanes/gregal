@@ -132,7 +132,7 @@ export const shares = {
       const r = await G().api('/api/shares');
       if (!r.ok) throw new Error((await r.text()).trim());
       rows = (await r.json()).shares || [];
-    } catch (e) { box.textContent = t('share.error') + (e.message || e); return; }
+    } catch (e) { box.textContent = e.message || String(e); return; }
     if (!rows.length) { box.textContent = t('share.empty'); return; }
     box.innerHTML = rows.map(s => {
       const url = shareURL(s.url, location.origin);

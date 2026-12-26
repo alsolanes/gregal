@@ -381,11 +381,6 @@ button.vw-crew-chip { padding:2px 13px 2px 3px; }
 button.vw-prompt { color:var(--muted); }
 button.vw-choice { white-space:normal; text-align:left; }
 .vw-prompts { margin:12px 0 0; gap:8px; }
-.vw-today-head { display:flex; align-items:baseline; justify-content:space-between; margin:0 2px 12px; }
-.vw-today-head h2 { margin:0; font-size:var(--t2); font-weight:600; color:var(--faint); }
-.vw-today-more { display:inline-flex; align-items:center; gap:5px; border:0; border-radius:var(--r-sm,8px); padding:4px 6px; background:transparent; color:var(--muted); font-size:var(--t2)!important; }
-.vw-today-more .vw-ic { width:14px; height:14px; }
-.vw-today-more:hover { color:var(--ink); }
 .vw-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; }
 .vw-card { display:flex; align-items:flex-start; gap:12px; text-align:left; padding:14px 15px; border-radius:var(--r-lg); border:1px solid var(--line); background:var(--surface); color:var(--text); min-width:0; transition:border-color .15s, transform .15s, background .15s!important; }
 .vw-card:hover { border-color:var(--line-hi); transform:translateY(-1px); background:var(--surface-hi); }
