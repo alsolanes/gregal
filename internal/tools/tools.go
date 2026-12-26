@@ -621,6 +621,7 @@ func Glob(pattern, dir string, max int) (string, error) {
 		max = 100
 	}
 	var matches []string
+	start, partial := time.Now(), false
 	if !strings.Contains(pattern, "**") {
 		var err error
 		matches, err = filepath.Glob(filepath.Join(dir, pattern))
@@ -635,6 +636,10 @@ func Glob(pattern, dir string, max int) (string, error) {
 		err = filepath.WalkDir(dir, func(full string, d fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				return nil
+			}
+			if time.Since(start) > walkMaxTime {
+				partial = true
+				return errStop
 			}
 			if d.IsDir() {
 				switch d.Name() {
@@ -668,7 +673,10 @@ func Glob(pattern, dir string, max int) (string, error) {
 		matches = matches[:max]
 	}
 	if len(matches) == 0 {
-		return "no matches", nil
+		matches = []string{"no matches"}
+	}
+	if partial {
+		matches = append(matches, "(stopped: too many folders. Search in a narrower dir.)")
 	}
 	return strings.Join(matches, "\n"), nil
 }

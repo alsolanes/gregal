@@ -251,8 +251,8 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	}
 	defer runner.sites.close()
 	if interactive && !planTurn && !agent.ReadOnlyMode(scope.mode) {
-		model.siteEdit = siteEditForTask(windEncarrecOf(ctx), scope.workspace)
-		model.work = windEncarrecOf(ctx) != nil && model.siteEdit == nil
+		model.siteEdit = siteEditForTask(windEncarrecOf(ctx))
+		model.work = windEncarrecOf(ctx) != nil
 		runner.siteEdit = model.siteEdit
 		if len(prev) != 0 {
 			// A parked approval can resume before the first new model call.
