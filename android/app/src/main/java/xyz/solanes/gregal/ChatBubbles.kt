@@ -639,7 +639,8 @@ internal fun MissingConversation(vm: GregalViewModel, lang: String, key: String)
     var tries by remember(key) { mutableIntStateOf(0) }
     var waiting by remember(key) { mutableStateOf(true) }
     val conn by vm.conn.collectAsState()
-    LaunchedEffect(key, tries) {
+    val offline = LocalOffline.current
+    LaunchedEffect(key, tries, offline) {
         waiting = true
         vm.loadWinds(); vm.loadRotllanes()
         if (key.startsWith("shared:") && conn.host.isNotBlank()) runCatching { SharedChatsStore.refresh(conn.api()) }
@@ -648,7 +649,8 @@ internal fun MissingConversation(vm: GregalViewModel, lang: String, key: String)
     }
     Column(Modifier.fillMaxSize().background(Pagina).padding(20.dp).testTag("missing-conversation"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         TextButton(onClick = { vm.openVentsChat(null) }) { Text(tr(lang, "app.vents.back")) }
-        if (waiting) {
+        if (offline) OfflineBoard(vm, lang)
+        else if (waiting) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 Text(if (en) "Opening the conversation…" else "Obrint la conversa…", color = Ink)

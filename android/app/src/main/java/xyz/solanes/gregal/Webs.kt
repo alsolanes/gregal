@@ -331,7 +331,7 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val focused by vm.focusedProject.collectAsState()
     LaunchedEffect(focused) { if (focused.isNotBlank()) monitor.refresh() }
     DisposableEffect(vm) { onDispose { vm.clearProjectFocus() } }
-    LifecyclePoll(conn) { while (true) { monitor.refresh(); delay(60_000) } }
+    LifecyclePoll(conn, LocalOffline.current) { while (true) { monitor.refresh(); delay(60_000) } }
     var query by remember(conn) { mutableStateOf("") }
     val en = lang == "en"
     var conversation by remember(conn) { mutableStateOf<Pair<ProjectRef, Boolean>?>(null) }
@@ -460,8 +460,9 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     placeholder = { Text(if (en) "Search by name or URL" else "Cerca per nom o adreça") },
                     shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().padding(16.dp))
             }
-            if (st.error.isNotBlank()) Text(tr(lang, "webs.error"), color = Red, modifier = Modifier.padding(16.dp))
+            if (st.error.isNotBlank()) Text(tr(lang, "webs.error") + errorText(lang, st.error), color = Red, modifier = Modifier.padding(16.dp))
             if (!st.loaded) Text(webCopy(lang, "loading"), color = Muted, modifier = Modifier.padding(20.dp))
+            else if (entries.isEmpty() && websites.isEmpty() && st.error.isNotBlank()) Unit // l'error ja ho diu: no és un buit
             else if (entries.isEmpty() && websites.isEmpty()) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (query.isBlank()) {

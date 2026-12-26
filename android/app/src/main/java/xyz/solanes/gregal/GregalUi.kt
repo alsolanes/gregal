@@ -252,6 +252,20 @@ fun EmptyState(
     }
 }
 
+/** Si ara no s'arriba al servidor: una llista buida no vol dir que no hi tinguis res. */
+val LocalOffline = androidx.compose.runtime.compositionLocalOf { false }
+
+/** El text d'un buit; sense connexió, diu que no s'ha pogut llegir. */
+@Composable
+internal fun emptyText(lang: String, key: String): String = tr(lang, if (LocalOffline.current) "app.status.unreachable" else key)
+
+/** Un error dins la pantalla, sense l'excepció de xarxa ni el JSON del servidor. */
+internal fun errorText(lang: String, e: String): String = if (rawNetworkError(e)) tr(lang, "app.status.unreachable") else serverReasonText(e)
+
+@Composable
+internal fun OfflineBoard(vm: GregalViewModel, lang: String) =
+    ErrorBoard(tr(lang, "app.offline.chip"), tr(lang, "app.status.unreachable"), lang, onRetry = { vm.retryServerNow() })
+
 /**
  * Error de càrrega amb sortida: què ha fallat, el detall i un sol botó per
  * tornar-hi. La mateixa estructura que EmptyState: una pantalla que no ha

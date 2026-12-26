@@ -133,7 +133,7 @@ internal fun WindActivityScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     }) { pad ->
         when {
             !feed.loaded -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(pad))
-            feed.items.isEmpty() && feed.error != null -> ErrorBoard(tr(lang, "act.loadError", feed.error), "", lang,
+            feed.items.isEmpty() && feed.error != null -> ErrorBoard(tr(lang, "act.loadError", errorText(lang, feed.error.orEmpty())), "", lang,
                 onRetry = { vm.loadWindActivity() }, modifier = Modifier.padding(pad))
             feed.items.isEmpty() -> EmptyState(Icons.Rounded.History, tr(lang, "winds.activity.title"),
                 tr(lang, if (feed.wind.isBlank()) "winds.activity.emptyAll" else "winds.activity.emptyWind"), Modifier.padding(pad))
@@ -150,7 +150,7 @@ internal fun WindActivityScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     when {
                         feed.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
                         feed.error != null -> TextButton(onClick = { vm.loadWindActivity(older = true) }) {
-                            Text(tr(lang, "act.loadError", feed.error) + " · " + tr(lang, "app.chat.retry"))
+                            Text(tr(lang, "act.loadError", errorText(lang, feed.error.orEmpty())) + " · " + tr(lang, "app.chat.retry"))
                         }
                     }
                 }

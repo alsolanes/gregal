@@ -617,7 +617,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                             }
                         }
                     }
-                    if (winds.isEmpty()) item { VentsEmpty(lang, false) }
+                    if (winds.isEmpty()) item { if (LocalOffline.current) OfflineBoard(vm, lang) else VentsEmpty(lang, false) }
                     items(winds, key = { it.id }, contentType = { "wind-profile" }) { w ->
                         DirectoryRow(lang, w, onProfile = { profile = w }) { manage = false; vm.openVentsChat("wind:" + w.id) }
                     }
@@ -725,7 +725,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     val codeRows = if (inboxFilter == "all" || inboxFilter == "code") codeInbox(sessions, query)
                         else if (inboxFilter == "unread") codeInbox(sessions, query).filter { "code:" + it.name in unreadRows } else emptyList()
                     if (rows.isEmpty() && codeRows.isEmpty()) item {
-                        if (query.isBlank() && inboxFilter == "unread") EmptyInboxFilter(lang, "unread", ventsCopy(lang, "all")) { inboxFilter = "all" }
+                        if (query.isBlank() && LocalOffline.current) OfflineBoard(vm, lang)
+                        else if (query.isBlank() && inboxFilter == "unread") EmptyInboxFilter(lang, "unread", ventsCopy(lang, "all")) { inboxFilter = "all" }
                         else if (query.isBlank() && inboxFilter == "code") EmptyInboxFilter(lang, "code", codeNewLabel(lang)) { vm.codeInVents() }
                         else if (query.isBlank() && inboxFilter == "groups") EmptyInboxFilter(lang, "groups", tr(lang, "app.shared.new")) { sharedCreate = true }
                         // Compte nou, sense cap vent: la benvinguda amb la colla del dia a dia.

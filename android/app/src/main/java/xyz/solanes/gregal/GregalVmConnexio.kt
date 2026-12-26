@@ -503,7 +503,7 @@ fun GregalViewModel.loadWebs() {
                 val (shares, apps, powers) = listOf("shares", "apps", "server/powers").map { route ->
                     async { runCatching { api.get("/api/$route") }.getOrNull() }
                 }.map { it.await() }
-                if (shares == null && apps == null && powers == null) throw java.io.IOException("no server")
+                if (shares == null && apps == null && powers == null) throw java.io.IOException(appText("app.status.unreachable"))
                 parseWebs(api.base, shares, apps, powers)
             }
             if (request == websRequest) _webs.value = WebsState(items, loaded = true)
@@ -664,7 +664,7 @@ private fun GregalViewModel.avuiGlanceChange(optimistic: (AvuiView) -> AvuiView,
             if (e is CancellationException) throw e
             if (_conn.value != c) return@launch
             if (before != null) _avui.value = before
-            _avuiGlanceMsg.value = LocalLogic.serverMessage(e).ifBlank { tr(_idioma.value, "app.avui.glance.saveError") }
+            _avuiGlanceMsg.value = errorText(_idioma.value, LocalLogic.serverMessage(e)).ifBlank { tr(_idioma.value, "app.avui.glance.saveError") }
         }
     }
 }
@@ -677,7 +677,7 @@ private fun GregalViewModel.localCall(okMsg: String?, block: suspend (GregalApi)
             if (_conn.value == c) { if (v != null) _local.value = v; _localMsg.value = okMsg }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            if (_conn.value == c) _localMsg.value = LocalLogic.serverMessage(e).ifBlank { tr(_idioma.value, "app.local.error") }
+            if (_conn.value == c) _localMsg.value = errorText(_idioma.value, LocalLogic.serverMessage(e)).ifBlank { tr(_idioma.value, "app.local.error") }
         }
     }
 }
@@ -706,7 +706,7 @@ fun GregalViewModel.locateLocal(lat: Double, lon: Double) {
             if (_conn.value == c) { _localFound.value = place; _localMsg.value = tr(_idioma.value, "app.local.found", place.label) }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            if (_conn.value == c) _localMsg.value = LocalLogic.serverMessage(e).ifBlank { tr(_idioma.value, "app.local.noLocation") }
+            if (_conn.value == c) _localMsg.value = errorText(_idioma.value, LocalLogic.serverMessage(e)).ifBlank { tr(_idioma.value, "app.local.noLocation") }
         }
     }
 }
@@ -773,7 +773,7 @@ fun GregalViewModel.tryLocal(i: LocalInfo) {
             if (e is CancellationException) throw e
             if (_conn.value == c) {
                 _localTry.value = null
-                _localMsg.value = LocalLogic.serverMessage(e).ifBlank { tr(_idioma.value, "app.local.error") }
+                _localMsg.value = errorText(_idioma.value, LocalLogic.serverMessage(e)).ifBlank { tr(_idioma.value, "app.local.error") }
             }
         }
     }

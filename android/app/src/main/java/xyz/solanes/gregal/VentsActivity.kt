@@ -278,7 +278,7 @@ fun WindAutomationList(vm: GregalViewModel, lang: String, wind: String = "") {
             // Ha fallat la càrrega: no és el mateix que «no hi ha res programat».
             Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text(tr(lang, "act.loadError", got.error), color = MaterialTheme.colorScheme.onErrorContainer, fontSize = GregalSize.body)
+                    Text(tr(lang, "act.loadError", errorText(lang, got.error)), color = MaterialTheme.colorScheme.onErrorContainer, fontSize = GregalSize.body)
                     TextButton(onClick = { vm.loadAutomations(wind) }) { Text(tr(lang, "app.chat.retry")) }
                 }
             }
@@ -315,7 +315,7 @@ fun WindAutomationList(vm: GregalViewModel, lang: String, wind: String = "") {
 @Composable
 fun WindSavedGallery(vm: GregalViewModel, lang: String, wind: String = "", onOpenCard: ((WindSaved) -> Unit)? = null) {
     val data by vm.saved.collectAsState()
-    LaunchedEffect(wind) { vm.loadSaved(wind) }
+    LaunchedEffect(wind, LocalOffline.current) { vm.loadSaved(wind) }
     var windFilter by remember { mutableStateOf("") }
     val uri = LocalUriHandler.current
     val got = data[wind]
@@ -330,7 +330,7 @@ fun WindSavedGallery(vm: GregalViewModel, lang: String, wind: String = "", onOpe
         val made = got.filter { it.kind != "link" }
         if (got.isEmpty()) {
             Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium) {
-                Text(tr(lang, if (wind.isBlank()) "saved.emptyAll" else "saved.emptyWind"), color = Tinta, fontSize = GregalSize.body, lineHeight = 20.sp,
+                Text(emptyText(lang, if (wind.isBlank()) "saved.emptyAll" else "saved.emptyWind"), color = Tinta, fontSize = GregalSize.body, lineHeight = 20.sp,
                     modifier = Modifier.padding(16.dp))
             }
             return@Column
@@ -432,7 +432,7 @@ internal fun DesatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val savedNotes by vm.savedNotes.collectAsState()
     var query by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf("") }
-    LaunchedEffect(query, kind) {
+    LaunchedEffect(query, kind, LocalOffline.current) {
         if (query.isNotBlank()) kotlinx.coroutines.delay(250)
         vm.loadSavedNotes(query, kind)
     }
@@ -469,7 +469,7 @@ internal fun SavedNotes(lang: String, page: NotesPage?, query: String, kind: Str
             listOf("" to tr(lang, "saved.notes.all")) + page.kinds.map { it.name to savedKindLabel(lang, it.name) + " · " + it.count },
             kind, onKind)
         val shown = page.notes.sortedByDescending { it.pinned }
-        if (shown.isEmpty()) Text(tr(lang, if (query.isBlank() && kind.isBlank()) "saved.notes.empty" else "saved.noneHere"),
+        if (shown.isEmpty()) Text(emptyText(lang, if (query.isBlank() && kind.isBlank()) "saved.notes.empty" else "saved.noneHere"),
             color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp)
         for (n in shown) key(n.id) {
             Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium,

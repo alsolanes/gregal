@@ -440,8 +440,9 @@ internal fun NotesScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     LaunchedEffect(open != null || editing != null) {
         if (open != null || editing != null) writing = false
     }
-    LaunchedEffect(Unit) {
-        if (page == null) vm.loadNotes()
+    val offline = LocalOffline.current
+    LaunchedEffect(offline) {
+        if (page == null || page?.total == 0) vm.loadNotes()
         // Els noms dels projectes (filtre i selector) surten de /api/workspaces.
         if (vm.workspaces.value == null) vm.loadWorkspaces()
     }
@@ -684,7 +685,7 @@ private fun NotesList(vm: GregalViewModel, lang: String, page: NotesPage?, onMen
             val shown = if (pinnedOnly) p.notes.filter { it.pinned } else p.notes
             if (shown.isEmpty()) item(key = "empty") {
                 Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium) {
-                    Text(tr(lang, if (p.total == 0) "notes.empty" else "notes.noneHere"), color = Tinta, fontSize = GregalSize.body, lineHeight = 20.sp,
+                    Text(emptyText(lang, if (p.total == 0) "notes.empty" else "notes.noneHere"), color = Tinta, fontSize = GregalSize.body, lineHeight = 20.sp,
                         modifier = Modifier.padding(16.dp))
                 }
             }

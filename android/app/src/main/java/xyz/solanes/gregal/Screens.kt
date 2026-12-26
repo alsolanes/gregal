@@ -1554,7 +1554,7 @@ fun SessionsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     var confirma by remember { mutableStateOf<String?>(null) }
     val loading by vm.loading.collectAsState()
     val carregant = "sessions" in loading
-    LaunchedEffect(Unit) { vm.loadSessions() }
+    LaunchedEffect(LocalOffline.current) { vm.loadSessions() }
     // L'agent actiu es refresca cada 3 s, però només amb la pantalla visible
     // (RESUMED): en segon pla abans seguia trucant el servidor sense fi.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -1615,7 +1615,7 @@ fun SessionsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 }
                 if (sessions.isEmpty() && active == null && carregant) item { LoadingBoard(lang) }
                 else if (rows.isEmpty() && active == null) item {
-                    EmptyBoard(Icons.Rounded.Forum, tr(lang, "app.sess.empty"), "")
+                    if (LocalOffline.current) OfflineBoard(vm, lang) else EmptyBoard(Icons.Rounded.Forum, tr(lang, "app.sess.empty"), "")
                 }
                 items(rows, key = { it.key }) { row ->
                     when (row) {
