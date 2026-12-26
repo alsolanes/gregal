@@ -111,7 +111,7 @@ fun DocScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     // Sense modes: els documents del projecte obert, si n'hi ha un.
     val project = docsProjectName(st.cwd, st.project, vents = false)
     // Torna a llegir les llistes en obrir un document: el que s'acaba de crear hi surt.
-    LaunchedEffect(project != null, ref?.id) { vm.loadDocs(project != null) }
+    LaunchedEffect(project != null, ref?.id, LocalOffline.current) { vm.loadDocs(project != null) }
     LaunchedEffect(ref) { ref?.let { vm.followDoc(it) } }
     val open = doc?.takeIf { it.id == ref?.id }
     // Totes les files de la graella es desplacen alhora de costat.
@@ -470,7 +470,7 @@ private fun LazyListScope.docSection(vm: GregalViewModel, lang: String, key: Str
     item(key = "h:$key") {
         Text(title, color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
-        if (items.isEmpty()) Text(tr(lang, "docs.none"), color = Muted, fontSize = GregalSize.body)
+        if (items.isEmpty()) Text(emptyText(lang, "docs.none"), color = Muted, fontSize = GregalSize.body)
     }
     items(items, key = { "$key:" + it.id }) { d ->
         val on = d.id == open?.id && d.scope == open.scope

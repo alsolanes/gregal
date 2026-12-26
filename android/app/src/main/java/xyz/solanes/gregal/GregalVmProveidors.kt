@@ -241,7 +241,10 @@ internal fun GregalViewModel.appText(key: String, vararg args: Any?): String = t
 /** Un avís per a la persona: si porta l'excepció crua d'un servidor que no
  *  respon («failed to connect to /10.0.2.2 (port …) after 15000ms»), en
  *  paraules. Unes 60 crides hi passen `e.message`. */
-fun GregalViewModel.notify(t: String) { _notice.value = if (rawNetworkError(t)) appText("app.status.unreachable") else serverReasonText(t) }
+fun GregalViewModel.notify(t: String) {
+    if (rawNetworkError(t)) goOffline(_conn.value)
+    _notice.value = errorText(_idioma.value, t)
+}
 
 fun GregalViewModel.clearNotice() { _notice.value = "" }
 

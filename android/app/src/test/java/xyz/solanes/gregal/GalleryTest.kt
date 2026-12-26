@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -63,14 +64,14 @@ class GalleryTest {
         val vm = GregalViewModel(app).also {
             it.attachPrefs(Prefs(app))
             it.setIdioma("ca")
-            it.setConn(Conn(at.substringBefore(':'), at.substringAfter(':'), "", local = true))
+            it.setConn(Conn(at.substringBefore(':'), at.substringAfter(':'), "", local = System.getenv("GREGAL_GALLERY_REMOTE") == null))
         }
         app.getSharedPreferences("gregal_guide", 0).edit().putBoolean("seen", true).apply()
         val now = mutableStateOf(Screen.Chat)
         val instead = mutableStateOf<(@Composable () -> Unit)?>(null)
         ui.mainClock.autoAdvance = false
         ui.setContent {
-            CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false, LocalAvatarTheme provides "pelut") {
+            CompositionLocalProvider(LocalPal provides pal, LocalOffline provides vm.offline.collectAsState().value, LocalWindMotion provides false, LocalAvatarTheme provides "pelut") {
                 MaterialTheme(colorScheme = pal.scheme()) { GregalBg { key(now.value, instead.value) { instead.value?.invoke() ?: page(now.value, vm, pal) } } }
             }
         }

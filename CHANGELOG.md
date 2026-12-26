@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Al mòbil, sense connexió ja no sembla que ho hagis perdut tot.** Xats, Vents, Converses, Notes, Desat, Docs i Projectes diuen que no s'arriba al servidor en lloc de «Encara no tens…», i es tornen a carregar sols quan torna.
+- **Els errors de xarxa surten en català clar** a Activitat i Automatitzacions, sense adreces ni missatges tècnics.
+
 ## v2.1.65 - 2026-12-26 - Feines que acaben i menys permisos
 
 - **Una feina acabada ja no es queda bloquejada per una prova antiga.** Si una prova falla i després passa, compta encara que l'ordre estigui escrita diferent. Si no ha tornat a passar, el vent rep un sol avís i la seva resposta t'arriba.

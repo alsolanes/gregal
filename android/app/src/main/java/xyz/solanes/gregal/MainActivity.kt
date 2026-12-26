@@ -420,7 +420,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            CompositionLocalProvider(LocalSpeechInput provides rememberSpeechInput(), LocalPal provides pal, LocalWindMotion provides vm.expressiveMotion.collectAsState().value, LocalAvatarTheme provides vm.avatarTheme.collectAsState().value, LocalWindPhotos provides vm.windPhotos.collectAsState().value, androidx.compose.ui.platform.LocalUriHandler provides uris) {
+            CompositionLocalProvider(LocalOffline provides vm.offline.collectAsState().value, LocalSpeechInput provides rememberSpeechInput(), LocalPal provides pal, LocalWindMotion provides vm.expressiveMotion.collectAsState().value, LocalAvatarTheme provides vm.avatarTheme.collectAsState().value, LocalWindPhotos provides vm.windPhotos.collectAsState().value, androidx.compose.ui.platform.LocalUriHandler provides uris) {
             MaterialTheme(colorScheme = scheme, typography = gregalTypography(), shapes = gregalShapes()) {
                 val screen by vm.screen.collectAsState()
                 val connected by vm.connected.collectAsState()
