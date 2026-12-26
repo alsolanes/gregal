@@ -1355,11 +1355,34 @@
    const label=el('strong','',entry[0]);labels.push(label);b.append(label,el('span','',t(caRole,enRole)));list.append(b);
   }
   update();
-  const foot=el('div','vw-dialog-foot');foot.append(btn(t('Cancel·la','Cancel'),()=>d.close(),'vw-button'),btn(t('Crea el vent','Create wind'),async()=>{if(!name.value.trim()){name.focus();return;}await call('/api/winds','POST',{name:name.value.trim(),role:role.value.trim(),persona:persona.value.trim(),color:tint.value,style:style(),avatar:avatar?.value});d.close();await load();route('crew');},'vw-primary'));d.append(foot);
+  const foot=el('div','vw-dialog-foot');foot.append(btn(t('Cancel·la','Cancel'),()=>d.close(),'vw-button'),btn(t('Crea el vent','Create wind'),async()=>{if(!name.value.trim()){name.focus();return;}await call('/api/winds?create=1','POST',{name:name.value.trim(),role:role.value.trim(),persona:persona.value.trim(),color:tint.value,style:style(),avatar:avatar?.value});d.close();await load();route('crew');},'vw-primary'));d.append(foot);
  }
  async function profile(w){
   const data=await call('/api/winds/profile?wind='+encodeURIComponent(w.id));const d=dialog(w.name);d.classList.add('vw-profile');const who=el('div','vw-profile-head'),whoCopy=el('p','vw-muted',roleName(w)||t('Vent propi','Your own wind'));who.append(clay(w,figure(w)),whoCopy,btn(t('Fitxes consultables','Reference cards'),()=>windCards(w)));d.append(who);
   // En mode Lliure cada vent tria el seu pack d'avatar; amb un tema, el nom del tema.
+  const look=el('details','vw-wind-look');
+  look.append(el('summary','',t('Color i forma','Colour and shape')));
+  const controls=el('div','vw-wind-appearance');
+  const colour=field(controls,t('Color','Colour'),w.color);colour.type='color';
+  const shapeLabel=el('label','vw-field',t('Forma','Shape')),shape=el('select');
+  for(const [key,caLabel,enLabel] of [['o','Bola','Ball'],['n','Núvol','Cloud'],['s','Rínxol','Curl'],['g','Gota','Drop'],['u','Sol','Sun'],['w','Onada','Wave']]){
+   const option=el('option','',t(caLabel,enLabel));option.value=key;shape.append(option);
+  }
+  const original=String(w.style||'pso');
+  shape.value='onsguw'.includes(original[2])?original[2]:'o';
+  const proposed=()=>({...w,color:colour.value,style:original.slice(0,2)+shape.value+String(w.style||'').slice(3)});
+  const preview=()=>{const draft=proposed();who.firstChild.replaceWith(clay(draft,figure(draft)));};
+  colour.oninput=preview;shape.onchange=preview;
+  const saveLook=btn(t('Desa els canvis','Save changes'),async()=>{
+   const {id,name,color,style,role}=proposed();
+   saveLook.disabled=true;
+   try{
+    const saved=await call('/api/winds','POST',{id,name,color,style,role});
+    if(saved.wind?.id!==id)throw new Error(t('No s’ha pogut confirmar el canvi','Could not confirm changes'));
+    w.color=saved.wind.color;w.style=saved.wind.style;d.close();await load();
+   }catch(e){fail(e);}finally{saveLook.disabled=false;}
+  },'vw-primary');
+  shapeLabel.append(shape);controls.append(shapeLabel,saveLook);look.append(controls);d.append(look);
   const pack=root.gregalWinds.avatarField?.(d,w,true);if(pack)pack.onchange=async()=>{try{await call('/api/winds','POST',{id:w.id,name:w.name,color:w.color,role:w.role,style:w.style,avatar:pack.value});w.avatar=pack.value;who.firstChild.replaceWith(clay(w,figure(w)));hatShown();notice.textContent=t('Desat','Saved');}catch(e){fail(e);}};
   // La barretina (la quarta lletra de l'estil) només es tria quan el vent es dibuixa com a minairó.
   const hat=root.gregalWinds.barretinaField?.(d,w),hatShown=()=>{if(hat)hat.parentNode.hidden=root.gregalWinds.avatarPack(w)!=='minairo';};hatShown();

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.68 - 2026-12-26 - Vents amb el mateix nom i aspectes diferents
+
+- **Vents amb el mateix nom.** A Android i al web pots crear dos vents que es diguin igual. Cada vent conserva el seu color, la seva forma i les seves converses quan edites l’altre.
+- **Aspecte al web.** Tria el color i la forma des del perfil i mira com queda el Pelut abans de desar els canvis.
+
 ## v2.1.67 - 2026-12-26 - Sense connexió, tot al seu lloc
 
 - **Al mòbil, sense connexió ja no sembla que ho hagis perdut tot.** Xats, Vents, Converses, Notes, Desat, Docs i Projectes diuen que no s'arriba al servidor en lloc de «Encara no tens…», i es tornen a carregar sols quan torna.

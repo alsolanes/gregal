@@ -231,6 +231,9 @@ func (ws *WindStore) save(w Wind, create bool) (Wind, error) {
 	if explicit && index < 0 && !create {
 		return Wind{}, fmt.Errorf("unknown wind")
 	}
+	if create && index >= 0 {
+		return Wind{}, fmt.Errorf("wind id already exists")
+	}
 	if strings.TrimSpace(w.Persona) == "" {
 		if index >= 0 && strings.TrimSpace(d.Winds[index].Persona) != "" {
 			w.Persona = d.Winds[index].Persona
