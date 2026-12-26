@@ -2,11 +2,15 @@
 
 ## Unreleased
 
-## v2.1.66 - 2026-12-26 - Sense connexió, tot al seu lloc
-
 - **Al mòbil, sense connexió ja no sembla que ho hagis perdut tot.** Xats, Vents, Converses, Notes, Desat, Docs i Projectes diuen que no s'arriba al servidor en lloc de «Encara no tens…», i es tornen a carregar sols quan torna.
 - **Els errors de xarxa surten en català clar** a Activitat i Automatitzacions, sense adreces ni missatges tècnics.
 - **A l'escriptori, «Avui» ja no es queda en blanc** ni Notes a «Carregant…» si falla la connexió: ho diuen i hi ha un botó per tornar-ho a provar.
+- **Al mòbil, la salutació és la mateixa** a l'inici i a «Avui».
+
+## v2.1.66 - 2026-12-26 - El Pelut canvia de color i es mou amb més naturalitat
+
+- **Gregal Vents per a Android.** Ara el color escollit tenyeix el pelatge del minairó. Les sis formes i les opcions d’ulls i boca es distingeixen a l’editor, al perfil i al xat. Les cares personalitzades es dibuixen amb textura de pèl.
+- **Moviments més suaus.** El Pelut respira i fa pauses entre gestos. Quan treballa, assenteix suaument. Les cares personalitzades mouen la boca de forma gradual quan parlen.
 
 ## v2.1.65 - 2026-12-26 - Feines que acaben i menys permisos
 

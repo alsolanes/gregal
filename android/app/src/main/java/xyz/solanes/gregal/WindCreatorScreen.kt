@@ -183,7 +183,7 @@ internal fun WindEditor(
             } else {
             // The face owns the canvas: no halo, duplicate title, or preset wall before creation.
             val face = windStyleOf(style).copy(pack = avatar, bearing = windDirection(edit?.id.orEmpty(), name), windId = windId(edit?.id.orEmpty(), name),
-                kit = if (role == kitRole) kit else "")
+                character = studioCharacter(name), kit = if (role == kitRole) kit else "")
             val controlsEnabled = !saving && !suggesting
             val tint = Color(Wind("", "", color, "").argb)
             // Una sola pantalla, com un creador de personatges: la cara gran i el nom
