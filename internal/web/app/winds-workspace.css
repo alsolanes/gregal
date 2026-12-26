@@ -184,13 +184,15 @@ p.vw-empty { margin:16px 0; line-height:1.6; }
 .vw-wind-appearance input[type=color] { height:40px; padding:3px; cursor:pointer; }
 .vw-field textarea { resize:vertical; line-height:1.6; }
 .vw-muted { color:var(--muted); font-size:var(--t2); }
-.vw-archive { background:transparent; border:0; border-top:1px solid var(--line); color:var(--muted); padding:20px 0 0; margin-top:20px; text-align:left; font-size:var(--t1)!important; }
+.vw-archive { width:auto; align-self:flex-start; background:transparent; border:1px solid var(--line); border-radius:var(--r-sm); color:var(--muted); padding:8px 12px; margin-top:20px; font-size:var(--t1)!important; }
+.vw-archive:hover { color:var(--red); border-color:var(--red); }
 .vw-document { border-top:1px solid var(--line); padding:14px 0; font-size:var(--t2); }
 .vw-document p { white-space:pre-wrap; }
 .vw-library-item { display:flex; align-items:center; gap:14px; padding:14px 0; border-bottom:1px solid var(--line); }
 .vw-library-item > .winds-face { flex:none; width:43px; height:43px; }
 .vw-library-item > div:nth-child(2) { flex:1; min-width:0; }
 .vw-library-item p { font-size:var(--t2); margin:3px 0; }
+.vw-library-item .vw-actions { flex-wrap:nowrap; max-width:none; }
 .vw-actions { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
 .vw-library-text { white-space:pre-wrap; overflow-wrap:anywhere; font:var(--t2)/1.7 inherit; background:var(--bg); padding:12px; border-radius:var(--r-sm); }
 .vw-check { display:flex; align-items:center; gap:9px; padding:9px 0; }
@@ -689,6 +691,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-avui-fin { flex:1 1 260px; margin:0; color:var(--muted); font-size:var(--t2); }
 /* Text del cos subratllat: --accent-hi és un enllaç blau en fosc però gairebé tinta en clar. */
 .vw-avui-tune { min-height:30px; padding:0 4px; border:0; background:transparent; color:var(--text); text-decoration:underline; text-decoration-color:var(--line-hi); text-underline-offset:3px; font-size:var(--t2)!important; font-weight:500; }
+.vw-avui-local { display:inline-flex; align-items:center; gap:6px; }
 .vw-avui-tune:hover { text-decoration-color:currentColor; }
 .vw-avui-cta { display:inline-flex; align-items:center; gap:8px; }
 .vw-avui-resume { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:22px 2px 0; }

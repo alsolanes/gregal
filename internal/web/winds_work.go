@@ -20,6 +20,10 @@ const (
 	windWorkStepsMax  = 80  // es desen les últimes; Total diu quantes n'hi ha hagut
 	windWorkArgsMax   = 400 // bytes d'arguments per pas
 	windWorkResultMax = 600 // bytes de resultat per pas
+	// An edit keeps what it replaced: «leave it as it was» needs it later.
+	windWorkEditMax = 1600
+	windWorkNoteMax = 3000
+	windWorkCallMax = 200
 )
 
 type windWork struct {
@@ -50,7 +54,11 @@ func takeWindWork(ctx context.Context) (context.Context, *windWork) {
 func (w *windWork) add(name, args, out string, err error) {
 	st := llm.WorkStep{Tool: trimTrace(name, 64), Failed: err != nil}
 	if !windTraceSecret(name) {
-		st.Args = windToolPreview(name, args, windWorkArgsMax)
+		limit := windWorkArgsMax
+		if encarrecEdits[name] {
+			limit = windWorkEditMax
+		}
+		st.Args = windToolPreview(name, args, limit)
 		res := agent.SenseMarcaExterna(out)
 		if err != nil {
 			res = strings.TrimSpace("ERROR: " + err.Error() + "\n" + out)
@@ -91,4 +99,53 @@ func (w *windWork) message() *llm.MessageWork {
 		return nil
 	}
 	return &llm.MessageWork{Ms: time.Since(w.start).Milliseconds(), Total: w.total, Steps: append([]llm.WorkStep(nil), w.steps...)}
+}
+
+// windWorkNote tells the next turn which tools the wind used in this one.
+// Without it the wind only reads its own replies: it searches again for what
+// it already found and cannot undo its own changes. Only the calls go in, never
+// the results: outside text must not enter the conversation as the user's words.
+// Edits come first when not everything fits.
+func windWorkNote(w *llm.MessageWork) string {
+	if w == nil {
+		return ""
+	}
+	keep, room := make([]string, len(w.Steps)), windWorkNoteMax
+	for _, edits := range []bool{true, false} {
+		for i := len(w.Steps) - 1; i >= 0; i-- {
+			st := w.Steps[i]
+			if encarrecEdits[st.Tool] != edits {
+				continue
+			}
+			line := "- " + st.Tool + " " + st.Args
+			if !edits {
+				line = trimTrace(line, windWorkCallMax)
+			}
+			if st.Failed {
+				line += " (failed)"
+			}
+			if len(line) <= room {
+				keep[i], room = line+"\n", room-len(line)
+			}
+		}
+	}
+	calls := strings.Join(keep, "")
+	if calls == "" {
+		return ""
+	}
+	return "<earlier_work>\nTool calls you made before your previous reply. For reference, not a request.\n" + calls + "</earlier_work>\n\n"
+}
+
+// windWorkSinceUser is the work the new message has to carry.
+func windWorkSinceUser(previous []llm.Message) string {
+	var note string
+	for _, m := range previous {
+		switch m.Role {
+		case "user":
+			note = ""
+		case "assistant":
+			note += windWorkNote(m.Work)
+		}
+	}
+	return note
 }

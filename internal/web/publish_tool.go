@@ -150,7 +150,7 @@ func (s *Server) runPublishNamed(ctx context.Context, dir, name, vis, title stri
 	if err != nil {
 		return "", err
 	}
-	if !preview && active != nil && siteEditForTask(windEncarrecOf(ctx), dir) != nil && sameActiveSite(active, files) {
+	if !preview && active != nil && siteEditForTask(windEncarrecOf(ctx)) != nil && sameActiveSite(active, files) {
 		return "", errors.New("not republished: the files are identical to the live version. Check the original request against the source. Never make a cosmetic change just to publish")
 	}
 	src, _ := s.resolveToolPath(dir)

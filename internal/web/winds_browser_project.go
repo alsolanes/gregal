@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -139,6 +140,10 @@ func (b *windSiteChecks) serve(dir string, own bool) (string, error) {
 	return base, nil
 }
 
+func missingPage(file string) error {
+	return fmt.Errorf("no page %q in the projects folder %s: project: paths start there", file, projectesDir())
+}
+
 func (b *windSiteChecks) prepare(ctx context.Context, s *Server, args string) (string, error) {
 	if !strings.Contains(args, "project:") {
 		return args, nil
@@ -163,7 +168,7 @@ func (b *windSiteChecks) prepare(ctx context.Context, s *Server, args string) (s
 		}
 		dir, err := siteDirectory(projectesDir(), path.Dir(file))
 		if err != nil {
-			return errNoSite
+			return missingPage(file)
 		}
 		full := filepath.Join(dir, path.Base(file))
 		if _, err = s.resolveFilePath(full); err != nil {
@@ -177,7 +182,7 @@ func (b *windSiteChecks) prepare(ctx context.Context, s *Server, args string) (s
 			return errNoSite
 		}
 		if info, err := os.Lstat(full); err != nil || !info.Mode().IsRegular() {
-			return errNoSite
+			return missingPage(file)
 		}
 		base, err := b.serve(dir, b.madeHere(ctx, dir))
 		if err != nil {

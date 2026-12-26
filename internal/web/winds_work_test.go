@@ -10,8 +10,10 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"gregal/internal/config"
+	"gregal/internal/llm"
 )
 
 // El bucle del vent apunta cada eina a la feina del torn, encara que ningú no
@@ -116,5 +118,36 @@ func TestWindTurnSavesItsWorkWithTheReply(t *testing.T) {
 		if m.Work != nil {
 			t.Fatalf("la feina va a un altre missatge: %+v", m)
 		}
+	}
+}
+
+// «Leave it as it was» only works if the next turn sees what the edit replaced.
+func TestNextTurnSeesEarlierWork(t *testing.T) {
+	work := newWindWork()
+	work.add("web_fetch", `{"url":"https://example.com"}`, "OUTSIDE TEXT", nil)
+	work.add("edit", `{"path":"index.html","old_string":"8 a 13 h","new_string":"9 a 14 h `+strings.Repeat("x", 600)+`"}`, "OK", nil)
+	for range 60 {
+		work.add("bash", `{"command":"`+strings.Repeat("ls ", 100)+`"}`, "OK", nil)
+	}
+	at := time.Unix(1_700_000_000, 0)
+	turn := []llm.Message{
+		{Role: "user", Content: "Canvia l'horari", Ts: at.Unix()},
+		{Role: "assistant", Content: "Fet.", Work: work.message()},
+	}
+	got := windTurnMessagesAt("s", turn, "Torna'l a deixar com estava", at, 0)
+	last := got[len(got)-1]
+	if len(got) != 4 || last.Role != "user" || !strings.Contains(last.Content, "8 a 13 h") || !strings.HasPrefix(last.Content, "<earlier_work>") {
+		t.Fatalf("the edit is missing: %+v", got)
+	}
+	if strings.Contains(last.Content, "OUTSIDE TEXT") {
+		t.Error("tool results entered the user's message")
+	}
+	if len(last.Content) > windWorkNoteMax+600 {
+		t.Errorf("note too long: %d", len(last.Content))
+	}
+	// Once saved, the same message reads back the same: the prefix stays cached.
+	turn = append(turn, llm.Message{Role: "user", Content: "Torna'l a deixar com estava", Ts: at.Unix()}, llm.Message{Role: "assistant", Content: "Ja està."})
+	if again := windTurnMessagesAt("s", turn, "Gràcies", at, 0); again[3].Content != last.Content {
+		t.Errorf("prefix changed:\n%q\n%q", again[3].Content, last.Content)
 	}
 }

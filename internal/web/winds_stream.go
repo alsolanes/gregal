@@ -644,8 +644,6 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			if n := len(prompt); n > 0 && prompt[n-1].Role == "user" {
 				if proposal != "" {
 					prompt[n-1].Content += "\n\n[TASK MODE] This follows the previous proposal. Check the current files, make the requested changes and verify them. Use the user's exact reply to determine scope. Ask if ambiguous. Do not infer extra permissions or repeat a completed action. Only claim results supported by tools in this turn."
-				} else if windWantsSiteEdit(msg) {
-					prompt[n-1].Content += siteEditBrief(msg)
 				} else {
 					prompt[n-1].Content += encarrecBrief
 				}

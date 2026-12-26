@@ -57,7 +57,6 @@ func (m *windLoopModel) step(ctx context.Context, history []llm.Message) (string
 		return "", nil, agent.ErrStepInterrupted
 	}
 	if err == nil {
-		m.siteEdit.issuing(calls)
 		m.events.tools(calls)
 	}
 	return text, calls, err
@@ -66,7 +65,6 @@ func (m *windLoopModel) step(ctx context.Context, history []llm.Message) (string
 // Evidence applies to one proposed answer. Retries reuse it because no
 // new tool results can arrive until we return control to the agent loop.
 type windEvidence struct {
-	gap             string
 	inbox, noAction bool
 }
 
@@ -74,7 +72,6 @@ func (m *windLoopModel) evidence(ctx context.Context, history []llm.Message) win
 	h := agent.StepEvidence(ctx, history)
 	m.siteEdit.observe(h)
 	e := windEvidence{
-		gap:      m.siteEdit.missing(""),
 		inbox:    inboxUnchecked(h) && m.server.inboxConnected(),
 		noAction: m.work && !windActionEvidence(h),
 	}
@@ -82,14 +79,11 @@ func (m *windLoopModel) evidence(ctx context.Context, history []llm.Message) win
 }
 
 func (e windEvidence) hold() bool {
-	return e.gap != "" || e.inbox || e.noAction
+	return e.inbox || e.noAction
 }
 
 func (e windEvidence) check(server *Server, text string) (note, fallback string) {
 	switch {
-	case e.gap != "" && unconfirmedSiteClaim(text):
-		note = "[TASK MODE] " + e.gap + " Stay within the requested scope. If blocked, explain what remains."
-		fallback = server.siteEditPending(e.gap)
 	case e.inbox && inboxInvented(text):
 		note = inboxCheckNote
 		fallback = server.tr("No he pogut comprovar el correu o el calendari.", "I could not check the inbox or calendar.")
