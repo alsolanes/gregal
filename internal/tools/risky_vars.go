@@ -6,26 +6,33 @@ import (
 )
 
 var (
-	reLeadingVar = regexp.MustCompile(`^\s*([A-Za-z_]\w*)=(?:"([^"$` + "`" + `\\]*)"|'([^']*)'|([^\s"'$` + "`" + `\\;&|<>()*?\[]*))[ \t]*(?:;|&&|\n)`)
-	reSetFlags   = regexp.MustCompile(`^\s*set -\w+(?: pipefail)?[ \t]*(?:;|&&|\n)`)
-	reVarUse     = regexp.MustCompile(`^\$(?:(\w+)|\{(\w+)\})`)
+	reVarSet = regexp.MustCompile(`(?:^|[;\n])\s*([A-Za-z_]\w*)=(?:"([^"$` + "`" + `\\]*)"|'([^']*)'|([^\s"'$` + "`" + `\\;&|<>()*?\[]*))[ \t]*(?:;|&&|\n)`)
+	// Anything that can skip, repeat or isolate what follows it.
+	reConditional = regexp.MustCompile(`[(){}"'\\#]|[|&]\s*$|\b(?:if|for|while|until|case|select|exit|return|exec|break|eval|source)\b`)
+	reQuoted      = regexp.MustCompile(`"[^"$` + "`" + `\\]*"|'[^']*'`)
+	reVarUse      = regexp.MustCompile(`^\$(?:(\w+)|\{(\w+)\})`)
 )
 
-// knownVars writes out the variables an agent sets at the start of a command,
+// knownVars writes out the variables an agent sets on the way in a command,
 // so that tmp=/tmp/x; rm -rf "$tmp" is judged as the path it deletes. Only a
 // literal value counts, and only if the name is never mentioned again without
 // the dollar: read, for or a second assignment could have changed it.
 func knownVars(cmd string) string {
 	vars := map[string]string{}
-	for rest := reSetFlags.ReplaceAllString(cmd, ""); ; {
-		m := reLeadingVar.FindStringSubmatch(rest)
+	for at := 0; ; {
+		m := reVarSet.FindStringSubmatchIndex(cmd[at:])
 		if m == nil {
 			break
 		}
-		rest = rest[len(m[0]):]
-		if len(bareUses(cmd, m[1])) == 1 {
-			vars[m[1]] = m[2] + m[3] + m[4]
+		name, before := cmd[at+m[2]:at+m[3]], reQuoted.ReplaceAllString(cmd[:at+m[2]], "")
+		if len(bareUses(cmd, name)) == 1 && !reConditional.MatchString(before) {
+			for g := 4; g < len(m); g += 2 {
+				if m[g] >= 0 {
+					vars[name] = cmd[at+m[g] : at+m[g+1]]
+				}
+			}
 		}
+		at += m[1] - 1 // the separator also starts the next one
 	}
 	if len(vars) == 0 {
 		return cmd
