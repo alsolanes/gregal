@@ -171,14 +171,16 @@ function weatherCard(w, now, openPlace) {
       const sky = el('span', 'vw-glance-icon');
       sky.innerHTML = weatherIcon(weatherKind(h.code), h.time >= w.sunrise && h.time < w.sunset);
       sky.title = kindName(weatherKind(h.code));
-      cell.append(el('time', '', h.time), sky, el('strong', '', Math.round(h.temp) + '°'), el('span', '', Math.round(h.rain) + '%'), el('small', '', Math.round(h.wind) + ' km/h'));
+      cell.append(el('time', '', h.time), sky, el('strong', '', Math.round(h.temp) + '°'), el('span', 'vw-forecast-rain', h.rain >= 10 ? Math.round(h.rain) + '%' : ''), el('small', '', Math.round(h.wind) + ' km/h'));
       strip.append(cell);
     }
     if (strip.childElementCount) details.append(strip);
     const date = new Intl.DateTimeFormat(tx('ca', 'en'), {weekday:'short', day:'numeric'});
     for (const d of w.days || []) {
       const row = el('div', 'vw-forecast-day');
-      row.append(el('strong', '', date.format(new Date(d.date + 'T12:00'))), el('span', '', kindName(weatherKind(d.code))), el('b', '', Math.round(d.low) + '° / ' + Math.round(d.high) + '°'));
+      const sky = el('span', 'vw-glance-icon');
+      sky.innerHTML = weatherIcon(weatherKind(d.code), true);
+      row.append(el('strong', '', date.format(new Date(d.date + 'T12:00'))), sky, el('span', '', kindName(weatherKind(d.code))), el('b', '', Math.round(d.low) + '° / ' + Math.round(d.high) + '°'));
       row.append(el('small', '', tx('Pluja ', 'Rain ') + Math.round(d.rain) + '% · ' + tx('Ratxes ', 'Gusts ') + Math.round(d.gust) + ' km/h · UV ' + Math.round(d.uv)));
       details.append(row);
     }

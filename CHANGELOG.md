@@ -9,6 +9,7 @@
 - **Els vents veuen les subcarpetes del projecte** quan comencen, i ja no donen per fet que els fitxers de l'arrel són tots.
 - **A Windows, els vents saben que les ordres van amb Git Bash** i no proven sintaxi de cmd.
 - **Els interessos dels vents es llegeixen millor** a «Ajusta Avui»: plegats al final, cada tema en una targeta i amb botons clars, a l'escriptori i al mòbil.
+- **La previsió del temps, més clara:** cada dia en una fila amb la seva icona, les hores sense fons i la pluja només quan n'hi pot haver.
 
 ## v2.1.64 - 2026-12-26 - Vents amb iniciativa i previsió del temps ampliada
 

@@ -24,6 +24,8 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Umbrella
@@ -366,33 +368,40 @@ private fun GlanceWeather(lang: String, w: AvuiWeather, now: ZonedDateTime, moti
         if (w.hours.isNotEmpty() || w.days.isNotEmpty()) {
             val en = lang == "en"
             var expanded by remember(w.place) { mutableStateOf(false) }
-            Text((if (en) "Hourly and daily forecast" else "Previsió per hores i dies") + if (expanded) " −" else " +",
-                color = Ink, style = GregalType.bodySmall,
-                modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 12.dp))
+            Row(Modifier.fillMaxWidth().clip(GregalShape.sm).clickable { expanded = !expanded }.padding(vertical = 10.dp).testTag("avui-forecast"),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(if (en) "Hourly and daily forecast" else "Previsió per hores i dies", color = Ink, style = GregalType.bodySmall.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
+                Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = Muted, modifier = Modifier.size(20.dp))
+            }
             if (expanded) {
                 val info = listOfNotNull(
                     w.feels?.let { (if (en) "Feels like " else "Sensació ") + WeatherJson.deg(it) },
                     w.wind?.let { (if (en) "Wind " else "Vent ") + Math.round(it) + " km/h" },
                 )
-                Text(info.joinToString(" · "), color = Ink, style = GregalType.bodySmall)
+                if (info.isNotEmpty()) Text(info.joinToString(" · "), color = Muted, style = GregalType.caption)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     w.hours.forEach { h ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(h.time, color = Muted, style = GregalType.caption)
                             GlanceSky(WeatherJson.sky(h.code), h.time < w.sunrise || h.time >= w.sunset, 26.dp, false)
                             Text(WeatherJson.deg(h.temp), color = Ink, style = GregalType.bodySmall)
-                            Text("${Math.round(h.rain)}% · ${Math.round(h.wind)} km/h", color = Muted, style = GregalType.caption)
+                            Text(if (h.rain >= 10) "${Math.round(h.rain)}%" else "", color = Onada, style = GregalType.caption)
+                            Text("${Math.round(h.wind)} km/h", color = Muted, style = GregalType.caption)
                         }
                     }
                 }
                 val fmt = java.time.format.DateTimeFormatter.ofPattern("EEE d", java.util.Locale.forLanguageTag(lang))
                 w.days.forEach { day ->
                     val date = runCatching { java.time.LocalDate.parse(day.date).format(fmt) }.getOrDefault(day.date)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(date + " · " + tr(lang, "app.weather.sky." + WeatherJson.sky(day.code).name.lowercase()), color = Ink, style = GregalType.bodySmall, modifier = Modifier.weight(1f))
-                        Text(WeatherJson.deg(day.low) + " / " + WeatherJson.deg(day.high), color = Ink, style = GregalType.bodySmall)
+                    Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(date, color = Ink, style = GregalType.bodySmall.copy(fontWeight = FontWeight.Medium), modifier = Modifier.width(48.dp))
+                        GlanceSky(WeatherJson.sky(day.code), false, 24.dp, false)
+                        Column(Modifier.weight(1f)) {
+                            Text(tr(lang, "app.weather.sky." + WeatherJson.sky(day.code).name.lowercase()), color = Ink, style = GregalType.bodySmall)
+                            Text((if (en) "Rain " else "Pluja ") + Math.round(day.rain) + "% · " + (if (en) "Gusts " else "Ratxes ") + Math.round(day.gust) + " km/h · UV " + Math.round(day.uv), color = Muted, style = GregalType.caption)
+                        }
+                        Text(WeatherJson.deg(day.low) + " / " + WeatherJson.deg(day.high), color = Ink, style = GregalType.bodySmall.copy(fontWeight = FontWeight.Medium))
                     }
-                    Text((if (en) "Rain " else "Pluja ") + Math.round(day.rain) + "% · " + (if (en) "Gusts " else "Ratxes ") + Math.round(day.gust) + " km/h · UV " + Math.round(day.uv), color = Muted, style = GregalType.caption)
                 }
             }
         }
