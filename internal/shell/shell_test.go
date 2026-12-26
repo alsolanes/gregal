@@ -37,6 +37,10 @@ func TestNormalitzaPathsWindows(t *testing.T) {
 		{`echo "ratio 3:4"`, `echo "ratio 3:4"`},
 		{`ls /c/ja/be`, `ls /c/ja/be`},
 		{`echo C:`, `echo C:`},
+		{`cp 'C:\a\b.txt' --to=D:\c`, `cp '/c/a/b.txt' --to=/d/c`},
+		{`node -e "read('C:/a/b')" C:/c`, `node -e "read('C:/a/b')" /c/c`},
+		{`echo "say \"hi\" at C:/a"`, `echo "say \"hi\" at C:/a"`},
+		{"cd C:/a && python - <<'E'\nopen('C:/b')\nE", "cd /c/a && python - <<'E'\nopen('C:/b')\nE"},
 	} {
 		if got := NormalitzaPathsWindows(c.in); got != c.want {
 			t.Errorf("%q → %q, volia %q", c.in, got, c.want)

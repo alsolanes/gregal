@@ -5,6 +5,7 @@
 - **Els vents recorden què han fet.** En el missatge següent ja saben quins fitxers han canviat i què hi deia abans: «torna-ho a deixar com estava» funciona sense tornar-ho a buscar tot.
 - **La resposta del vent arriba tal com l'ha escrita.** Ja no se substitueix una feina acabada per «encara falta comprovar el canvi». «No publiquis» i «només en local» es continuen respectant.
 - **Buscar fitxers ja no es queda penjat.** Una cerca massa gran s'atura als 30 segons i ho diu.
+- **A Windows, els programes que escriu l'agent troben els fitxers.** Gregal canviava els camins `C:/…` dins del codi i el feia fallar a la primera.
 - **L'escriptori cap en una finestra petita:** Models, Biblioteca, Agents i Grafs, i el tauler lateral ja no estreny la pantalla.
 - **La cerca (Ctrl+K) dels Vents troba converses,** i ja no hi surt cap conversa en blanc.
 

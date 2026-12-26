@@ -86,19 +86,60 @@ func NormalitzaPathsWindows(cmd string) string {
 	if runtime.GOOS != "windows" || !IsPOSIX() {
 		return cmd
 	}
+	cmd, body := splitHeredoc(cmd)
 	cmd = reNulRedir.ReplaceAllString(cmd, "${1}/dev/null${2}")
-	return reWinPath.ReplaceAllStringFunc(cmd, func(tok string) string {
-		lletra := strings.ToLower(tok[:1])
-		rest := tok[2:]
-		// Puntuació final que és delimitador, no ruta ("...,", "....)").
-		suf := ""
-		for len(rest) > 0 && strings.ContainsRune(",;:!?)", rune(rest[len(rest)-1])) {
-			suf = rest[len(rest)-1:] + suf
-			rest = rest[:len(rest)-1]
+	var out strings.Builder
+	var quote byte
+	at := 0
+	for _, m := range reWinPath.FindAllStringIndex(cmd, -1) {
+		quote = quoteAfter(cmd[at:m[0]], quote)
+		out.WriteString(cmd[at:m[0]])
+		// A path inside a longer quoted text is somebody else's: code for
+		// node or python, a message. There /c/... does not exist.
+		if quote == 0 || cmd[m[0]-1] == quote {
+			out.WriteString(posixPath(cmd[m[0]:m[1]]))
+		} else {
+			out.WriteString(cmd[m[0]:m[1]])
 		}
-		rest = strings.ReplaceAll(rest, "\\", "/")
-		return "/" + lletra + "/" + strings.Trim(rest, "/") + suf
-	})
+		at = m[1]
+	}
+	return out.String() + cmd[at:] + body
+}
+
+// splitHeredoc separates the command from the text it feeds to a program.
+func splitHeredoc(cmd string) (head, body string) {
+	if i := strings.Index(cmd, "<<"); i >= 0 {
+		if n := strings.IndexByte(cmd[i:], '\n'); n >= 0 {
+			return cmd[:i+n], cmd[i+n:]
+		}
+	}
+	return cmd, ""
+}
+
+// quoteAfter follows the shell quotes through s, starting inside quote (0: none).
+func quoteAfter(s string, quote byte) byte {
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '\\' && quote != '\'':
+			i++
+		case quote == 0 && (c == '"' || c == '\''):
+			quote = c
+		case c == quote:
+			quote = 0
+		}
+	}
+	return quote
+}
+
+func posixPath(tok string) string {
+	rest, suf := tok[2:], ""
+	// Puntuació final que és delimitador, no ruta ("...,", "....)").
+	for len(rest) > 0 && strings.ContainsRune(",;:!?)", rune(rest[len(rest)-1])) {
+		suf = rest[len(rest)-1:] + suf
+		rest = rest[:len(rest)-1]
+	}
+	rest = strings.ReplaceAll(rest, "\\", "/")
+	return "/" + strings.ToLower(tok[:1]) + "/" + strings.Trim(rest, "/") + suf
 }
 
 // Name descriu l'intèrpret triat, per als diagnòstics (doctor, errors).
