@@ -471,7 +471,7 @@
     content.append(box, status);
     S.box = box;
     paintList(); paintNote();
-    loadList().catch(e => { fail(e); if (!S.list) side.querySelector('.notes-list')?.replaceChildren(el('p', 'vw-muted', e.message || String(e)), btn(t('Torna-ho a provar', 'Try again'), loadList)); });
+    loadList().catch(e => { fail(e); if (!S.list) side.querySelector('.notes-list')?.replaceChildren(root.gregalLoadError(e, loadList)); });
     if (opts.open) openNote(opts.open).catch(fail);
     // Entrar a Notes és per apuntar: un full en blanc a punt, amb les altres notes al costat.
     else if (!S.open && !S.editing) newNote();
@@ -530,7 +530,7 @@
       try {
         const d = await call('/api/notes?' + savedQuery(V));
         if (epoch === V.epoch) paint(d);
-      } catch (e) { list.replaceChildren(el('p', 'vw-error', t('No s’han pogut carregar els desats: ', 'Couldn’t load the saved items: ') + (e.message || e))); }
+      } catch (e) { list.replaceChildren(root.gregalLoadError(e, load)); }
     }
     list.append(el('p', 'vw-muted', t('Carregant…', 'Loading…')));
     load();

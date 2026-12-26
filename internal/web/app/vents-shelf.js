@@ -3,7 +3,7 @@
 // fitxers. Pestanya del perfil de cada vent; la mateixa API que l'app d'Android.
 
 import { idioma } from './i18n.js';
-import { kindIcon, whenText } from './vents-activity.js';
+import { kindIcon, loadError, whenText } from './vents-activity.js';
 
 const tx = (ca, en) => (idioma() === 'en' ? en : ca);
 const api = (p, o) => (window.gregal?.api ? window.gregal.api(p, o) : window.api ? window.api(p, o) : fetch(p, o));
@@ -26,7 +26,7 @@ export async function renderShelf(box, opts = {}) {
     const r = await api('/api/winds/outputs?wind=' + encodeURIComponent(opts.wind || ''));
     if (!r.ok) throw new Error((await r.text()).trim() || r.status);
     items = (await r.json()).items || [];
-  } catch (e) { box.replaceChildren(el('p', 'auto-help', '⚠ ' + (e.message || e))); return; }
+  } catch (e) { box.replaceChildren(loadError(e, () => renderShelf(box, opts))); return; }
   if (!items.length) {
     box.replaceChildren(el('p', 'auto-empty', tx('Aquest vent encara no ha fet res que puguis obrir. Quan et faci un document, una web o un fitxer, el trobaràs aquí.',
       "This wind hasn't made anything you can open yet. When it makes you a document, a website or a file, you'll find it here.")));

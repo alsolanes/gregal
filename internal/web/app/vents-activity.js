@@ -16,6 +16,13 @@ const post = async (path, body) => {
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (label, fn, cls = 'auto-btn') => { const b = el('button', cls, label); b.type = 'button'; b.onclick = fn; return b; };
 
+/** Una llista que no s'ha pogut llegir: què passa i un botó per tornar-hi. */
+export function loadError(e, retry) {
+  const box = el('div', 'load-error'); box.setAttribute('role', 'alert');
+  box.append(el('p', '', e.message || String(e)), btn(tx('Torna-ho a provar', 'Try again'), retry));
+  return box;
+}
+
 /** «avui 18:00», «demà 09:00», «dj. 21/11 09:00». */
 export function whenText(iso, now = new Date()) {
   if (!iso) return '';
@@ -96,7 +103,7 @@ export async function renderAutomations(box, opts = {}) {
   box.replaceChildren(el('p', 'auto-help', tx('Carregant…', 'Loading…')));
   let data;
   try { data = await getJSON('/api/winds/automations' + (wind ? '?wind=' + encodeURIComponent(wind) : '')); }
-  catch (e) { box.replaceChildren(el('p', 'auto-help', '⚠ ' + (e.message || e))); return; }
+  catch (e) { box.replaceChildren(loadError(e, () => renderAutomations(box, opts))); return; }
   const items = data.items || [], counts = data.counts || {};
   const status = el('p', 'auto-status'); status.setAttribute('role', 'status');
   let filter = box.dataset.filter || 'all';
@@ -263,7 +270,7 @@ export async function renderSaved(box, opts = {}) {
   box.replaceChildren(el('p', 'auto-help', tx('Carregant…', 'Loading…')));
   let items;
   try { items = (await getJSON('/api/winds/saved' + (wind ? '?wind=' + encodeURIComponent(wind) : ''))).items || []; }
-  catch (e) { box.replaceChildren(el('p', 'auto-help', '⚠ ' + (e.message || e))); return; }
+  catch (e) { box.replaceChildren(loadError(e, () => renderSaved(box, opts))); return; }
   // Si encara no han fet res però han citat fonts, s'obre per les fonts: millor que una llista buida.
   let kind = items.some(i => i.kind !== 'link') ? '' : 'link', who = '';
   const draw = () => {
@@ -371,11 +378,10 @@ export function groupByDay(items, now = new Date()) {
 export async function renderActivity(box, opts = {}) {
   const wind = opts.wind || '';
   const url = before => '/api/winds/activity?' + new URLSearchParams({ ...(wind ? { wind } : {}), ...(before ? { before } : {}), limit: ACT_PAGE });
-  const failed = (e, retry) => [el('p', 'auto-help', tx('No s’ha pogut carregar l’activitat: ', 'Could not load the activity: ') + (e.message || e)), btn(tx('Torna-ho a provar', 'Try again'), retry, 'auto-btn subtle')];
   box.replaceChildren(el('p', 'auto-help', tx('Carregant…', 'Loading…')));
   let items;
   try { items = (await getJSON(url())).items || []; }
-  catch (e) { box.replaceChildren(...failed(e, () => renderActivity(box, opts))); return; }
+  catch (e) { box.replaceChildren(loadError(e, () => renderActivity(box, opts))); return; }
   if (!items.length) {
     box.replaceChildren(el('p', 'auto-empty', wind
       ? tx('Aquest vent encara no ha fet res pel seu compte. Quan acabi una feina, et porti una novetat o corri una rutina, sortirà aquí.', "This wind hasn't done anything on its own yet. When it finishes a job, brings you news or runs a routine, it shows up here.")
@@ -432,7 +438,7 @@ export async function renderActivity(box, opts = {}) {
       draw();
       foot.replaceChildren(...(more ? [olderBtn()] : []));
       if (!more) observer.disconnect();
-    } catch (e) { foot.replaceChildren(...failed(e, older)); }
+    } catch (e) { foot.replaceChildren(loadError(e, older)); }
     loading = false;
   }
   draw();
@@ -444,4 +450,5 @@ export async function renderActivity(box, opts = {}) {
   }
 }
 
+window.gregalLoadError = loadError;
 window.gregalVentsActivity = { renderAutomations, renderSaved, renderActivity, whenText, filterItems };
