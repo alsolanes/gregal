@@ -21,16 +21,9 @@ import androidx.compose.ui.unit.dp
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
-internal fun dailyGreeting(lang: String, name: String, hour: Int): String {
-    val en = lang == "en"
-    val greeting = when (hour) {
-        in 5..13 -> if (en) "Good morning" else "Bon dia"
-        in 14..19 -> if (en) "Good afternoon" else "Bona tarda"
-        else -> if (en) "Good evening" else "Bona nit"
-    }
-    val first = name.trim().substringBefore(' ').substringBefore('@')
-    return if (first.isEmpty()) greeting else "$greeting, $first"
-}
+/** La mateixa salutació que l'inici, sense el punt final. */
+internal fun dailyGreeting(lang: String, name: String, hour: Int): String =
+    askGreeting(lang, hour, name.substringBefore('@')).removeSuffix(".")
 
 internal data class DailyWork(val night: List<WindTask>, val incidents: List<WindTask>)
 

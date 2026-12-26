@@ -24,6 +24,6 @@ class AvuiPersonalTest {
         assertEquals(listOf("s2", "s4"), projects.map { it.latest.name })
         assertEquals(listOf(2, 1), projects.map { it.days })
         assertEquals("Bon dia, Anna", dailyGreeting("ca", " Anna Roca", 10))
-        assertEquals("Bona nit", dailyGreeting("ca", "", 22))
+        assertEquals("Bon vespre", dailyGreeting("ca", "", 22))
     }
 }
