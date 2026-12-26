@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.66 - 2026-12-26 - El Pelut canvia de color i es mou amb més naturalitat
+
+- **Gregal Vents per a Android.** Ara el color escollit tenyeix el pelatge del minairó. Les sis formes i les opcions d’ulls i boca es distingeixen a l’editor, al perfil i al xat. Les cares personalitzades es dibuixen amb textura de pèl.
+- **Moviments més suaus.** El Pelut respira i fa pauses entre gestos. Quan treballa, assenteix suaument. Les cares personalitzades mouen la boca de forma gradual quan parlen.
+
 ## v2.1.65 - 2026-12-26 - Feines que acaben i menys permisos
 
 - **Una feina acabada ja no es queda bloquejada per una prova antiga.** Si una prova falla i després passa, compta encara que l'ordre estigui escrita diferent. Si no ha tornat a passar, el vent rep un sol avís i la seva resposta t'arriba.

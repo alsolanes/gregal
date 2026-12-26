@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
@@ -29,6 +30,9 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.random.Random
 
 /**
  * Volum dels vents: la silueta continua sent una sola forma neta, però ara té
@@ -49,8 +53,48 @@ private val windBodies: Map<WindShape, Path> by lazy {
         .fold(Path().apply { addRoundRect(RoundRect(-1.19f, -.30f, 1.19f, .97f, CornerRadius(.58f))) }) { acc, p ->
             Path.combine(PathOperation.Union, acc, p)
         }
-    // The gust is the ball with a curl on top (windCurl): the face keeps its room.
-    mapOf(WindShape.BALL to circle(0f, 0f, 1f), WindShape.CLOUD to cloud, WindShape.SPIRAL to circle(0f, 0f, 1f))
+    val drop = Path().apply {
+        moveTo(.16f, -1.16f)
+        cubicTo(.26f, -.62f, .92f, -.52f, .92f, .16f)
+        cubicTo(.92f, 1.22f, -.92f, 1.22f, -.92f, .16f)
+        cubicTo(-.92f, -.51f, -.23f, -.69f, .16f, -1.16f)
+        close()
+    }
+    val sun = Path().apply {
+        for (i in 0 until 24) {
+            val angle = i * kotlin.math.PI.toFloat() / 12f
+            val radius = if (i % 2 == 0) 1.15f else .83f
+            val x = radius * cos(angle)
+            val y = radius * sin(angle)
+            if (i == 0) moveTo(x, y) else lineTo(x, y)
+        }
+        close()
+    }
+    val wave = Path().apply {
+        moveTo(-1.12f, .62f)
+        cubicTo(-.95f, -.75f, -.22f, -1.44f, .94f, -.94f)
+        cubicTo(.26f, -.92f, .5f, -.39f, .89f, -.55f)
+        cubicTo(.63f, -.12f, .86f, .36f, 1.15f, .51f)
+        cubicTo(.5f, 1.03f, -.61f, 1.03f, -1.12f, .62f)
+        close()
+    }
+    mapOf(WindShape.BALL to circle(0f, 0f, 1f), WindShape.CLOUD to cloud, WindShape.SPIRAL to circle(0f, 0f, 1f),
+        WindShape.DROP to drop, WindShape.SUN to sun, WindShape.WAVE to wave)
+}
+
+// Two fixed layers of short fibres. Reuse the paths so the fur stays still as the head moves.
+private val pelutFibres by lazy {
+    val random = Random(741)
+    List(2) {
+        Path().apply {
+            repeat(1400) {
+                val x = random.nextFloat() * 2.6f - 1.3f
+                val y = random.nextFloat() * 2.4f - 1.2f
+                moveTo(x, y)
+                lineTo(x + x * .027f + random.nextFloat() * .025f - .0125f, y + .02f + random.nextFloat() * .025f)
+            }
+        }
+    }
 }
 
 /**
@@ -143,7 +187,7 @@ internal class WindBodyPaint(shape: WindShape, accent: Color, tx: Float = 0f, ty
  * figura gran ([ground]), com al web.
  */
 internal fun DrawScope.drawWindBody(shape: WindShape, paint: WindBodyPaint, cx: Float, cy: Float, r: Float, sway: Float = 0f,
-    ground: Boolean = true, stepL: Float = 0f, stepR: Float = 0f) {
+    ground: Boolean = true, stepL: Float = 0f, stepR: Float = 0f, pelut: Boolean = false) {
     withTransform({ translate(cx, cy); scale(r, r, Offset.Zero) }) {
         if (ground) withTransform({ translate(0f, .967f); scale(.697f, .133f, Offset.Zero) }) { drawCircle(paint.groundGlow, 1f, Offset.Zero) }
         drawOval(paint.deep, topLeft = Offset(-.66f, .764f + stepL), size = Size(.43f, .224f))
@@ -153,16 +197,20 @@ internal fun DrawScope.drawWindBody(shape: WindShape, paint: WindBodyPaint, cx: 
         if (shape == WindShape.SPIRAL) withTransform({ translate(0f, -.015f); rotate(sway, curlRoot) }) { drawPath(windCurl, paint.volume) }
         // The cloud is drawn at R 30 around (40, 40), as on the web.
         withTransform({ if (shape == WindShape.CLOUD) { translate(0f, -.015f); scale(30f / 33f, 30f / 33f, Offset.Zero) } }) {
-            val body = if (shape == WindShape.CLOUD) windBodies.getValue(shape) else windPebble
+            val body = if (shape == WindShape.BALL || shape == WindShape.SPIRAL) windPebble else windBodies.getValue(shape)
             drawPath(body, paint.volume)
             clipPath(body) {
                 drawRect(paint.shade, topLeft = Offset(-1.6f, -1.6f), size = Size(3.2f, 3.2f))
                 withTransform({ translate(0f, .906f); scale(.7f, .24f, Offset.Zero) }) { drawCircle(paint.occlusion, 1f, Offset.Zero) }
                 drawRect(paint.caresRim, topLeft = Offset(-1.6f, -1.6f), size = Size(3.2f, 3.2f))
                 drawCircle(paint.sheen, radius = .65f, center = paint.light)
+                if (pelut && r >= 32f) {
+                    drawPath(pelutFibres[0], Color.Black, alpha = .09f, style = Stroke(.012f))
+                    drawPath(pelutFibres[1], Color.White, alpha = .17f, style = Stroke(.014f))
+                }
             }
         }
-        withTransform({ translate(-.36f, -.515f); rotate(-35f, Offset.Zero); scale(.27f, .16f, Offset.Zero) }) { drawCircle(paint.spec, 1f, Offset.Zero) }
+        if (!pelut) withTransform({ translate(-.36f, -.515f); rotate(-35f, Offset.Zero); scale(.27f, .16f, Offset.Zero) }) { drawCircle(paint.spec, 1f, Offset.Zero) }
     }
 }
 
