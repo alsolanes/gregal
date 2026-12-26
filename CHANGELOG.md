@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.62 - 2026-12-26 - Els vents recorden el que fan
+
 - **Els vents recorden què han fet.** En el missatge següent ja saben quins fitxers han canviat i què hi deia abans: «torna-ho a deixar com estava» funciona sense tornar-ho a buscar tot.
 - **La resposta del vent arriba tal com l'ha escrita.** Ja no se substitueix una feina acabada per «encara falta comprovar el canvi». «No publiquis» i «només en local» es continuen respectant.
 - **Buscar fitxers ja no es queda penjat.** Una cerca massa gran s'atura als 30 segons i ho diu.
