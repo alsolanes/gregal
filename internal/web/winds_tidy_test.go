@@ -41,6 +41,11 @@ func TestTidyMergeFullWinds(t *testing.T) {
 			t.Fatal("falten notes recents o hi ha duplicats")
 		}
 	}
+	checkTidyOriginals(t, s, originals)
+}
+
+func checkTidyOriginals(t *testing.T, s *Server, originals map[string]string) {
+	t.Helper()
 	items, err := s.archivedWinds()
 	if err != nil {
 		t.Fatal(err)

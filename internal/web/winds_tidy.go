@@ -319,7 +319,7 @@ func (s *Server) windMerge(keepID, fromID string) (tidyMergeResult, error) {
 	before := s.windSnapshot(keep, "version")
 	mem := tidyWindText(before.Memory, src.Memory, companion.MaxWindMemoryBytes)
 	brain := tidyWindText(before.Knowledge, src.Knowledge, companion.MaxWindKnowledgeBytes)
-	if err := s.storeWindInformation(src, before, mem, brain, true); err != nil {
+	if err := s.storeWindInformation(src, before, mem, brain); err != nil {
 		return res, err
 	}
 	res.Memory = strings.TrimSpace(src.Memory) != "" || strings.TrimSpace(src.Knowledge) != "" || len(src.Skills) > 0

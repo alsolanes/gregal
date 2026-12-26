@@ -196,27 +196,27 @@ func (s *Server) applyWindInformation(source windLibraryItem, target companion.W
 	}
 	if knowledge {
 		brain = mergeWindText(brain, source.Knowledge)
+	} else {
+		source.Skills = nil
 	}
 	if len(mem) > companion.MaxWindMemoryBytes || len(brain) > companion.MaxWindKnowledgeBytes {
 		return fmt.Errorf("combined information is too large; select or edit the information first")
 	}
-	return s.storeWindInformation(source, before, mem, brain, knowledge)
+	return s.storeWindInformation(source, before, mem, brain)
 }
 
-func (s *Server) storeWindInformation(source, before windLibraryItem, mem, brain string, knowledge bool) error {
+func (s *Server) storeWindInformation(source, before windLibraryItem, mem, brain string) error {
 	target := before.Wind
 	existing := map[string]skills.Skill{}
 	for _, sk := range before.Skills {
 		existing[sk.Nom] = sk
 	}
-	if knowledge {
-		for _, sk := range source.Skills {
-			if !validWindSkillName(sk.Nom) {
-				return fmt.Errorf("invalid knowledge name")
-			}
-			if old, ok := existing[sk.Nom]; ok && (old.Cos != sk.Cos || old.Descripcio != sk.Descripcio) {
-				return fmt.Errorf("knowledge conflict: %s; rename it before assigning", sk.Nom)
-			}
+	for _, sk := range source.Skills {
+		if !validWindSkillName(sk.Nom) {
+			return fmt.Errorf("invalid knowledge name")
+		}
+		if old, ok := existing[sk.Nom]; ok && (old.Cos != sk.Cos || old.Descripcio != sk.Descripcio) {
+			return fmt.Errorf("knowledge conflict: %s; rename it before assigning", sk.Nom)
 		}
 	}
 	before.Origin = source.ID
@@ -238,17 +238,15 @@ func (s *Server) storeWindInformation(source, before windLibraryItem, mem, brain
 		rollback()
 		return err
 	}
-	if knowledge {
-		for _, sk := range source.Skills {
-			if _, ok := existing[sk.Nom]; ok {
-				continue
-			}
-			if err := s.saveWindSkill(target.ID, sk); err != nil {
-				rollback()
-				return err
-			}
-			created = append(created, filepath.Join(s.windSkillsDir(target.ID), sk.Nom+".md"))
+	for _, sk := range source.Skills {
+		if _, ok := existing[sk.Nom]; ok {
+			continue
 		}
+		if err := s.saveWindSkill(target.ID, sk); err != nil {
+			rollback()
+			return err
+		}
+		created = append(created, filepath.Join(s.windSkillsDir(target.ID), sk.Nom+".md"))
 	}
 	return nil
 }
