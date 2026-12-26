@@ -284,6 +284,12 @@ func ListMatching(dir string, match func(string) bool) ([]Info, error) {
 		return nil, err
 	}
 	var out []Info
+	add := func(i Info) {
+		// The sessions folder also holds other state (winds-*.json): no name, no session.
+		if i.Name != "" {
+			out = append(out, i)
+		}
+	}
 	for _, f := range files {
 		if match != nil && !match(strings.TrimSuffix(filepath.Base(f), ".json")) {
 			continue
@@ -294,7 +300,7 @@ func ListMatching(dir string, match func(string) bool) ([]Info, error) {
 			cached, ok := infoCache[f]
 			infoCacheMu.RUnlock()
 			if ok && cached.modUnix == st.ModTime().UnixNano() && cached.size == st.Size() {
-				out = append(out, cached.info)
+				add(cached.info)
 				continue
 			}
 		}
@@ -326,7 +332,7 @@ func ListMatching(dir string, match func(string) bool) ([]Info, error) {
 			infoCache[f] = infoCacheEntry{modUnix: st.ModTime().UnixNano(), size: st.Size(), info: info}
 			infoCacheMu.Unlock()
 		}
-		out = append(out, info)
+		add(info)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].SavedAt.After(out[j].SavedAt) })
 	return out, nil

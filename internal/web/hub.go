@@ -361,13 +361,20 @@ func (h *Hub) listFor(user *User) []map[string]any {
 			"created_at":    s.createdAt.UTC().Format(time.RFC3339),
 			"sess_cost_usd": s.sessCost, "sess_cost_known": s.sessCostKnown,
 		}
-		if s.title == "" {
+		untitled, saved, dir := s.title == "", s.convoFile, s.sessDir()
+		if untitled {
 			item["title"] = firstUserLine(s.convo)
 		}
 		if activity := s.workshopSnapshotLocked(); activity != nil {
 			item["activity"] = activity
 		}
 		s.mu.Unlock()
+		// La capçalera diu el mateix títol que la llista de converses desades.
+		if untitled && saved != "" {
+			if infos, _ := session.ListMatching(dir, func(n string) bool { return n == saved }); len(infos) == 1 && infos[0].Title != "" {
+				item["title"] = infos[0].Title
+			}
+		}
 		out = append(out, item)
 	}
 	return out

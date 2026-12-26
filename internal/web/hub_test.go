@@ -427,3 +427,28 @@ func TestLlistaVivaDiuQuanUnaSessioEspera(t *testing.T) {
 		t.Fatal("amb una aprovació pendent ha de dir que espera")
 	}
 }
+
+// The header shows the saved title, the same one the conversation list shows.
+func TestResumedSessionKeepsSavedTitle(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	s := hubTestServer(t)
+	user := &User{Name: "alice"}
+	sess := s.Hub().SessionFor(user, "one")
+	if _, err := session.SaveSession(sess.sessDir(), session.Session{Name: "saved", Title: "El títol bo", Convo: []llm.Message{{Role: "user", Content: "una pregunta llarga"}}}); err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	sess.handleResume(rec, httptest.NewRequest(http.MethodPost, "/api/resume", strings.NewReader(`{"name":"saved"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("resume: %d %s", rec.Code, rec.Body.String())
+	}
+	for _, it := range s.Hub().listFor(user) {
+		if it["conversation"] == "saved" {
+			if it["title"] != "El títol bo" {
+				t.Fatalf("title = %q", it["title"])
+			}
+			return
+		}
+	}
+	t.Fatal("resumed session not listed")
+}

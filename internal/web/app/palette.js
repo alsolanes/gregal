@@ -95,6 +95,7 @@
   const nomProjecte = p => p.name || String(p.path || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop();
 
   function converses() {
+    if (producte() === 'vents') return (window.gregalWindWorkspace?.threads?.() || []).map(x => ({ group: 'convs', icon: 'activitat', label: x.title, hint: x.hint, run: x.run }));
     if (producte() !== 'codi') return [];
     const c = P().convs;
     if (!c || !Array.isArray(c.items)) return [];
