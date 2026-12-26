@@ -138,7 +138,7 @@
 #teamAgents small { grid-column:2; grid-row:2; color:var(--muted); font-size:var(--t1); line-height:1.4; }
 .team-agent-detail { border-top:1px solid var(--line); margin-top:10px; padding-top:3px; }
 .team-agent-detail h2 { color:var(--ink); }
-#teamOutput { white-space:pre-wrap; overflow-wrap:anywhere; font:var(--t2)/1.6 var(--font,sans-serif); }
+#teamOutput { margin:8px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; font-family:inherit; font-size:var(--t2); line-height:1.6; }
 #teamAgentStatus,#teamStatus { color:var(--muted); font-size:var(--t2); }
 #teamActivity { margin:0; padding:0; list-style:none; font-size:var(--t2); max-height:170px; overflow:auto; }
 #teamActivity li { padding:7px 0; border-bottom:1px solid var(--line); color:var(--muted); }
@@ -184,4 +184,5 @@
 .team-approval-row { display:flex; gap:8px; }
 .team-defined ul { list-style:none; margin:0; padding:0; font-size:var(--t2); }
 .team-defined li { padding:6px 0; border-bottom:1px solid var(--line, rgba(127,127,127,.2)); }
+.team-defined li:last-child { border-bottom:0; }
 .team-defined li small { color:var(--muted); }

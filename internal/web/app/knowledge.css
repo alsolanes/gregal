@@ -6,6 +6,7 @@
 .kb-search-row { display:flex; flex-wrap:wrap; gap:8px; }
 .kb-search-row input[name=q] { flex:1 1 320px; }
 .kb-search-row select { flex:0 1 240px; }
+#knowledgePage .kb-search-row button { border:1px solid var(--line-hi); }
 .kb-mode { margin-top:8px; color:var(--faint); font-size:var(--t1); }
 .kb-results:empty { display:none; }
 .kb-results { margin-top:12px; }
@@ -22,10 +23,11 @@
 @container (max-width:720px) { .kb-grid { grid-template-columns:1fr; } }
 .kb-list { display:grid; gap:16px; }
 .kb-group { display:grid; gap:4px; }
-.kb-group-head { display:flex; flex-direction:column; gap:1px; padding:0 4px 4px; }
+.kb-group-head { display:flex; flex-direction:column; gap:1px; padding:0 0 4px; }
 .kb-group-head b { font-size:var(--t1); color:var(--muted); font-weight:600; }
 .kb-group-head small { color:var(--faint); font-size:var(--t1); }
-.kb-item { display:grid; gap:2px; width:100%; text-align:left; padding:8px 10px; border:1px solid transparent; border-radius:var(--r-sm);
+/* The text lines up with the headings; the hover background spills out. */
+.kb-item { display:grid; gap:2px; width:calc(100% + 20px); margin:0 -10px; text-align:left; padding:8px 10px; border:1px solid transparent; border-radius:var(--r-sm);
   background:transparent; color:var(--text); cursor:pointer; font:inherit; }
 .kb-item:hover { background:var(--hover); }
 .kb-item.active { background:var(--accent-soft); border-color:var(--accent-soft-hi); }
@@ -34,12 +36,11 @@
 .kb-item-name small { font-weight:400; color:var(--faint); }
 .kb-item-desc { font-size:var(--t2); color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .kb-item-meta { font-size:var(--t1); color:var(--faint); }
-.kb-none { color:var(--faint); font-size:var(--t2); padding:2px 4px; }
+.kb-none { color:var(--faint); font-size:var(--t2); padding:2px 0; }
 .kb-dot { width:7px; height:7px; border-radius:50%; background:var(--faint); display:inline-block; }
 .kb-dot.busy { background:var(--accent); animation:kbPulse 1.2s ease-in-out infinite; }
 @keyframes kbPulse { 50% { opacity:.35; } }
 @media (prefers-reduced-motion:reduce) { .kb-dot.busy { animation:none; } }
-.kb-detail { min-height:240px; }
 .kb-detail h2 { margin:0; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .kb-detail h3 { margin:22px 0 8px; font-size:var(--t2); font-weight:600; color:var(--muted); }
 .kb-detail-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; }

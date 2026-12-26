@@ -58,6 +58,8 @@
 .pf-group { padding:20px 0 8px; border-bottom:1px solid var(--line); }
 .pf-group:last-of-type { border-bottom:0; }
 .pf-ghead { margin-bottom:4px; }
+/* The title takes the focus when a tab opens (for screen readers); it is not a control. */
+html body #prefsModal .pf-gtitle:focus-visible { outline:none; }
 .pf-gtitle { margin:0; color:var(--ink); font-size:var(--t4); font-weight:600; letter-spacing:0; text-transform:none; }
 .pf-gdesc { margin:3px 0 6px; color:var(--muted); font-size:var(--t2); line-height:1.45; }
 /* Dins d'un grup, l'h3 de les seccions dels mòduls és un subtítol. */

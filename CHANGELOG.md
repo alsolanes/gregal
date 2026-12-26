@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.61 - 2026-12-26 - Cada pantalla, repassada
+
+- **Avui, al mòbil:** cada targeta torna a dir quin vent parla i des de quan espera; un ofici llarg ja no ho tapa.
+- **«A prop teu», més curt a l'escriptori:** primer et demana on ets i la resta d'opcions surten després.
+- **Pantalles repassades una per una:** Agents, Equip, Coneixement, Biblioteca i Configuració a l'escriptori; Activitat i Configuració al mòbil. Sense etiquetes buides, textos repetits ni icones que no toquen.
 - **L'actualitzador del servidor Linux** ja no descarta una versió bona si la comprova just quan el procés arrenca.
 
 ## v2.1.60 - 2026-12-25 - La reserva entra quan s'acaba el saldo

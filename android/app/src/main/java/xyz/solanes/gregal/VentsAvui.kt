@@ -268,9 +268,10 @@ private fun AvuiCardView(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(c.windName.ifBlank { wind?.name.orEmpty() }, color = Muted, style = GregalType.caption,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // La cara de 30 dp no porta l'eina de l'ofici: la pastilla diu de qui és la novetat.
-                    wind?.let { WindRolePill(lang, it) }
+                    // Un ofici llarg s'escurça ell: el nom i des de quan espera sempre es llegeixen.
+                    wind?.let { WindRolePill(lang, it, Modifier.weight(1f, fill = false)) }
                     if (c.held) Icon(Icons.Rounded.Bedtime, tr(lang, "app.avui.heldMark"), tint = Muted.copy(alpha = .8f), modifier = Modifier.size(12.dp))
                     val age = AvuiLogic.ageLabel(lang, c.days)
                     if (age.isNotEmpty()) Text(age, color = if (LocalPal.current.dark) accent else Ink.copy(alpha = .78f), fontSize = GregalSize.label, fontWeight = FontWeight.Medium, maxLines = 1,
