@@ -1197,15 +1197,15 @@ async function home() {
   // Una llista que no es pot llegir és null: l'inici ho diu en aquella
   // llista i l'altra es veu igualment.
   const items = async scope => {
-    const r = await G().api(withScope('/api/docs', scope), { signal: my.signal });
-    if (!r.ok) return null;
+    const r = await G().api(withScope('/api/docs', scope), { signal: my.signal }).catch(() => null);
+    if (!r?.ok) return null;
     return (await r.json()).items || [];
   };
   const st = G().state || {};
   const codi = window.gregalProduct === 'codi' && G().viewActual?.() !== 'vents' && st.cwd;
   try {
     const [mine, project] = await Promise.all([items('mine'), codi ? items('') : null]);
-    if (ctrl !== my) return;
+    if (ctrl !== my || my.signal.aborted) return;
     const lists = { mine, project: codi ? { name: st.project || st.cwd, items: project } : null };
     if (window.gregalDocStudio) window.gregalDocStudio.home($('docsBody'), lists, { tx, lang: idioma(), api: G().api, open, error: G().sys, library:libraryButton?showLibrary:null, importFile: () => $('docsImportFile').click() });
     else window.gregalDocHome.home($('docsBody'), lists, {

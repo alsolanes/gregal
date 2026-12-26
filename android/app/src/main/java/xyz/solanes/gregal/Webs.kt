@@ -460,9 +460,13 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     placeholder = { Text(if (en) "Search by name or URL" else "Cerca per nom o adreça") },
                     shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().padding(16.dp))
             }
-            if (st.error.isNotBlank()) Text(tr(lang, "webs.error") + errorText(lang, st.error), color = Red, modifier = Modifier.padding(16.dp))
+            val unread = st.loaded && entries.isEmpty() && websites.isEmpty() && st.error.isNotBlank()
+            if (st.error.isNotBlank() && !unread) Text(tr(lang, "webs.error") + errorText(lang, st.error), color = Red, modifier = Modifier.padding(16.dp))
             if (!st.loaded) Text(webCopy(lang, "loading"), color = Muted, modifier = Modifier.padding(20.dp))
-            else if (entries.isEmpty() && websites.isEmpty() && st.error.isNotBlank()) Unit // l'error ja ho diu: no és un buit
+            else if (unread) {
+                if (LocalOffline.current) OfflineBoard(vm, lang)
+                else ErrorBoard(tr(lang, "app.ui.errorTitle"), errorText(lang, st.error), lang, onRetry = { vm.loadWebs() })
+            }
             else if (entries.isEmpty() && websites.isEmpty()) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (query.isBlank()) {

@@ -168,16 +168,25 @@ const kb = {
     if (!this.busy && !document.hidden) {
       this.busy = true;
       try { this.board = await api('/api/kanban'); this.paint(); }
-      catch (e) { const l = $('kbLive'); if (l) l.textContent = e.message; }
+      catch (e) { this.paintError(e.message); }
       finally { this.busy = false; }
     }
     this.timer = setTimeout(() => this.refresh(), 1200);
+  },
+
+  // Sense cap tauler llegit, quatre columnes buides dirien que no hi ha feina.
+  paintError(message) {
+    if (this.board) { $('kbLive').textContent = message; return; }
+    $('kbEmpty').textContent = message;
+    $('kbEmpty').hidden = false;
+    $('kbBoard').hidden = true;
   },
 
   paint() {
     const b = this.board;
     if (!b) return;
     $('kbLive').textContent = b.live ? T('kanban.live', { n: b.live, max: b.max_live }) : '';
+    $('kbEmpty').textContent = T('kanban.empty');
     $('kbEmpty').hidden = b.cards.length > 0;
     $('kbBoard').hidden = !b.cards.length;
     const seen = new Set();

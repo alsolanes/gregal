@@ -190,14 +190,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         CircularProgressIndicator(color = Sea)
                     }
                     list.orEmpty().isEmpty() && tasksError.isNotEmpty() && asks.isEmpty() && programat.isEmpty() ->
-                        Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center) {
-                            Text(tr(lang, "app.feines.loadFailed"), color = Ink, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(6.dp))
-                            Text(errorText(lang, tasksError),
-                                color = Muted, fontSize = GregalSize.small)
-                            Spacer(Modifier.height(12.dp))
-                            androidx.compose.material3.OutlinedButton(onClick = { vm.loadWindTasks() }) { Text(tr(lang, "app.chat.retry")) }
-                        }
+                        ErrorBoard(tr(lang, "app.feines.loadFailed"), errorText(lang, tasksError), lang, onRetry = { vm.loadWindTasks() })
                     list.orEmpty().isEmpty() && asks.isEmpty() && programat.isEmpty() ->
                         Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center) {
                             Text(tr(lang, "app.feines.empty"), color = Ink, fontWeight = FontWeight.SemiBold)
