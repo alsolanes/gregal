@@ -242,7 +242,12 @@
       tidy.hidden = notes.length < 2;
     };
     const load = async () => {
-      try { const r = await G().api('/api/memory/tidy'); if (r.ok) paint((await r.json()).notes || []); } catch (e) {}
+      tidy.hidden = true;
+      try {
+        const r = await G().api('/api/memory/tidy');
+        if (!r.ok) throw new Error(await r.text());
+        paint((await r.json()).notes || []);
+      } catch (e) { list.replaceChildren(); diffBox.hidden = false; diffBox.textContent = e.message; }
     };
     tidy.onclick = async () => {
       tidy.disabled = true;

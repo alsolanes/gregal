@@ -249,7 +249,7 @@ export const workshop = {
       this.update(Array.isArray(body && body.sessions) ? body.sessions : []); this._showError('');
     } catch (error) {
       if (version !== this._loadVersion || !this._visible || (error && error.name === 'AbortError')) return;
-      this._showError(T('workshop.loadError') + (error && error.message ? ': ' + error.message : ''));
+      this._showError(T('workshop.loadError') + (error && error.message ? ' ' + error.message : ''));
     } finally { if (version === this._loadVersion) this._abort = null; }
   },
 
@@ -297,6 +297,8 @@ export const workshop = {
     if (!this._error) return;
     const stale = Boolean(window.gregalPanels?.sessions?._error); const text = message || (stale ? T('workshop.stale') : '');
     this._error.textContent = text; this._error.hidden = !text; this._error.dataset.state = stale && !message ? 'stale' : message ? 'error' : '';
+    const blind = Boolean(message) && !this._list.length;
+    for (const part of [this._stage, this._queue]) if (part) part.hidden = blind;
   },
 
   _sessionState(session) {
