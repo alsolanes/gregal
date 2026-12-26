@@ -70,6 +70,17 @@ class CodiShotsTest {
         }
     }
 
+    private fun interests(name: String, pal: GregalPalette) = shot(name, pal, tap = "avui-interests") {
+        AvuiTray("ca", AvuiView("2026-12-26", emptyList(), emptyList(), emptyList(), emptyList(), 0,
+            AvuiSettings(agendaLimit = 3, interests = listOf(
+                WindInterest("j", "Xaloc", "concerts de jazz a prop", true, false, 4, "Quins concerts hi ha aquest mes?", 1_798_700_000),
+                WindInterest("r", "Gregal", "rutes de muntanya fàcils", false, true, 2, "", 0)))), emptyList(), false,
+            onAct = { _, _ -> }, onRun = { _, _ -> }, onSettings = { _, _ -> }, onRetry = {})
+    }
+
+    @Test fun interestsDark() = interests("interessos-dark", DarkPal)
+    @Test fun interestsLight() = interests("interessos-light", LightPal)
+
     private fun opening(name: String, pal: GregalPalette) = shot(name, pal) {
         val now = java.time.Instant.parse("2026-12-11T20:00:00Z").toEpochMilli()
         fun chat(id: String, title: String, at: String, dir: String) = SessionInfo(id, 4, "", title, at, workspace = dir)
