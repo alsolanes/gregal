@@ -7,6 +7,7 @@
 - **Avui, al mòbil:** cada targeta torna a dir quin vent parla i des de quan espera; un ofici llarg ja no ho tapa.
 - **«A prop teu», més curt a l'escriptori:** primer et demana on ets i la resta d'opcions surten després.
 - **Pantalles repassades una per una:** Agents, Equip, Coneixement, Biblioteca i Configuració a l'escriptori; Activitat i Configuració al mòbil. Sense etiquetes buides, textos repetits ni icones que no toquen.
+- **Una ordre dins d'una altra demana el mateix permís.** Aturar processos o reiniciar amb `xargs`, `$(…)` o dins d'un `if` ja no passa sense preguntar; les consultes continuen sense demanar res.
 - **L'actualitzador del servidor Linux** ja no descarta una versió bona si la comprova just quan el procés arrenca.
 
 ## v2.1.60 - 2026-12-25 - La reserva entra quan s'acaba el saldo
