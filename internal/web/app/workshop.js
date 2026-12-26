@@ -429,9 +429,11 @@ export const workshop = {
     coordinator.children[0].textContent = T('workshop.coordinator');
     coordinator.children[3].textContent = session.title || session.project || session.id;
     coordinator.children[4].textContent = keyState(state);
-    coordinator.children[5].textContent = activity.task || activity.message || session.project || session.cwd || '';
+    const details = activity.task || activity.message || session.project || session.cwd || '';
+    coordinator.children[5].textContent = details === coordinator.children[3].textContent ? '' : details;
     bay._bayModel.textContent = activity.model ? `${T('workshop.model')}: ${activity.model}` : T('workshop.mainAgent');
     bay._bayStep.textContent = activity.step != null ? `${T('workshop.step')} ${activity.step}${activity.limit != null ? ` / ${activity.limit} ${T('workshop.budget')}` : ''}` : '';
+    bay._bayStep.hidden = activity.step == null;
     const usage = usageText({ up: activity.up_tokens, down: activity.down_tokens, calls: activity.calls, known: activity.tokens_source === 'api' || activity.tokens_source === 'mixed', cost: activity.cost_usd });
     bay._bayUsage.textContent = usage; bay._bayUsage.hidden = !usage;
     const seen = activity.updated_at ? new Date(activity.updated_at) : null;
@@ -475,7 +477,8 @@ export const workshop = {
     bay._parallel.textContent = live ? T('workshop.atOnce').replace('{n}', String(stats.working)) : showPeak ? T('workshop.peakAtOnce').replace('{n}', String(stats.peak)) : '';
     // Static labels follow a language switch too (they were set once).
     bay._childHeading.textContent = T('workshop.childAgents'); bay._noChildren.textContent = T('workshop.noChildren');
-    bay._noChildren.hidden = activity.agents.length > 0;
+    // Without children the sentence says it all: no heading with a zero.
+    bay._noChildren.hidden = activity.agents.length > 0; bay.children[1].hidden = !activity.agents.length;
     this._updateHistory(bay, activity.history, session.history_trimmed);
     this._updateGraph(bay, session);
   },

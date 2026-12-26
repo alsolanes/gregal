@@ -91,9 +91,9 @@ class GalleryTest {
         }
         for (p in PrefsPage.entries) if (p != PrefsPage.Index) shoot("Prefs-$p", Screen.Prefs) { vm.openPreferences(p) }
         for (d in listOf(NavDest.Today, NavDest.Chats, NavDest.Winds)) shoot("Vents-$d", Screen.Company) { vm.openTab(d) }
-        shoot("Vents-explore", Screen.Company) { vm.openVentsPanel("explore") }
-        shoot("Vents-guide", Screen.Company) { vm.openVentsPanel("guide") }
         shoot("Vents-xat", Screen.Company) { vm.openTab(NavDest.Chats); vm.openVentsChat("wind:mestral") }
+        shoot("Vents-explore", Screen.Company) { vm.openVentsChat(null); vm.openVentsPanel("explore") }
+        shoot("Vents-guide", Screen.Company) { vm.openVentsPanel("guide") }
         shoot("Calaix", Screen.Company, { GregalDrawerContent(vm, "ca", Screen.Company, false, "casa", "botiga", "main", {}) {} })
         shoot("Calaix-Codi", Screen.Chat, { CodiTheme(pal) { GregalDrawerContent(vm, "ca", Screen.Chat, false, "casa", "botiga", "main", {}) {} } })
         shoot("Persistent", Screen.Feina, { PersistentScreen(vm.conn.value, "ca") {} })

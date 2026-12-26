@@ -141,7 +141,7 @@ internal fun WindActivityScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((day, items) in windActivityDays(feed.items)) {
                     item(key = "day-$day") {
-                        val label = day?.let { savedDay(lang, it.atStartOfDay(ZoneId.systemDefault()).toEpochSecond()) }.orEmpty()
+                        val label = day?.let { savedDay(lang, it.atStartOfDay(ZoneId.systemDefault()).toEpochSecond()) }.orEmpty().replaceFirstChar { it.uppercase() }
                         Text(label, color = Muted, style = GregalType.overline, modifier = Modifier.padding(top = 8.dp))
                     }
                     for (it in items) item(key = it.kind + it.ref + it.at) { WindActivityRow(lang, it, byId[it.wind], open) }

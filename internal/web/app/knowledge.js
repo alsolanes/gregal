@@ -247,8 +247,7 @@
     if (!box) return;
     if (!state.sel) {
       const empty = !((state.data && state.data.collections) || []).length;
-      box.innerHTML = '<div class="activity-empty">' + esc(empty ? T('kb.empty', '') : T('kb.selectHint', '')) + '</div>' +
-        (empty ? '<p><button class="primary" type="button" data-kb="new">' + esc(T('kb.new', 'New collection')) + '</button></p>' : '');
+      box.innerHTML = '<div class="activity-empty">' + esc(empty ? T('kb.empty', '') : T('kb.selectHint', '')) + '</div>';
       return;
     }
     if (state.sel.type === 'new') return renderNewForm(box);

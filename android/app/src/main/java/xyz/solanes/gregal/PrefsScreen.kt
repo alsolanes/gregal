@@ -8,7 +8,9 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.MailOutline
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.WbSunny
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
@@ -289,6 +291,8 @@ internal fun PrefsLink(page: PrefsPage, lang: String, detail: String, open: (Pre
         PrefsPage.CalendarMail, PrefsPage.Calendar -> Icons.Rounded.CalendarMonth
         PrefsPage.Mail -> Icons.Rounded.MailOutline
         PrefsPage.Server -> Icons.Rounded.Dns
+        PrefsPage.General -> Icons.Rounded.Person
+        PrefsPage.Briefing -> Icons.Rounded.WbSunny
         else -> Icons.Rounded.Settings
     }
     Row(Modifier.fillMaxWidth().clickable { open(page) }.heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp),

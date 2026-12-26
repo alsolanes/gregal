@@ -294,7 +294,7 @@ function theoryMap(d) {
     t.append(hr);
     for (const m of mods) {
       const tr = el('tr');
-      tr.append(el('td', '', m.name), el('td', '', sharePct(m.user_share)), el('td', '', sharePct(m.agent_share)),
+      tr.append(el('td', '', m.name === '.' ? tx('Arrel del projecte', 'Project root') : m.name), el('td', '', sharePct(m.user_share)), el('td', '', sharePct(m.agent_share)),
         el('td', '', String((m.adrs || []).length)), el('td', '', m.questions ? m.due_questions + '/' + m.questions : '—'));
       t.append(tr);
     }

@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.testTag
 import java.io.ByteArrayOutputStream
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -110,7 +111,7 @@ internal fun photoForUpload(bytes: ByteArray): Pair<ByteArray, String>? {
 
 /** La fila del peu del calaix: la teva foto, o les inicials sobre el teu color, i el teu nom. */
 @Composable
-internal fun UserAvatarRow(vm: GregalViewModel, lang: String, onClick: () -> Unit) {
+internal fun UserAvatarRow(vm: GregalViewModel, lang: String, inset: Dp = 12.dp, size: Dp = 30.dp, onClick: () -> Unit) {
     val saved by vm.userName.collectAsState()
     val color by vm.userColor.collectAsState()
     val me by vm.me.collectAsState()
@@ -119,16 +120,16 @@ internal fun UserAvatarRow(vm: GregalViewModel, lang: String, onClick: () -> Uni
     val fill = hexColor(color, hexColor(USER_DEFAULT_COLOR, Color.Gray))
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)
-            .heightIn(min = 52.dp).padding(horizontal = 12.dp).testTag("user-avatar"),
+            .heightIn(min = 52.dp).padding(horizontal = inset).testTag("user-avatar"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // El nom ja es llegeix al costat: la foto i les inicials només es veuen.
         val shown = photo
         if (shown != null) {
             Image(shown, null, contentScale = ContentScale.Crop,
-                modifier = Modifier.size(30.dp).clip(CircleShape).clearAndSetSemantics { testTag = "user-avatar-photo" })
+                modifier = Modifier.size(size).clip(CircleShape).clearAndSetSemantics { testTag = "user-avatar-photo" })
         } else {
-            Box(Modifier.size(30.dp).background(fill, CircleShape).clearAndSetSemantics { testTag = "user-avatar-initials" },
+            Box(Modifier.size(size).background(fill, CircleShape).clearAndSetSemantics { testTag = "user-avatar-initials" },
                 contentAlignment = Alignment.Center) {
                 Text(userInitials(name), color = windInk(fill), fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
