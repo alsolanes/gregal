@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -214,6 +215,61 @@ type tidyMergeResult struct {
 	Archived bool   `json:"archived"`
 }
 
+// Les notes automàtiques són bales independents. El Markdown lliure
+// es conserva en bloc per no separar instruccions, exemples o codi.
+func tidyWindNotes(raw string) []string {
+	var notes []string
+	for _, line := range strings.Split(raw, "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		if !strings.HasPrefix(line, "- ") {
+			return []string{strings.TrimRight(raw, "\r\n")}
+		}
+		notes = append(notes, strings.TrimSpace(line))
+	}
+	return notes
+}
+
+// El límit només afecta el context actiu. Els originals sencers queden
+// a la biblioteca. Llegim des del final (fets recents), donant preferència
+// al vent que fins ara ha ocupat menys espai.
+func tidyWindText(keep, from string, limit int) string {
+	pending := [2][]string{tidyWindNotes(keep), tidyWindNotes(from)}
+	for _, notes := range pending {
+		if len(notes) == 1 && (!strings.HasPrefix(notes[0], "- ") || strings.Contains(notes[0], "\n")) {
+			if merged := mergeWindText(keep, from); len(merged) <= limit {
+				return merged
+			}
+		}
+	}
+	var used [2]int
+	var selected []string
+	seen := map[string]bool{}
+	for len(pending[0])+len(pending[1]) > 0 {
+		i := 0
+		if len(pending[0]) == 0 || (len(pending[1]) > 0 && used[1] < used[0]) {
+			i = 1
+		}
+		last := len(pending[i]) - 1
+		note := pending[i][last]
+		pending[i] = pending[i][:last]
+		cost := len(note)
+		if len(selected) > 0 {
+			cost++
+		}
+		if seen[note] || cost > limit {
+			continue
+		}
+		selected = append(selected, note)
+		seen[note] = true
+		used[i] += cost
+		limit -= cost
+	}
+	slices.Reverse(selected)
+	return strings.Join(selected, "\n")
+}
+
 func (s *Server) windMerge(keepID, fromID string) (tidyMergeResult, error) {
 	res := tidyMergeResult{Keep: keepID, From: fromID}
 	if keepID == fromID || keepID == "" || fromID == "" {
@@ -260,7 +316,10 @@ func (s *Server) windMerge(keepID, fromID string) (tidyMergeResult, error) {
 			}
 		}
 	}
-	if err := s.applyWindInformation(src, keep, true, true); err != nil {
+	before := s.windSnapshot(keep, "version")
+	mem := tidyWindText(before.Memory, src.Memory, companion.MaxWindMemoryBytes)
+	brain := tidyWindText(before.Knowledge, src.Knowledge, companion.MaxWindKnowledgeBytes)
+	if err := s.storeWindInformation(src, before, mem, brain, true); err != nil {
 		return res, err
 	}
 	res.Memory = strings.TrimSpace(src.Memory) != "" || strings.TrimSpace(src.Knowledge) != "" || len(src.Skills) > 0

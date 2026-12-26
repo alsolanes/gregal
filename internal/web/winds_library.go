@@ -200,6 +200,11 @@ func (s *Server) applyWindInformation(source windLibraryItem, target companion.W
 	if len(mem) > companion.MaxWindMemoryBytes || len(brain) > companion.MaxWindKnowledgeBytes {
 		return fmt.Errorf("combined information is too large; select or edit the information first")
 	}
+	return s.storeWindInformation(source, before, mem, brain, knowledge)
+}
+
+func (s *Server) storeWindInformation(source, before windLibraryItem, mem, brain string, knowledge bool) error {
+	target := before.Wind
 	existing := map[string]skills.Skill{}
 	for _, sk := range before.Skills {
 		existing[sk.Nom] = sk

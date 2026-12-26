@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.62 - 2026-12-26 - Ajunta vents encara que tinguin la memòria plena
+
+- **Posa ordre** permet ajuntar dos vents encara que la suma de les seves notes superi la capacitat de memòria o de coneixement. Elimina les notes repetides i prioritza les més recents de tots dos vents quan falta espai.
+- La biblioteca conserva els dos originals sencers. El web i Gregal Vents per a Android expliquen la compactació abans de confirmar la fusió.
+
 ## v2.1.61 - 2026-12-26 - Cada pantalla, repassada
 
 - **Avui, al mòbil:** cada targeta torna a dir quin vent parla i des de quan espera; un ofici llarg ja no ho tapa.

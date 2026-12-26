@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -9,6 +10,65 @@ import (
 	"gregal/internal/llm"
 	"gregal/internal/session"
 )
+
+func TestTidyMergeFullWinds(t *testing.T) {
+	s := remindTestServer(t)
+	dir := s.windStateDir()
+	originals := map[string]string{}
+	for _, name := range []string{"Marinada", "Mestral"} {
+		w, err := s.winds.Save(companion.Wind{Name: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var notes strings.Builder
+		for i := 0; i < 100; i++ {
+			fmt.Fprintf(&notes, "- %s %d %s\n", w.ID, i, strings.Repeat("à", 30))
+		}
+		notes.WriteString("- Nota comuna\n")
+		originals[w.ID] = notes.String()
+		if err := companion.ReplaceWindMemory(dir, w.ID, notes.String()); err != nil {
+			t.Fatal(err)
+		}
+		if err := companion.ReplaceWindBrain(dir, w.ID, strings.ReplaceAll(notes.String(), "à", "àéí")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.windMerge("marinada", "mestral"); err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{companion.LoadWindMemory(dir, "marinada"), companion.LoadWindBrain(dir, "marinada")} {
+		if strings.Count(text, "- Nota comuna") != 1 || !strings.Contains(text, "marinada 99") || !strings.Contains(text, "mestral 99") {
+			t.Fatal("falten notes recents o hi ha duplicats")
+		}
+	}
+	items, err := s.archivedWinds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range items {
+		want := originals[item.Wind.ID]
+		if item.Memory != want || item.Knowledge != strings.ReplaceAll(want, "à", "àéí") {
+			t.Fatal("còpia incompleta")
+		}
+		delete(originals, item.Wind.ID)
+	}
+	if len(originals) != 0 {
+		t.Fatal("falten còpies")
+	}
+}
+
+func TestTidyWindText(t *testing.T) {
+	if got := tidyWindText("- vell\n- nou", "- vell\n- altre", 22); got != "- vell\n- altre\n- nou" {
+		t.Fatalf("notes: %q", got)
+	}
+	if got := tidyWindText("- àèí", "- més", 10); got != "- àèí" {
+		t.Fatalf("nota tallada: %q", got)
+	}
+	code := "Exemple\n~~~\n- a\n- a\n~~~"
+	if got := tidyWindText(code, "- nou", 100); got != code+"\n\n- nou" {
+		t.Fatalf("Markdown alterat: %q", got)
+	}
+}
 
 func tidySeedThread(t *testing.T, s *Server, windID, text string) {
 	t.Helper()
