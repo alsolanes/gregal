@@ -1340,7 +1340,8 @@ button.tiny.ok { color:var(--green); }
 /* Dues columnes, no tres: el llenç és l'objecte de la pàgina i s'ha
    d'emportar l'espai. L'inspector flota sobre el llenç i només surt quan
    hi ha alguna cosa triada, com als editors de nodes de debò. */
-.flow-layout { display:grid; grid-template-columns:230px minmax(0,1fr); height:100%; }
+.flow-layout { display:grid; grid-template-columns:250px minmax(0,1fr); height:100%; }
+.flow-side .nav-label { padding-left:2px; }
 .flow-side { padding:16px; overflow:auto; border-right:1px solid var(--line); }
 .flow-cos { flex:1; display:flex; min-height:0; }
 /* L'inspector és una columna, no un panell flotant: flotant tapava el
@@ -1350,7 +1351,7 @@ button.tiny.ok { color:var(--green); }
 .flow-insp[hidden] { display:none; }
 .flow-centre { display:flex; flex-direction:column; min-width:0; position:relative; }
 .flow-afegeix { display:flex; flex-wrap:wrap; gap:6px; }
-.flow-afegeix button { padding:7px 11px; border:1px solid var(--line-hi); border-radius:var(--r-sm);
+.flow-afegeix button { flex:1; white-space:nowrap; padding:7px 6px; border:1px solid var(--line-hi); border-radius:var(--r-sm);
   background:var(--surface); font:var(--t2)/1 var(--mono); cursor:pointer; }
 .flow-afegeix button:hover { background:var(--surface-hi); }
 .flow-item { display:block; width:100%; text-align:left; padding:8px 10px; margin-bottom:4px;
@@ -1363,15 +1364,15 @@ button.tiny.ok { color:var(--green); }
   border-bottom:1px solid var(--line); background:var(--panel); }
 .flow-barra input[type=text], .flow-barra #flowNom, .flow-barra #flowDesc {
   padding:7px 10px; border:1px solid var(--line-hi); border-radius:var(--r-sm); background:var(--surface); color:var(--ink); }
-.flow-barra #flowNom { width:120px; }
+.flow-barra #flowNom { flex:0 0 180px; }
 .flow-estat:empty { display:none; }
-.flow-barra #flowDesc { flex:1; width:0; min-width:80px; }
+.flow-barra #flowDesc { flex:1 0 calc(100% - 200px); min-width:0; }
 .flow-barra button { padding:7px 13px; border:1px solid var(--line-hi); border-radius:var(--r-sm);
   background:var(--surface); cursor:pointer; font-size:var(--t3); }
 .flow-barra button:hover:not(:disabled) { background:var(--surface-hi); }
 .flow-barra button.primary { background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:600; }
 .flow-estat { font:var(--t2)/1 var(--mono); color:var(--muted); max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.flow-check { display:flex; align-items:center; gap:6px; font-size:var(--t2); white-space:nowrap; color:var(--muted); cursor:pointer; }
+.flow-check { margin-right:auto; display:flex; align-items:center; gap:6px; font-size:var(--t2); white-space:nowrap; color:var(--muted); cursor:pointer; }
 .flow-llenc-marc { flex:1; overflow:auto; position:relative;
   /* Quadrícula: dona referència en arrossegar i fa que els passos alineats
      es vegin alineats. */

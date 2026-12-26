@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Als Vents de l'escriptori, si una pàgina no es pot carregar ho diu igual a tot arreu,** amb un botó per tornar-ho a provar. Automatitzacions ja no diu que el resum del matí està desactivat quan no ho sap.
+- **Grafs i GitHub, més endreçats a l'escriptori:** els camps i els botons ja no queden partits ni tallats.
 
 ## v2.1.69 - 2026-12-26 - Menys passos perduts i pàgines que diuen què passa
 

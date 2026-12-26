@@ -705,7 +705,7 @@ export const CA = {
   'graphs.note': 'Nota',
   'graphs.name.ph': 'Nom del graf',
   'graphs.desc.ph': 'Per a què serveix',
-  'graphs.auto': 'sense demanar permís',
+  'graphs.auto': 'Sense demanar permís',
   'graphs.auto.help': 'Un graf corre sol i no hi ha ningú per contestar el diàleg de permisos. Les eines denegades continuen bloquejades.',
   'graphs.empty': 'Comença amb un pas d\'Agent o d\'Eina de l\'esquerra. Arrossega des del punt de sota d\'un pas fins a un altre per connectar-los, i clica la fletxa per dir quan s\'agafa.',
 

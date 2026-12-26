@@ -706,7 +706,7 @@ export const EN = {
   'graphs.note': 'Note',
   'graphs.name.ph': 'Graph name',
   'graphs.desc.ph': 'What it is for',
-  'graphs.auto': 'without asking permission',
+  'graphs.auto': 'Without asking permission',
   'graphs.auto.help': 'A graph runs on its own and nobody is there to answer the permission dialog. Denied tools stay blocked.',
   'graphs.empty': 'Start with an Agent or Tool step from the left. Drag from the dot under a step to another one to connect them, and click the arrow to say when it is taken.',
 
