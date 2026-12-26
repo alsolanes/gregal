@@ -8,6 +8,7 @@
 - **Les cerques tornen camins que s'obren** quan busquen fora de la carpeta de treball.
 - **Els vents veuen les subcarpetes del projecte** quan comencen, i ja no donen per fet que els fitxers de l'arrel són tots.
 - **A Windows, els vents saben que les ordres van amb Git Bash** i no proven sintaxi de cmd.
+- **Els interessos dels vents es llegeixen millor** a «Ajusta Avui»: plegats al final, cada tema en una targeta i amb botons clars, a l'escriptori i al mòbil.
 
 ## v2.1.63 - 2026-12-26 - Els vents recorden el que fan
 
