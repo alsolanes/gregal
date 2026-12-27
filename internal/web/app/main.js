@@ -1658,7 +1658,11 @@ async function setPermMode(next, confirmed = false) {
 // que l'aproves des de la targeta del pla, que passa a Actua.
 // («Primer el pla» era un interruptor a part; ara és el mode.)
 try { localStorage.removeItem('gregal_plan_first'); } catch (e) {}
+function persistentInput(){
+  return window.gregalPersistentChat?.send(input,'code:'+(window.gregalSession||'default'),'code',!!pendingImgs.length);
+}
 function sendByMode() {
+  if(persistentInput())return;
   if(!pendingImgs.length && window.gregalNews?.command(input.value)){
     input.value='';input.dispatchEvent(new Event('input'));return;
   }
@@ -3042,7 +3046,7 @@ function verdict(d) {
   add('a','', '<div class="verdict '+(ok?'ok':'no')+'">'+escapeHTML(gregalT(ok?'verdict.approved':'verdict.review'))+(d.detail?'<div class="body">'+md(d.detail.slice(0,1800))+'</div>':'')+'</div>');
   activityItem('revisor',gregalT(ok?'review.approved':'verdict.review'),d.detail||'',ok?'ok':'bad');
 }
-$('send').onclick=()=>{ if (sending) { const txt=input.value.trim(); if(txt){histApunta(txt);steerNow(txt,false);input.value=''; input.dispatchEvent(new Event('input'));input.style.height='auto';$('send').innerHTML=sendLabel();}else stopTurn(); return; } sendByMode(); };
+$('send').onclick=()=>{ if (sending) { const txt=input.value.trim();if(txt&&persistentInput())return; if(txt){histApunta(txt);steerNow(txt,false);input.value=''; input.dispatchEvent(new Event('input'));input.style.height='auto';$('send').innerHTML=sendLabel();}else stopTurn(); return; } sendByMode(); };
 // Historial d'entrada del composer.
 //
 // El TUI el té des de sempre; la finestra no en tenia gens, i per repetir
@@ -3119,6 +3123,7 @@ input.addEventListener('keydown',e=>{
     // Amb un torn en marxa: Enter li diu ara, Ctrl/⌘+Enter l'interromp i
     // li diu, Alt+Enter ho deixa a la cua per després (com abans).
     if (sending && txt) {
+      if(persistentInput())return;
       if (e.altKey) encua(txt); else steerNow(txt, e.ctrlKey || e.metaKey);
       input.value=''; input.dispatchEvent(new Event('input')); input.style.height='auto'; return;
     }
