@@ -32,13 +32,17 @@ type shelfEvent struct {
 	Action, ID string
 }
 type windShelf struct {
-	Marks    map[string]shelfMark `json:"-"`
-	Notes    []shelfNote
-	Archive  []shelfNote
-	Activity []shelfEvent
-	raw      string
+	Learning          skillLearning
+	SemanticAvailable bool
+	Recipients        []skillRecipient     `json:",omitempty"`
+	Marks             map[string]shelfMark `json:"-"`
+	Notes             []shelfNote
+	Archive           []shelfNote
+	Activity          []shelfEvent
+	raw               string
 }
 type shelfDisk struct {
+	Learning skillLearning
 	Marks    map[string]shelfMark
 	Archive  []shelfNote
 	Activity []shelfEvent
@@ -56,13 +60,14 @@ func (s *Server) readShelf(id string, now time.Time) (*windShelf, error) {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	b := &windShelf{raw: s.windBrain(id), Marks: map[string]shelfMark{}, Activity: d.Activity}
+	b := &windShelf{Learning: d.Learning, raw: s.windBrain(id), Marks: map[string]shelfMark{}, Activity: d.Activity}
 	for _, n := range d.Archive {
 		if n.Until > now.Unix() {
 			b.Archive = append(b.Archive, n)
 		}
 	}
 	b.collect(s, id, d.Marks)
+	b.pruneLearning(now)
 	return b, nil
 }
 func (b *windShelf) collect(s *Server, id string, marks map[string]shelfMark) {
@@ -111,7 +116,7 @@ func (s *Server) storeShelf(id string, b *windShelf) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
 		return err
 	}
-	raw, err := json.Marshal(shelfDisk{b.Marks, b.Archive, b.Activity})
+	raw, err := json.Marshal(shelfDisk{b.Learning, b.Marks, b.Archive, b.Activity})
 	if err != nil {
 		return err
 	}
@@ -193,6 +198,11 @@ func (s *Server) replaceShelf(id string, b *windShelf, n shelfNote, action, text
 	if err := s.writeShelfNote(id, b, n, text); err != nil {
 		b.Archive = previous
 		return errors.Join(err, s.storeShelf(id, b))
+	}
+	if n.Card != nil && action == "edit" {
+		q := b.Learning.Quality[n.ID]
+		q.Corrections++
+		b.Learning.Quality[n.ID] = q
 	}
 	delete(b.Marks, n.ID)
 	if edit {

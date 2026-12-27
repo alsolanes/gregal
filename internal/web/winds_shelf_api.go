@@ -7,11 +7,13 @@ import (
 	"time"
 
 	"gregal/internal/companion"
+	"gregal/internal/knowledge"
 )
 
 type shelfRequest struct{ Wind, Action, ID, Text string }
 
 func (s *Server) handleShelf(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	q := shelfRequest{Wind: r.URL.Query().Get("wind")}
 	switch r.Method {
 	case http.MethodPost:
@@ -58,6 +60,21 @@ func (s *Server) handleShelf(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "cannot read knowledge", 500)
 		return
 	}
+	if r.Method == http.MethodPost && q.Action == "review" {
+		b.reviewLearning(now)
+		if s.storeShelf(q.Wind, b) != nil {
+			http.Error(w, "review unavailable", http.StatusInternalServerError)
+			return
+		}
+	}
+	b.SemanticAvailable = knowledge.Current().EmbeddingsOn()
+	if winds, e := s.winds.List(); e == nil {
+		for _, w := range winds {
+			if w.ID != q.Wind {
+				b.Recipients = append(b.Recipients, skillRecipient{w.ID, w.Name})
+			}
+		}
+	}
 	writeJSON(w, b)
 }
 
@@ -65,6 +82,9 @@ func (s *Server) applyShelfRequest(q shelfRequest, now time.Time) error {
 	b, err := s.readShelf(q.Wind, now)
 	if err != nil {
 		return errShelfConflict
+	}
+	if strings.HasPrefix(q.Action, "skill-") {
+		return s.changeLearning(b, q, now)
 	}
 	notes := b.Notes
 	switch q.Action {
