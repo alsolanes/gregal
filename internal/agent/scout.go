@@ -167,6 +167,7 @@ func RunScout(ctx context.Context, o ScoutOptions) ScoutResult {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	ctx = llm.WithBackgroundPriority(ctx)
 	runner := currentDelegateRunner()
 	var semaphore chan struct{}
 	if scoped, ok := ctx.Value(delegateRunnerContextKey{}).(delegateRunnerContext); ok {
@@ -243,6 +244,9 @@ func RunScout(ctx context.Context, o ScoutOptions) ScoutResult {
 // els resums s'ajunten per àrea. Si no, un sol RunScout com sempre. Brief
 // buit només quan cap àrea ha tornat res.
 func RunScouts(ctx context.Context, o ScoutOptions) (res ScoutResult) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	t0 := time.Now()
 	focuses := ScoutFocuses(o.Task)
 	// El scout és un torn de model sencer ABANS del primer pas del
@@ -264,6 +268,7 @@ func RunScouts(ctx context.Context, o ScoutOptions) (res ScoutResult) {
 		r.IDs = []string{r.ID}
 		return r
 	}
+	admission := make(chan struct{}, ParallelSubagents(o.Cfg))
 	results := make([]ScoutResult, len(focuses))
 	var wg sync.WaitGroup
 	for i, f := range focuses {
@@ -285,6 +290,11 @@ func RunScouts(ctx context.Context, o ScoutOptions) (res ScoutResult) {
 					results[i].Err = fmt.Errorf("l'explorador ha fallat de manera inesperada: %v", r)
 				}
 			}()
+			if !waitSlot(ctx, admission) {
+				results[i].Err = ctx.Err()
+				return
+			}
+			defer func() { <-admission }()
 			results[i] = RunScout(ctx, oi)
 		}(i, oi)
 	}

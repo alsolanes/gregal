@@ -166,9 +166,25 @@ func (m *Message) UnmarshalJSON(b []byte) error {
 // marshalMessage construeix el missatge wire. sanitize només s'activa per a
 // la petició al provider; la persistència de sessions ha de conservar els
 // arguments originals encara que siguin invàlids.
-func marshalMessage(m Message, sanitize bool) ([]byte, error) {
-	type wire Message
-	w := wire(m)
+// No MarshalJSON method: encode all text messages in a single traversal.
+type wireMessage Message
+
+// Some gateways require content even for an assistant tool call.
+type requestText struct {
+	wireMessage
+	Content string `json:"content"`
+}
+
+func textFields(m Message) requestText {
+	w := messageFields(m, true)
+	if m.Role == "tool" && m.Content == "" {
+		w.Content = "(no output)"
+	}
+	return requestText{wireMessage: w, Content: w.Content}
+}
+
+func messageFields(m Message, sanitize bool) wireMessage {
+	w := wireMessage(m)
 	if sanitize {
 		w.SpeakerID, w.SpeakerName = "", ""
 		w.Ts = 0
@@ -180,29 +196,20 @@ func marshalMessage(m Message, sanitize bool) ([]byte, error) {
 		w.Kind = ""
 		w.CrewRunID = ""
 		w.ToolCalls = safeToolCalls(m.ToolCalls)
-		// Una eina sense sortida (un mkdir, un grep sense resultats) deixava
-		// el missatge sense el camp content, i alguns providers el rebutgen
-		// amb un 400 («missing field content»). Com que el missatge queda a
-		// l'historial, la conversa fallava a cada torn. El model, a més,
-		// entén millor un «sense sortida» que un buit.
-		if m.Role == "tool" && m.Content == "" && len(m.Images) == 0 {
-			w.Content = "(no output)"
-		}
 	} else {
 		// El raonament és d'aquesta cadena de crides: no es desa a les
 		// converses ni es reenvia en torns posteriors.
 		w.ReasoningContent = ""
 	}
+	return w
+}
+
+func marshalMessage(m Message, sanitize bool) ([]byte, error) {
 	if len(m.Images) == 0 {
-		b, err := json.Marshal(w)
-		// Un assistent que només crida eines no té text, i omitempty en treia
-		// el camp. Hi ha passarel·les que el volen sempre («messages.3:
-		// missing field content», un 400 que tombava l'encàrrec sencer segons
-		// a quin servidor anava a parar la petició). Buit, però present.
-		if err == nil && sanitize && w.Content == "" && len(b) > 2 {
-			b = append([]byte(`{"content":"",`), b[1:]...)
+		if sanitize {
+			return json.Marshal(textFields(m))
 		}
-		return b, err
+		return json.Marshal(messageFields(m, false))
 	}
 	parts := make([]any, 0, len(m.Images)+1)
 	if m.Content != "" {
@@ -246,10 +253,15 @@ func safeToolCalls(in []ToolCall) []ToolCall {
 	if len(in) == 0 {
 		return nil
 	}
-	out := append([]ToolCall(nil), in...)
+	out := in
+	copied := false
 	for i := range out {
 		raw := strings.TrimSpace(out[i].Function.Arguments)
 		if raw == "" || !json.Valid([]byte(raw)) || !strings.HasPrefix(raw, "{") {
+			if !copied {
+				out = append([]ToolCall(nil), in...)
+				copied = true
+			}
 			out[i].Function.Arguments = "{}"
 		}
 	}
@@ -635,6 +647,7 @@ func (c *Client) post(ctx context.Context, baseURL, apiKey string, reqBody chatR
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	queueHeaders(ctx, req.Header, reqBody)
 	setAuth(req, baseURL, apiKey) // Bearer, o api-key a Azure (azure.go)
 	// opencode.ai/zen/go encamina per sessió: sense aquesta capçalera respon
 	// "MissingSessionID". Hermes fa el mateix amb totes les seves crides.
@@ -717,8 +730,23 @@ func marshalChatRequest(req chatRequest) ([]byte, error) {
 	return encodeChatRequest(req, true)
 }
 
-func encodeChatRequest(req chatRequest, trace bool) ([]byte, error) {
-	msgs := imatgesEinaComUsuari(normalitzaOrdreEines(req.Messages))
+func requestMessages(msgs []Message, trace bool) (any, error) {
+	if !trace {
+		textOnly := true
+		for i := range msgs {
+			if len(msgs[i].Images) > 0 {
+				textOnly = false
+				break
+			}
+		}
+		if textOnly {
+			fields := make([]requestText, len(msgs))
+			for i := range msgs {
+				fields[i] = textFields(msgs[i])
+			}
+			return fields, nil
+		}
+	}
 	messages := make([]json.RawMessage, len(msgs))
 	for i, msg := range msgs {
 		raw, err := marshalMessage(msg, true)
@@ -727,17 +755,27 @@ func encodeChatRequest(req chatRequest, trace bool) ([]byte, error) {
 		}
 		messages[i] = raw
 	}
+	return messages, nil
+}
+
+func encodeChatRequest(req chatRequest, trace bool) ([]byte, error) {
+	msgs := imatgesEinaComUsuari(normalitzaOrdreEines(req.Messages))
+	trace = trace && cacheTrace.on
+	messages, err := requestMessages(msgs, trace)
+	if err != nil {
+		return nil, err
+	}
 	type requestWire struct {
-		Model                string            `json:"model"`
-		Messages             []json.RawMessage `json:"messages"`
-		Temperature          float64           `json:"temperature,omitempty"`
-		MaxTokens            int               `json:"max_tokens,omitempty"`
-		MaxCompletionTokens  int               `json:"max_completion_tokens,omitempty"`
-		Stream               bool              `json:"stream"`
-		Tools                []any             `json:"tools,omitempty"`
-		PromptCacheKey       string            `json:"prompt_cache_key,omitempty"`
-		PromptCacheRetention string            `json:"prompt_cache_retention,omitempty"`
-		StreamOptions        *streamOptions    `json:"stream_options,omitempty"`
+		Model                string         `json:"model"`
+		Messages             any            `json:"messages"`
+		Temperature          float64        `json:"temperature,omitempty"`
+		MaxTokens            int            `json:"max_tokens,omitempty"`
+		MaxCompletionTokens  int            `json:"max_completion_tokens,omitempty"`
+		Stream               bool           `json:"stream"`
+		Tools                []any          `json:"tools,omitempty"`
+		PromptCacheKey       string         `json:"prompt_cache_key,omitempty"`
+		PromptCacheRetention string         `json:"prompt_cache_retention,omitempty"`
+		StreamOptions        *streamOptions `json:"stream_options,omitempty"`
 		// L'ordre de no pensar (rol amb think: no). Sense aquests dos camps
 		// aquí, chatRequest els portava però mai sortien pel cable: el
 		// think: no del commit d423b12 no tenia cap efecte.
@@ -758,7 +796,7 @@ func encodeChatRequest(req chatRequest, trace bool) ([]byte, error) {
 		RepeatPenalty     *float64 `json:"repeat_penalty,omitempty"`
 	}
 	if trace {
-		traceCachePrefix(req.Model, messages, req.Tools)
+		traceCachePrefix(req.Model, messages.([]json.RawMessage), req.Tools)
 	}
 	return json.Marshal(requestWire{
 		Model: req.Model, Messages: messages, Temperature: req.Temperature,
@@ -1008,9 +1046,15 @@ func (c *Client) chatStreamInner(ctx context.Context, baseURL, apiKey, model str
 	br := bufio.NewReader(resp.Body)
 	var guard repGuard
 	repetit := false
+	var queue queueReader
 	for {
 		line, rerr := br.ReadString('\n')
 		t := strings.TrimSpace(line)
+		if strings.HasPrefix(t, ": gregal-") {
+			if err := queue.read(ctx, baseURL, model, t); err != nil {
+				return "", err
+			}
+		}
 		payload, isData := ssePayload(t)
 		if isData {
 			prog.tros()
@@ -1288,12 +1332,21 @@ func (c *Client) chatStreamWithToolsInner(ctx context.Context, baseURL, apiKey, 
 	// índex pot portar més d'una crida (vegeu novaCrida).
 	obertes := map[int]int{}
 	muntades := []*ToolCall{}
+	// Keep one builder per call, even when the provider reuses an index.
+	// Pointers stay stable while the slice grows.
+	var arguments []*strings.Builder
 	br := bufio.NewReader(resp.Body)
 	var guard repGuard
 	repetit := false
+	var queue queueReader
 	for {
 		line, rerr := br.ReadString('\n')
 		t := strings.TrimSpace(line)
+		if strings.HasPrefix(t, ": gregal-") {
+			if err := queue.read(ctx, baseURL, model, t); err != nil {
+				return "", nil, err
+			}
+		}
 		payload, isData := ssePayload(t)
 		if isData {
 			prog.tros()
@@ -1336,6 +1389,7 @@ func (c *Client) chatStreamWithToolsInner(ctx context.Context, baseURL, apiKey, 
 						pos, ok := obertes[tc.Index]
 						if !ok || novaCrida(muntades[pos], tc.ID, tc.Function.Name) {
 							muntades = append(muntades, &ToolCall{Type: "function"})
+							arguments = append(arguments, new(strings.Builder))
 							pos = len(muntades) - 1
 							obertes[tc.Index] = pos
 						}
@@ -1349,7 +1403,8 @@ func (c *Client) chatStreamWithToolsInner(ctx context.Context, baseURL, apiKey, 
 						if tc.Function.Name != "" {
 							cur.Function.Name += tc.Function.Name
 						}
-						cur.Function.Arguments += tc.Function.Arguments
+						arguments[pos].WriteString(tc.Function.Arguments)
+						cur.Function.Arguments = arguments[pos].String()
 						prog.eina(cur.Function.Name, tc.Function.Arguments)
 					}
 					if ch.FinishReason != "" {
@@ -1432,6 +1487,9 @@ func (c *Client) chatStreamWithToolsInner(ctx context.Context, baseURL, apiKey, 
 // Un stream normal (id i nom només al primer delta de cada índex, arguments
 // a trossos) no hi entra mai: els trossos següents no porten ni id ni nom.
 func novaCrida(cur *ToolCall, id, name string) bool {
+	if name == "" && (id == "" || id == cur.ID || cur.ID == "") {
+		return false
+	}
 	if cur.Function.Name == "" && cur.Function.Arguments == "" {
 		return false // encara no hi ha res: aquest delta l'omple
 	}
