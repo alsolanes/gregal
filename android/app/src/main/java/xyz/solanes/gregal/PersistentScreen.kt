@@ -505,8 +505,8 @@ private fun <T> PersistentPicker(label: String, current: String, choices: List<P
                 Icon(Icons.Rounded.ExpandMore, null, tint = Muted)
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for ((value, text) in choices) DropdownMenuItem(text = { Text(text) }, onClick = { open = false; choose(value) })
+        GregalMenu(open, { open = false }) {
+            for ((value, text) in choices) GregalMenuItem(text, { open = false; choose(value) }, checked = text == current)
         }
     }
 }

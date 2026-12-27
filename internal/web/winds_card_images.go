@@ -307,60 +307,6 @@ func cardString(card map[string]any, key string) string {
 	return v
 }
 
-// subjectPicker diu de què va una resposta, per buscar-ne la foto: 2-4
-// paraules en anglès o "" si no va d'una cosa que es pugui fotografiar. Els
-// tests el substitueixen.
-var subjectPicker = func(s *Server, ctx context.Context, question, reply string, asked bool) string {
-	p, role, ok := s.windSideRoleRef()
-	if !ok {
-		return ""
-	}
-	s.mu.Lock()
-	cfg, client := s.cfg, s.client
-	s.mu.Unlock()
-	if len(reply) > 1500 {
-		reply = reply[:1500]
-	}
-	prompt := subjectPickerPrompt
-	if asked {
-		prompt = subjectPickerAskedPrompt
-	}
-	out, err := agent.SideCallLateral(ctx, client, cfg, p, role, []llm.Message{
-		{Role: "system", Content: prompt},
-		{Role: "user", Content: "Question: " + oneLine(question, 300) + "\n\nAnswer:\n" + reply},
-	})
-	if err != nil {
-		return ""
-	}
-	return cleanSubject(out)
-}
-
-const subjectPickerPrompt = "You choose the photo for a chat answer. Reply with ONLY 2-4 precise words naming the one specific place, building, dish, artwork, animal, plant, product, organ or body part, or well-known person the answer is mainly about, only when seeing it helps identification or explains appearance (for example: Sagrada Familia Barcelona, pa amb tomaquet, Merce Rodoreda). If the answer is not mainly about one such thing (advice, code, feelings, small talk, plans, general prices, abstract topics), reply NONE. Software, AI models, apps, websites, companies, chips and other computer parts, news about technology and anything whose name is also an ordinary word for something else: reply NONE, a photo there is always the wrong one."
-
-// subjectPickerAskedPrompt: la persona ha demanat imatges; val tot el que es
-// pot veure en una foto real de la Viquipèdia o Commons (també anatomia o
-// objectes), no només llocs i plats.
-const subjectPickerAskedPrompt = "The user asked to SEE images. Reply with ONLY 2-4 precise words naming the one thing to show in a real photo or illustration from a reliable source: a place, building, dish, artwork, animal, plant, product, person, object, body part or anatomical structure, preserving proper names (for example: Abdominal external oblique muscle, Sagrada Familia, Golden retriever). Reply NONE only if nothing in the answer can be pictured."
-
-// askedForImages: la pregunta demana veure imatges o fotos.
-func askedForImages(question string) bool {
-	q := " " + imageNorm(question) + " "
-	for _, w := range []string{" imatge", " imatges", " foto ", " fotos", " fotografia", " image", " images", " photo", " photos", " picture", " pictures", " imagen", " imagenes"} {
-		if strings.Contains(q, w) {
-			return true
-		}
-	}
-	return false
-}
-
-// photoCardRe: targetes que ja duen foto o que no la volen al costat.
-var photoCardRe = regexp.MustCompile("```gregal-(?:recipe|plan|result|route|compare|web)")
-
-// replyHasImage: la resposta ja porta una foto (al text o a una targeta).
-func replyHasImage(reply string) bool {
-	return strings.Contains(reply, "![") || strings.Contains(reply, `"image":"http`) || strings.Contains(reply, `"image":"/api/winds/image`)
-}
-
 // cleanSubject: la primera línia, sense cometes ni punt; NONE o massa llarg, res.
 func cleanSubject(out string) string {
 	out = strings.TrimSpace(strings.SplitN(strings.TrimSpace(out), "\n", 2)[0])
@@ -369,61 +315,6 @@ func cleanSubject(out string) string {
 		return ""
 	}
 	return out
-}
-
-// windSubjectPhoto: si la resposta va d'una cosa concreta (un lloc, un plat,
-// una persona…) i el vent no hi ha posat cap foto, el servidor en tria una.
-// Els models barats gairebé mai criden web_images ni escriuen la línia de
-// foto, i una foto és el que més millora aquestes respostes. Va després de
-// la primera frase o paràgraf. Com a molt 10 s; si res, la resposta queda igual.
-func (s *Server) windSubjectPhoto(question, reply string) string {
-	// Si t'ha demanat imatges i la resposta no en té cap (el model ha fet un
-	// gràfic, una web o un dibuix), hi va la foto encara que hi hagi targetes.
-	asked := askedForImages(question)
-	if !asked && !visualQuestion.MatchString(question) {
-		return reply
-	}
-	// Les xifres clau (```gregal-facts) no porten foto: no la treuen.
-	if (!asked && len(reply) < 160) || strings.Contains(reply, "![") || (!asked && (photoCardRe.MatchString(reply) || strings.Contains(reply, "```chart"))) {
-		return reply
-	}
-	if asked && replyHasImage(reply) {
-		return reply
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	ctx = backgroundModelCtx(ctx)
-	subject := subjectPicker(s, ctx, question, reply, asked)
-	if subject == "" || ctx.Err() != nil {
-		return reply
-	}
-	out, err := cardImageSearch(tools.WithImageSearch(ctx, s.searchPhotos), subject, 1)
-	if err != nil {
-		return reply
-	}
-	img := relevantImage(subject, out)
-	if img == "" {
-		return reply
-	}
-	line := "![" + subject + "](" + img + ")"
-	if asked {
-		// Abans de la primera targeta o gràfic: el que has demanat, a dalt.
-		if i := strings.Index(reply, "```"); i > 0 {
-			if j := strings.LastIndex(reply[:i], "\n\n"); j > 0 {
-				return reply[:j] + "\n\n" + line + reply[j:]
-			}
-		}
-	}
-	// Després del primer paràgraf (o al final si només n'hi ha un), mai dins
-	// d'una llista, una taula o un bloc de codi.
-	if i := strings.Index(reply, "\n\n"); i > 0 {
-		first := reply[:i]
-		if !strings.HasPrefix(strings.TrimSpace(first), "|") && !strings.HasPrefix(strings.TrimSpace(first), "```") && !strings.HasPrefix(strings.TrimSpace(first), "- ") {
-			return first + "\n\n" + line + reply[i:]
-		}
-		return line + "\n\n" + reply
-	}
-	return reply + "\n\n" + line
 }
 
 // The provider ranks and optionally inspects candidates. Check metadata

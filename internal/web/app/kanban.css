@@ -9,6 +9,7 @@
 .kb-exp { display:inline-flex; align-items:center; gap:6px; padding:3px 9px; border-radius:999px; background:var(--amber-soft); color:var(--amber); }
 .kb-exp::before { content:"⚗"; }
 .kb-actions { display:flex; align-items:center; gap:12px; }
+.kb-live:empty { display:none; }
 .kb-live { color:var(--muted); font-size:var(--t1); }
 
 .kb-form { display:flex; flex-direction:column; gap:10px; padding:14px 16px; border:1px solid var(--line-hi); border-radius:var(--r-lg); background:var(--surface); box-shadow:0 10px 30px var(--ombra); }

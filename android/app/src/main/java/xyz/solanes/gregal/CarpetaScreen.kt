@@ -91,11 +91,11 @@ fun CarpetaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                             Text(wind?.let { (if (en) "New chat with " else "Nou xat amb ") + it.name }
                                 ?: if (en) "Folder only" else "Només la carpeta")
                         }
-                        DropdownMenu(expanded, { expanded = false }) {
-                            DropdownMenuItem(text = { Text(if (en) "Folder only" else "Només la carpeta") },
-                                onClick = { chosen = null; expanded = false })
+                        GregalMenu(expanded, { expanded = false }) {
+                            GregalMenuItem(if (en) "Folder only" else "Només la carpeta",
+                                { chosen = null; expanded = false }, checked = wind == null)
                             winds.forEach { w ->
-                                DropdownMenuItem(text = { Text(w.name) }, onClick = { chosen = w.id; expanded = false })
+                                GregalMenuItem(w.name, { chosen = w.id; expanded = false }, checked = w.id == wind?.id)
                             }
                         }
                     }

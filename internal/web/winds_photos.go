@@ -21,21 +21,6 @@ import (
 	"gregal/internal/tools"
 )
 
-var visualQuestion = regexp.MustCompile(`(?i)\b(com [ée]s|quin aspecte|com recon[eè]ixer|com distingir|aspecte|apar[ií]encia|c[oó]mo es|what does .+ look like|how to identify|appearance)\b`)
-var nonVisualQuestion = regexp.MustCompile(`(?i)(?:^|[^\pL])(quan|a quina hora|horari\pL*|preu\pL*|calendari|resultat\pL*|marcador|notícies|recorda'm|when|what time|schedule|score|price|cuándo|horario|precio)(?:$|[^\pL])`)
-
-// A time, price or score does not need a stock illustration. Leave user
-// attachments, generated images and explicit photo requests alone.
-func editorialImages(question, reply string) string {
-	if !askedForImages(question) && nonVisualQuestion.MatchString(question) {
-		clean := strings.TrimSpace(textImageRe.ReplaceAllString(reply, ""))
-		if clean != "" {
-			return clean
-		}
-	}
-	return reply
-}
-
 var decorativePhoto = regexp.MustCompile(`(?i)\b(logo|favicon|placeholder|banner|sprite|avatar|watermark|default|noimage|thumbnail default)\b`)
 
 func publicPhotoURL(u *url.URL) bool {
