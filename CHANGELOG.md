@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.77 - 2026-12-27 - Vigilàncies actives i estudis a mida dels Vents
+
+- **Vigilàncies dels vents.** El perfil mostra quines opcions ja tens activades a Android i al web. Si tornes a activar una rutina en pausa, es reprèn amb les instruccions que hi havies desat.
+- **Fes-lo més expert.** A Android pots escriure un tema o triar una proposta de l’ofici. Pots seguir el progrés, tornar al perfil mentre el vent estudia i veure què ha après o per què no ha pogut acabar.
+- **Estudis més pràctics.** El vent revisa el que ja sap, compara fonts i prepara exemples. Els manuals conserven el format dels blocs de codi.
+
 ## v2.1.76 - 2026-12-27 - Un reinici del model ja no deixa la feina a mitges
 
 - **Un reinici del model ja no deixa la feina a mitges.** Si el servidor del model s'atura mentre respon, Gregal ho torna a demanar i continua on era, en lloc de tancar el torn dient que no ho ha pogut fer. Fallava amb els models locals i els proveïdors compatibles amb OpenAI.

@@ -23,20 +23,27 @@ data class WindTradeWatch(
     val labelCa: String, val labelEn: String, val promptCa: String, val promptEn: String,
     /** «HH:MM» de la rutina diària (o setmanal). */
     val time: String, val weekly: Boolean, val intervalH: Double,
+    val watchId: String = "", val routineId: String = "", val enabled: Boolean = false, val monthly: Boolean = false,
 ) {
+    fun active(wind: String, routines: List<GregalApi.WindRutina>?): Boolean {
+        if (routines == null) return enabled
+        return routines.any { r -> r.wind == wind && r.enabled && r.id.startsWith("rutina-") &&
+            (r.id == watchId || r.id == routineId || r.prompt == promptCa || r.prompt == promptEn) }
+    }
     fun label(lang: String): String = if (lang == "en") labelEn.ifBlank { labelCa } else labelCa.ifBlank { labelEn }
     fun prompt(lang: String): String = if (lang == "en") promptEn.ifBlank { promptCa } else promptCa.ifBlank { promptEn }
 
     /** «cada 6 h», «un cop per setmana», «cada dia a les 08:00». */
     fun schedule(lang: String): String = when {
         intervalH > 0 -> tr(lang, "app.trade.everyHours", WindTrade.hours(intervalH))
+        monthly -> if (lang == "ca") "un cop al mes" else "once a month"
         weekly -> tr(lang, "app.trade.weekly")
         else -> tr(lang, "app.trade.daily", time)
     }
 
     /** El cos de POST /api/winds/rutina, com el de l'escriptori. */
     fun rutina(windId: String, lang: String): JSONObject {
-        val o = JSONObject().put("wind", windId).put("prompt", prompt(lang)).put("name", label(lang))
+        val o = JSONObject().put("wind", windId).put("prompt", prompt(lang)).put("name", label(lang)).put("trade", true)
         return if (intervalH > 0) o.put("kind", "interval").put("interval_h", intervalH)
         else o.put("kind", "daily").put("time", time)
     }
@@ -65,6 +72,7 @@ data class WindTrade(
                 WindTradeWatch(
                     w.optString("label_ca"), w.optString("label_en"), w.optString("prompt_ca"), w.optString("prompt_en"),
                     w.optString("time"), w.optBoolean("weekly", false), w.optDouble("interval_h", 0.0).takeIf { !it.isNaN() } ?: 0.0,
+                    w.optString("watch_id"), w.optString("routine_id"), w.optBoolean("enabled"), w.optBoolean("monthly"),
                 ).takeIf { (it.labelCa.isNotBlank() || it.labelEn.isNotBlank()) && (it.promptCa.isNotBlank() || it.promptEn.isNotBlank()) }
             }
             return WindTrade(

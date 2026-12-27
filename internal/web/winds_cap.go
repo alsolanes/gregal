@@ -657,7 +657,7 @@ func (s *Server) handleCapGo(w http.ResponseWriter, r *http.Request) {
 			if !ok || !s.windIsNovice(id) {
 				continue
 			}
-			if e := engegaExpert(wnd.ID, wnd.Role); e != nil {
+			if e := s.engegaExpert(wnd.ID, wnd.Role); e != nil {
 				goBackground(func() { s.executaExpert(wnd, e) })
 				studying = append(studying, wnd.ID)
 			}

@@ -2,11 +2,12 @@ package web
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
+	"gregal/internal/companion"
 	"gregal/internal/jobs"
 )
 
@@ -39,10 +40,38 @@ type RutinaInfo struct {
 	Refs  []jobs.ResultRef `json:"refs,omitempty"`
 }
 
-// handleWindsRutina crea una rutina de vent des de l'app. POST amb
-// {wind, kind: "daily"|"interval", time: "HH:MM" | interval_h: hores,
-//
-//	prompt, name?}. La rutina corre el vent de veres: LLM + eines.
+// Serialize lookup and creation so retries also resume legacy jobs only once.
+var tradeActivationMu sync.Mutex
+
+func (s *Server) activateWatch(wind companion.Wind, j jobs.Job) (jobs.Job, error) {
+	tradeActivationMu.Lock()
+	defer tradeActivationMu.Unlock()
+	_, kit, _ := tradeKitOf(wind)
+	for _, wt := range kit.Watches {
+		if j.Prompt != wt.PromptCA && j.Prompt != wt.PromptEN {
+			continue
+		}
+		list, err := s.jobs.List()
+		if err != nil {
+			return jobs.Job{}, err
+		}
+		old := s.tradeRoutine(list, wind.ID, wt)
+		if old.Enabled {
+			return old, nil
+		}
+		if old.ID != "" {
+			now := time.Now()
+			old.LastAt = &now
+			old.Enabled = true
+			return s.jobs.Save(old)
+		}
+		j.ID = s.tradeID(wind.ID, wt)
+		break
+	}
+	return s.jobs.Save(j)
+}
+
+// handleWindsRutina crea una rutina o reprèn una proposta de l'ofici.
 func (s *Server) handleWindsRutina(w http.ResponseWriter, r *http.Request) {
 	if s.winds == nil || s.jobs == nil {
 		http.Error(w, "rutines no disponibles", 500)
@@ -60,6 +89,7 @@ func (s *Server) handleWindsRutina(w http.ResponseWriter, r *http.Request) {
 		Prompt    string  `json:"prompt"`
 		Name      string  `json:"name"`
 		Notify    *bool   `json:"notify"`
+		Trade     bool    `json:"trade"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "petició il·legible", 400)
@@ -116,8 +146,12 @@ func (s *Server) handleWindsRutina(w http.ResponseWriter, r *http.Request) {
 	if req.Notify != nil {
 		notify = *req.Notify
 	}
-	id := fmt.Sprintf("rutina-%s-%d", wind.ID, time.Now().Unix())
-	j, err := s.jobs.Save(jobs.Job{
+	id := "rutina-" + wind.ID + "-" + avuiID()
+	save := s.jobs.Save
+	if req.Trade {
+		save = func(j jobs.Job) (jobs.Job, error) { return s.activateWatch(wind, j) }
+	}
+	j, err := save(jobs.Job{
 		ID: id, Name: name, Prompt: prompt, Kind: kind,
 		Time: timeStr, IntervalH: req.IntervalH,
 		Enabled: true,
