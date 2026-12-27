@@ -37,6 +37,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -298,11 +299,7 @@ fun JobEditor(base: JobItem, onDismiss: () -> Unit, onSave: (JobItem) -> Unit, l
                         "interval" to tr(lang, "app.jobs.interval"),
                         "manual" to tr(lang, "app.jobs.manual"),
                     ).forEach { (k, label) ->
-                        OutlinedButton(
-                            onClick = { kind = k },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
-                        ) { Text(label, color = if (kind == k) Sea else Muted, fontSize = GregalSize.caption, maxLines = 1, softWrap = false) }
+                        FilterChip(selected = kind == k, onClick = { kind = k }, label = { Text(label, maxLines = 1) })
                     }
                 }
                 if (kind == "daily") {
@@ -342,7 +339,7 @@ fun JobEditor(base: JobItem, onDismiss: () -> Unit, onSave: (JobItem) -> Unit, l
                 },
             ) { Text(tr(lang, "btn.save")) }
         },
-        dismissButton = { OutlinedButton(onClick = onDismiss) { Text(tr(lang, "btn.close")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(lang, "act.cancel")) } },
     )
 }
 

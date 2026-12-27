@@ -155,8 +155,8 @@ internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Wind, p
                 }
             }
             stickyHeader(key = "tabs") {
-            // Amb calaix, cinc pestanyes: es poden fer lliscar.
-            if (tabs.size > 4) ScrollableTabRow(selectedTabIndex = tab, containerColor = Pagina, contentColor = Ink, edgePadding = 8.dp,
+            // Amb calaix, quatre pestanyes no hi caben senceres: es poden fer lliscar.
+            if (tabs.size > 3) ScrollableTabRow(selectedTabIndex = tab, containerColor = Pagina, contentColor = Ink, edgePadding = 8.dp,
                 indicator = { positions ->
                     positions.getOrNull(tab)?.let { pos ->
                         with(TabRowDefaults) {
@@ -549,7 +549,7 @@ internal fun WindTradePanel(vm: GregalViewModel?, lang: String, wind: Wind, trad
                     LinearProgressIndicator(progress = { expert.progres }, modifier = Modifier.fillMaxWidth(),
                         color = accent, trackColor = accent.copy(alpha = 0.15f))
                 }
-                else -> Text(tr(lang, "app.trade.moreExpert"), color = accent, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
+                else -> Text(tr(lang, "app.trade.moreExpert"), color = Sea, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(GregalShape.sm).clickable {
                         if (onExpert != null) onExpert() else vm?.startWindExpert(wind.id, trade.name(lang).ifBlank { wind.role })
                     }.padding(vertical = 4.dp).testTag("wind-trade-expert"))
@@ -565,7 +565,7 @@ private fun TradeStats(lang: String, trade: WindTrade, accent: Color) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(trade.name(lang), color = Ink, style = GregalType.heading, modifier = Modifier.weight(1f, fill = false))
-            Text(tr(lang, "app.trade.level", trade.level), color = accent, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold)
+            Text(tr(lang, "app.trade.level", trade.level), color = Ink, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold)
             Box(Modifier.weight(1f).height(4.dp).clip(GregalShape.pill).background(accent.copy(alpha = .16f))) {
                 Box(Modifier.fillMaxWidth(trade.level.coerceIn(1, 10) / 10f).fillMaxHeight().clip(GregalShape.pill).background(accent))
             }
@@ -595,7 +595,7 @@ private fun TradeWatchRow(vm: GregalViewModel?, lang: String, wind: Wind, w: Win
         }
         val on = state == true
         Text(tr(lang, if (on) "app.trade.on" else "app.trade.activate"),
-            color = if (on) accent else Superficie, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold,
+            color = if (on) Ink else Superficie, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.clip(GregalShape.pill)
                 .background(if (on) accent.copy(alpha = .14f) else Ink)
                 .clickable(enabled = !on && !busy) {

@@ -9,7 +9,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -92,6 +97,35 @@ class GalleryTest {
             val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             ui.runOnUiThread { view.draw(android.graphics.Canvas(bmp)) }
             File("build/gallery/$name-$file.png").also { it.parentFile?.mkdirs() }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        // GREGAL_GALLERY_DIALOGS=1 (or a list of pages): what each button opens on top of its page. Every
+        // button is pressed, so point GREGAL_GALLERY at a server that refuses writes.
+        System.getenv("GREGAL_GALLERY_DIALOGS")?.let { only ->
+            val seen = mutableSetOf<String>()
+            fun windows() = android.view.inspector.WindowInspector.getGlobalWindowViews().size
+            fun press(page: String, s: Screen, before: () -> Unit = {}) {
+                if (only != "1" && page !in only.split(',')) return
+                shoot("sota-$page", s, before = before)
+                val base = windows()
+                fun buttons() = ui.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { n ->
+                    (n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }).joinToString(" ").take(40)
+                }
+                for (label in buttons().distinct().filter { it.isNotBlank() && seen.add(it) }.take(16)) runCatching {
+                    val at2 = buttons().indexOf(label)
+                    if (at2 < 0) return@runCatching
+                    ui.onAllNodes(hasClickAction())[at2].performSemanticsAction(SemanticsActions.OnClick)
+                    repeat(6) { Thread.sleep(50); shadowOf(Looper.getMainLooper()).idle(); ui.mainClock.advanceTimeBy(150) }
+                    if (windows() > base) shoot("$page-" + label.replace(Regex("[^\\p{L}0-9]+"), "-"), now.value, instead.value)
+                    shoot("sota-$page", Screen.Settings); shoot("sota-$page", s, before = before)
+                }
+            }
+            press("Codi", Screen.Chat); press("Feina", Screen.Work); press("Sessions", Screen.Sessions)
+            for (d in listOf(NavDest.Today, NavDest.Chats, NavDest.Winds)) press("Vents-$d", Screen.Company) { vm.openVentsChat(null); vm.openTab(d) }
+            press("Vents-xat", Screen.Company) { vm.openTab(NavDest.Chats); vm.openVentsChat("wind:mestral") }
+            press("Nota", Screen.Notes) { vm.notes.value?.notes?.firstOrNull()?.let { vm.openNote(it.id) } }
+            for (s in listOf(Screen.Automatitzacions, Screen.Desat, Screen.Activitat, Screen.Webs, Screen.Docs, Screen.Backlog, Screen.Jobs, Screen.Flows, Screen.Feina)) press(s.name, s)
+            for (p in PrefsPage.entries) if (p != PrefsPage.Index) press("Prefs-$p", Screen.Prefs) { vm.openPreferences(p) }
+            return
         }
         for (s in Screen.entries.filter { it !in setOf(Screen.Pairing, Screen.Goals, Screen.Preview, Screen.Ventet) }) {
             shoot(s.name, s) { if (s == Screen.Activitat) vm.loadWindActivity() }

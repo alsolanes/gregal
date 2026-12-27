@@ -355,8 +355,12 @@ private fun CreateItem(lang: String, onDismiss: () -> Unit, onCreate: (org.json.
                     modifier = Modifier.fillMaxWidth(), minLines = 2)
                 OutlinedTextField(criteria, { criteria = it }, label = { Text(bx(lang, "Criteris (un per línia)", "Criteria (one per line)")) },
                     modifier = Modifier.fillMaxWidth(), minLines = 3)
+                Text(bx(lang, "Mida", "Size"), style = GregalType.caption)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("S", "M", "L").forEach { s -> FilterChip(selected = size == s, onClick = { size = if (size == s) "" else s }, label = { Text(s) }) }
+                }
+                Text(bx(lang, "Quan", "When"), style = GregalType.caption)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("now", "next", "later").forEach { p -> FilterChip(selected = prio == p, onClick = { prio = p }, label = { Text(prioLabel(lang, p)) }) }
                 }
             }
