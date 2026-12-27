@@ -322,7 +322,7 @@
     );
     if (!n.private && S.opts.ask) actions.append(btn(t('Pregunta a un {vent}', 'Ask a {vent}'), () => S.opts.ask(t('Llegeix la meva nota «' + n.title + '» i ', 'Read my note “' + n.title + '” and '))));
     actions.append(btn(t('Esborra', 'Delete'), async () => {
-      if (!await (globalThis.gregalConfirm||confirm)(t('Esborrar «' + n.title + '»?', 'Delete “' + n.title + '”?'))) return;
+      if (!await (globalThis.gregalConfirm||confirm)(t('Esborrar «' + n.title + '»?', 'Delete “' + n.title + '”?'), { danger: true })) return;
       await call('/api/notes', 'POST', { action: 'delete', id: n.id });
       say(t('Nota esborrada.', 'Note deleted.')); closeNote(); loadList();
     }, 'vw-button vw-archive'));

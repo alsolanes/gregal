@@ -147,7 +147,7 @@ dialog.cp-review{
   box-shadow:0 24px 96px #05131e45;border-radius:19px;overflow:hidden;font:inherit;-webkit-app-region:no-drag
 }
 dialog.cp-review[open]{display:flex;flex-direction:column}
-dialog.cp-review.cp-new{width:min(440px,94vw);height:auto;overflow:auto}
+dialog.cp-review.cp-new{width:min(440px,94vw);height:fit-content;overflow:auto}
 .cp-new form{display:grid;min-width:0;gap:14px;padding:20px}
 .cp-new label{display:grid;gap:8px;font-size:14px;font-weight:600;min-width:0}
 .cp-new input{min-width:0;width:100%;border:1px solid var(--cx-edge);border-radius:8px;padding:11px;background:var(--cx-soft);color:var(--ink);font:14px/1.5 var(--mono,monospace)}
@@ -156,7 +156,6 @@ dialog.cp-review.cp-new{width:min(440px,94vw);height:auto;overflow:auto}
 .cp-new form p.cp-warning{color:var(--cx-warn)}
 .cp-new form .cp-review-actions{padding:10px 0 0;justify-content:flex-end}
 .cp-review .cp-review-actions{flex-wrap:wrap}
-.cp-review::backdrop{background:#07141e5e;backdrop-filter:blur(6px)}
 .cp-review .cp-review-title{padding:18px 22px;gap:14px;justify-content:space-between;border-bottom:1px solid var(--cx-edge)}
 .cp-review-title>div{min-width:0}
 .cp-review-title h2{margin:0;color:var(--ink);font:inherit;font-size:20px;letter-spacing:-.03em;font-weight:640}

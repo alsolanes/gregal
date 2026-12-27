@@ -385,7 +385,7 @@
           }
           card.append(element('p','',it.text));
           const change=op=>safe(async()=>{
-            if(op==='delete'&&!await (globalThis.gregalConfirm||confirm)(t('Esborres aquest comentari?','Delete this comment?')))return;
+            if(op==='delete'&&!await (globalThis.gregalConfirm||confirm)(t('Esborres aquest comentari?','Delete this comment?'), {danger:true}))return;
             const data=await api('/comments',{op,id:it.id});
             if (serial===panelID)paint(data.items);
           });
@@ -441,7 +441,7 @@
             if(serial===panelID)reopen();
           }),t('Restaura','Restore')),
           button('delete',t('Esborra la versió','Delete version'),safe(async()=>{
-            if(!await (globalThis.gregalConfirm||confirm)(t(`Esborres la versió «${it.label}»?`,`Delete version “${it.label}”?`)))return;
+            if(!await (globalThis.gregalConfirm||confirm)(t(`Esborres la versió «${it.label}»?`,`Delete version “${it.label}”?`), {danger:true}))return;
             await api(path,null,'DELETE');load();
           })));
           const compare=button(null,t('Compara amb la versió actual','Compare with current version'),safe(async()=>{

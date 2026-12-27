@@ -105,6 +105,11 @@ test('confirm asks yes or no in the page dialog: OK is true, Cancel and Escape a
   all(body, 'button')[0].onclick();
   assert.equal(await no1, false);
 
+  const del = confirmAsk('Delete it?', { danger: true });
+  assert.equal(all(body, 'button')[1].textContent, 'Delete', 'a red button says what it does');
+  all(body, 'button')[0].onclick();
+  assert.equal(await del, false);
+
   const no2 = confirmAsk('Sure?');
   body.children[0].oncancel({ preventDefault() {} });
   assert.equal(await no2, false);

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.72 - 2026-12-27 - Tornar enrere sempre, i diàlegs d'una sola peça
+
+- **«Torna-ho com estava» també funciona quan el vent canvia fitxers amb un script,** com una llista llarga de preus o moltes notes alhora, encara que la carpeta no tingui git. Ja no busca l'original per tot l'ordinador.
+- **Esborrar es veu.** A l'escriptori, les confirmacions que esborren tenen un botó vermell que diu què farà, en lloc d'un «D'acord» com els altres.
+- **Diàlegs de l'escriptori d'una sola peça:** mateix fons a tot arreu, «Fitxer nou» amb la mida justa i botons amb la mateixa forma. Escape també tanca Permisos i Comparteix, que ja no tapa la barra lateral.
+
 ## v2.1.71 - 2026-12-27 - Els Vents saben tornar enrere
 
 - **«Torna-ho com estava» ara funciona als Vents.** Abans de canviar un fitxer, el vent en guarda una còpia durant uns dies. Pot recuperar l'original o explicar què ha canviat sense refiar-se de la memòria. Els fitxers amb claus no es copien mai.

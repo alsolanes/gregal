@@ -31,7 +31,6 @@ dialog.pr-panel{
   font:inherit;font-size:14px;line-height:1.45;overflow:hidden;-webkit-app-region:no-drag;
 }
 dialog.pr-panel[open]{display:flex;flex-direction:column}
-.pr-panel::backdrop{background:#0e202e60;backdrop-filter:blur(7px)}
 .pr-panel *{box-sizing:border-box;min-width:0}
 .pr-panel :is(h2,h3,p,blockquote,pre,ul){margin:0;overflow-wrap:anywhere;white-space:normal}
 .pr-panel h2{color:var(--ink);font:inherit;font-size:25px;font-weight:650;letter-spacing:-.045em;line-height:1.19}

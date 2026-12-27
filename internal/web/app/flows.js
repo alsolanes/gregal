@@ -498,7 +498,7 @@ export const flows = {
   },
 
   async esborra() {
-    if (!await (globalThis.gregalConfirm||confirm)(T('graphs.deleteConfirm').replace('{name}', this.nomDesat))) return;
+    if (!await (globalThis.gregalConfirm||confirm)(T('graphs.deleteConfirm').replace('{name}', this.nomDesat), { danger: true })) return;
     try {
       await j('/api/flows/delete', { method: 'POST', body: JSON.stringify({ name: this.nomDesat }) });
       this.nou(); this.llista();

@@ -234,7 +234,7 @@ export async function renderAutomations(box, opts = {}) {
       } catch (e) { hist.replaceChildren(el('p', 'auto-help', '⚠ ' + e.message)); }
     }, 'auto-btn subtle'));
     actions.append(btn(a.kind === 'followup' ? tx('Desfés', 'Undo') : tx('Treu', 'Remove'), async () => {
-      if (await (globalThis.gregalConfirm||confirm)(tx('Treure aquesta automatització?', 'Remove this automation?') + '\n\n' + a.title)) act(a, 'delete', tx('Fet, l’he tret.', 'Done, removed.'));
+      if (await (globalThis.gregalConfirm||confirm)(tx('Treure aquesta automatització?', 'Remove this automation?') + '\n\n' + a.title, { danger: true, ok: tx('Treu', 'Remove') })) act(a, 'delete', tx('Fet, l’he tret.', 'Done, removed.'));
     }, 'auto-btn subtle'));
     r.append(main, actions, form, hist);
     return r;

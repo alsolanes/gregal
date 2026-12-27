@@ -1294,7 +1294,6 @@ html body #side #productSwitch button {
 #treeBody .tree-row { padding:4px 8px; border-radius:var(--r-sm); transition:background-color .12s; }
 #terminalPage .proc-row { padding:9px 12px; border-radius:var(--r-lg); }
 
-#prefsModal, #keysModal { backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px); }
 #prefsModal .card, #keysModal .card { border-radius:var(--r-lg); }
 
 /* Grups de dates de la llista de converses («Avui», «Ahir», «Aquesta

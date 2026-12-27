@@ -267,7 +267,6 @@ body.docs-embedded #docsPanel > header { display: none; }
 @media(max-width:600px){.ds-ask-row .ds-seg button{font-size:12px;padding:7px}.ds-ask-row .ds-ask-go{width:100%;justify-content:center}}
 
 .ds-photos {margin:auto;box-sizing:border-box;width:min(670px,94vw);max-height:88dvh;overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line-hi);border-radius:22px;padding:22px;box-shadow:0 20px 70px #0003}
-.ds-photos::backdrop {background:#0b141a66;backdrop-filter:blur(4px)}
 .ds-photos :is(header,form){display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:16px}
 .ds-photos header{font-size:20px}
 .ds-photos button,.ds-photos input,.dai-photo {font:inherit;color:var(--ink);border-radius:12px;background:var(--surface);padding:10px 14px;border:1px solid var(--line)}

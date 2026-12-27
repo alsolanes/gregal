@@ -17,11 +17,11 @@
   display:flex; flex-direction:column; overflow:hidden; color:var(--text); background:var(--bg);
   border:1px solid var(--line-hi); border-radius:var(--r-lg); box-shadow:0 24px 64px var(--ombra); }
 .replay-dialog:not([open]), .wrapped-dialog:not([open]) { display:none; }
-.replay-dialog::backdrop, .wrapped-dialog::backdrop { background:color-mix(in srgb, var(--bg) 55%, transparent); }
 .replay-head, .wrapped-head { display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); background:var(--surface); flex-wrap:wrap; }
 .replay-head h2, .wrapped-head h2 { margin:0; font-size:var(--t4); color:var(--ink); }
-.replay-run { margin-left:auto; max-width:min(420px, 60vw); background:var(--panel); color:var(--text); border:1px solid var(--line-hi); border-radius:var(--r-sm); padding:4px 8px; font:inherit; }
+.replay-run { max-width:min(420px, 60vw); background:var(--panel); color:var(--text); border:1px solid var(--line-hi); border-radius:var(--r-sm); padding:4px 8px; font:inherit; }
 .replay-run[hidden] { display:none; }
+.replay-head h2 { margin-right:auto; }
 .replay-icon, .wrapped-icon { margin-left:4px; width:30px; height:30px; border:1px solid transparent; border-radius:var(--r-sm); background:transparent; color:var(--muted); cursor:pointer; font:inherit; }
 .replay-icon:hover, .wrapped-icon:hover { background:var(--hover); color:var(--ink); }
 .replay-stage { position:relative; padding:12px 16px 0; }

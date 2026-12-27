@@ -3,9 +3,12 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"gregal/internal/agent"
 	"gregal/internal/llm"
@@ -77,25 +80,85 @@ func (w *windWork) add(name, args, out string, err error, before string) {
 	}
 }
 
-// keepBefore copies a file the first time the turn edits it, so that a later
-// "leave it as it was" does not depend on what the model can remember.
+// keepBefore copies each file the first time the turn is about to change it, so
+// that a later "leave it as it was" does not depend on what the model can
+// remember: the file an edit names, or the ones a command names.
 func (w *windWork) keepBefore(dir, name, args string) string {
 	var a struct {
-		Path string `json:"path"`
+		Path    string `json:"path"`
+		Command string `json:"command"`
 	}
-	if !encarrecEdits[name] || json.Unmarshal([]byte(args), &a) != nil {
+	if dir == "" || json.Unmarshal([]byte(args), &a) != nil {
 		return ""
+	}
+	var files []string
+	switch {
+	case encarrecEdits[name]:
+		files = []string{a.Path}
+	case name == "bash" || name == "bash_background":
+		if verdict, _ := tools.Classify(a.Command); verdict != "allow" {
+			files = commandFiles(dir, a.Command)
+		}
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.kept[a.Path] {
-		return ""
+	var copies []string
+	for _, f := range files {
+		if f != "" && !filepath.IsAbs(f) {
+			f = filepath.Join(dir, f)
+		}
+		f = filepath.Clean(f)
+		if w.kept[f] {
+			continue
+		}
+		if w.kept == nil {
+			w.kept = map[string]bool{}
+		}
+		w.kept[f] = true
+		if c := tools.KeepBefore(dir, f); c != "" {
+			copies = append(copies, c)
+		}
 	}
-	if w.kept == nil {
-		w.kept = map[string]bool{}
+	return strings.Join(copies, ", ")
+}
+
+// commandFiles are the files inside dir that a shell command names, also in the
+// code of a script. Relative names count from dir and from any folder it names.
+func commandFiles(dir, command string) []string {
+	const most = 20
+	bases, files := []string{dir}, []string{}
+	words := strings.FieldsFunc(command, func(r rune) bool {
+		return unicode.IsSpace(r) || strings.ContainsRune("\\\"'`()[]{}<>|;&=,", r)
+	})
+	// A name with spaces comes whole between quotes.
+	words = append(words, strings.FieldsFunc(command, func(r rune) bool { return strings.ContainsRune("\"'`\n", r) })...)
+	for _, word := range words {
+		for _, base := range bases {
+			f := word
+			if !filepath.IsAbs(f) {
+				f = filepath.Join(base, f)
+			}
+			rel, err := filepath.Rel(dir, f)
+			// What Gregal keeps for itself is no work of theirs.
+			if err != nil || rel == "." || !filepath.IsLocal(rel) || strings.HasPrefix(filepath.ToSlash(rel), ".gregal/") {
+				continue
+			}
+			info, err := os.Lstat(f)
+			if err != nil {
+				continue
+			}
+			if info.IsDir() {
+				bases = append(bases, f)
+			} else if info.Mode().IsRegular() {
+				files = append(files, f)
+			}
+			break
+		}
+		if len(files) == most || len(bases) == most {
+			break
+		}
 	}
-	w.kept[a.Path] = true
-	return tools.KeepBefore(dir, a.Path)
+	return files
 }
 
 // wrap apunta cada crida d'eina (no la de carregar eines, que no és feina).
@@ -150,7 +213,7 @@ func windWorkNote(w *llm.MessageWork) string {
 				line += " (failed)"
 			}
 			if st.Before != "" {
-				line += " (the file as it was before: " + st.Before + ")"
+				line += " (as it was before: " + st.Before + ")"
 			}
 			if len(line) <= room {
 				keep[i], room = line+"\n", room-len(line)

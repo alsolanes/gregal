@@ -147,7 +147,8 @@
 /* El reset treia el margin:auto amb què el navegador centra els <dialog>:
    els modals sense regla pròpia (Arena, col·lectiu…) quedaven a la cantonada. */
 dialog { margin:auto; }
-dialog::backdrop { background:color-mix(in srgb, var(--bg) 55%, transparent); }
+/* One veil behind every dialog; only the full-screen ones cover the page. */
+dialog::backdrop, .ws-overlay, .qn-backdrop, #prefsModal, #keysModal { background:rgb(10 18 26 / .45); backdrop-filter:blur(3px); }
 /* The app shell stays anchored; only its inner panels may scroll. Unlike
    hidden, clip also prevents scrollIntoView/focus from scrolling the root. */
 html, body { width:100%; height:100%; overflow:clip; }
@@ -244,7 +245,7 @@ button:disabled { opacity:.45; cursor:not-allowed; }
 .conv-head button:hover { color:var(--ink); background:var(--hover); }
 
 /* Selector de projecte: recents + navegador de carpetes, sense escriure rutes. */
-.ws-overlay { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:60; }
+.ws-overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:60; }
 .ws-box { width:min(640px, 92vw); max-height:84vh; display:flex; flex-direction:column; gap:10px;
   background:var(--panel, var(--bg)); color:var(--ink); border:1px solid var(--line); border-radius:var(--r-lg); padding:16px 18px;
   box-shadow:none; font-size:var(--t3); }
@@ -873,7 +874,6 @@ body:not(.working) .spin { animation:none; }
 .ask-actions { display:flex; justify-content:flex-end; gap:8px; }
 .ask-text { margin:0; font-size:var(--t2); line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
 .ask-actions button.danger[type=submit] { background:var(--red); border-color:var(--red); color:#fff; }
-.ask-dialog::backdrop { background:rgba(0,0,0,.45); }
 .ask-actions button[type=submit] { background:var(--accent); border-color:var(--accent); color:var(--on-accent, #fff); }
 .collective-toast { position:fixed; left:50%; top:72px; transform:translateX(-50%); background:var(--panel); border:1px solid var(--line-hi); padding:10px 16px; border-radius:var(--r-lg); z-index:9999; max-width:min(560px, 90vw); box-shadow:0 8px 28px rgba(0,0,0,.28); font-size:var(--t2); }
 .pf-check { position:relative; flex:0 0 auto; width:40px; height:22px; cursor:pointer; }
@@ -1135,8 +1135,7 @@ body.view-normal .msg.t .out:not(details[open] .out) { display:none; }
 /* L'enllaç i el QR d'una invitació (Comptes del servidor). */
 .pf-invite-link { margin-top:8px; display:flex; flex-wrap:wrap; align-items:center; gap:6px; word-break:break-all; }
 .pf-qr { display:block; width:184px; height:184px; margin-top:10px; border-radius:8px; }
-#prefsModal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:61;
-  background:rgba(0,0,0,.55); }
+#prefsModal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:61; }
 #prefsModal.on { display:flex; }
 #prefsModal .card { width:min(560px,94%); max-height:84vh; overflow:auto; background:var(--surface);
   border:1px solid var(--line-hi); border-radius:var(--r-lg); box-shadow:0 24px 64px rgba(0,0,0,.45); }
@@ -1205,8 +1204,7 @@ body.view-normal .msg.t .out:not(details[open] .out) { display:none; }
   color:var(--text); text-align:left; cursor:pointer; font:var(--t2) var(--mono); white-space:pre; overflow:hidden; text-overflow:ellipsis; }
 .ap-list button:hover { color:var(--ink); background:var(--surface-hi); }
 .ap-buit { padding:10px 8px; color:var(--faint); font-size:var(--t2); }
-#keysModal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:60;
-  background:rgba(0,0,0,.55); }
+#keysModal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:60; }
 #keysModal.on { display:flex; }
 #keysModal .card { max-width:460px; width:92%; max-height:80vh; overflow:auto; background:var(--surface);
   border:1px solid var(--line); border-radius:var(--r-lg); padding:16px 18px; }

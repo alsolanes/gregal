@@ -46,7 +46,6 @@ dialog.design-ideas{
   font:inherit;font-size:14px;line-height:1.42;text-align:left;isolation:isolate;
 }
 dialog.design-ideas[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
-.design-ideas::backdrop{background:#050a1094;backdrop-filter:blur(7px)}
 .design-ideas,.design-ideas *{box-sizing:border-box;scrollbar-width:thin}
 .design-ideas [hidden]{display:none!important}
 .design-ideas :is(button,input,textarea,select){

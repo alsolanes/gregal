@@ -186,3 +186,33 @@ func TestNextTurnCanReadTheFileAsItWas(t *testing.T) {
 		t.Fatalf("copy = %q, %v", raw, err)
 	}
 }
+
+// A script changes files without the edit tools: the ones it names are copied too.
+func TestAScriptKeepsTheFilesItNames(t *testing.T) {
+	dir := t.TempDir()
+	for _, d := range []string{"botiga", ".gregal/out"} {
+		if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, f := range []string{"preus.csv", "botiga/estoc.csv", "estoc vell.csv", ".env", ".gregal/out/before-x.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte(f), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for command, want := range map[string]int{
+		"python - <<'PY'\nopen('preus.csv','w').write('x')\nPY": 1,
+		"cd botiga && sed -i 's/a/b/' estoc.csv":                1,
+		"rm preus.csv botiga/estoc.csv":                         2,
+		"cp .gregal/out/before-x.txt preus.csv":                 1,
+		"rm .env ../fora.csv":                                   0,
+		"sort -o 'estoc vell.csv' x":                            1,
+		"cat preus.csv":                                         0,
+	} {
+		args, _ := json.Marshal(map[string]string{"command": command})
+		got := newWindWork().keepBefore(dir, "bash", string(args))
+		if n := strings.Count(got, "before-"); n != want {
+			t.Errorf("%q kept %q, want %d", command, got, want)
+		}
+	}
+}
