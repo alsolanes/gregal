@@ -34,6 +34,8 @@ func (h *Hub) extraRoutes(handle func(string, http.HandlerFunc)) {
 	handle("/api/companion/checkin", h.route((*Server).handleCompanionCheckinPet))
 	handle("/api/companion/pets", h.route((*Server).handleCompanionPets))
 	handle("/api/companion/chat", h.route((*Server).handleCompanionPetChat))
+	handle("/api/winds/skill-draft", h.route((*Server).handleSkillDraft))
+	handle("/api/winds/import-skills", h.route((*Server).handleSkillImport))
 	handle("/api/winds", h.route((*Server).handleWinds))
 	handle("/api/winds/avatar-theme", h.route((*Server).handleWindsAvatarTheme))
 	handle("/api/winds/photo", h.route((*Server).handleWindPhoto))
