@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v2.1.71 - 2026-12-27 - Els Vents saben tornar enrere
+
+- **«Torna-ho com estava» ara funciona als Vents.** Abans de canviar un fitxer, el vent en guarda una còpia durant uns dies. Pot recuperar l'original o explicar què ha canviat sense refiar-se de la memòria. Els fitxers amb claus no es copien mai.
+- **Quan fa una web, el vent la veu sencera en mida de mòbil,** també la part de baix, sense repetir la mateixa captura.
+- **Al mòbil, amb la lletra gran,** Avui, Projectes, Fons del xat, Paleta i Explora ja no tallen ni parteixen els textos.
+- **Connexions més endreçades al mòbil:** a Calendari, Gmail i Resum del matí els botons ja no toquen els camps i es veu quin és el principal.
+
 ## v2.1.70 - 2026-12-27 - Els Vents ho diuen clar a l'escriptori
 
 - **Als Vents de l'escriptori, si una pàgina no es pot carregar ho diu igual a tot arreu,** amb un botó per tornar-ho a provar. Automatitzacions ja no diu que el resum del matí està desactivat quan no ho sap.
