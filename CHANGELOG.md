@@ -4,6 +4,12 @@
 
 - El navegador que engega Gregal es tanca sempre amb ell, també si el procés s’atura de cop. Abans podien quedar desenes de Chromes invisibles ocupant processador i memòria.
 
+## v2.1.75 - 2026-12-27 - El Bibliotecari dels Vents
+
+- **El Bibliotecari dels Vents.** Revisa per lots el coneixement acumulat i les notes noves. Conserva els fets duradors, agrupa apunts relacionats, retira previsions caducades i assenyala contradiccions. La memòria personal es manté separada.
+- **Revisió automàtica.** El servidor comprova les caducitats cada mitja hora i repassa de matinada el que toca revisar. Per cercar novetats fa servir els interessos que has autoritzat com a públics.
+- **Tu tens el control.** Al perfil del vent, a Android i al web, pots revisar, editar, fixar i arxivar coneixements. Tens 30 dies per recuperar-los i un registre per veure què ha canviat.
+
 ## v2.1.74 - 2026-12-27 - Esborrar sempre pregunta, i portades que apareixen fetes
 
 - **Esborrar sempre pregunta abans.** Al mòbil, xats, maletes, fluxos i feines programades; a l'escriptori, els encàrrecs dels vents i els fluxos desats. El botó és vermell a tot arreu.

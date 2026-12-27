@@ -144,7 +144,7 @@ func (s *Server) changeShelf(id string, b *windShelf, n shelfNote, action, text 
 			return err
 		}
 		b.Marks[n.ID] = shelfMark{Pinned: true, Kind: "stable"}
-	case "edit", "archive", "expire", "duplicate", "obsolete", "update":
+	case "edit", "archive", "expire", "duplicate", "obsolete", "update", "merge":
 		if err := s.replaceShelf(id, b, n, action, text, now); err != nil {
 			return err
 		}

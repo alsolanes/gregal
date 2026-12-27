@@ -462,7 +462,7 @@ func (s *Server) windHasResidue(id string) bool {
 			}
 		}
 	}
-	for _, sub := range []string{"wind-memory", "wind-knowledge", "wind-skills", "wind-documents", "wind-tasks"} {
+	for _, sub := range []string{"wind-memory", "wind-knowledge", "wind-skills", "wind-documents", "wind-tasks", "wind-shelves"} {
 		matches, _ := filepath.Glob(filepath.Join(s.windStateDir(), sub, id+"*"))
 		for _, m := range matches {
 			base := filepath.Base(m)

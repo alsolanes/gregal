@@ -295,12 +295,28 @@ test('a wind that writes a live document opens it in the side panel, as one of m
 
 
 // A personal wind (no squad) with its own pack, on an account in Free mode or with a theme.
+test('the Librarian reviews the selected wind and restores archived notes by ID', async () => {
+  const f = await avatarBoot('free');
+  await byText(f.nav, 'button', 'Winds').click(); await settle();
+  await byText(byText(f.page, '.vw-member', 'Xaloc'), 'button', 'Profile').click(); await settle();
+  await byText(f.doc.body, 'button', 'Librarian').click(); await settle();
+  const dialog = f.doc.body.children.at(-1);
+  assert.ok(f.requests.some(r => r.url === '/api/winds/shelf?wind=xaloc'));
+  await byText(dialog, 'button', 'Review and clean now').click(); await settle();
+  assert.equal(f.requests.findLast(r => r.url === '/api/winds/shelf').body.action, 'review');
+  await byText(dialog, 'button', 'Archived · 1').click(); await settle();
+  await byText(dialog, 'button', 'Restore').click(); await settle();
+  assert.deepEqual(f.requests.findLast(r => r.url === '/api/winds/shelf').body,
+    { wind: 'xaloc', action: 'restore', id: 'expired' });
+});
+
 function avatarBoot(theme) {
   // More winds than the sidebar lists; the profiles are under «All winds».
   const mine = [{ id: 'xaloc', name: 'Xaloc', color: '#F5B45D', role: 'Música', style: 'pso', avatar: 'esperit' }, winds[1],
     { id: 'ponent', name: 'Ponent', color: '#EACF87', style: 'msn' }, { id: 'mestral', name: 'Mestral', color: '#BFCFA4', style: 'esn' }];
   const ok = data => ({ ok: true, status: 200, json: async () => data });
   return boot({ api: r => r.url === '/api/winds' && r.method === 'GET' ? ok({ winds: mine, avatarTheme: theme }) : isWindPost(r) ? ok({ wind: r.body })
+    : r.url.startsWith('/api/winds/shelf') ? ok({Archive:[{ID:'expired', Text:'Old odds', Kind:'obsolete'}]})
     : r.url === '/api/winds/tidy' ? ok({ groups: [], test: [], unused: [] }) : null });
 }
 const isWindPost = r => r.method === 'POST' && ['/api/winds', '/api/winds?create=1'].includes(r.url);

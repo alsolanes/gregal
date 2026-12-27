@@ -29,6 +29,12 @@ func (s *Server) handleShelf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodPost && q.Action == "review" {
+		if q.ID == "" {
+			if _, err := s.expireShelf(q.Wind, time.Now()); err != nil {
+				http.Error(w, "knowledge unavailable", 500)
+				return
+			}
+		}
 		if err := s.reviewShelf(r.Context(), q.Wind, q.ID, time.Now(), true); err != nil {
 			http.Error(w, "knowledge review unavailable", http.StatusServiceUnavailable)
 			return

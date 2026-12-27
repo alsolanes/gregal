@@ -259,7 +259,7 @@ func (s *Server) runTeamFlow(ctx context.Context, run teamFlowRun, emit func(str
 			if node.Wind != "" {
 				wind, _ := s.winds.ByID(node.Wind)
 				seat.System += "\nYour identity: " + wind.Name + ". Specialty: " + wind.Role + ". Instructions: " + wind.Persona + "\n"
-				seat.System += s.windMemorySystem(node.Wind) + companion.WindBrainSystem(s.windBrain(node.Wind)) + s.windSkillsSystem(node.Wind)
+				seat.System += s.windMemorySystem(node.Wind) + companion.WindBrainSystem(s.currentBrain(node.Wind)) + s.windSkillsSystem(node.Wind)
 				ctx = agent.WithSkillsDirs(ctx, s.windSkillsDir(node.Wind))
 			}
 			// Cada eina que fa el membre és un senyal de vida: abans el gos
