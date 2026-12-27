@@ -209,6 +209,9 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
         return JSONObject(submitOnce("/api/v2/push/test", payload, 16)).optBoolean("accepted")
     }
 
+    internal fun importAgent(body: JSONObject): JSONObject =
+        JSONObject(submitOnce("/api/winds/import-skills", body))
+
     internal fun persistentSubmit(body: JSONObject): PersistentDetail {
         val detail = GregalJson.decodeFromString<PersistentDetail>(submitOnce("/api/persistent", body))
         require(persistentId.matches(detail.id) && (!body.has("id") || body.getString("id") == detail.id))
