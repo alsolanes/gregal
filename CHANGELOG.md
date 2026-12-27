@@ -4,6 +4,7 @@
 
 - **Als Vents de l'escriptori, si una pàgina no es pot carregar ho diu igual a tot arreu,** amb un botó per tornar-ho a provar. Automatitzacions ja no diu que el resum del matí està desactivat quan no ho sap.
 - **Grafs i GitHub, més endreçats a l'escriptori:** els camps i els botons ja no queden partits ni tallats.
+- **En instal·lacions noves, cada model fa servir la seva temperatura.** Gregal ja no n'imposa cap per al xat ni per al codi. La configuració que ja tens no canvia.
 
 ## v2.1.69 - 2026-12-26 - Menys passos perduts i pàgines que diuen què passa
 
