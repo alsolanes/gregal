@@ -48,6 +48,10 @@ func (s *Server) handleSkillImport(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "unknown source", http.StatusNotFound)
 			return
 		}
+		if !req.Dismiss && len(req.Items) == 0 && source.persona() == "" {
+			http.Error(w, "missing profile instructions", http.StatusBadRequest)
+			return
+		}
 		if req.Dismiss {
 			if s.dismissProfile(source, req.Revision) != nil {
 				http.Error(w, "profile changed", http.StatusConflict)
@@ -69,13 +73,14 @@ func (s *Server) applySkillBatch(w http.ResponseWriter, req skillBatch, source s
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if req.Confirm && result.Count > 0 && source.ID != "" && req.Revision != "" {
+	if req.Confirm && (result.Count > 0 || result.PersonaOnly) && source.ID != "" && req.Revision != "" {
 		_ = s.dismissProfile(source, req.Revision)
 	}
 	writeJSON(w, result)
 }
 
 type skillPlan struct {
+	PersonaOnly      bool
 	Count            int
 	Skipped, Changed []string
 	Wind             string
@@ -83,7 +88,8 @@ type skillPlan struct {
 
 func (s *Server) importSkills(req skillBatch) (skillPlan, error) {
 	var plan skillPlan
-	if len(req.Items) == 0 || len(req.Items) > 500 || len(req.Winds) > 50 {
+	plan.PersonaOnly = len(req.Items) == 0 && req.Source != "" && req.Create != "" && strings.TrimSpace(req.Persona) != ""
+	if (!plan.PersonaOnly && len(req.Items) == 0) || len(req.Items) > 500 || len(req.Winds) > 50 {
 		return plan, fmt.Errorf("invalid selection")
 	}
 	dirs, fresh, err := s.importDestinations(req, &plan)
@@ -96,7 +102,7 @@ func (s *Server) importSkills(req skillBatch) (skillPlan, error) {
 	}
 	writes := s.planSkillWrites(dirs, items, &plan)
 	plan.Count = len(writes)
-	if !req.Confirm || plan.Count == 0 {
+	if !req.Confirm || (plan.Count == 0 && !plan.PersonaOnly) {
 		return plan, nil
 	}
 	return plan, s.commitSkillWrites(writes, fresh, plan.Wind)
@@ -226,7 +232,7 @@ func (s *Server) listSkillSources(w http.ResponseWriter, r *http.Request) {
 	if id := r.URL.Query().Get("source"); id != "" {
 		for _, src := range sources {
 			if src.ID == id {
-				writeJSON(w, map[string]any{"items": src.cards(), "persona": src.persona()})
+				writeJSON(w, map[string]any{"items": src.cards(), "persona": src.persona(), "revision": src.offer().Revision})
 				return
 			}
 		}
@@ -237,7 +243,14 @@ func (s *Server) listSkillSources(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"offers": s.profileOffers(sources)})
 		return
 	}
-	writeJSON(w, map[string]any{"sources": sources})
+	var found []profileOffer
+	for _, src := range sources {
+		o := src.offer()
+		if o.Count > 0 || hasSoul(src.home) {
+			found = append(found, o)
+		}
+	}
+	writeJSON(w, map[string]any{"sources": found})
 }
 
 func (s *Server) importWind(req skillBatch) (companion.Wind, string, error) {

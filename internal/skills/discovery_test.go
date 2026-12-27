@@ -7,7 +7,7 @@ import (
 )
 
 func TestProductDiscovery(t *testing.T) {
-	for q, id := range map[string]string{"On surt Converteix-ho en una skill?": "bibliotecari", "Com puc millorar una skill?": "bibliotecari", "Com funciona el perfil detectat?": "importacio", "Com activo /persistent?": "persistent", "Com puc importar skills?": "importacio", "Hi ha cap vent Bibliotecari?": "bibliotecari", "What does the Librarian do?": "bibliotecari", "Qui són els vents?": "equip", "Què és la Rotllana?": "grups", "On és la memòria?": "memoria", "Com creo rutines?": "feines", "Què és l’Estudi?": "estudi", "Com afegeixo connexions?": "connexions", "Com importo l’Ada d’Hermes?": "importacio"} {
+	for q, id := range map[string]string{"Com puc detectar Hermes sense triar cap carpeta?": "importacio", "On surt Converteix-ho en una skill?": "bibliotecari", "Com puc millorar una skill?": "bibliotecari", "Com funciona el perfil detectat?": "importacio", "Com activo /persistent?": "persistent", "Com puc importar skills?": "importacio", "Hi ha cap vent Bibliotecari?": "bibliotecari", "What does the Librarian do?": "bibliotecari", "Qui són els vents?": "equip", "Què és la Rotllana?": "grups", "On és la memòria?": "memoria", "Com creo rutines?": "feines", "Què és l’Estudi?": "estudi", "Com afegeixo connexions?": "connexions", "Com importo l’Ada d’Hermes?": "importacio"} {
 		if !strings.Contains(ProductBrief(q), "gregal-"+id+":") {
 			t.Error(q)
 		}

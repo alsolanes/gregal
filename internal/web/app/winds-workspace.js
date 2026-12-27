@@ -1525,9 +1525,9 @@
    const box=el('aside','vw-agent-offer');
    box.setAttribute('role','status');
    const offer=offers[0];
-   box.append(el('span','',t('He trobat '+offer.Count+' skills de '+offer.Label+'.','I found '+offer.Count+' skills from '+offer.Label+'.')));
+   box.append(el('span','',!offer.Count?t('He trobat l’agent ','I found the agent ')+offer.Label:t('He trobat '+offer.Count+' skills de '+offer.Label+'.','I found '+offer.Count+' skills from '+offer.Label+'.')));
    box.append(btn(t('Crea un vent','Create a wind'),()=>importSkills(offer,'new')),
-    btn(t('Importa skills','Import skills'),()=>importSkills(offer,'winds')),
+    ...(offer.Count?[btn(t('Importa skills','Import skills'),()=>importSkills(offer,'winds'))]:[]),
     btn(t('Descarta','Dismiss'),async()=>{
      await call(url,'POST',{Dismiss:true,Source:offer.ID,Revision:offer.Revision});box.remove();
     }));
@@ -1542,16 +1542,16 @@
   const error=e=>{message.textContent=e.message;message.scrollIntoView?.({block:'nearest'});};
   try{
    const [{sources},{winds}]=await Promise.all([call(url),call('/api/winds')]);
-   message.textContent=t('Tria un perfil o obre la carpeta skills del teu agent. Només s’importa el text dels fitxers SKILL.md seleccionats.','Choose a profile or open your agent’s skills folder. Only text from selected SKILL.md files is imported.');
+   message.textContent=sources?.length?t('Agents detectats. Tria quin vols importar.','Detected agents. Choose one to import.'):t('No he trobat agents accessibles en aquest servidor.','No accessible agents found on this server.');
    const choices=el('div','vw-import-choices'),panel=el('div');
    let version=0;
    function show(items,label,source=null,persona=""){
     panel.replaceChildren();
     panel.append(el('h3','',label));
-    if(!items.length){panel.append(el('p','vw-muted',t('Cap SKILL.md disponible.','No SKILL.md available.')));return;}
-    const picked=new Set(),search=field(panel,t('Cerca per nom, tema o contingut','Find by name, topic or content'));
+    if(!items.length&&!persona){panel.append(el('p','vw-muted',t('Cap SKILL.md disponible.','No SKILL.md available.')));return;}
+    const picked=new Set(source?.Hermes&&destination==='new'?items.filter(x=>!x.Bundled||x.Learned):[]),search=field(panel,t('Cerca per nom, tema o contingut','Find by name, topic or content'));
     const count=el('strong'),list=el('div','vw-import-list');
-    const sync=()=>{count.textContent=t(picked.size+' de '+items.length+' seleccionades',picked.size+' of '+items.length+' selected');review.disabled=!picked.size;};
+    const sync=()=>{count.textContent=t(picked.size+' de '+items.length+' seleccionades',picked.size+' of '+items.length+' selected');review.disabled=!picked.size&&!(target.value==='new'&&useVoice.checked&&voice?.value.trim());};
     const visible=()=>items.filter(x=>[x.Name,x.Category,x.Description,x.Body].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()));
     function draw(){
      list.replaceChildren();
@@ -1572,28 +1572,28 @@
     actions.append(btn(t('Tria les visibles','Select visible'),()=>{visible().forEach(x=>picked.add(x));draw();}),
       btn(t('Desmarca-les','Clear'),()=>{picked.clear();draw();}));
     if(items.some(x=>x.Learned))actions.append(btn(t('Tria les apreses','Select learned'),()=>{items.filter(x=>x.Learned).forEach(x=>picked.add(x));draw();}));
-    panel.append(actions,count,list,el('h3','',t('Qui les podrà consultar?','Who can use them?')));
+    if(items.length)panel.append(actions,count,list,el('h3','',t('Qui les podrà consultar?','Who can use them?')));else search.parentNode.hidden=true;
     const target=el('select'),newWind=el('div'),existing=el('div','vw-import-choices');
     target.setAttribute('aria-label',t('Destí','Destination'));
     for(const [id,text] of [['new',t('Un vent nou','A new wind')],['winds',t('Vents concrets','Selected winds')],['shared',t('Tots els meus vents i Codi','All my winds and Codi')]]){
      const option=el('option','',text);option.value=id;target.append(option);
     }
     const name=field(newWind,t('Nom del vent','Wind name'),label.includes(' · ')?label.split(' · ').pop().replace(/^default$/,''):'');
-    target.value=destination;
+    target.value=items.length?destination:'new';target.hidden=!items.length;
     const voice=persona?field(newWind,t('Instruccions del perfil · revisa-les abans de copiar','Profile instructions · review before copying'),persona,true):null;
     const useVoice=el('input');useVoice.type='checkbox';
-    if(voice){const opt=el('label');opt.append(useVoice,t('Copia aquestes instruccions al nou vent','Copy these instructions to the new wind'));newWind.append(opt);}
+    if(voice){useVoice.onchange=sync;voice.oninput=sync;const opt=el('label');opt.append(useVoice,t('Copia aquestes instruccions al nou vent','Copy these instructions to the new wind'));newWind.append(opt);}
     if(source?.Name)name.value=source.Name;
     const selected=new Set();
     for(const w of winds){
      const wrap=el('label'),check=el('input');check.type='checkbox';check.onchange=()=>check.checked?selected.add(w.id):selected.delete(w.id);
      wrap.append(check,w.name);existing.append(wrap);
     }
-    target.onchange=()=>{newWind.hidden=target.value!=='new';existing.hidden=target.value!=='winds';};target.onchange();
+    target.onchange=()=>{newWind.hidden=target.value!=='new';existing.hidden=target.value!=='winds';sync();};
     const status=el('p','vw-muted');status.setAttribute('role','status');
     const review=btn(t('Revisa la importació','Review import'),async()=>{
      const req={Items:[...picked].map(({Name,Body})=>({Name,Body}))};
-     if(source?.ID){req.Source=source.ID;if(offer?.ID===source.ID)req.Revision=offer.Revision;}
+     if(source?.ID){req.Source=source.ID;req.Revision=source.Revision||(offer?.ID===source.ID?offer.Revision:'');}
      if(target.value==='new'&&voice&&useVoice.checked)req.Persona=voice.value;
      if(target.value==='new'){req.Create=name.value.trim();if(!req.Create){name.focus();return;}}
      if(target.value==='winds'){req.Winds=[...selected];if(!selected.size){status.textContent=t('Tria un vent.','Select a wind.');return;}}
@@ -1609,13 +1609,13 @@
       if(plan.Changed?.length)confirm.append(el('p','',t('Versions diferents que es conservaran','Different versions kept unchanged')+' · '+plan.Changed.join(', ')));
       confirm.append(el('p','vw-muted',t('Revisa les instruccions i els possibles secrets. Les eines pròpies del proveïdor, els adjunts, les converses i la memòria queden fora.','Review instructions and possible secrets. Provider tools, attachments, chats and memory are excluded.')));
       const note=el('p');confirm.append(note);
-      if(plan.Count){
-       const save=btn(t('Importa','Import')+' ('+plan.Count+')',async()=>{
+      if(plan.Count||plan.PersonaOnly){
+       const save=btn(plan.PersonaOnly?t('Importa l’agent','Import agent'):t('Importa','Import')+' ('+plan.Count+')',async()=>{
         save.disabled=true;
         try{
          const result=await call(url,'POST',{...req,Confirm:true});
          confirm.close();panel.replaceChildren();choices.replaceChildren();
-         message.textContent=t('Skills importades','Skills imported')+' · '+result.Count+' · '+destination;
+         message.textContent=result.PersonaOnly?t('Vent creat','Wind created')+' · '+destination:t('Skills importades','Skills imported')+' · '+result.Count+' · '+destination;
          if(mounted){state.winds=(await call('/api/winds')).winds;renderNav();render();}
         }catch(e){note.textContent=e.message;save.disabled=false;}
        },'vw-primary');confirm.append(save);
@@ -1623,13 +1623,16 @@
       confirm.append(btn(t('Torna','Back'),()=>confirm.close()));
      }catch(e){status.textContent=e.message;}finally{sync();}
     },'vw-primary');
-    panel.append(target,newWind,existing,el('p','vw-muted',t('En revisar, enviaràs les skills triades al teu servidor Gregal.','Review sends the selected skills to your Gregal server.')),review,status);draw();
+    target.onchange();panel.append(target,newWind,existing,el('p','vw-muted',t('En revisar, enviaràs les skills triades al teu servidor Gregal.','Review sends the selected skills to your Gregal server.')),review,status);draw();
    }
    async function loadSource(src){
     const v=++version;panel.replaceChildren(el('p','vw-muted',t('Llegint…','Reading…')));
-    try{const data=await call(url+'?source='+encodeURIComponent(src.ID));if(v===version)show(data.items||[],src.Label,src,data.persona);}catch(e){error(e);}
+    try{const data=await call(url+'?source='+encodeURIComponent(src.ID));if(v===version)show(data.items||[],src.Label,{...src,Revision:data.revision||src.Revision},data.persona);}catch(e){error(e);}
    }
-   for(const src of sources||[])choices.append(btn(src.Label,()=>loadSource(src)));
+   for(const src of sources||[]){
+    const pick=btn(src.Label,()=>loadSource(src),'vw-button');
+    choices.append(pick);
+   }
    const initial=(sources||[]).find(src=>src.ID&&src.ID===offer?.ID);
    if(initial)await loadSource(initial);
    const files=el('input');files.type='file';files.multiple=true;files.setAttribute('webkitdirectory','');files.hidden=true;
@@ -1645,7 +1648,9 @@
      if(v===version)show(items,chosen[0]?.webkitRelativePath.split('/')[0]||t('Carpeta','Folder'));
     }catch(e){error(e);}
    };
-   choices.append(files,btn(t('Tria una carpeta…','Choose a folder…'),()=>files.click()));d.append(choices,panel);
+   const manual=el('details');manual.append(el('summary','',t('Altres opcions','Other options')),files,btn(t('Tria una carpeta…','Choose a folder…'),()=>files.click()));
+   choices.append(btn(t('Torna a buscar','Search again'),()=>{d.close();return importSkills(null,destination);}));
+   d.append(choices,panel,manual);
   }catch(e){error(e);}
  }
  async function library(){heading(t('Biblioteca','Library'),t('La memòria i el coneixement es poden conservar, recuperar i compartir entre vents.','Memory and knowledge can be kept, recovered and shared between winds.'));const offer=btn(t('Importa skills','Import skills'),importSkills);

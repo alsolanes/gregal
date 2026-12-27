@@ -14,10 +14,11 @@ import (
 )
 
 type skillSource struct {
-	Label string
-	ID    string
-	Name  string
-	home  string
+	Label  string
+	ID     string
+	Name   string
+	Hermes bool
+	home   string
 }
 
 // Only the server operator can assign a local profile to a named account.
@@ -26,9 +27,12 @@ func serverProfile(label, base string) (skillSource, bool) {
 	if !filepath.IsAbs(base) || strings.TrimSpace(label) == "" {
 		return skillSource{}, false
 	}
-	for _, p := range []string{base, filepath.Join(base, "skills")} {
-		fi, err := os.Lstat(p)
-		if err != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
+	if !profileDir(base) {
+		return skillSource{}, false
+	}
+	dir := filepath.Join(base, "skills")
+	if !profileDir(dir) {
+		if _, err := os.Lstat(dir); !os.IsNotExist(err) || !hasSoul(base) {
 			return skillSource{}, false
 		}
 	}
@@ -39,28 +43,52 @@ func serverProfile(label, base string) (skillSource, bool) {
 	return skillSource{Label: label, ID: respHash(label, filepath.Clean(base)), Name: name, home: base}, true
 }
 
+func profileDir(path string) bool {
+	fi, err := os.Lstat(path)
+	return err == nil && fi.IsDir() && fi.Mode()&os.ModeSymlink == 0
+}
+
+func hasSoul(base string) bool {
+	fi, err := os.Lstat(filepath.Join(base, "SOUL.md"))
+	return err == nil && fi.Mode().IsRegular() && fi.Size() > 0 && fi.Size() <= 16<<10
+}
+
 func (s *Server) skillSources(r *http.Request) []skillSource {
-	var out []skillSource
 	if s.user != nil && !s.user.Tothom {
-		var accounts map[string]map[string]string
-		if s.user.Name == "" || json.Unmarshal([]byte(os.Getenv("GREGAL_AGENT_PROFILES")), &accounts) != nil {
-			return nil
-		}
-		for name, base := range accounts[s.user.Name] {
+		return accountSources(s.user)
+	}
+	if s.localProfileAccess(r) {
+		return localSkillSources()
+	}
+	// Paired Android and web clients of a single-user server can discover
+	// Hermes without exposing the server's other applications remotely.
+	if s.user != nil && s.user.Tothom && s.user.Admin && s.Token != "" && !s.users.Actiu() {
+		return discoverHermes(nil, nil)
+	}
+	return nil
+}
+
+// An explicit grant covers just that profile. Automatic discovery never
+// infers ownership from the name of a user, an agent or a directory.
+func accountSources(u *User) []skillSource {
+	if u.Name == "" {
+		return nil
+	}
+	var accounts map[string]map[string]string
+	var out []skillSource
+	if json.Unmarshal([]byte(os.Getenv("GREGAL_AGENT_PROFILES")), &accounts) == nil {
+		for name, base := range accounts[u.Name] {
 			if src, ok := serverProfile(name, base); ok {
 				if src.Name == "" {
 					src.Name = name
 				}
+				src.Hermes = strings.HasPrefix(strings.ToLower(name), "hermes")
 				out = append(out, src)
 			}
 		}
-		sort.Slice(out, func(i, j int) bool { return out[i].Label < out[j].Label })
-		return out
 	}
-	if !s.localProfileAccess(r) {
-		return nil
-	}
-	return localSkillSources()
+	sort.Slice(out, func(i, j int) bool { return out[i].Label < out[j].Label })
+	return discoverHermes(out, u)
 }
 
 func (s *Server) localProfileAccess(r *http.Request) bool {
@@ -77,43 +105,95 @@ func (s *Server) localProfileAccess(r *http.Request) bool {
 	return true
 }
 
+func hermesLocations(u *User) []string {
+	paths := []string{strings.TrimSpace(os.Getenv("HERMES_HOME"))}
+	if home, err := os.UserHomeDir(); err == nil {
+		paths = append(paths, filepath.Join(home, ".hermes"))
+	}
+	for _, key := range []string{"LOCALAPPDATA", "APPDATA"} {
+		if root := os.Getenv(key); root != "" {
+			paths = append(paths, filepath.Join(root, "hermes"))
+		}
+	}
+	if u != nil {
+		for _, root := range append([]string{u.Home}, u.Roots...) {
+			if !filepath.IsAbs(root) {
+				continue
+			}
+			paths = append(paths, filepath.Join(root, ".hermes"), filepath.Join(root, "hermes"))
+			if strings.EqualFold(filepath.Base(root), ".hermes") || strings.EqualFold(filepath.Base(root), "hermes") || strings.EqualFold(filepath.Base(filepath.Dir(root)), "profiles") {
+				paths = append(paths, root)
+			}
+		}
+	}
+	return paths
+}
+
+func discoverHermes(out []skillSource, u *User) []skillSource {
+	seen := map[string]bool{}
+	for _, src := range out {
+		seen[realPath(src.home)] = true
+	}
+	add := func(base, name string) {
+		if !u.Allowed(base) || seen[realPath(base)] {
+			return
+		}
+		label := "Hermes · " + name
+		if name == "default" {
+			label = "Hermes"
+		}
+		src, ok := serverProfile(label, base)
+		if !ok {
+			return
+		}
+		seen[realPath(base)] = true
+		src.Hermes = true
+		for _, previous := range out {
+			if previous.Label == src.Label {
+				src.Label = fmt.Sprintf("%s (%d)", label, len(out)+1)
+				break
+			}
+		}
+		if src.Name == "" {
+			src.Name = "Hermes"
+		}
+		out = append(out, src)
+	}
+	visited := map[string]bool{}
+	for _, base := range hermesLocations(u) {
+		if !filepath.IsAbs(base) || !u.Allowed(base) || !profileDir(base) {
+			continue
+		}
+		key := realPath(base)
+		if visited[key] {
+			continue
+		}
+		visited[key] = true
+		if strings.EqualFold(filepath.Base(filepath.Dir(base)), "profiles") {
+			add(base, filepath.Base(base))
+		} else {
+			add(base, "default")
+		}
+		visitHermesProfiles(u, base, add)
+	}
+	return out
+}
+
 func localSkillSources() []skillSource {
-	var out []skillSource
+	out := discoverHermes(nil, nil)
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return out
 	}
 	seen := map[string]bool{}
+	for _, src := range out {
+		seen[realPath(src.home)] = true
+	}
 	add := func(label, base string) {
-		if base == "" {
-			return
-		}
-		dir := filepath.Join(base, "skills")
 		src, ok := serverProfile(label, base)
-		if !ok || seen[dir] {
-			return
-		}
-		seen[dir] = true
-		out = append(out, src)
-	}
-	roots := []string{os.Getenv("HERMES_HOME"), filepath.Join(home, ".hermes")}
-	if la := os.Getenv("LOCALAPPDATA"); la != "" {
-		roots = append(roots, filepath.Join(la, "hermes"))
-	}
-	visited := map[string]bool{}
-	for i, base := range roots {
-		if base == "" || visited[base] {
-			continue
-		}
-		visited[base] = true
-		label := fmt.Sprintf("Hermes %d · ", i+1)
-		add(label+"default", base)
-		profiles := filepath.Join(base, "profiles")
-		entries, _ := os.ReadDir(profiles)
-		for _, e := range entries {
-			if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
-				add(label+e.Name(), filepath.Join(profiles, e.Name()))
-			}
+		if ok && !seen[realPath(base)] {
+			seen[realPath(base)] = true
+			out = append(out, src)
 		}
 	}
 	add("Claude Code", filepath.Join(home, ".claude"))
@@ -199,7 +279,13 @@ func (src skillSource) offer() profileOffer {
 		}
 		return nil
 	})
-	return profileOffer{src, respHash(parts...), len(parts)}
+	count := len(parts)
+	if hasSoul(src.home) {
+		if fi, err := os.Lstat(filepath.Join(src.home, "SOUL.md")); err == nil {
+			parts = append(parts, fmt.Sprintf("soul:%d:%d", fi.Size(), fi.ModTime().UnixNano()))
+		}
+	}
+	return profileOffer{src, respHash(parts...), count}
 }
 
 func (s *Server) offerPath(src skillSource) string {
@@ -209,7 +295,7 @@ func (s *Server) profileOffers(sources []skillSource) []profileOffer {
 	var offers []profileOffer
 	for _, src := range sources {
 		o := src.offer()
-		if o.Count == 0 {
+		if o.Count == 0 && !hasSoul(src.home) {
 			continue
 		}
 		old, _ := os.ReadFile(s.offerPath(src))
@@ -228,4 +314,17 @@ func (s *Server) dismissProfile(src skillSource, revision string) error {
 		return err
 	}
 	return os.WriteFile(path, []byte(revision), 0600)
+}
+
+func visitHermesProfiles(u *User, base string, add func(string, string)) {
+	profiles := filepath.Join(base, "profiles")
+	if !profileDir(profiles) || !u.Allowed(profiles) {
+		return
+	}
+	entries, _ := os.ReadDir(profiles)
+	for _, e := range entries {
+		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+			add(filepath.Join(profiles, e.Name()), e.Name())
+		}
+	}
 }

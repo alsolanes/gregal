@@ -1608,3 +1608,19 @@ test('a complex reply offers an editable brief without generating or saving on i
  assert.ok(byText(d,'button','Save skill'));
  assert.ok(!f.requests.some(r=>r.method==='POST'&&r.url==='/api/winds/import-skills'));
 });
+
+test('detected Hermes agent preselects personal skills without a folder picker',async()=>{
+ const url='/api/winds/import-skills',ok=data=>({ok:true,json:async()=>data});
+ const f=await boot({api:r=>{
+  if(r.url===url+'?source=agent')return ok({revision:'v2',items:[{Name:'local',Body:'Procedure'},{Name:'base',Body:'Other',Bundled:true}]});
+  if(r.url===url)return ok(r.method==='GET'?{sources:[{ID:'agent',Name:'Ada',Label:'Hermes · Ada',Hermes:true}]}:{Count:1});
+ }});
+ await byText(f.nav,'button','Winds').click();await settle();
+ await byText(f.page,'button','Import an agent').click();
+ await byText(f.doc.body,'button','Hermes · Ada').click();
+ await byText(f.doc.body,'button','Review import').click();
+ const req=f.requests.find(r=>r.method==='POST'&&r.url===url).body;
+ assert.equal(req.Create,'Ada');assert.equal(req.Revision,'v2');
+ assert.deepEqual(req.Items.map(x=>x.Name),['local']);
+ assert.equal(req.Confirm,undefined);
+});

@@ -3,8 +3,8 @@
 ## Crear l’Ada des d’un perfil propi
 
 1. Obre **Vents → Importa un agent**, al costat de **Crea un vent**, al web, a l’escriptori o a Android. També hi ha l’accés de Biblioteca al web. A Android tria la carpeta del perfil amb el selector del dispositiu.
-2. En una sessió local, selecciona el perfil d’Hermes, Codex, Claude Code o Agent Skills que reconeguis. Els perfils d’Hermes es detecten sota `profiles/<perfil>/skills`. En un compte amb nom, tria la carpeta `skills` del perfil al dispositiu. Cada persona ha d’obrir el seu propi compte de Gregal.
-3. Cerca i desplega els fitxers per llegir-los. Revisa si contenen dades personals, claus, instruccions inadequades o dependències d’eines que Gregal no té. Marca només les skills que vulguis. En triar una carpeta, fins aquí la lectura es fa al navegador.
+2. Tria l’agent d’Hermes de la llista de perfils detectats. No cal triar carpetes. El web i Android consulten el servidor connectat. Amb **Torna a buscar** actualitzes la llista. **Altres opcions** permet obrir manualment una carpeta del dispositiu si l’agent és en una altra màquina.
+3. Cerca i desplega els fitxers per llegir-los. Revisa si contenen dades personals, claus, instruccions inadequades o dependències d’eines que Gregal no té. Les skills pròpies i apreses del perfil d’Hermes es premarquen per crear un vent. Deixa marcades només les que vulguis. En triar una carpeta, fins aquí la lectura es fa al navegador.
 4. Escull **Un vent nou**, escriu **Ada** i prem **Revisa la importació**. En aquest pas les instruccions seleccionades s’envien al servidor de Gregal per comparar-les amb el catàleg. També pots triar vents concrets o compartir les skills amb tots els teus vents i Codi.
 5. Comprova el destí i el recompte. **Importa** crea les còpies noves. Si hi ha noms coincidents, Gregal conserva el que ja tenies i indica quines versions difereixen. Pots tornar a obrir el perfil per detectar novetats.
 
@@ -22,13 +22,13 @@ Al perfil del vent, obre **Bibliotecari → Suggeriments de skills**. La revisi�
 
 En obrir l’inici de Vents, Gregal mostra una proposta per a un perfil amb fitxers SKILL.md. Pots crear un vent nou, afegir skills a vents existents o descartar l’avís. Si el descartes o importes des de la proposta, només tornarà a aparèixer quan canviïn els fitxers detectats. Es comparen els noms, la mida i la data de modificació. El recompte inicial pot incloure fitxers arxivats o no vàlids que es filtren en obrir el perfil. L’avís és dins l’aplicació.
 
-En mode local es detecten els perfils del mateix ordinador. Si hi ha comptes amb nom, l’administrador pot establir la variable d’entorn `GREGAL_AGENT_PROFILES` abans d’iniciar el servidor. El valor és un objecte JSON amb el nom exacte del compte i les arrels absolutes dels perfils autoritzats. Exemple fictici per a un servidor Windows:
+Gregal detecta Hermes a HERMES_HOME, ~/.hermes i les ubicacions hermes de LOCALAPPDATA i APPDATA a Windows, tant per al perfil principal com per als agents de profiles/. En un servidor personal també hi accedeix el client autenticat amb el token del propietari. En comptes amb nom es comproven les ubicacions autoritzades, incloses .hermes i hermes dins del directori personal i de les arrels permeses. Un perfil amb SOUL.md es pot importar sense skills si es marca explícitament la còpia de la personalitat. Si un perfil queda fora d’aquestes ubicacions, l’administrador pot establir la variable d’entorn `GREGAL_AGENT_PROFILES` abans d’iniciar el servidor. El valor és un objecte JSON amb el nom exacte del compte i les arrels absolutes dels perfils autoritzats. Exemple fictici per a un servidor Windows:
 
 ```json
 {"carla":{"Hermes · Ada":"C:/Agents/Hermes/profiles/ada"}}
 ```
 
-L’arrel ha de contenir `skills/`. L’assignació concedeix al compte accés de lectura als SKILL.md del perfil i a SOUL.md si existeix. No la configuris per a perfils que no pertanyin a la persona. No s’associa cap compte només perquè coincideixi el nom.
+L’arrel ha de contenir una carpeta de skills o un SOUL.md. L’assignació concedeix al compte accés de lectura als SKILL.md del perfil i a SOUL.md si existeix. No la configuris per a perfils que no pertanyin a la persona. No s’associa cap compte només perquè coincideixi el nom.
 
 ## Crear i mantenir skills
 
