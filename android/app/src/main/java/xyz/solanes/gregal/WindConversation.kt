@@ -406,7 +406,6 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                 val gap = chatRowGap(idx, firstOfRun, look.dense)
                 // Mentre la resposta és en directe la fila només creix: el primer fotograma del text
                 // (encara buit, que es revela a poc a poc) era més baix que els punts i el fil hi saltava.
-                var tallest by remember { mutableIntStateOf(0) }
                 if (m.kind == "memory") {
                     val facts = remember(m.text) { m.text.lines().map { it.trim() }.filter { it.isNotEmpty() } }
                     MemoryNotice(lang, facts) { vm.forgetLearned(wind.id, facts) }
@@ -418,9 +417,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                         clipboard.setText(AnnotatedString(stripMdInline(handoffBody(m.text, m.by.name))))
                         scope.launch { vm.notify(tr(lang, "app.vents.copied")) }
                     }
-                } else Column(Modifier.padding(top = gap).testTag("chat-row").then(if (!m.streaming) Modifier else Modifier
-                    .heightIn(min = with(androidx.compose.ui.platform.LocalDensity.current) { tallest.toDp() })
-                    .onSizeChanged { tallest = maxOf(tallest, it.height) })) {
+                } else Column(Modifier.padding(top = gap).testTag("chat-row").liveRowHeight(m)) {
                     if (idx == newFrom && fold != idx) ThreadDivider(threadCopy(lang, "new"), accent = true)
                     if (m.kind == "guest" && m.speakerName.isNotBlank()) GuestJoinsLine(lang, m.speakerName)
                     val cap = rememberBubbleCapture()

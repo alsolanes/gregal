@@ -68,28 +68,28 @@ internal fun cardFallback(body: String): List<Seg> {
 
 fun splitMd(src: String, streaming: Boolean = false): List<Seg> {
     val out = mutableListOf<Seg>()
-    var rest = src
+    var start = 0
     while (true) {
-        val b = rest.indexOf("```")
+        val b = src.indexOf("```", start)
         if (b < 0) {
-            out += splitBlockLines(rest, streaming)
+            out += splitBlockLines(src.substring(start), streaming)
             break
         }
-        if (b > 0) out += splitBlockLines(rest.substring(0, b))
-        val end = rest.indexOf("```", b + 3)
+        if (b > start) out += splitBlockLines(src.substring(start, b))
+        val end = src.indexOf("```", b + 3)
         if (end < 0) {
-            val open = rest.substring(b + 3)
+            val open = src.substring(b + 3)
             // Una targeta o un gràfic a mig escriure (en directe): no el JSON en cru.
             out += if (open.startsWith("gregal-") || open.startsWith("chart")) listOf(Seg.Italic("…"))
                 else listOf(Seg.Block("", open.trim('\n')))
             break
         }
-        var inner = rest.substring(b + 3, end).trim('\n')
+        var inner = src.substring(b + 3, end).trim('\n')
         // «```gregal-recipe {…}» a la mateixa línia (els models ho fan): el JSON
         // passa a la línia següent, com si l'hagués escrit bé.
-        Regex("^(gregal-[a-z]+|chart)[ \\t]+(\\{[\\s\\S]*)$").find(inner)?.let { inner = it.groupValues[1] + "\n" + it.groupValues[2] }
+        inlineCardRe.find(inner)?.let { inner = it.groupValues[1] + "\n" + it.groupValues[2] }
         val nl = inner.indexOf('\n')
-        if (nl > 0 && !inner.substring(0, nl).contains(' ') && inner.substring(0, nl).length <= 20) {
+        if (nl in 1..20 && !inner.substring(0, nl).contains(' ')) {
             val lang = inner.substring(0, nl)
             val body = inner.substring(nl + 1)
             // Bloc chart amb JSON vàlid: gràfic; si no, codi com sempre.
@@ -124,11 +124,13 @@ fun splitMd(src: String, streaming: Boolean = false): List<Seg> {
         } else {
             out += listOf(Seg.Block("", inner))
         }
-        rest = rest.substring(end + 3)
+        start = end + 3
     }
     return out
 }
 
+private val inlineCardRe = Regex("^(gregal-[a-z]+|chart)[ \\t]+(\\{[\\s\\S]*)$")
+private val bareDomainRe = Regex("(?i)^www\\.[^.\\s]+\\.[a-z]")
 private val headingRe = Regex("^(#{1,6})\\s+(.*)$")
 private val hrRe = Regex("^\\s*(---+|\\*\\*\\*+|___+)\\s*$")
 private val quoteRe = Regex("^\\s*>\\s?(.*)$")
@@ -152,6 +154,14 @@ private fun splitBlockLines(s: String, streaming: Boolean = false): List<Seg> {
     // Primer bloc de codi ja separat: aquí només queden línies normals.
     while (i < lines.size) {
         val line = lines[i]
+        // Plain lines cannot start a heading, divider, quote, list or table.
+        val first = line.firstOrNull { !it.isWhitespace() }
+        if (first == null || (first !in "#-*_|>•" && !first.isDigit())) {
+            if (i > 0) out += Seg.Text("\n")
+            out += parseInline(line)
+            i++
+            continue
+        }
         // A live table arrives a few characters at a time. Avoid displaying
         // raw pipes, dividers or part of a number before the row is complete.
         // Completed replies, paragraphs and fenced code use normal parsing.
@@ -230,6 +240,9 @@ private val pendingPhoto = Regex("""!\[[^\]\n]*]\(\s*image:[^)\n]*(?:\)|$)""")
 fun parseInline(src: String): List<Seg> {
     val s = if (src.contains("image:")) src.replace(pendingPhoto, "") else src
     if (s.isEmpty()) return emptyList()
+    if (s.none { it in "\\\\*`[" } && !s.contains("http", ignoreCase = true) && !s.contains("www.", ignoreCase = true)) {
+        return listOf(Seg.Text(s))
+    }
     val out = mutableListOf<Seg>()
     val buf = StringBuilder()
     var i = 0
@@ -330,7 +343,7 @@ fun parseInline(src: String): List<Seg> {
         // Darrere de «](» no: és l'adreça d'un [](url) sense text, que es queda com a text.
         // També «web:https://…», «**https://…**» i www.…, com al web (md.js); no
         // enganxada a una lletra, «/», «=», «@» o «.» (dins d'una altra adreça).
-        val www = s.startsWith("www.", i, ignoreCase = true)
+        val www = (s[i] == 'w' || s[i] == 'W') && s.startsWith("www.", i, ignoreCase = true)
         if ((s[i] == 'h' || s[i] == 'H' || www) && (i == 0 || !(s[i - 1].isLetterOrDigit() || s[i - 1] in "/=@.&_-")) &&
             !(i >= 2 && s[i - 1] == '(' && s[i - 2] == ']') &&
             (www || s.startsWith("https://", i, ignoreCase = true) || s.startsWith("http://", i, ignoreCase = true))) {
@@ -339,7 +352,7 @@ fun parseInline(src: String): List<Seg> {
             var url = trimUrlTail(s.substring(i, end))
             // Un «)» final sense «(» a dins és de la frase: «(https://x.com)».
             while (url.endsWith(")") && url.count { it == '(' } < url.count { it == ')' }) url = trimUrlTail(url.dropLast(1))
-            val ok = if (www) Regex("(?i)^www\\.[^.\\s]+\\.[a-z]").containsMatchIn(url) else url.length > url.indexOf("://") + 3
+            val ok = if (www) bareDomainRe.containsMatchIn(url) else url.length > url.indexOf("://") + 3
             if (ok) {
                 flush()
                 out += Seg.Link(url, if (www) "https://$url" else url)

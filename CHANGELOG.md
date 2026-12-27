@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.73 - 2026-12-27 - Respostes més àgils i cua dels models locals
+
+- **Cua dels models locals.** El xat mostra la posició a la cua quan el servidor ho admet. Gregal adapta els subagents a la capacitat disponible i dona prioritat a les peticions interactives.
+- **Respostes llargues.** El web i Android processen el Markdown amb menys feina repetida. L'escriptori llegeix els recursos locals de manera asíncrona i limita la memòria cau.
+- **Motor i Vents.** Es redueixen les còpies en preparar historials, compactar converses i reconstruir les crides a eines durant la resposta.
+
 ## v2.1.72 - 2026-12-27 - Tornar enrere sempre, i diàlegs d'una sola peça
 
 - **«Torna-ho com estava» també funciona quan el vent canvia fitxers amb un script,** com una llista llarga de preus o moltes notes alhora, encara que la carpeta no tingui git. Ja no busca l'original per tot l'ordinador.
