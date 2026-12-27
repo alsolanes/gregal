@@ -56,6 +56,12 @@ func ProductBrief(msg string) string {
 }
 
 func Search(cat []Skill, query string) string {
+	return RankedSearch(cat, query, nil, nil, 8)
+}
+
+// RankedSearch keeps the lexical fallback even if the configured embedding
+// service is unavailable. Quality can reorder matches but never creates one.
+func RankedSearch(cat []Skill, query string, quality, semantic map[string]int, limit int) string {
 	terms := strings.Fields(words(query))
 	if len(terms) > 12 {
 		terms = terms[:12]
@@ -70,7 +76,7 @@ func Search(cat []Skill, query string) string {
 			continue
 		}
 		title, desc, body := words(s.Nom+" "+s.Titol), words(s.Descripcio), words(s.Cos)
-		score := 0
+		score := semantic[s.Nom]
 		for _, t := range terms {
 			switch {
 			case strings.Contains(title, t):
@@ -82,7 +88,7 @@ func Search(cat []Skill, query string) string {
 			}
 		}
 		if score > 0 {
-			hits = append(hits, hit{s, score})
+			hits = append(hits, hit{s, score + quality[s.Nom]})
 		}
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return hits[i].score > hits[j].score })
@@ -91,7 +97,7 @@ func Search(cat []Skill, query string) string {
 	}
 	var b strings.Builder
 	for i, h := range hits {
-		if i == 8 {
+		if i == limit {
 			break
 		}
 		fmt.Fprintf(&b, "- %.120s: %.240s\n", h.Nom, h.Descripcio)

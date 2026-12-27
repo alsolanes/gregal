@@ -323,7 +323,7 @@ test('a saved watch is marked and an existing study is read without a second POS
   assert.equal(f.requests.filter(r => r.url === '/api/winds/expert' && r.method === 'POST').length, 0);
 });
 
-function avatarBoot(theme, trade = false) {
+function avatarBoot(theme, trade = false, shelf = {}) {
   // More winds than the sidebar lists; the profiles are under «All winds».
   const mine = [{ id: 'xaloc', name: 'Xaloc', color: '#F5B45D', role: 'Música', style: 'pso', avatar: 'esperit' }, winds[1],
     { id: 'ponent', name: 'Ponent', color: '#EACF87', style: 'msn' }, { id: 'mestral', name: 'Mestral', color: '#BFCFA4', style: 'esn' }];
@@ -331,7 +331,7 @@ function avatarBoot(theme, trade = false) {
   return boot({ api: r => r.url === '/api/winds' && r.method === 'GET' ? ok({ winds: mine, avatarTheme: theme }) : isWindPost(r) ? ok({ wind: r.body })
     : trade && r.url.startsWith('/api/winds/profile?') ? ok({trade:{name_en:'Music',level:2,watches:[{label_en:'Concerts',enabled:true,time:'10:00'}]}})
     : trade && r.url.startsWith('/api/winds/expert?') ? ok({tema:'Jazz',fase:'fet',result:'Saved notes'})
-    : r.url.startsWith('/api/winds/shelf') ? ok({Archive:[{ID:'expired', Text:'Old odds', Kind:'obsolete'}]})
+    : r.url.startsWith('/api/winds/shelf') ? ok({...shelf,Archive:[{ID:'expired', Text:'Old odds', Kind:'obsolete'}]})
     : r.url === '/api/winds/tidy' ? ok({ groups: [], test: [], unused: [] }) : null });
 }
 const isWindPost = r => r.method === 'POST' && ['/api/winds', '/api/winds?create=1'].includes(r.url);
@@ -1607,6 +1607,22 @@ test('a complex reply offers an editable brief without generating or saving on i
  assert.equal(f.requests.find(r=>r.url==='/api/winds/skill-draft').body.Brief,brief.value);
  assert.ok(byText(d,'button','Save skill'));
  assert.ok(!f.requests.some(r=>r.method==='POST'&&r.url==='/api/winds/import-skills'));
+});
+
+test('the Librarian opens an automatic draft locally and requires explicit saving', async () => {
+  const draft={ID:'candidate',Created:123,Name:'example',Description:'Check totals',Body:'Review the sums'};
+  const f=await avatarBoot('free',false,{Learning:{Drafts:[draft],Automatic:true}});
+  await byText(f.nav,'button','Winds').click();await settle();
+  await byText(byText(f.page,'.vw-member','Xaloc'),'button','Profile').click();await settle();
+  await byText(f.doc.body,'button','Librarian').click();await settle();
+  const panel=f.doc.body.children.at(-1);
+  await byText(panel,'button','Review draft').click();
+  const editor=f.doc.body.children.at(-1);
+  assert.equal(editor.querySelector('textarea').value,draft.Body);
+  assert.ok(byText(editor,'button','Save skill'));
+  assert.ok(!f.requests.some(r=>r.method==='POST'&&/skill-draft|import-skills/.test(r.url)));
+  await byText(panel,'button','Dismiss').click();await settle();
+  assert.equal(f.requests.findLast(r=>r.url==='/api/winds/shelf').body.action,'skill-dismiss');
 });
 
 test('detected Hermes agent preselects personal skills without a folder picker',async()=>{

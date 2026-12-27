@@ -170,3 +170,21 @@ func dot(a, b []float32) float64 {
 	}
 	return s
 }
+
+// Similarities returns cosine scores in input order. The caller owns consent,
+// the data boundary and the time budget. No text or vectors are persisted.
+func Similarities(ctx context.Context, query string, titles []string) []float64 {
+	cfg := Current()
+	if !cfg.EmbeddingsOn() || len(titles) == 0 {
+		return nil
+	}
+	vectors, err := embedTexts(ctx, cfg.Embed, append([]string{query}, titles...))
+	if err != nil || len(vectors) != len(titles)+1 {
+		return nil
+	}
+	scores := make([]float64, len(titles))
+	for i, v := range vectors[1:] {
+		scores[i] = dot(vectors[0], v)
+	}
+	return scores
+}

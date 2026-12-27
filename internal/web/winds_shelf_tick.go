@@ -97,7 +97,10 @@ func (s *Server) expireShelf(id string, now time.Time) (bool, error) {
 			}
 		}
 	}
-	if len(b.Notes) == 0 && len(b.Activity) == 0 {
+	if (len(b.Notes) > 0 || len(b.Activity) > 0) && now.Hour() >= 2 && now.Hour() < 6 && now.Unix()-b.Learning.Reviewed >= 20*3600 {
+		b.reviewLearning(now)
+	}
+	if len(b.Notes) == 0 && len(b.Activity) == 0 && !b.Learning.Automatic && b.Learning.Reviewed == 0 {
 		return pending, nil
 	}
 	return pending, s.storeShelf(id, b)
