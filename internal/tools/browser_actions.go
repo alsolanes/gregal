@@ -333,12 +333,14 @@ const jsOverflow = `(() => {
 // web al mòbil el model instal·lava puppeteer i escrivia scripts de mesura
 // (desenes de passos en una web senzilla).
 func (b *Browser) ScreenshotAtWidth(width float64) (string, string, error) {
-	return b.ScreenshotAtSize(width, 0)
+	return b.ScreenshotAtSize(width, 0, -1)
 }
 
 // ScreenshotAtSize també admet l'alçada útil del visor, sense les barres
-// del telèfon. En un joc, uns pocs píxels poden amagar tota una fila.
-func (b *Browser) ScreenshotAtSize(width, height float64) (string, string, error) {
+// del telèfon. En un joc, uns pocs píxels poden amagar tota una fila. Amb top
+// >= 0 la captura comença en aquell punt: la pàgina té una altra alçada quan no
+// s'emula, i un desplaçament fet abans no arriba on el model volia mirar.
+func (b *Browser) ScreenshotAtSize(width, height, top float64) (string, string, error) {
 	w, h, mobile := viewportSize(width, height)
 	// Un telèfon es veu a densitat 2, com a la mà: a 1 el text petit i els
 	// detalls surten borrosos i el model no hi veu els defectes.
@@ -360,6 +362,10 @@ func (b *Browser) ScreenshotAtSize(width, height float64) (string, string, error
 		b.mu.Unlock()
 	}()
 	time.Sleep(350 * time.Millisecond) // el reflow i les media queries
+	if top >= 0 {
+		_, _ = b.evalString(fmt.Sprintf("scrollTo({top: %f, behavior: 'instant'})", top))
+		time.Sleep(350 * time.Millisecond) // el que apareix en desplaçar-se
+	}
 	metrics, evalErr := b.evalString(jsOverflow)
 	img, _, err := b.ScreenshotRegion(nil)
 	if err != nil {
@@ -370,6 +376,9 @@ func (b *Browser) ScreenshotAtSize(width, height float64) (string, string, error
 		note += " (phone emulation)"
 	}
 	note += layoutNote(metrics, evalErr)
+	if y, err := b.evalString("String(Math.round(scrollY))"); err == nil {
+		note += " · image starts at y=" + y + " (y:N shows the page from there)"
+	}
 	return img, note + " · the browser is back to its normal size; do not click x/y from this image", nil
 }
 
@@ -810,7 +819,11 @@ func browserDo(b *Browser, action string, a browserArgs, quiet bool) (string, []
 			}
 		}
 		if w, h := a.num("width"), a.num("height"); w > 0 || h > 0 || a.boolean("mobile") {
-			img, note, err := b.ScreenshotAtSize(w, h)
+			top := -1.0
+			if _, ok := a["y"]; ok {
+				top = a.num("y")
+			}
+			img, note, err := b.ScreenshotAtSize(w, h, top)
 			if err != nil {
 				return "", nil, err
 			}

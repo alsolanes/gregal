@@ -90,6 +90,21 @@ func TestLiveBrowserMobileScreenshot(t *testing.T) {
 	if err != nil || !strings.Contains(txt, "0 px of vertical scroll") {
 		t.Fatalf("sense alçada explícita el joc hi cap: %v %s", err, txt)
 	}
+	if _, _, err := BrowserAction(t.Context(), "open", map[string]any{"url": page("llarga.html", `<body style="margin:0"><div style="height:1200px">Dalt</div><div style="height:654px;background:#00f">Baix</div>`)}); err != nil {
+		t.Fatal(err)
+	}
+	lower := &TurnShots{}
+	txt, _, err = BrowserAction(WithTurnShots(context.Background(), lower), "screenshot", map[string]any{"width": 360, "height": 654, "y": 1200})
+	if err != nil || !strings.Contains(txt, "image starts at y=1200") || len(lower.Shots()) != 1 {
+		t.Fatalf("a phone screenshot must reach below the fold: %v %s", err, txt)
+	}
+	img, err := jpeg.Decode(bytes.NewReader(lower.Shots()[0].Image))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, _, b, _ := img.At(360, 1000).RGBA(); b < 0xe000 || r > 0x2000 {
+		t.Fatalf("the image is not the lower part of the page: r=%x b=%x", r, b)
+	}
 	// On a computer too: what lies below the fold is not in the image.
 	if _, _, err := BrowserAction(t.Context(), "open", map[string]any{"url": page("tauler.html", `<body style="margin:0"><div style="height:5000px">Tauler</div>`)}); err != nil {
 		t.Fatal(err)
