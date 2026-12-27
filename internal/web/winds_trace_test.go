@@ -21,16 +21,11 @@ func TestWindTraceFilePreviewKeepsPathsAndCountsInsteadOfBrokenJSON(t *testing.T
 		b, _ := json.Marshal(args)
 		w := newWindWork()
 		w.add(name, string(b), "", nil)
-		for i, raw := range []string{windTraceTool(name, string(b)).Args, w.message().Steps[0].Args} {
+		for _, raw := range []string{windTraceTool(name, string(b)).Args, w.message().Steps[0].Args} {
 			var obj map[string]any
 			if json.Unmarshal([]byte(raw), &obj) != nil || obj["path"] != args["path"] || obj["summarized"] != true ||
-				len(raw) > windWorkEditMax {
+				strings.Contains(raw, "PRIVATE") || len(raw) > windWorkArgsMax {
 				t.Fatalf("bad preview: %.120s", raw)
-			}
-			// The live view never shows file content; what the wind keeps for its
-			// next turn has the start of each edit, not of a whole new file.
-			if kept := i == 1 && name != "write"; strings.Contains(raw, "PRIVATE") != kept {
-				t.Errorf("%s content kept=%v expected %v: %.200s", name, !kept, kept, raw)
 			}
 			for key, n := range numbers {
 				if obj[key] != float64(n) {

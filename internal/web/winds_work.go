@@ -2,7 +2,6 @@ package web
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"sync"
 	"time"
@@ -59,7 +58,7 @@ func (w *windWork) add(name, args, out string, err error) {
 		if encarrecEdits[name] {
 			limit = windWorkEditMax
 		}
-		st.Args = withEditExcerpts(windToolPreview(name, args, limit), args, limit)
+		st.Args = windToolPreview(name, args, limit)
 		res := agent.SenseMarcaExterna(out)
 		if err != nil {
 			res = strings.TrimSpace("ERROR: " + err.Error() + "\n" + out)
@@ -73,39 +72,6 @@ func (w *windWork) add(name, args, out string, err error) {
 	if len(w.steps) > windWorkStepsMax {
 		w.steps = append(w.steps[:0:0], w.steps[len(w.steps)-windWorkStepsMax:]...)
 	}
-}
-
-type windEditText struct {
-	Old string `json:"old_string"`
-	New string `json:"new_string"`
-}
-
-// withEditExcerpts adds the start of each change to the summary of a large
-// edit, if they all fit. With only a count, the wind could not say in the next
-// turn what it had changed.
-func withEditExcerpts(summary, args string, limit int) string {
-	var a struct {
-		windEditText
-		Edits []windEditText `json:"edits"`
-	}
-	var full map[string]any
-	if summary == args || json.Unmarshal([]byte(summary), &full) != nil || json.Unmarshal([]byte(args), &a) != nil {
-		return summary
-	}
-	if a.Old+a.New != "" {
-		a.Edits = append(a.Edits, a.windEditText)
-	}
-	for size := limit / (2*len(a.Edits) + 1); len(a.Edits) > 0 && size >= 40; size = size * 3 / 4 {
-		cut := make([]windEditText, len(a.Edits))
-		for i, e := range a.Edits {
-			cut[i] = windEditText{Old: trimTrace(e.Old, size), New: trimTrace(e.New, size)}
-		}
-		full["changes"] = cut
-		if b, _ := json.Marshal(full); len(b) <= limit {
-			return string(b)
-		}
-	}
-	return summary
 }
 
 // wrap apunta cada crida d'eina (no la de carregar eines, que no és feina).
