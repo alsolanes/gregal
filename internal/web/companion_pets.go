@@ -71,7 +71,7 @@ func (s *Server) handleCompanionCheckinPet(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "unknown pet", http.StatusBadRequest)
 		return
 	}
-	p, role, ok2 := s.sideRoleRef()
+	p, role, ok2 := s.windSideRoleRef()
 	if !ok2 {
 		http.Error(w, "no side role available", http.StatusServiceUnavailable)
 		return

@@ -42,7 +42,6 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -199,7 +198,7 @@ fun ComposerPlusMenu(
     onMode: (String) -> Unit,
     onAttachDoc: () -> Unit = {},
 ) {
-    androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = onClose) {
+    GregalMenu(expanded = expanded, onDismissRequest = onClose) {
         GregalMenuItem(tr(lang, "app.composer.attach"), { onAttach(); onClose() },
             enabled = canAttach, icon = Icons.Rounded.Image)
         GregalMenuItem(tr(lang, "app.composer.attachDoc"), { onAttachDoc(); onClose() },

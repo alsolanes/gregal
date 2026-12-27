@@ -80,6 +80,7 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(runCtx, 900*time.Second)
 	defer cancel()
+	ctx = llm.WithQueueNote(ctx, func(msg string) { emit("status", map[string]string{"message": msg}) })
 	ctx = llm.WithRetryHook(ctx, func(attempt, total int, wait time.Duration, err error) {
 		emit("status", map[string]string{"message": llm.RetryNote(attempt, total, wait, err)})
 	})

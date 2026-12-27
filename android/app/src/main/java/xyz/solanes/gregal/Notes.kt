@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
@@ -439,8 +440,9 @@ internal fun NotesScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     LaunchedEffect(open != null || editing != null) {
         if (open != null || editing != null) writing = false
     }
-    LaunchedEffect(Unit) {
-        if (page == null) vm.loadNotes()
+    val offline = LocalOffline.current
+    LaunchedEffect(offline) {
+        if (page == null || page?.total == 0) vm.loadNotes()
         // Els noms dels projectes (filtre i selector) surten de /api/workspaces.
         if (vm.workspaces.value == null) vm.loadWorkspaces()
     }
@@ -649,7 +651,8 @@ private fun NotesList(vm: GregalViewModel, lang: String, page: NotesPage?, onMen
             }
             item(key = "shortcuts") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AssistChip(onClick = onMeeting, label = { Text("🗓 " + tr(lang, "notes.meeting")) })
+                    AssistChip(onClick = onMeeting, label = { Text(tr(lang, "notes.meeting")) },
+                        leadingIcon = { Icon(Icons.Rounded.Event, null, Modifier.size(18.dp)) })
                 }
             }
             item(key = "search") {
@@ -682,7 +685,7 @@ private fun NotesList(vm: GregalViewModel, lang: String, page: NotesPage?, onMen
             val shown = if (pinnedOnly) p.notes.filter { it.pinned } else p.notes
             if (shown.isEmpty()) item(key = "empty") {
                 Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium) {
-                    Text(tr(lang, if (p.total == 0) "notes.empty" else "notes.noneHere"), color = Tinta, fontSize = GregalSize.body, lineHeight = 20.sp,
+                    Text(emptyText(lang, if (p.total == 0) "notes.empty" else "notes.noneHere"), color = Tinta, fontSize = GregalSize.body, lineHeight = 20.sp,
                         modifier = Modifier.padding(16.dp))
                 }
             }
@@ -754,7 +757,7 @@ private fun NoteView(vm: GregalViewModel, lang: String, d: NoteDetail, onEdit: (
     var aiBusy by remember(n.id) { mutableStateOf(false) }
     var proposal by remember(n.id) { mutableStateOf<String?>(null) }
     Scaffold(containerColor = Color.Transparent, snackbarHost = { NoticeHost(vm) }, topBar = {
-        GregalTopBar(n.title, lang, onBack = { vm.closeNote() },
+        GregalTopBar(tr(lang, "notes.title"), lang, onBack = { vm.closeNote() },
             actions = {
                 NoteAIButton(lang, aiBusy) { action, instruction ->
                     if (action != "custom" && n.body.isBlank()) vm.notify(tr(lang, "notes.ai.empty"))
@@ -819,7 +822,7 @@ private fun NoteView(vm: GregalViewModel, lang: String, d: NoteDetail, onEdit: (
         onDismissRequest = { confirmDelete = false },
         title = { Text(tr(lang, "notes.deleteTitle")) },
         text = { Text(n.title, maxLines = 3, overflow = TextOverflow.Ellipsis) },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteNote(n.id) }) { Text(tr(lang, "notes.delete")) } },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteNote(n.id) }) { Text(tr(lang, "notes.delete"), color = Red) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr(lang, "act.cancel")) } },
     )
     proposal?.let { text ->
@@ -925,7 +928,7 @@ private fun ProjectFilterChip(vm: GregalViewModel, lang: String, page: NotesPage
     val counts = page.projects.associate { it.name to it.count }
     fun pick(v: String) { open = false; if (v != q.project) vm.loadNotes(q.copy(project = v)) }
     Box {
-        FilterChip(q.project.isNotBlank(), { open = true }, { Text("📁 $label", fontSize = GregalSize.small, maxLines = 1) },
+        FilterChip(q.project.isNotBlank(), { open = true }, { Text(label, fontSize = GregalSize.small, maxLines = 1) },
             trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, tr(lang, "notes.project"), Modifier.size(18.dp)) })
         DropdownMenu(open, { open = false }) {
             // El projecte triat porta el ✓: el filtre no es llegeix només pel xip.
@@ -986,18 +989,10 @@ private fun NoteAIButton(lang: String, busy: Boolean, onRun: (action: String, in
     var asking by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, enabled = !busy) { Icon(Icons.Rounded.AutoAwesome, tr(lang, "notes.ai"), tint = if (busy) Faint else Sea) }
-        DropdownMenu(open, { open = false }) {
-            for (a in NOTE_AI_ACTIONS) DropdownMenuItem(
-                text = {
-                    Column {
-                        Text(tr(lang, "notes.ai.$a"), fontWeight = FontWeight.Medium)
-                        Text(tr(lang, "notes.ai.$a.help"), color = Muted, fontSize = GregalSize.caption)
-                    }
-                },
-                onClick = { open = false; onRun(a, "") },
-            )
-            HorizontalDivider(color = Line)
-            DropdownMenuItem(text = { Text(tr(lang, "notes.ai.custom")) }, onClick = { open = false; asking = true })
+        GregalMenu(open, { open = false }) {
+            for (a in NOTE_AI_ACTIONS) GregalMenuItem(tr(lang, "notes.ai.$a"), { open = false; onRun(a, "") }, help = tr(lang, "notes.ai.$a.help"))
+            MenuDivider()
+            GregalMenuItem(tr(lang, "notes.ai.custom"), { open = false; asking = true })
         }
     }
     if (asking) {

@@ -23,8 +23,6 @@ import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -326,7 +324,7 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Rounded.Add, null, tint = Muted, modifier = Modifier.size(24.dp)) }
                 // Les mateixes files que el «+» del xat (Menus.kt).
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                GregalMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (onPhoto != null) GregalMenuItem(askCopy(lang, "photo"), { menu = false; onPhoto() },
                         icon = Icons.Rounded.AddPhotoAlternate)
                     if (onDoc != null) GregalMenuItem(askCopy(lang, "document"), { menu = false; onDoc() },

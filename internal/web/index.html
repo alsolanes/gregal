@@ -147,7 +147,8 @@
 /* El reset treia el margin:auto amb què el navegador centra els <dialog>:
    els modals sense regla pròpia (Arena, col·lectiu…) quedaven a la cantonada. */
 dialog { margin:auto; }
-dialog::backdrop { background:color-mix(in srgb, var(--bg) 55%, transparent); }
+/* One veil behind every dialog; only the full-screen ones cover the page. */
+dialog::backdrop, .ws-overlay, .qn-backdrop, #prefsModal, #keysModal { background:rgb(10 18 26 / .45); backdrop-filter:blur(3px); }
 /* The app shell stays anchored; only its inner panels may scroll. Unlike
    hidden, clip also prevents scrollIntoView/focus from scrolling the root. */
 html, body { width:100%; height:100%; overflow:clip; }
@@ -244,7 +245,7 @@ button:disabled { opacity:.45; cursor:not-allowed; }
 .conv-head button:hover { color:var(--ink); background:var(--hover); }
 
 /* Selector de projecte: recents + navegador de carpetes, sense escriure rutes. */
-.ws-overlay { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:60; }
+.ws-overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:60; }
 .ws-box { width:min(640px, 92vw); max-height:84vh; display:flex; flex-direction:column; gap:10px;
   background:var(--panel, var(--bg)); color:var(--ink); border:1px solid var(--line); border-radius:var(--r-lg); padding:16px 18px;
   box-shadow:none; font-size:var(--t3); }
@@ -554,6 +555,8 @@ body.product-bare #conversationNav, body.product-bare .side-quick, body.product-
 .auto-page { max-width:860px; }
 .auto-section { margin-top:22px; padding:16px 18px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--raised); }
 .auto-section h2 { font-size:var(--t3); font-weight:600; color:var(--ink); margin:0 0 6px; }
+.load-error { display:flex; flex-direction:column; align-items:center; gap:14px; margin:8px 0; padding:36px 24px; border:1px dashed var(--line-hi); border-radius:20px; text-align:center; color:var(--muted); font-size:var(--t2); }
+.load-error p { margin:0; }
 .auto-help, .auto-empty { color:var(--muted); font-size:var(--t2); line-height:1.5; margin:4px 0 8px; }
 .act-summary { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:6px 0 10px; }
 .act-count { padding:10px 12px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--bg); }
@@ -561,7 +564,7 @@ body.product-bare #conversationNav, body.product-bare .side-quick, body.product-
 .act-count span { color:var(--muted); font-size:var(--t2); }
 .act-chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 8px; }
 .act-chip { border:1px solid var(--line); background:transparent; color:var(--ink); border-radius:999px; padding:4px 11px; font-size:var(--t2); cursor:pointer; }
-.act-chip.on { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+.act-chip.on { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
 .act-row { align-items:flex-start; }
 .act-face { width:34px; height:34px; flex:0 0 34px; display:inline-flex; margin-top:-8px; }
 .act-face svg, .act-face > * { width:34px; height:34px; }
@@ -579,7 +582,8 @@ body.product-bare #conversationNav, body.product-bare .side-quick, body.product-
 .saved-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; margin-top:6px; }
 .saved-card { border:1px solid var(--line); border-radius:var(--r-lg); padding:12px; background:var(--raised); display:flex; flex-direction:column; gap:8px; min-width:0; }
 .saved-head { display:flex; gap:8px; align-items:flex-start; min-width:0; }
-.saved-icon { font-size:var(--t4); line-height:1.2; }
+.saved-icon { flex:none; display:inline-flex; color:var(--muted); }
+.saved-icon svg { width:18px; height:18px; }
 .saved-title { font-weight:600; color:var(--ink); overflow-wrap:anywhere; text-decoration:none; }
 a.saved-title:hover { text-decoration:underline; }
 .saved-meta { color:var(--muted); font-size:var(--t2); margin:0; }
@@ -706,14 +710,6 @@ a.saved-title:hover { text-decoration:underline; }
 #hero h1 { color:var(--ink); font-size:clamp(28px,4vw,42px); font-weight:510;
   letter-spacing:-.04em; line-height:1.08; }
 #hero p { margin-top:12px; max-width:570px; color:var(--muted); font-size:var(--t4); line-height:1.55; }
-#chips { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:26px; }
-.hero-card { min-height:70px; display:grid; grid-template-columns:27px 1fr; column-gap:9px;
-  padding:11px 12px; text-align:left; color:var(--text); background:var(--raised);
-  border:1px solid var(--line); border-radius:var(--r-sm); cursor:pointer; }
-.hero-card:hover { background:var(--hover); border-color:var(--line-hi); }
-.hero-card .ico { grid-row:1/3; color:var(--accent-hi); font:var(--t3) var(--mono); padding-top:1px; }
-.hero-card b { color:var(--ink); font-size:var(--t3); font-weight:510; }
-.hero-card small { color:var(--faint); font-size:var(--t1); line-height:1.35; }
 
 /* Conversa */
 #main { flex:1; min-height:0; display:none; overflow-y:auto; padding:var(--pad) var(--pad) calc(var(--pad) + 8px);
@@ -869,8 +865,7 @@ body:not(.working) .spin { animation:none; }
 .ask-form input { padding:8px 10px; border-radius:var(--r-lg); border:1px solid var(--line-hi); background:transparent; color:inherit; font:inherit; }
 .ask-actions { display:flex; justify-content:flex-end; gap:8px; }
 .ask-text { margin:0; font-size:var(--t2); line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
-.ask-actions button.danger[type=submit] { background:var(--red); border-color:var(--red); color:#fff; }
-.ask-dialog::backdrop { background:rgba(0,0,0,.45); }
+.ask-actions button.danger[type=submit] { background:var(--red); border-color:var(--red); color:var(--bg); }
 .ask-actions button[type=submit] { background:var(--accent); border-color:var(--accent); color:var(--on-accent, #fff); }
 .collective-toast { position:fixed; left:50%; top:72px; transform:translateX(-50%); background:var(--panel); border:1px solid var(--line-hi); padding:10px 16px; border-radius:var(--r-lg); z-index:9999; max-width:min(560px, 90vw); box-shadow:0 8px 28px rgba(0,0,0,.28); font-size:var(--t2); }
 .pf-check { position:relative; flex:0 0 auto; width:40px; height:22px; cursor:pointer; }
@@ -1132,8 +1127,7 @@ body.view-normal .msg.t .out:not(details[open] .out) { display:none; }
 /* L'enllaç i el QR d'una invitació (Comptes del servidor). */
 .pf-invite-link { margin-top:8px; display:flex; flex-wrap:wrap; align-items:center; gap:6px; word-break:break-all; }
 .pf-qr { display:block; width:184px; height:184px; margin-top:10px; border-radius:8px; }
-#prefsModal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:61;
-  background:rgba(0,0,0,.55); }
+#prefsModal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:61; }
 #prefsModal.on { display:flex; }
 #prefsModal .card { width:min(560px,94%); max-height:84vh; overflow:auto; background:var(--surface);
   border:1px solid var(--line-hi); border-radius:var(--r-lg); box-shadow:0 24px 64px rgba(0,0,0,.45); }
@@ -1202,8 +1196,7 @@ body.view-normal .msg.t .out:not(details[open] .out) { display:none; }
   color:var(--text); text-align:left; cursor:pointer; font:var(--t2) var(--mono); white-space:pre; overflow:hidden; text-overflow:ellipsis; }
 .ap-list button:hover { color:var(--ink); background:var(--surface-hi); }
 .ap-buit { padding:10px 8px; color:var(--faint); font-size:var(--t2); }
-#keysModal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:60;
-  background:rgba(0,0,0,.55); }
+#keysModal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:60; }
 #keysModal.on { display:flex; }
 #keysModal .card { max-width:460px; width:92%; max-height:80vh; overflow:auto; background:var(--surface);
   border:1px solid var(--line); border-radius:var(--r-lg); padding:16px 18px; }
@@ -1221,7 +1214,7 @@ html.booting *, html.booting *::before, html.booting *::after { transition:none!
 /* En una arrencada en fred el primer pintat pot arribar abans que
    shell-layout.js munti la barra: millor que aparegui ja feta que no
    veure-la recol·locar-se. */
-html.booting:not(.shell-ready) #side, html.booting:not(.shell-ready) #navRail { visibility:hidden; }
+html.booting:not(.shell-ready) :is(#side, #navRail, #top, #workbench) { visibility:hidden; }
 ::-webkit-scrollbar { width:9px; height:9px; }
 ::-webkit-scrollbar-track { background:transparent; }
 ::-webkit-scrollbar-thumb { background:var(--surface-hi); border:2px solid transparent; background-clip:padding-box; border-radius:var(--r-sm); }
@@ -1243,7 +1236,6 @@ html.booting:not(.shell-ready) #side, html.booting:not(.shell-ready) #navRail { 
   .page-grid { grid-template-columns:1fr; }
   #hero { padding:24px 15px; align-items:flex-start; }
   .hero-inner { margin-top:10vh; }
-  #chips { grid-template-columns:1fr; margin-top:20px; }
   #main { padding:18px 12px 24px; }
   .msg.u .msg-inner { max-width:92%; }
   #composer { padding:7px 9px 10px; }
@@ -1337,7 +1329,8 @@ button.tiny.ok { color:var(--green); }
 /* Dues columnes, no tres: el llenç és l'objecte de la pàgina i s'ha
    d'emportar l'espai. L'inspector flota sobre el llenç i només surt quan
    hi ha alguna cosa triada, com als editors de nodes de debò. */
-.flow-layout { display:grid; grid-template-columns:230px minmax(0,1fr); height:100%; }
+.flow-layout { display:grid; grid-template-columns:250px minmax(0,1fr); height:100%; }
+.flow-side .nav-label { padding-left:2px; }
 .flow-side { padding:16px; overflow:auto; border-right:1px solid var(--line); }
 .flow-cos { flex:1; display:flex; min-height:0; }
 /* L'inspector és una columna, no un panell flotant: flotant tapava el
@@ -1347,7 +1340,7 @@ button.tiny.ok { color:var(--green); }
 .flow-insp[hidden] { display:none; }
 .flow-centre { display:flex; flex-direction:column; min-width:0; position:relative; }
 .flow-afegeix { display:flex; flex-wrap:wrap; gap:6px; }
-.flow-afegeix button { padding:7px 11px; border:1px solid var(--line-hi); border-radius:var(--r-sm);
+.flow-afegeix button { flex:1; white-space:nowrap; padding:7px 6px; border:1px solid var(--line-hi); border-radius:var(--r-sm);
   background:var(--surface); font:var(--t2)/1 var(--mono); cursor:pointer; }
 .flow-afegeix button:hover { background:var(--surface-hi); }
 .flow-item { display:block; width:100%; text-align:left; padding:8px 10px; margin-bottom:4px;
@@ -1360,14 +1353,15 @@ button.tiny.ok { color:var(--green); }
   border-bottom:1px solid var(--line); background:var(--panel); }
 .flow-barra input[type=text], .flow-barra #flowNom, .flow-barra #flowDesc {
   padding:7px 10px; border:1px solid var(--line-hi); border-radius:var(--r-sm); background:var(--surface); color:var(--ink); }
-.flow-barra #flowNom { width:170px; }
-.flow-barra #flowDesc { flex:1; min-width:140px; }
+.flow-barra #flowNom { flex:0 0 180px; }
+.flow-estat:empty { display:none; }
+.flow-barra #flowDesc { flex:1 0 calc(100% - 200px); min-width:0; }
 .flow-barra button { padding:7px 13px; border:1px solid var(--line-hi); border-radius:var(--r-sm);
   background:var(--surface); cursor:pointer; font-size:var(--t3); }
 .flow-barra button:hover:not(:disabled) { background:var(--surface-hi); }
 .flow-barra button.primary { background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:600; }
 .flow-estat { font:var(--t2)/1 var(--mono); color:var(--muted); max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.flow-check { display:flex; align-items:center; gap:5px; font:var(--t2)/1 var(--mono); color:var(--muted); cursor:pointer; }
+.flow-check { margin-right:auto; display:flex; align-items:center; gap:6px; font-size:var(--t2); white-space:nowrap; color:var(--muted); cursor:pointer; }
 .flow-llenc-marc { flex:1; overflow:auto; position:relative;
   /* Quadrícula: dona referència en arrossegar i fa que els passos alineats
      es vegin alineats. */
@@ -1382,7 +1376,9 @@ button.tiny.ok { color:var(--green); }
 #flowEdges .flow-cond.sel rect { stroke:var(--accent); }
 #flowEdges .flow-cond text { fill:var(--muted); font:var(--t2)/1 var(--mono); }
 #flowEdges .flow-temp { stroke:var(--accent); stroke-width:2; stroke-dasharray:5 4; fill:none; }
-#flowBuit { position:absolute; left:50%; top:80px; transform:translateX(-50%); text-align:center; max-width:340px; }
+/* Centrat al que es veu del llenç, que és més ample que la finestra. */
+.flow-llenc-marc { container-type:inline-size; }
+#flowBuit { position:absolute; left:50cqw; top:80px; transform:translateX(-50%); text-align:center; width:max-content; max-width:min(340px, 90cqw); }
 .flow-node { position:absolute; width:210px; min-height:74px; padding:9px 11px 13px;
   border:1px solid var(--line-hi); border-left:3px solid var(--mena); border-radius:var(--r-lg);
   background:var(--surface); box-shadow:none; cursor:grab; user-select:none; }
@@ -1484,19 +1480,8 @@ h1, h2, h3, h4 { font-family:var(--font-heading, inherit); }
 .hero-inner { width:min(var(--lectura),100%); position:relative; }
 #hero h1 { margin:0 0 10px; font-size:clamp(30px,3vw,44px); font-weight:600; letter-spacing:-.035em; }
 #hero p { margin-top:0; max-width:620px; font-size:var(--t3); line-height:1.55; }
-#chips { gap:7px; margin-top:22px; }
-.hero-card { min-height:58px; padding:10px 38px 10px 13px; background:transparent; border-radius:var(--r-sm);
-  display:flex; flex-direction:column; justify-content:center; gap:2px; position:relative;
-  transition:border-color .16s ease, background .16s ease; }
-.hero-card:hover { background:var(--surface-hi); border-color:var(--accent); }
-.hero-card::after { content:'→'; position:absolute; right:13px; top:50%; transform:translateY(-50%);
-  color:var(--faint); font-size:var(--t4); transition:color .16s ease, transform .16s ease; }
-.hero-card:hover::after { color:var(--accent); transform:translate(3px,-50%); }
-.hero-card b { font-size:var(--t3); font-weight:600; }
-.hero-card small { display:none; }
 @media (max-width:760px) {
   #hero { padding:24px 20px 0; }
-  #chips { grid-template-columns:1fr; }
 }
 /* Composer: el mateix ample que la lectura, illa flotant i baròmetre de mode. */
 #composer { padding:8px 20px 24px; }
@@ -1700,7 +1685,7 @@ body.sense-inspector #inspector { display:none; }
           <div id="heroFolder" class="hero-folder" hidden></div>
           <div class="workspace-sky" aria-hidden="true"></div>
           <div id="homeGreeting" hidden></div>
-          <h1 id="heroTitle">What do you want to do?</h1>
+          <h1 id="heroTitle"></h1>
           <div id="workspaceMeta" hidden></div>
           <p data-i18n="hero.lead">Ask for a change or choose a starting point. Gregal will inspect the project and verify the result.</p>
         </div>
@@ -1716,7 +1701,6 @@ body.sense-inspector #inspector { display:none; }
             <button type="button" data-draft="home.testDraft" data-i18n="home.test">Run tests</button>
             <button type="button" data-draft="home.mapDraft" data-i18n="home.map">Explore project</button>
           </div>
-          <div id="chips"></div>
           <div id="workspaceFiles" hidden></div>
         </div>
       </section>
@@ -1746,16 +1730,21 @@ body.sense-inspector #inspector { display:none; }
           <h1 class="page-title" data-i18n="jobs.title">Scheduled tasks</h1>
           <p class="page-copy" data-i18n="jobs.lead">Tasks the service runs in the background, with history kept separate from the current conversation.</p>
           <div class="page-card" style="margin-top:20px">
-            <div class="frm" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
-              <input id="jobName" data-i18n-ph="jobs.name" data-i18n-aria="jobs.name" placeholder="Task name" aria-label="Task name">
-              <select id="jobKind" data-i18n-aria="jobs.frequency" aria-label="Frequency"><option value="manual">Manual</option><option value="daily" data-i18n="jobs.daily">Daily</option><option value="interval" data-i18n="jobs.interval">Interval</option></select>
-              <input id="jobTime" data-i18n-ph="jobs.time" data-i18n-aria="jobs.time" placeholder="Time (HH:MM)" aria-label="Time (HH:MM)" value="09:00">
-              <input id="jobInterval" type="number" min="0.1" step="0.1" data-i18n-ph="jobs.intervalHours" data-i18n-aria="jobs.intervalHours" placeholder="Interval in hours" aria-label="Interval in hours">
-              <textarea id="jobPrompt" rows="3" data-i18n-ph="jobs.prompt" data-i18n-aria="jobs.prompt" placeholder="What should Gregal do?" aria-label="What should Gregal do?" style="grid-column:1/-1"></textarea>
-              <div style="grid-column:1/-1;display:flex;gap:8px;align-items:center"><label><input id="jobEnabled" type="checkbox" checked> <span data-i18n="jobs.enabled">Enabled</span></label><label><input id="jobNotify" type="checkbox"> <span data-i18n="jobs.notify">Notify</span></label><span class="spacer"></span><button id="jobSave" class="primary" data-i18n="jobs.save">Save task</button><button id="jobReset" class="ghost" data-i18n="jobs.reset">Clear</button></div>
-            </div>
             <div id="jobNotice" class="activity-empty" hidden role="status" aria-live="polite"></div>
             <div id="jobsPage"><div class="activity-empty" data-i18n="jobs.loading">Loading tasks...</div></div>
+            <details id="jobForm">
+              <summary data-i18n="jobs.new">New task</summary>
+              <div class="frm">
+                <textarea id="jobPrompt" rows="3" data-i18n-ph="jobs.prompt" data-i18n-aria="jobs.prompt" placeholder="What should Gregal do?" aria-label="What should Gregal do?"></textarea>
+                <input id="jobName" data-i18n-ph="jobs.name" data-i18n-aria="jobs.name" placeholder="Task name" aria-label="Task name">
+                <div class="job-when">
+                  <select id="jobKind" data-i18n-aria="jobs.frequency" aria-label="Frequency"><option value="daily" data-i18n="jobs.daily">Daily</option><option value="interval" data-i18n="jobs.interval">Interval</option><option value="manual">Manual</option></select>
+                  <input id="jobTime" type="time" data-i18n-aria="jobs.time" aria-label="Time" value="09:00">
+                  <input id="jobInterval" type="number" min="0.1" step="0.1" data-i18n-ph="jobs.intervalHours" data-i18n-aria="jobs.intervalHours" placeholder="Interval in hours" aria-label="Interval in hours" hidden>
+                </div>
+                <div class="job-end"><label><input id="jobEnabled" type="checkbox" checked> <span data-i18n="jobs.enabled">Enabled</span></label><label><input id="jobNotify" type="checkbox"> <span data-i18n="jobs.notify">Notify</span></label><span class="spacer"></span><button id="jobReset" class="ghost" data-i18n="jobs.reset">Clear</button><button id="jobSave" class="primary" data-i18n="jobs.save">Save task</button></div>
+              </div>
+            </details>
           </div>
         </div>
       </section>
@@ -1780,17 +1769,17 @@ body.sense-inspector #inspector { display:none; }
         <div class="page-inner">
           <div class="page-kicker" data-i18n="pg.github.kicker">Read-only integration</div>
           <h1 class="page-title">GitHub</h1>
-          <p class="page-copy" data-i18n-html="gh.lead">Read issues, pull requests, diffs and checks without exposing an arbitrary shell. Needs the <code>gh</code> CLI signed in.</p>
+          <p class="page-copy" data-i18n-html="gh.lead">Read issues, pull requests, diffs and checks. Needs the <code>gh</code> CLI signed in.</p>
           <article class="page-card" style="margin-top:28px">
             <div class="frm" style="display:flex;flex-wrap:wrap;gap:8px">
               <select id="ghTool" data-i18n-aria="gh.type" aria-label="GitHub type"><option value="gh_issue">Issue</option><option value="gh_pr">Pull request</option></select>
               <select id="ghAction" data-i18n-aria="gh.action" aria-label="GitHub action"></select>
-              <input id="ghNumber" type="number" min="1" data-i18n-ph="gh.numberPlaceholder" placeholder="# (optional)" style="width:125px">
-              <input id="ghQuery" data-i18n-ph="gh.queryPlaceholder" placeholder="Search (optional)" style="min-width:180px;flex:1">
-              <input id="ghRepo" data-i18n-ph="gh.repoPlaceholder" placeholder="owner/repo (optional)" style="min-width:180px;flex:1">
+              <input id="ghNumber" type="number" min="1" data-i18n-ph="gh.numberPlaceholder" placeholder="# (optional)" style="width:136px">
+              <input id="ghQuery" data-i18n-ph="gh.queryPlaceholder" placeholder="Search (optional)" style="min-width:140px;flex:1">
+              <input id="ghRepo" data-i18n-ph="gh.repoPlaceholder" placeholder="owner/repo (optional)" style="min-width:140px;flex:1">
               <button class="primary" id="ghRun" data-i18n="pg.github.run">Query</button>
             </div>
-            <pre id="ghOutput" data-i18n="gh.buit" style="margin-top:14px;min-height:150px;max-height:430px;overflow:auto;white-space:pre-wrap;color:var(--text);font:var(--t2)/1.55 var(--mono)">Pick a query.</pre>
+            <pre id="ghOutput"></pre>
           </article>
         </div>
       </section>

@@ -107,7 +107,7 @@ function lligaModeDev(cos) {
 }
 
 // Destins de prefs.obre() que no són un grup sencer.
-const ANCORES = { voice: 'prefsVoiceSec', models: 'prefsModelRow', places: 'prefsPlace' };
+const ANCORES = { voice: 'prefsVoiceSec', places: 'prefsPlace' };
 
 // El teu nom i el color del teu avatar (el peu de la barra lateral, user-avatar.js).
 function perfilHTML() {
@@ -361,7 +361,7 @@ export const prefs = {
       if (!keys.classList.contains('on')) { this.tornaDreceres = null; return; }
       if (!keys.contains(document.activeElement)) {
         this.tornaDreceres = this.tornaDreceres || document.activeElement;
-        const b = $('keysClose'); if (b) b.focus();
+        const b = $('keysClose'); if (b) b.focus({ preventScroll: true });
       }
     }).observe(keys, { attributes: true, attributeFilter: ['class'] });
     onboarding.init();
@@ -412,7 +412,7 @@ export const prefs = {
     pintaDreceres();
     this.tornaDreceres = document.activeElement;
     m.classList.add('on');
-    const b = $('keysClose'); if (b) b.focus();
+    const b = $('keysClose'); if (b) b.focus({ preventScroll: true });
   },
   tancaDreceres() {
     const m = $('keysModal');
@@ -936,7 +936,7 @@ export const prefs = {
           });
           const remove = boto('', async () => {
             if (!await (globalThis.gregalConfirm||confirm)(L('Esborrar el compte «' + account.name + '»? Se’n tancaran les sessions i les seves dades s’apartaran (no s’esborren del disc).',
-              'Delete the account "' + account.name + '"? Its sessions will be closed and its data set aside (not erased from disk).'))) return;
+              'Delete the account "' + account.name + '"? Its sessions will be closed and its data set aside (not erased from disk).'), { danger: true })) return;
             remove.disabled = true;
             try {
               const r = await window.api('/api/server/accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete', name: account.name }) });

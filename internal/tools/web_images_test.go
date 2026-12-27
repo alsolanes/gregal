@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -99,6 +100,7 @@ func TestWebImagesCommonsFallback(t *testing.T) {
 	saved, savedLead := commonsAPI, wikiLeadAPI
 	commonsAPI, wikiLeadAPI = srv.URL, ""
 	t.Cleanup(func() { commonsAPI, wikiLeadAPI = saved, savedLead })
+	fakeOpenverse(t, http.StatusTooManyRequests, "")
 	out, err := WebImages(context.Background(), "Camp Nou", 6)
 	if err != nil {
 		t.Fatal(err)
@@ -109,5 +111,52 @@ func TestWebImagesCommonsFallback(t *testing.T) {
 	}
 	if !strings.Contains(out, "1. Camp Nou obres 2025") || !strings.Contains(out, "page: https://commons.wikimedia.org/wiki/File:Camp_Nou_obres_2025.jpg") {
 		t.Fatalf("títol o pàgina malament:\n%s", out)
+	}
+}
+
+func fakeOpenverse(t *testing.T, status int, body string) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	saved := openverseAPI
+	openverseAPI = srv.URL
+	t.Cleanup(func() { openverseAPI = saved; srv.Close() })
+}
+
+// The free photo library comes first, with the credit its licence asks for.
+func TestWebImagesUsesTheFreePhotoLibrary(t *testing.T) {
+	allowLocalFetch = true
+	t.Setenv("SEARXNG_URL", "")
+	fakeOpenverse(t, http.StatusOK, `{"results":[
+		{"title":"Night Sparklers","license":"cc0","creator":"X","url":"https://cdn.example/a.jpg","foreign_landing_url":"https://stock.example/a"},
+		{"title":"Bride","license":"by","creator":"Anna","url":"https://cdn.example/b.jpg","foreign_landing_url":"https://stock.example/b"}]}`)
+	out, err := WebImages(context.Background(), "bride and groom", 6)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"1. Night Sparklers\n", "https://cdn.example/a.jpg", "2. Bride (CC BY, Anna)", "https://stock.example/b"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in:\n%s", want, out)
+		}
+	}
+}
+
+// A saturated engine is not «there is no photo of this»: the model kept
+// trying other words for a dozen steps.
+func TestWebImagesSaysWhenTheSearchIsDown(t *testing.T) {
+	allowLocalFetch = true
+	t.Setenv("SEARXNG_URL", "")
+	fakeOpenverse(t, http.StatusTooManyRequests, "")
+	busy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"error":{"code":"cirrussearch-too-busy-error"}}`))
+	}))
+	defer busy.Close()
+	saved, savedLead := commonsAPI, wikiLeadAPI
+	commonsAPI, wikiLeadAPI = busy.URL, ""
+	t.Cleanup(func() { commonsAPI, wikiLeadAPI = saved, savedLead })
+	if _, err := WebImages(context.Background(), "wedding", 6); !errors.Is(err, ErrImagesUnavailable) {
+		t.Fatalf("err = %v", err)
 	}
 }

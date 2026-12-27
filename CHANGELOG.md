@@ -4,6 +4,158 @@
 
 - El navegador que engega Gregal es tanca sempre amb ell, també si el procés s’atura de cop. Abans podien quedar desenes de Chromes invisibles ocupant processador i memòria.
 
+## v2.1.74 - 2026-12-27 - Esborrar sempre pregunta, i portades que apareixen fetes
+
+- **Esborrar sempre pregunta abans.** Al mòbil, xats, maletes, fluxos i feines programades; a l'escriptori, els encàrrecs dels vents i els fluxos desats. El botó és vermell a tot arreu.
+- **Diàlegs del mòbil més clars:** els textos ja no surten tallats, els camps ocupen tot l'ample, les opcions diuen què trien i «Cancel·la» s'escriu amb lletres en lloc d'una creu.
+- **A l'escriptori, les dreceres de teclat s'obren per la primera,** no a mitja llista.
+- **Els vents no fan una llista de passos per a feines petites.** Decideixen ells quan cal; a les llargues la continuen fent servir.
+- **En obrir els Vents al navegador ja no es veu un instant la portada de Codi,** en anglès. La de Codi tampoc no ensenya textos de farciment mentre carrega.
+- **Detalls de l'escriptori:** el botó vermell d'esborrar es llegeix bé amb el tema fosc, i a les portades la salutació no queda tallada ni el dibuix trepitja el text.
+
+## v2.1.73 - 2026-12-27 - Respostes més àgils i cua dels models locals
+
+- **Cua dels models locals.** El xat mostra la posició a la cua quan el servidor ho admet. Gregal adapta els subagents a la capacitat disponible i dona prioritat a les peticions interactives.
+- **Respostes llargues.** El web i Android processen el Markdown amb menys feina repetida. L'escriptori llegeix els recursos locals de manera asíncrona i limita la memòria cau.
+- **Motor i Vents.** Es redueixen les còpies en preparar historials, compactar converses i reconstruir les crides a eines durant la resposta.
+
+## v2.1.72 - 2026-12-27 - Tornar enrere sempre, i diàlegs d'una sola peça
+
+- **«Torna-ho com estava» també funciona quan el vent canvia fitxers amb un script,** com una llista llarga de preus o moltes notes alhora, encara que la carpeta no tingui git. Ja no busca l'original per tot l'ordinador.
+- **Esborrar es veu.** A l'escriptori, les confirmacions que esborren tenen un botó vermell que diu què farà, en lloc d'un «D'acord» com els altres.
+- **Diàlegs de l'escriptori d'una sola peça:** mateix fons a tot arreu, «Fitxer nou» amb la mida justa i botons amb la mateixa forma. Escape també tanca Permisos i Comparteix, que ja no tapa la barra lateral.
+
+## v2.1.71 - 2026-12-27 - Els Vents saben tornar enrere
+
+- **«Torna-ho com estava» ara funciona als Vents.** Abans de canviar un fitxer, el vent en guarda una còpia durant uns dies. Pot recuperar l'original o explicar què ha canviat sense refiar-se de la memòria. Els fitxers amb claus no es copien mai.
+- **Quan fa una web, el vent la veu sencera en mida de mòbil,** també la part de baix, sense repetir la mateixa captura.
+- **Al mòbil, amb la lletra gran,** Avui, Projectes, Fons del xat, Paleta i Explora ja no tallen ni parteixen els textos.
+- **Connexions més endreçades al mòbil:** a Calendari, Gmail i Resum del matí els botons ja no toquen els camps i es veu quin és el principal.
+
+## v2.1.70 - 2026-12-27 - Els Vents ho diuen clar a l'escriptori
+
+- **Als Vents de l'escriptori, si una pàgina no es pot carregar ho diu igual a tot arreu,** amb un botó per tornar-ho a provar. Automatitzacions ja no diu que el resum del matí està desactivat quan no ho sap.
+- **Grafs i GitHub, més endreçats a l'escriptori:** els camps i els botons ja no queden partits ni tallats.
+- **En instal·lacions noves, cada model fa servir la seva temperatura.** Gregal ja no n'imposa cap per al xat ni per al codi. La configuració que ja tens no canvia.
+
+## v2.1.69 - 2026-12-26 - Menys passos perduts i pàgines que diuen què passa
+
+- **Menys passos en les feines llargues.** L'agent actualitza la llista de tasques alhora que continua treballant, en lloc de gastar-hi un pas sencer.
+- **A l'escriptori, sense connexió, cada pàgina ho diu.** Agents, Memòria, Canvis, Coneixement, Backlog, Kanban i Documents ja no es queden a mig carregar ni semblen buits.
+- **Al mòbil, Feines i Projectes** ensenyen els errors de càrrega com la resta de pantalles, amb un botó per tornar-ho a provar.
+
+## v2.1.68 - 2026-12-26 - Vents amb el mateix nom i aspectes diferents
+
+- **Vents amb el mateix nom.** A Android i al web pots crear dos vents que es diguin igual. Cada vent conserva el seu color, la seva forma i les seves converses quan edites l’altre.
+- **Aspecte al web.** Tria el color i la forma des del perfil i mira com queda el Pelut abans de desar els canvis.
+
+## v2.1.67 - 2026-12-26 - Sense connexió, tot al seu lloc
+
+- **Al mòbil, sense connexió ja no sembla que ho hagis perdut tot.** Xats, Vents, Converses, Notes, Desat, Docs i Projectes diuen que no s'arriba al servidor en lloc de «Encara no tens…», i es tornen a carregar sols quan torna.
+- **Els errors de xarxa surten en català clar** a Activitat i Automatitzacions, sense adreces ni missatges tècnics.
+- **A l'escriptori, «Avui» ja no es queda en blanc** ni Notes a «Carregant…» si falla la connexió: ho diuen i hi ha un botó per tornar-ho a provar.
+- **Al mòbil, la salutació és la mateixa** a l'inici i a «Avui».
+
+## v2.1.66 - 2026-12-26 - El Pelut canvia de color i es mou amb més naturalitat
+
+- **Gregal Vents per a Android.** Ara el color escollit tenyeix el pelatge del minairó. Les sis formes i les opcions d’ulls i boca es distingeixen a l’editor, al perfil i al xat. Les cares personalitzades es dibuixen amb textura de pèl.
+- **Moviments més suaus.** El Pelut respira i fa pauses entre gestos. Quan treballa, assenteix suaument. Les cares personalitzades mouen la boca de forma gradual quan parlen.
+
+## v2.1.65 - 2026-12-26 - Feines que acaben i menys permisos
+
+- **Una feina acabada ja no es queda bloquejada per una prova antiga.** Si una prova falla i després passa, compta encara que l'ordre estigui escrita diferent. Si no ha tornat a passar, el vent rep un sol avís i la seva resposta t'arriba.
+- **Menys permisos per netejar.** Si un vent esborra la seva carpeta de proves i l'escriu en una variable, ja no pregunta. Si no es pot saber què s'esborrarà, continua preguntant.
+- **Un forat tancat:** `rm -rf "$tmp"/…` amb una variable buida ja no es confon amb la carpeta temporal i demana permís.
+- **Les cerques tornen camins que s'obren** quan busquen fora de la carpeta de treball.
+- **Els vents veuen les subcarpetes del projecte** quan comencen, i ja no donen per fet que els fitxers de l'arrel són tots.
+- **A Windows, els vents saben que les ordres van amb Git Bash** i no proven sintaxi de cmd.
+- **Els interessos dels vents es llegeixen millor** a «Ajusta Avui»: plegats al final, cada tema en una targeta i amb botons clars, a l'escriptori i al mòbil.
+- **La previsió del temps, més clara:** cada dia en una fila amb la seva icona, les hores sense fons i la pluja només quan n'hi pot haver.
+
+## v2.1.64 - 2026-12-26 - Vents amb iniciativa i previsió del temps ampliada
+
+- **Els vents et coneixen millor.** A partir de les converses poden fer una pregunta puntual, seguir interessos i escriure quan hi ha una novetat útil amb font. A Avui pots editar o oblidar temes, ampliar la cerca i limitar els missatges entre tots els vents o desactivar-los.
+- **El temps a Avui.** Desplega les pròximes dotze hores i set dies amb sensació tèrmica, pluja, vent, ratxes i índex UV.
+
+## v2.1.63 - 2026-12-26 - Els vents recorden el que fan
+
+- **Els vents recorden què han fet.** En el missatge següent ja saben quins fitxers han canviat i què hi deia abans: «torna-ho a deixar com estava» funciona sense tornar-ho a buscar tot.
+- **La resposta del vent arriba tal com l'ha escrita.** Ja no se substitueix una feina acabada per «encara falta comprovar el canvi». «No publiquis» i «només en local» es continuen respectant.
+- **Buscar fitxers ja no es queda penjat.** Una cerca massa gran s'atura als 30 segons i ho diu.
+- **A Windows, els programes que escriu l'agent troben els fitxers.** Gregal canviava els camins `C:/…` dins del codi i el feia fallar a la primera.
+- **L'escriptori cap en una finestra petita:** Models, Biblioteca, Agents i Grafs, i el tauler lateral ja no estreny la pantalla.
+- **La cerca (Ctrl+K) dels Vents troba converses,** i ja no hi surt cap conversa en blanc.
+
+## v2.1.62 - 2026-12-26 - Ajunta vents encara que tinguin la memòria plena
+
+- **Posa ordre** permet ajuntar dos vents encara que la suma de les seves notes superi la capacitat de memòria o de coneixement. Elimina les notes repetides i prioritza les més recents de tots dos vents quan falta espai.
+- La biblioteca conserva els dos originals sencers. El web i Gregal Vents per a Android expliquen la compactació abans de confirmar la fusió.
+
+## v2.1.61 - 2026-12-26 - Cada pantalla, repassada
+
+- **Avui, al mòbil:** cada targeta torna a dir quin vent parla i des de quan espera; un ofici llarg ja no ho tapa.
+- **«A prop teu», més curt a l'escriptori:** primer et demana on ets i la resta d'opcions surten després.
+- **Pantalles repassades una per una:** Agents, Equip, Coneixement, Biblioteca i Configuració a l'escriptori; Activitat i Configuració al mòbil. Sense etiquetes buides, textos repetits ni icones que no toquen.
+- **Una ordre dins d'una altra demana el mateix permís.** Aturar processos o reiniciar amb `xargs`, `$(…)` o dins d'un `if` ja no passa sense preguntar; les consultes continuen sense demanar res.
+- **L'actualitzador del servidor Linux** ja no descarta una versió bona si la comprova just quan el procés arrenca.
+
+## v2.1.60 - 2026-12-25 - La reserva entra quan s'acaba el saldo
+
+- **El model de reserva també entra quan s'acaba el saldo.** Si el compte del proveïdor es queda sense saldo o quota i la reserva és d'un altre compte, el torn continua amb la reserva. Si no n'hi ha, el missatge diu què passa i, al mòbil, on canviar de model.
+
+## v2.1.59 - 2026-12-25 - Consultar no demana permís
+
+- **Menys permisos falsos.** Buscar paraules com «restart» o «shutdown» en un registre, o consultar l'estat d'un servei, ja no demana permís: només es llegeix. Reiniciar, aturar o esborrar continua demanant-lo.
+
+## v2.1.58 - 2026-12-25 - Provar una web ja no t'obre el correu
+
+- **Un vent que prova una web ja no t'obre el correu.** Si un formulari o un enllaç de la web crida una altra app (correu, telèfon…), el navegador de l'agent no la llança i el vent sap què hauria passat.
+- **Pantalles més netes a Android:** Automatitzacions, Tasques programades, Backlog, Office, Grafs i Retro, sense comptadors a zero ni títols repetits.
+- **Escriptori alineat:** Agents no es mou en canviar de pestanya, la barra de Grafs cap en una línia i Drassana i GitHub segueixen la mateixa graella.
+
+## v2.1.57 - 2026-12-25 - Les apps que et fan els vents desen de debò
+
+- **Les apps publicades desen de debò.** El que hi escrius es queda al teu dispositiu i hi és quan tornes, tant a l’enllaç publicat com a la vista prèvia. La web continua aïllada de Gregal i cada visitant només veu les seves dades.
+- **Persistent encerta més quan ha acabat.** El revisor veu el resultat de les proves que fa el treballador, i una captura esborrada ja no li fa repetir la feina.
+- **El perfil d'un vent, més net** a l'ordinador i al mòbil: el que ha fet és en una sola pestanya, amb les icones de l'app, i la finestra no canvia de mida.
+- La versió de Gregal Vents puja sola amb cada release i es comprova.
+
+## v2.1.56 - 2026-12-25 - Vents més nets, Codi per projectes i Persistent que millora sol
+
+- Persistent: quan la feina ja compleix el que has demanat, la continua millorant mentre els canvis es notin. Compara cada intent amb la millor versió, es queda la bona i acaba quan dos retocs seguits no aporten res.
+- Persistent: el formulari demana què vols, sobre què i quanta estona. La resta és a «Més opcions», també a Android.
+- Persistent fa servir el nivell de permisos que tens triat i espera si el model es reinicia a mitja feina.
+- Escriptori: Programat, Agents, Equip, Backlog, Kanban, Connectors, GitHub, Grafs, Coneixement, Memòria i els panells de Canvis i Navegador, més nets, amb textos clars i sense res tallat en finestres estretes.
+- Android: tots els menús d'opcions surten de baix, curts i amb la mateixa forma.
+- Android, mode Codi: la portada és la llista de projectes amb els seus xats, i el que escrius a baix comença una conversa nova al projecte obert. El menú lateral només hi porta converses, projectes i GitHub.
+- Android: la portada dels Vents ensenya només el que cal ara: la pregunta que t'espera, qui treballa i el dia en tres línies.
+- Android: Xats comença per qui t'espera i qui treballa. La barra de baix passa a tres llocs (Gregal, Xats i Vents) i les feines queden al menú lateral.
+- Android: Projectes, Automatitzacions, Notes, Docs i la configuració, més nets i amb els mateixos colors.
+- Escriptori: les Automatitzacions i les Comparticions s’obren dins dels Vents, les icones de Docs es veuen bé amb el tema fosc i la guia «Què pot fer Gregal» fa servir les icones de l’app.
+- Android: la configuració té una sola alineació, sense títols repetits ni pàgines a les quals no s’arribava. La guia fa servir les icones de l’app i una nota oberta diu el títol un sol cop.
+- Persistent ja no s’encalla perquè un script d’un sol ús falli, a l’ordinador li falti una eina o l’última ordre no fos una lectura. Les proves del projecte sí que han de passar.
+- Persistent, en un projecte, acaba quan la feina està bé: no hi afegeix més proves, opcions o documentació de les que has demanat.
+- Persistent no dona per bona una pàgina amb dades inventades d’un negoci real, com un horari o una altitud.
+- Un vent recorda tota la conversa quan el model hi té lloc. Abans només en llegia els últims 24 missatges.
+- Dues tasques programades al mateix segon ja no es sobreescriuen, i una de diària acabada de crear espera la seva hora en comptes de córrer de seguida.
+
+## v2.1.55 - 2026-12-25 - Webs, apps i jocs més acabats
+
+- Webs, apps i jocs: els vents pensen la feina abans de fer-la, l’obren amb contingut d’exemple que diuen que és inventat i hi posen fotos lliures que trien ells.
+- Demanar «fes-me un minigolf» o «una calculadora d’hipoteques» rep el mateix tracte que demanar un joc o una app. Abans depenia de les paraules del missatge.
+- Una carpeta acabada de crear ja no es confon amb un projecte existent, i el vent hi construeix de zero en lloc de canviar-hi el mínim.
+- Si el model escriu malament una crida d’eina, el vent la repeteix. Abans s’aturava a mitja feina i ensenyava codi intern com a resposta.
+- Les captures d’ordinador diuen quant queda fora de la pantalla, com ja feien les de mòbil, i el vent en té unes quantes a la vista alhora.
+- Els vents segueixen el nivell de raonament que tries a l’app.
+- Un sol model per als vents: el que tries fa també la feina de fons (ofertes, records, suggeriments, notes i documents). Abans aquesta part feia servir el model de Codi.
+- Els vents tornen a tenir iniciativa: programen ells mateixos el seguiment de les coses importants amb data i avisen d’un xoc d’horaris, un termini o un error encara que no ho preguntis.
+- Cada conversa porta un títol que diu de què va, també a Codi. Abans era la primera frase que escrivies, retallada: «Hola» o mitja petició.
+- Les fotos que envies es veuen en miniatura, sense el camí del fitxer: ni al xat, ni al títol de la conversa, ni al camp d’escriure del web.
+- Els avisos d’una conversa de Codi es veuen a la seva fila i a «No llegits», i desapareixen en obrir-la o esborrar-la. Abans comptaven com a missatges de Gregal i no es podien trobar.
+- Quan un vent prova la web o l’app que acaba de fer en aquella feina, ja no demana permís per clicar «Elimina» o «Llista de la compra». A la resta de llocs ho continua demanant.
+- Un vent amb un model lent ja no es talla als 15 minuts si continua avançant. Abans podia entregar un joc o una app a mitges.
+- Cercar imatges ja no falla com si l’eina no existís, i les feines que passen a segon pla conserven els passos fets.
+
 ## v2.1.54 - 2026-12-24 - Un sol model per a tota la feina
 
 - Un sol model: el que tries fa tota la feina. El revisor, el raonament, els subagents, els resums i el model de reserva ja no n’activen cap altre. Les imatges i la veu conserven el seu.

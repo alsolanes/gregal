@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -330,7 +331,7 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val focused by vm.focusedProject.collectAsState()
     LaunchedEffect(focused) { if (focused.isNotBlank()) monitor.refresh() }
     DisposableEffect(vm) { onDispose { vm.clearProjectFocus() } }
-    LifecyclePoll(conn) { while (true) { monitor.refresh(); delay(60_000) } }
+    LifecyclePoll(conn, LocalOffline.current) { while (true) { monitor.refresh(); delay(60_000) } }
     var query by remember(conn) { mutableStateOf("") }
     val en = lang == "en"
     var conversation by remember(conn) { mutableStateOf<Pair<ProjectRef, Boolean>?>(null) }
@@ -419,11 +420,9 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     Scaffold(containerColor = StudioPaper, snackbarHost = { NoticeHost(vm) }, bottomBar = {
         if (bottomBarShown(typing)) GregalBottomBar(lang, NavDest.Projects, vm::openTab)
     }, topBar = {
-        StudioHeader(navLabel(lang, NavDest.Projects), lang, onMenu = onMenu,
+        GregalTopBar(navLabel(lang, NavDest.Projects), lang, onMenu = onMenu,
             actions = {
-                androidx.compose.material3.TextButton(onClick = { vm.go(Screen.Carpeta) }) {
-                    Text(if (en) "+ New project" else "+ Nou projecte", color = Ink)
-                }
+                IconButton(onClick = { vm.go(Screen.Carpeta) }) { Icon(Icons.Rounded.Add, if (en) "New project" else "Nou projecte", tint = Sea) }
                 IconButton(onClick = { vm.loadWebs(); vm.loadWorkspaces(); scope.launch { reloadNamed() } }) { Icon(Icons.Rounded.Refresh, webCopy(lang, "refresh"), tint = Ink) } })
     }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
@@ -445,11 +444,10 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             }
             if (sending) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (focused.isEmpty() && folder != null && !typing) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) {
-                        ProjectThreads(vm, folder, lang) { conversation = folder to true }
-                    }
-                    if (named.canPublish) TextButton(onClick = { staging = folder }) { Text(if (en) "Draft" else "Esborrany", color = Ink) }
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    ProjectThreads(vm, folder, lang, extra = {
+                        if (named.canPublish) TextButton(onClick = { staging = folder }) { Text(if (en) "Draft" else "Esborrany", color = Ink) }
+                    }) { conversation = folder to true }
                 }
             }
             if (focused.isNotEmpty()) {
@@ -461,8 +459,13 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     placeholder = { Text(if (en) "Search by name or URL" else "Cerca per nom o adreça") },
                     shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().padding(16.dp))
             }
-            if (st.error.isNotBlank()) Text(tr(lang, "webs.error"), color = Red, modifier = Modifier.padding(16.dp))
+            val unread = st.loaded && entries.isEmpty() && websites.isEmpty() && st.error.isNotBlank()
+            if (st.error.isNotBlank() && !unread) Text(tr(lang, "webs.error") + errorText(lang, st.error), color = Red, modifier = Modifier.padding(16.dp))
             if (!st.loaded) Text(webCopy(lang, "loading"), color = Muted, modifier = Modifier.padding(20.dp))
+            else if (unread) {
+                if (LocalOffline.current) OfflineBoard(vm, lang)
+                else ErrorBoard(tr(lang, "app.ui.errorTitle"), errorText(lang, st.error), lang, onRetry = { vm.loadWebs() })
+            }
             else if (entries.isEmpty() && websites.isEmpty()) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (query.isBlank()) {
@@ -473,11 +476,10 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         if (en) "Published websites and apps will appear here with their links."
                         else "Aquí veuràs les webs i les aplicacions que publiquis, amb els seus enllaços."
                     } else if (en) "No results" else "Cap resultat",
-                        color = Muted, fontSize = GregalSize.body, lineHeight = 20.sp,
+                        color = Muted, fontSize = GregalSize.body, lineHeight = 20.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier.padding(vertical = 18.dp).testTag("webs-empty"))
                     if (query.isBlank()) androidx.compose.material3.Button(
-                        onClick = { vm.go(Screen.Carpeta) },
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF00776F), contentColor = Color.White)
+                        onClick = { vm.go(Screen.Carpeta) }
                     ) { Text(if (en) "Choose or create a folder" else "Tria o crea una carpeta") }
                 }
             }

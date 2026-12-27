@@ -781,7 +781,7 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
     fun saveWind(name: String, color: String, role: String, style: String = "pso", persona: String = "", id: String = "", avatar: String = "") {
         val payload = JSONObject(WindRequests.save(name, color, role, style, persona, avatar = avatar))
         if (id.isNotBlank()) payload.put("id", id)
-        post("/api/winds", payload)
+        post(if (id.isBlank()) "/api/winds?create=1" else "/api/winds", payload)
     }
 
     fun getWindProfile(id: String): WindProfile = WindProfile.parse(
@@ -1130,6 +1130,10 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
     /** Desa la configuració; [tune] null = no el toquis. */
     fun saveAvuiSettings(s: AvuiSettings, tune: String? = null): AvuiSettings {
         val body = JSONObject().put("quiet_from", s.quietFrom).put("quiet_to", s.quietTo).put("level", s.level)
+        s.newLimit?.let { body.put("agenda", JSONObject().put("limit", it)) }
+        s.agendaChange?.let {
+            body.put("agenda", JSONObject().put("id", it.id).put("topic", it.topic).put("action", it.action))
+        }
         if (tune != null) body.put("tune", tune)
         return AvuiJson.settings(read("/api/winds/avui/settings", "POST", body.toString()))
     }
@@ -1841,6 +1845,10 @@ object AvuiJson {
             tune = o.tune,
             place = o.place,
             follows = o.follows.map(::glanceFollow).filter { it.id.isNotBlank() },
+            agendaLimit = o.agenda?.limit,
+            interests = o.agenda?.items.orEmpty().map {
+                WindInterest(it.id, it.name, it.topic, it.confirmed, it.extended, it.strength, it.question, it.next)
+            },
         )
     }
 
@@ -2386,7 +2394,17 @@ internal class AvuiCardDto(
 )
 
 @Serializable
+internal class InterestDto(
+    val id: String, val name: String, val topic: String, val confirmed: Boolean,
+    @SerialName("public") val extended: Boolean, val strength: Int, val question: String, val next: Long,
+)
+
+@Serializable
+internal class AgendaDto(val limit: Int, val items: List<InterestDto> = emptyList())
+
+@Serializable
 internal class AvuiSettingsDto(
+    val agenda: AgendaDto? = null,
     @SerialName("quiet_from") val quietFrom: String = "", @SerialName("quiet_to") val quietTo: String = "",
     val level: String = "", val tune: String = "",
     val place: String = "", val follows: List<AvuiFollowDto> = emptyList(),

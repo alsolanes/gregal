@@ -186,6 +186,8 @@
     // The clay is Cares, with its trade as a badge (159), or the minairó and the pelut in their own sheets; the other packs stay drawn.
     const avatar = svg.getAttribute('data-avatar');
     if (!w || (avatar && avatar !== 'minairo' && avatar !== 'pelut')) return svg;
+    // The pre-rendered Pelut sheet is a ball. Keep the animated SVG for custom shapes.
+    if (avatar === 'pelut' && (svg.getAttribute('data-shape') || 'o') !== 'o') return svg;
     const letter = avatar || ('onsguw'.includes(String(w.style || '')[2]) ? w.style[2] : 'o'), color = /^#[\da-f]{6}$/i.test(w.color || '') ? w.color : '#F5B45D';
     // The minairó's barretina colour, as winds.js picked it for this wind.
     const cap = svg.getAttribute('data-barretina') || '';

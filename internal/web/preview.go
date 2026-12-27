@@ -253,7 +253,9 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		serveSiteAsset(w, r, dir, file)
+		if !openStored(w, r, filepath.Join(dir, filepath.FromSlash(file))) {
+			serveSiteAsset(w, r, dir, file)
+		}
 		return
 	}
 	rel, ok := s.previewOK(r)
@@ -289,6 +291,9 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 		raw, err := os.ReadFile(full)
 		if err != nil {
 			http.NotFound(w, r)
+			return
+		}
+		if openStored(w, r, full) {
 			return
 		}
 		http.ServeContent(w, r, filepath.Base(full), info.ModTime(), bytes.NewReader(injectStorageShim(raw)))

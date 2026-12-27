@@ -19,13 +19,13 @@
 #workshopPage.workspace-page { padding: clamp(12px, 2vw, 24px); }
 .workshop-root *, .workshop * { box-sizing: border-box; }
 
-.workshop-header { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 18px; min-width: 0; }
+.workshop-header { grid-area: head; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px; min-width: 0; }
 .workshop-header h1, .workshop-header h2, .workshop-title { margin: 2px 0 0; color: var(--ink); font-size: clamp(21px, 2.3vw, 30px); font-weight: 650; letter-spacing: -.04em; line-height: 1.2; }
 .workshop-header p, .workshop-subtitle { margin: 5px 0 0; color: var(--muted); font-size: var(--t2, 12.5px); line-height: 1.5; }
 .workshop-error { grid-area: error; color: var(--red); }
-.workshop-header .workshop-error { flex: 1 0 100%; margin: 0; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--red) 35%, var(--line)); border-radius:var(--r-lg); background: var(--red-soft); line-height: 1.45; }
+.workshop-header .workshop-error { flex: 1 0 100%; order: 1; margin: 0; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--red) 35%, var(--line)); border-radius:var(--r-lg); background: var(--red-soft); line-height: 1.45; }
 .workshop-header .workshop-attention { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 8px 13px; border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line)); border-radius:var(--r-lg); color: var(--ink); background: var(--accent-soft); font: inherit; font-weight: 620; cursor: pointer; box-shadow: 0 2px 0 color-mix(in srgb, var(--accent) 15%, transparent); }
-.workshop-header .workshop-attention:disabled { opacity: .6; cursor: default; box-shadow: none; }
+.workshop-header .workshop-attention:disabled { display: none; }
 
 .workshop-stage { grid-area: stage; position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 18px; min-width: 0; min-height: 520px; overflow: hidden; padding: clamp(18px, 2vw, 28px); border: 1px solid color-mix(in srgb, var(--ws-mint) 29%, var(--line)); border-radius: 25px; background: var(--ws-floor); box-shadow: 0 12px 30px var(--ombra), inset 0 1px 0 color-mix(in srgb, white 50%, transparent); }
 .workshop-stage::before { position: absolute; z-index: -2; inset: 0 0 auto; height: 190px; background: linear-gradient(180deg, color-mix(in srgb, var(--ws-wall) 95%, white) 0%, color-mix(in srgb, var(--ws-wall) 86%, transparent) 100%); content: ""; }
@@ -69,6 +69,7 @@
 .bay-meta { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; color: var(--muted); font-size: var(--t1, 11.5px); line-height: 1.4; }
 .bay-meta > span { max-width: 100%; overflow-wrap: anywhere; }
 .bay-model::before { content: "◈ "; color: var(--ws-mint); }
+.bay-step[hidden], .child-heading[hidden] { display: none; }
 .bay-step { padding: 4px 7px; border: 1px solid var(--line); border-radius:var(--r-sm); background: var(--surface); }
 .bay-usage { padding: 4px 7px; border: 1px solid color-mix(in srgb, var(--ws-mint) 40%, var(--line)); border-radius:var(--r-sm); background: color-mix(in srgb, var(--ws-mint) 12%, var(--surface)); color: var(--text); font-variant-numeric: tabular-nums; }
 .bay-usage[hidden] { display: none; }
@@ -129,7 +130,7 @@
 .child-agent[data-state="queued"] .child-state { color: var(--amber); }
 .child-agent[data-state="queued"] .child-portrait, .child-agent[data-state="queued"] .child-desk { opacity: .5; }
 @keyframes room-pulse-badge { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 35%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 10%, transparent); } }
-.no-children { margin: 0; padding: 6px 2px 2px; color: var(--muted); font-size: var(--t2, 12.5px); }
+.no-children { margin: 0; padding: 10px 2px 2px; border-top: 1px solid var(--ws-line); color: var(--muted); font-size: var(--t2, 12.5px); }
 .workshop-empty-state { display: grid; justify-items: center; align-content: center; min-height: 270px; margin: auto; padding: 30px; text-align: center; }
 .empty-mark { display: grid; width: 54px; height: 54px; place-items: center; border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line)); border-radius:var(--r-lg); color: var(--accent); background: var(--surface); font-size: var(--t6); box-shadow: 0 6px 14px var(--ombra); }
 .workshop-empty-state h2 { margin: 16px 0 5px; color: var(--ink); font-size: var(--t4); }

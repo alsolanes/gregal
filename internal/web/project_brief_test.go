@@ -19,16 +19,13 @@ func TestProjectBriefUsesOnlyActiveOwnedSites(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, msg := range []string{"Modifica la web botiga", "Canvia el títol de /share/botiga/", "Update the website"} {
-		got := s.projectBrief(dir, nil, msg)
+		got := s.projectBrief(dir, msg)
 		if !strings.Contains(got, "/share/botiga/ (private, v1)") || strings.Contains(got, "aliena") || strings.Contains(got, "/share/pendent/") || strings.Contains(got, "source=") {
 			t.Fatalf("%s: %s", msg, got)
 		}
 	}
 	s.user.Roots = []string{dir}
-	if got := s.projectBrief(dir, nil, "Modifica la web botiga"); !strings.Contains(got, "source=") {
+	if got := s.projectBrief(dir, "Modifica la web botiga"); !strings.Contains(got, "source=") {
 		t.Fatal("missing authorized active source")
-	}
-	if got := s.projectBrief(dir, nil, "Què em recomanes per sopar?"); got != "" {
-		t.Fatal(got)
 	}
 }

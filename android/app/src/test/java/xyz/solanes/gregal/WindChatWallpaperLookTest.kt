@@ -109,7 +109,8 @@ class WindChatWallpaperLookTest {
     @Test fun elMenuDelXatPortaFonsITreballaSol() {
         ui.setContent { Chat(LightPal, ChatLook(), working = false) }
         ui.onNodeWithTag("chat-more").performClick()
-        ui.onNodeWithTag("chat-menu-wallpaper").assertIsDisplayed()
         ui.onNodeWithTag("chat-menu-autonomous").assertIsDisplayed()
+        ui.onNodeWithTag("chat-menu-more").performClick()
+        ui.onNodeWithTag("chat-menu-wallpaper").assertIsDisplayed()
     }
 }

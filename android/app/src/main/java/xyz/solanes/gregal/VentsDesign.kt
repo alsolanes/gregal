@@ -92,10 +92,9 @@ internal fun VentsInboxFilters(lang: String, selected: String, unread: Int = 0, 
             androidx.compose.material3.IconButton(onClick = { more = true }) {
                 Icon(Icons.Rounded.Tune, if (lang == "en") "More filters" else "Més filtres", tint = Muted)
             }
-            androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+            GregalMenu(expanded = more, onDismissRequest = { more = false }) {
                 extra.forEach { key ->
-                    androidx.compose.material3.DropdownMenuItem(text = { Text(label(key)) },
-                        onClick = { more = false; onSelected(key) })
+                    GregalMenuItem(label(key), { more = false; onSelected(key) })
                 }
             }
         }
@@ -164,8 +163,6 @@ internal fun VentsExploreSheet(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 2.dp)) {
             Icon(Icons.Rounded.AutoAwesome, null, tint = Sea, modifier = Modifier.size(18.dp))
             Text(ventsCopy(lang, "explore"), color = Ink, fontSize = GregalSize.large, modifier = Modifier.padding(start = 8.dp))
-            Spacer(Modifier.weight(1f))
-            Text(ventsCopy(lang, "exploreHelp"), color = Muted, fontSize = GregalSize.caption)
         }
         if (onFes != null) ExploreRow(lang, if (en) "Do" else "Fes", if (en) "Templates: today list, email triage, compare prices…" else "Plantilles: llista del dia, triatge del correu, compara preus…", Icons.Rounded.Bolt, onFes)
         if (onSaved != null) ExploreRow(lang, tr(lang, "saved.title"), tr(lang, "explore.saved"), Icons.Rounded.Folder, onSaved)

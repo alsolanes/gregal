@@ -489,7 +489,7 @@ func (t *Torn) histAmbSys() []llm.Message {
 	if t.notaDocs != "" {
 		sys = strings.TrimSpace(sys + "\n\n" + t.notaDocs)
 	}
-	// Les imatges d'eines que el model ja ha vist no es tornen a enviar. Les
+	// Les imatges d'eines més velles no es tornen a enviar. Les
 	// sortides d'eina velles no es retallen aquí: fer-ho a cada pas movia la
 	// frontera del retall a cada crida i trencava la caché de prefix (zen,
 	// DeepSeek, llama.cpp) a cada pas, i el model tornava a cridar les eines

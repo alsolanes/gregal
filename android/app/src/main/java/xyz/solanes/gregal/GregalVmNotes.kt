@@ -454,6 +454,8 @@ fun GregalViewModel.triarCarpeta(path: String) {
                 // curs, s'explica què cal fer en lloc de deixar-lo cru.
                 val msg = (e.message ?: "").removePrefix("HTTP 400: ")
                 _carpetaError.value = msg
+                // Des de la portada de Codi no es veu la pàgina de carpetes: el motiu va a l'avís.
+                if (_screen.value == Screen.Chat) notify(missatgeCarpeta(msg, idioma.value))
             }
         } finally {
             if (_conn.value == source) _carpetaBusy.value = false

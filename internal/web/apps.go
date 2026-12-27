@@ -709,9 +709,15 @@ func (s *Server) handleApps(w http.ResponseWriter, r *http.Request) {
 
 // storageShim: als orígens opacs (CSP sandbox) localStorage i sessionStorage
 // llancen SecurityError i un joc que hi desa el rècord es trenca en
-// carregar. El shim els substitueix per un magatzem en memòria només si
-// l'accés falla.
-const storageShim = `<script>(function(){function m(){var d={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){var k=Object.keys(d);return i<k.length?k[i]:null},get length(){return Object.keys(d).length}}}["localStorage","sessionStorage"].forEach(function(n){try{window[n].getItem("_")}catch(e){try{Object.defineProperty(window,n,{value:m(),configurable:true})}catch(_){}}})})();</script>`
+// carregar. El shim els substitueix, només si l'accés falla, per un magatzem
+// que viu al nom de la pestanya: aguanta la recàrrega i els enllaços del
+// mateix lloc. A les webs publicades, storedPage el desa a més al dispositiu.
+// Encastada, un enllaç a un altre lloc s'obre a part: el nom del marc hi aniria.
+const storageShim = `<script>(function(){var T="gregal-store:",a={};try{if(window.name.indexOf(T)===0)a=JSON.parse(window.name.slice(T.length))}catch(e){}` +
+	`function save(){try{window.name=T+JSON.stringify(a);if(parent!==window)parent.postMessage({gregalStore:JSON.stringify(a.localStorage||{})},"*")}catch(e){}}` +
+	`function m(n){var h=Object.prototype.hasOwnProperty;if(!a[n])a[n]={};return{getItem:function(k){return h.call(a[n],k)?a[n][k]:null},setItem:function(k,v){a[n][k]=String(v);save()},removeItem:function(k){delete a[n][k];save()},clear:function(){a[n]={};save()},key:function(i){var k=Object.keys(a[n]);return i<k.length?k[i]:null},get length(){return Object.keys(a[n]).length}}}` +
+	`["localStorage","sessionStorage"].forEach(function(n){try{window[n].getItem("_")}catch(e){try{Object.defineProperty(window,n,{value:m(n),configurable:true})}catch(_){}}});` +
+	`if(parent!==window)addEventListener("click",function(e){var l=e.target.closest&&e.target.closest("a[href]");if(l&&!l.target&&/^http/.test(l.protocol)&&l.host!==location.host)l.target="_blank"})})();</script>`
 
 var reHeadOpen = regexp.MustCompile(`(?i)<head(\s[^>]*)?>`)
 var reScript = regexp.MustCompile(`(?i)<script`)

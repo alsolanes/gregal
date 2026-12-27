@@ -115,3 +115,18 @@ func TestStoreRoundtrip(t *testing.T) {
 		t.Fatalf("les execucions es conserven")
 	}
 }
+
+func TestJobsSavedTogetherAreAllKept(t *testing.T) {
+	st, err := New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Vol", "Examen", "Dentista"} {
+		if _, err := st.Save(Job{Name: name, Prompt: name, Kind: "remind"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if list, err := st.List(); err != nil || len(list) != 3 {
+		t.Fatalf("jobs %+v (%v), want the three", list, err)
+	}
+}

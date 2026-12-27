@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/viewport"
 	"github.com/charmbracelet/lipgloss"
 
 	"gregal/internal/agent"
@@ -289,7 +288,7 @@ func (m *Model) treuBenvinguda() {
 // si l'usuari hi era). La selecció amb el ratolí la fa servir per saber
 // quina fila de la conversa hi ha sota el cursor: ha de ser la mateixa
 // que veu l'usuari, no la de m.vp sense encongir.
-func (m Model) composicio(suggHL lipgloss.Style) (vp viewport.Model, sugg, todos, timeline, queue, ib string) {
+func (m Model) composicio(suggHL lipgloss.Style) (vp transcriptView, sugg, todos, timeline, queue, ib string) {
 	sugg = ""
 	if list := m.suggestions(); len(list) > 0 {
 		sel := m.suggIdx

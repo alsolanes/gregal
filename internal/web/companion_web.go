@@ -44,7 +44,7 @@ func (s *Server) queueCompanionSuggestion(mode string, hist []llm.Message) {
 	if !companion.ShouldExtract(hist) {
 		return
 	}
-	p, role, ok := s.sideRoleRef()
+	p, role, ok := s.windSideRoleRef()
 	if !ok {
 		return
 	}
@@ -207,7 +207,7 @@ func (s *Server) handleCompanionCheckin(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "POST required", http.StatusMethodNotAllowed)
 		return
 	}
-	p, role, ok := s.sideRoleRef()
+	p, role, ok := s.windSideRoleRef()
 	if !ok {
 		http.Error(w, "no side role available", http.StatusServiceUnavailable)
 		return

@@ -247,8 +247,7 @@
     if (!box) return;
     if (!state.sel) {
       const empty = !((state.data && state.data.collections) || []).length;
-      box.innerHTML = '<div class="activity-empty">' + esc(empty ? T('kb.empty', '') : T('kb.selectHint', '')) + '</div>' +
-        (empty ? '<p><button class="primary" type="button" data-kb="new">' + esc(T('kb.new', 'New collection')) + '</button></p>' : '');
+      box.innerHTML = '<div class="activity-empty">' + esc(empty ? T('kb.empty', '') : T('kb.selectHint', '')) + '</div>';
       return;
     }
     if (state.sel.type === 'new') return renderNewForm(box);
@@ -436,7 +435,7 @@
       case 'reindex': case 'reindex-full':
         return act(async () => { await call('/api/knowledge/' + c.id + '/reindex', 'POST', { force: b.dataset.kb === 'reindex-full' }); await load(); });
       case 'delete':
-        if (!await (globalThis.gregalConfirm||confirm)(fmt(T('kb.confirmDelete', 'Delete "{name}"?'), { name: c.name }))) return;
+        if (!await (globalThis.gregalConfirm||confirm)(fmt(T('kb.confirmDelete', 'Delete "{name}"?'), { name: c.name }), { danger: true })) return;
         return act(async () => { await call('/api/knowledge/' + c.id, 'DELETE'); state.sel = null; state.detail = null; await load(); });
       case 'source-remove':
         return act(async () => { await call('/api/knowledge/' + c.id + '/sources', 'DELETE', { id: b.dataset.id }); await load(); });

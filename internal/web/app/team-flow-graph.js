@@ -72,7 +72,7 @@ export function buildFlowGraph(nodes, edges, opts = {}) {
     const dot = document.createElementNS(svgNS, 'circle');
     dot.setAttribute('cx', x - 60); dot.setAttribute('cy', y); dot.setAttribute('r', 6); dot.setAttribute('class', 'flow-dot');
     const label = document.createElementNS(svgNS, 'text');
-    label.setAttribute('x', x + 2); label.setAttribute('y', y + 5); label.setAttribute('class', 'flow-label');
+    label.setAttribute('x', x + 2); label.setAttribute('y', y + 5); label.setAttribute('class', 'flow-label'); label.setAttribute('text-anchor', 'middle');
     g.append(rect, dot, label);
     if (onSelect) {
       g.addEventListener('click', () => onSelect(n.id));

@@ -18,19 +18,22 @@ func (h *Hub) newsroom() *news.Service {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.news == nil {
-		client := &http.Client{
-			Timeout:   14 * time.Second,
-			Transport: &http.Transport{DialContext: logoDialContext, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 10 * time.Second, IdleConnTimeout: 60 * time.Second, MaxIdleConnsPerHost: 3},
-			CheckRedirect: func(req *http.Request, via []*http.Request) error {
-				if len(via) > 1 || req.URL.Scheme != "https" || req.URL.Host != via[0].URL.Host || req.URL.Path != via[0].URL.Path || req.URL.User != nil {
-					return http.ErrUseLastResponse
-				}
-				return nil
-			},
-		}
-		h.news = news.New(news.Source(client))
+		h.news = news.New(news.Source(newsHTTPClient()))
 	}
 	return h.news
+}
+
+func newsHTTPClient() *http.Client {
+	return &http.Client{
+		Timeout:   14 * time.Second,
+		Transport: &http.Transport{DialContext: logoDialContext, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 10 * time.Second, IdleConnTimeout: 60 * time.Second, MaxIdleConnsPerHost: 3},
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) > 1 || req.URL.Scheme != "https" || req.URL.Host != via[0].URL.Host || req.URL.Path != via[0].URL.Path || req.URL.User != nil {
+				return http.ErrUseLastResponse
+			}
+			return nil
+		},
+	}
 }
 
 // The desk does not use a model or take the project's execution lock.

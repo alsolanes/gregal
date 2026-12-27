@@ -219,6 +219,7 @@ func (s *streamer) getNote() string {
 // ambAvisReintent adjunta al context el hook que porta els reintents del
 // client al bloc de feina.
 func ambAvisReintent(ctx context.Context, s *streamer) context.Context {
+	ctx = llm.WithQueueNote(ctx, s.setNote)
 	return llm.WithRetryHook(ctx, func(attempt, total int, wait time.Duration, err error) {
 		s.setNote(llm.RetryNote(attempt, total, wait, err))
 	})

@@ -32,6 +32,7 @@ func TestMotiuAmableCobreixElsErrorsCorrents(t *testing.T) {
 	const prov = "provider https://api.example.com/v1: "
 	casos := map[string]string{
 		prov + `HTTP 402: {"error":"Insufficient Balance"}`:                                                           "saldo",
+		prov + `HTTP 429: {"error":{"code":"insufficient_quota"}}`:                                                    "saldo",
 		prov + `HTTP 403: {"error":"forbidden"}`:                                                                      "no permet",
 		prov + `HTTP 404: {"error":"model not found"}`:                                                                "no existeix",
 		"el stream del model s'ha interromput abans del senyal":                                                       "s'ha tallat",

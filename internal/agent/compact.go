@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"gregal/internal/config"
 	"gregal/internal/llm"
@@ -217,7 +218,7 @@ func Summarize(ctx context.Context, client *llm.Client, prim llm.Target, fb *llm
 	// Mida de bloc: l'objectiu, eixamplat si cal perquè el nombre de crides
 	// no esclati en una conversa enorme.
 	size := summarizeChunkRunes
-	if n := (len([]rune(text)) + summarizeMaxParts - 1) / summarizeMaxParts; n > size {
+	if n := (utf8.RuneCountInString(text) + summarizeMaxParts - 1) / summarizeMaxParts; n > size {
 		size = n
 	}
 	parts := splitText(text, size)
@@ -307,10 +308,21 @@ func convoText(msgs []llm.Message) string {
 			}
 			text += "\n[tools: " + strings.Join(tcs, " · ") + "]"
 		}
-		if r := []rune(text); len(r) > convoMsgRunes {
-			text = string(r[:convoMsgRunes]) + "…(truncated)"
+		if len(text) > convoMsgRunes {
+			count := 0
+			for pos := range text {
+				if count == convoMsgRunes {
+					text = text[:pos] + "…(truncated)"
+					break
+				}
+				count++
+			}
 		}
-		b.WriteString("\n[" + m.Role + "]\n" + text + "\n")
+		b.WriteString("\n[")
+		b.WriteString(m.Role)
+		b.WriteString("]\n")
+		b.WriteString(text)
+		b.WriteByte('\n')
 	}
 	return b.String()
 }
@@ -318,26 +330,26 @@ func convoText(msgs []llm.Message) string {
 // splitText parteix un text en trossos de ~size runes, procurant tallar en
 // un salt de línia per no partir un missatge pel mig.
 func splitText(s string, size int) []string {
-	r := []rune(s)
-	if size <= 0 || len(r) <= size {
+	if size <= 0 || len(s) <= size {
 		return []string{s}
 	}
 	var out []string
-	for len(r) > size {
-		cut := size
-		for i := cut; i > size/2; i-- {
-			if r[i] == '\n' {
-				cut = i
-				break
-			}
+	// Track byte offsets for zero-copy slices while counting Unicode runes.
+	start, count, last, lastCount := 0, 0, -1, 0
+	for pos, r := range s {
+		if r == '\n' && count > size/2 {
+			last, lastCount = pos, count
 		}
-		out = append(out, string(r[:cut]))
-		r = r[cut:]
+		if count == size {
+			if last < 0 {
+				last, lastCount = pos, count
+			}
+			out = append(out, s[start:last])
+			start, count, last = last, count-lastCount, -1
+		}
+		count++
 	}
-	if len(r) > 0 {
-		out = append(out, string(r))
-	}
-	return out
+	return append(out, s[start:])
 }
 
 // summarizeText fa una crida de resum: la consigna com a system i el text a

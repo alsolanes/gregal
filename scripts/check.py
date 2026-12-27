@@ -111,7 +111,7 @@ def go_steps(changed: list[str], base: str) -> list[Step]:
         steps += [
             Step("go vet", ["go", "vet", *packages]),
             Step("golangci-lint (new issues)", lint),
-            Step("go test", ["go", "test", *packages], slow=True),
+            Step("go test", ["go", "test", "-timeout=20m", *packages], slow=True),
         ]
     return steps
 

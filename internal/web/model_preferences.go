@@ -40,7 +40,7 @@ func (s *Server) windRouteRole(task string) (config.Provider, config.Role, strin
 	if _, ok := s.cfg.Roles[rol]; !ok {
 		return p, r, ""
 	}
-	rp, rr := s.roleRefBase(rol)
+	rp, rr := s.roleRefFor(rol)
 	return rp, rr, motiu
 }
 
@@ -60,12 +60,19 @@ func (s *Server) windTurnModel(sel string) (*routedRole, error) {
 	if !found {
 		return nil, fmt.Errorf("provider desconegut")
 	}
-	_, r := s.windRoleRef()
-	return &routedRole{p: prov, role: r.UseModel(pp, strings.TrimSpace(m))}, nil
+	_, r := s.windRoleBase()
+	return &routedRole{p: prov, role: s.withThinkLevel(s.role, r.UseModel(pp, strings.TrimSpace(m)))}, nil
 }
 
+// windRoleRef segueix el nivell de raonament triat a l'app, com la resta: amb
+// el think: no de la configuració els vents feien la feina sense pensar-la.
 func (s *Server) windRoleRef() (config.Provider, config.Role) {
-	p, r := s.roleRefBase(s.role) // els vents no segueixen el nivell de raonament de la feina
+	p, r := s.windRoleBase()
+	return p, s.withThinkLevel(s.role, r)
+}
+
+func (s *Server) windRoleBase() (config.Provider, config.Role) {
+	p, r := s.roleRefBase(s.role)
 	ov, ok := s.modelOverride[windsModelScope]
 	if !ok {
 		return p, r
@@ -277,4 +284,17 @@ func (s *Server) useConfiguredModelsLocked() string {
 		return s.tr("Revisa el model en obrir una conversa nova. No s’han pogut actualitzar les preferències del perfil.", "Check the model when you open a new chat. Profile preferences could not be updated.")
 	}
 	return ""
+}
+
+// windSideRoleRef is sideRoleRef for what the winds do on the side (offers,
+// memory, suggestions, notes…). The model chosen for the winds does that too.
+func (s *Server) windSideRoleRef() (config.Provider, config.Role, bool) {
+	s.mu.Lock()
+	chosen := s.modelOverride[windsModelScope] != ""
+	p, r := s.windRoleRef()
+	s.mu.Unlock()
+	if chosen && r.Chosen {
+		return p, r, true
+	}
+	return s.sideRoleRef()
 }

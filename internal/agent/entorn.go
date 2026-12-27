@@ -122,7 +122,7 @@ func BlenderHint() string {
 			if !e.AlPath {
 				cmd = strconv.Quote(filepath.ToSlash(e.Ruta))
 			}
-			return "For 3D work use " + cmd + " --background --factory-startup --disable-autoexec --python-exit-code 1 --python scene.py with your own project script. Save an editable .blend, check the render and verify any requested GLB by reimporting it. Check exposure and framing once, correct concrete defects, then stop when checks pass. Avoid repeated cosmetic re-renders."
+			return "For 3D models use " + cmd + " --background --factory-startup --disable-autoexec --python-exit-code 1 --python scene.py with your own project script. Save an editable .blend, check the render and verify any requested GLB by reimporting it."
 		}
 	}
 	return ""
@@ -166,7 +166,7 @@ func resolCandidat(nom, cand string) string {
 func FetsEntorn() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "SYSTEM: %s/%s", runtime.GOOS, runtime.GOARCH)
-	if sh := shellPerDefecte(); sh != "" {
+	if sh := ShellName(); sh != "" {
 		b.WriteString(" · bash commands run with " + sh)
 	}
 	// Des d'on corren: sense dir-ho, el model posava «cd <camí absolut> &&»
@@ -204,10 +204,10 @@ func descriuEina(e einaTrobada) string {
 		e.Nom, filepath.ToSlash(e.Ruta), filepath.ToSlash(filepath.Dir(e.Ruta)))
 }
 
-// shellPerDefecte diu amb què s'executen les ordres, que a Windows no és
+// ShellName diu amb què s'executen les ordres, que a Windows no és
 // evident: és Git Bash, no cmd ni PowerShell, i l'agent escrivia ordres de
 // cmd que fallaven.
-func shellPerDefecte() string {
+func ShellName() string {
 	if runtime.GOOS != "windows" {
 		return "sh"
 	}

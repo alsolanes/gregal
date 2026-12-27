@@ -98,7 +98,7 @@
     const copy=node('span','desk-copy');
     copy.append(glyph('palette'),node('strong','',t('Estudi gràfic','Design studio')),
       node('span','',t('Crea un cartell, una invitació o una imatge.','Make a poster, invitation or image.')));
-    design.append(copy,arrow());preview(design,[2,3,0]);
+    design.append(copy);preview(design,[2,3,0]);
     const places=node('div','desk-places');
     const action=(icon,title,subtitle,run)=>{
       const go=button('desk-place',run);

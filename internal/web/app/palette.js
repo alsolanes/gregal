@@ -60,12 +60,12 @@
     } else if (producte() === 'vents') {
       a.push({ label: T('nav.winds'), icon: 'vents', run: () => g.setView && g.setView('vents') });
       a.push({ label: T('nav.corner'), icon: 'objectius', run: () => g.setView && g.setView('raco') });
-      a.push({ label: T('nav.automations'), icon: 'automatitzacions', run: () => g.setView && g.setView('automatitzacions') });
+      a.push({ label: T('nav.automations'), icon: 'automatitzacions', run: () => window.gregalWindWorkspace.open('automatitzacions') });
       a.push({ label: T('product.openCodi'), icon: 'agent', run: () => { location.href = window.gregalDesktop ? '/' : '/codi/'; } });
     }
     if (producte() !== 'jocs') {
       a.push({ label: T('nav.memory'), icon: 'knowledge', run: () => g.setView && g.setView('memoria') });
-      a.push({ label: T('library.title'), icon: 'publicacions', run: () => g.setView && g.setView('publicacions') });
+      a.push({ label: T('library.title'), icon: 'publicacions', run: () => (producte() === 'vents' ? window.gregalWindWorkspace.open('publicacions') : g.setView && g.setView('publicacions')) });
     }
     // Notes a mà (notes-quick.js): obrir-les o començar-ne una.
     const qn = window.gregalQuickNotes;
@@ -95,6 +95,7 @@
   const nomProjecte = p => p.name || String(p.path || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop();
 
   function converses() {
+    if (producte() === 'vents') return (window.gregalWindWorkspace?.threads?.() || []).map(x => ({ group: 'convs', icon: 'activitat', label: x.title, hint: x.hint, run: x.run }));
     if (producte() !== 'codi') return [];
     const c = P().convs;
     if (!c || !Array.isArray(c.items)) return [];

@@ -64,5 +64,9 @@ func (s *Server) handleWindMemory(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no s'ha pogut desar el coneixement", http.StatusInternalServerError)
 		return
 	}
+	if err := s.protectShelf(wind.ID, "", strings.TrimSpace(*req.Text) == ""); err != nil {
+		http.Error(w, "cannot protect knowledge", 500)
+		return
+	}
 	s.writeWindProfile(w, wind)
 }

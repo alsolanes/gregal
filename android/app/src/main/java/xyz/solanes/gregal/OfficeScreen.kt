@@ -166,11 +166,8 @@ fun OfficeScreen(vm: GregalViewModel, onMenu: () -> Unit, onAskAgent: () -> Unit
         ) { pad ->
             Column(Modifier.fillMaxSize().padding(pad).padding(12.dp).verticalScroll(rememberScrollState())) {
                 if (doc.id.isBlank()) {
-                    EmptyBoard(Icons.Rounded.Description, tr(lang, "app.off.empty"), tr(lang, "app.off.emptyHelp"))
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = { pick.launch("*/*") }, modifier = Modifier.fillMaxWidth()) {
-                        Text(tr(lang, "app.off.pick"))
-                    }
+                    EmptyBoard(Icons.Rounded.Description, tr(lang, "app.off.empty"), tr(lang, "app.off.emptyHelp"),
+                        tr(lang, "app.off.pick")) { pick.launch("*/*") }
                 } else {
                     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = PillDark)) {
                         Column(Modifier.padding(14.dp)) {

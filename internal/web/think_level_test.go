@@ -117,3 +117,20 @@ func TestThinkingFollowsModelCapabilities(t *testing.T) {
 		t.Fatal("level crossed providers")
 	}
 }
+
+// El nivell triat a l'app també val per als vents, i per al model triat en un
+// sol missatge.
+func TestWindsFollowTheChosenThinkLevel(t *testing.T) {
+	s, _ := companionTestServer(t)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cfg.Roles[s.role] = withThink(s.cfg.Roles[s.role], "no")
+	if _, r := s.windRoleRef(); r.Think != "no" {
+		t.Fatalf("sense tria mana la configuració: %q", r.Think)
+	}
+	_, role := s.windRoleRef()
+	s.modelOverride[thinkKey(role)] = "auto"
+	if _, r := s.windRoleRef(); r.Think != "auto" {
+		t.Fatalf("think = %q", r.Think)
+	}
+}

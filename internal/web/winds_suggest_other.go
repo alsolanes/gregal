@@ -131,7 +131,7 @@ func (s *Server) runWindSuggest(p *windSuggestPending) {
 	if len(candidates) == 0 {
 		return
 	}
-	msgs := windContinueHistory(s, p.wind, p.history)
+	msgs := windContinueHistory(s, p.wind, p.history, 0)
 	msgs = append(msgs, llm.Message{Role: "user", Content: windSuggestQuestion(candidates)})
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()

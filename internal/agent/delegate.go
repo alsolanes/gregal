@@ -89,6 +89,7 @@ type delegateRunnerContextKey struct{}
 type delegateRunnerContext struct {
 	run       func(context.Context, string) (string, error)
 	semaphore chan struct{}
+	server    delegateServer
 }
 
 func withDelegateScope(ctx context.Context, session, dir string) context.Context {
@@ -129,7 +130,7 @@ func WithDelegateRunner(ctx context.Context, cfg *config.Config, client *llm.Cli
 	runner := buildDelegateRunner(cfg, client)
 	setConfigSubagents(cfg)
 	ctx = context.WithValue(ctx, delegateLimitsKey{}, DelegateLimitsFor(cfg))
-	return context.WithValue(ctx, delegateRunnerContextKey{}, delegateRunnerContext{run: runner, semaphore: make(chan struct{}, ParallelSubagents(cfg))})
+	return context.WithValue(ctx, delegateRunnerContextKey{}, delegateRunnerContext{run: runner, server: delegateLoad(cfg), semaphore: make(chan struct{}, configuredParallel(cfg))})
 }
 
 func copyDelegatePermissions(src config.PermissionsCfg) config.PermissionsCfg {
@@ -187,7 +188,9 @@ func SetupDelegate(cfg *config.Config, client *llm.Client) {
 	setConfigSubagents(cfg)
 	setDelegateLimits(cfg)
 	SetDelegateRunner(buildDelegateRunner(cfg, client))
-	delegateParallelDefault.Store(int32(ParallelSubagents(cfg)))
+	d := delegateLoad(cfg)
+	defaultServer.Store(&d)
+	delegateParallelDefault.Store(int32(configuredParallel(cfg)))
 }
 
 func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Context, string) (string, error) {
@@ -221,6 +224,7 @@ func buildDelegateRunner(cfg *config.Config, client *llm.Client) func(context.Co
 	baseSystem := cfg.SystemPrompt()
 	permissions := copyDelegatePermissions(cfg.Permissions)
 	return func(ctx context.Context, prompt string) (string, error) {
+		ctx = llm.WithBackgroundPriority(ctx)
 		scope := delegateScopeFromContext(ctx)
 		workspace := scope.dir
 		if workspace == "" {
@@ -642,9 +646,11 @@ func delegateExec(ctx context.Context, argsJSON string) (string, error) {
 	}
 	runner := currentDelegateRunner()
 	var semaphore chan struct{}
+	server := defaultServer.Load()
 	if scoped, ok := ctx.Value(delegateRunnerContextKey{}).(delegateRunnerContext); ok {
 		runner = scoped.run
 		semaphore = scoped.semaphore
+		server = &scoped.server
 	}
 	if runner == nil {
 		return "", fmt.Errorf("subagents no disponibles en aquest loop")
@@ -657,6 +663,13 @@ func delegateExec(ctx context.Context, argsJSON string) (string, error) {
 			n = MaxDelegateTasks
 		}
 		semaphore = make(chan struct{}, n)
+	}
+	// Recheck after the coordinator's stream, even for an existing turn.
+	var admission chan struct{}
+	if server != nil {
+		if n := server.limit(cap(semaphore)); n < cap(semaphore) {
+			admission = make(chan struct{}, n)
+		}
 	}
 	outs := make([]string, len(a.Tasks))
 	var wg sync.WaitGroup
@@ -683,7 +696,7 @@ func delegateExec(ctx context.Context, argsJSON string) (string, error) {
 			fail(i, baseCtx, err)
 			continue
 		}
-		gotTurn := tryAcquire(semaphore)
+		gotTurn := admission == nil && tryAcquire(semaphore)
 		gotGlobal := gotTurn && tryAcquire(delegateGlobalLive)
 		if !gotGlobal {
 			emitDelegateEvent(baseCtx, DelegateEvent{Status: DelegateQueued, Message: queuedMessage, MaxSteps: 12})
@@ -691,6 +704,13 @@ func delegateExec(ctx context.Context, argsJSON string) (string, error) {
 		wg.Add(1)
 		go func(index int, prompt string, baseCtx context.Context) {
 			defer wg.Done()
+			if admission != nil {
+				if !waitSlot(baseCtx, admission) {
+					fail(index, baseCtx, baseCtx.Err())
+					return
+				}
+				defer func() { <-admission }()
+			}
 			if !gotTurn && !waitSlot(baseCtx, semaphore) {
 				fail(index, baseCtx, baseCtx.Err())
 				return

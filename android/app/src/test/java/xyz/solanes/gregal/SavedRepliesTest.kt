@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -181,6 +183,26 @@ class SavedRepliesTest {
         emptyList(), emptyList(), 3,
         kinds = listOf(NoteCount("recipe", 1), NoteCount("route", 1), NoteCount("facts", 1)),
     )
+
+    /** Sense connexió, una llista buida diu que no s'ha pogut llegir, no que no hi tinguis res. */
+    @Test fun anEmptyListOfflineIsNotCalledEmpty() {
+        var offline by androidx.compose.runtime.mutableStateOf(true)
+        ui.setContent {
+            CompositionLocalProvider(LocalOffline provides offline, LocalPal provides DarkPal) {
+                SavedNotes("ca", NotesPage(emptyList(), emptyList(), emptyList(), 0), "", "", {}, {}, {})
+            }
+        }
+        ui.onNodeWithText("No arribo al servidor", substring = true).assertExists()
+        ui.onNodeWithText("Encara no has desat", substring = true).assertDoesNotExist()
+        offline = false
+        ui.onNodeWithText("Encara no has desat", substring = true).assertExists()
+    }
+
+    /** Dins la pantalla tampoc no surt l'excepció de xarxa; el motiu que dona el servidor, sí. */
+    @Test fun screenErrorsHideTheNetworkException() {
+        assertEquals(tr("ca", "app.status.unreachable"), errorText("ca", "Failed to connect to /10.0.0.2:8097"))
+        assertEquals("falta el lloc", errorText("ca", "HTTP 400: {\"error\":\"falta el lloc\"}"))
+    }
 
     private fun renderSaved(pal: GregalPalette, kinds: MutableList<String> = mutableListOf(), opened: MutableList<String> = mutableListOf()) {
         ui.setContent {

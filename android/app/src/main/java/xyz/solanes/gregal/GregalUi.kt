@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -252,6 +254,20 @@ fun EmptyState(
     }
 }
 
+/** Si ara no s'arriba al servidor: una llista buida no vol dir que no hi tinguis res. */
+val LocalOffline = androidx.compose.runtime.compositionLocalOf { false }
+
+/** El text d'un buit; sense connexió, diu que no s'ha pogut llegir. */
+@Composable
+internal fun emptyText(lang: String, key: String): String = tr(lang, if (LocalOffline.current) "app.status.unreachable" else key)
+
+/** Un error dins la pantalla, sense l'excepció de xarxa ni el JSON del servidor. */
+internal fun errorText(lang: String, e: String): String = if (rawNetworkError(e)) tr(lang, "app.status.unreachable") else serverReasonText(e)
+
+@Composable
+internal fun OfflineBoard(vm: GregalViewModel, lang: String) =
+    ErrorBoard(tr(lang, "app.offline.chip"), tr(lang, "app.status.unreachable"), lang, onRetry = { vm.retryServerNow() })
+
 /**
  * Error de càrrega amb sortida: què ha fallat, el detall i un sol botó per
  * tornar-hi. La mateixa estructura que EmptyState: una pantalla que no ha
@@ -290,13 +306,13 @@ fun ErrorBoard(
 @Composable
 fun ChoicePills(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.fillMaxWidth().background(SuperficieAlta, RoundedCornerShape(999.dp)).padding(4.dp).selectableGroup(),
+        modifier.fillMaxWidth().background(SuperficieAlta, RoundedCornerShape(999.dp)).padding(4.dp).height(IntrinsicSize.Min).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         options.forEach { (value, label) ->
             val on = value == selected
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(999.dp))
+                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(999.dp))
                     .background(if (on) Sea else Color.Transparent)
                     .selectable(on, role = Role.RadioButton) { onSelect(value) }
                     .heightIn(min = 40.dp).padding(horizontal = 8.dp),
@@ -304,7 +320,7 @@ fun ChoicePills(options: List<Pair<String, String>>, selected: String, onSelect:
             ) {
                 Text(
                     label, fontSize = GregalSize.body, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (on) OnSea else Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (on) OnSea else Muted, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
         }

@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"gregal/internal/config"
 	"gregal/internal/llm"
 )
@@ -69,4 +70,23 @@ func stepOutputLimit(cfg *config.Config, r config.Role, predicted int) int {
 	}
 	guard := windowGuard(window)
 	return min(r.MaxTokens, max(192, window-predicted-guard))
+}
+
+// maxReasoningRoom és el màxim que es demana per pas: prou per pensar una
+// feina gran i escriure-la, i dins del que accepten els models habituals.
+const maxReasoningRoom = 65536
+
+// WithReasoningRoom deixa que un pas que raona faci servir la finestra que el
+// prompt no ocupa. Un model local en queda fora: a la seva velocitat, el
+// límit del rol és el que evita una espera de molts minuts.
+func WithReasoningRoom(ctx context.Context, cfg *config.Config, p config.Provider, r config.Role, h []llm.Message) context.Context {
+	if cfg == nil || r.MaxTokens <= 0 || llm.IsLocalBase(p.BaseURL) {
+		return ctx
+	}
+	window, source := WindowSource(cfg, r)
+	if source == "defecte" {
+		return ctx
+	}
+	// Un vuitè de marge: l'estimació no compta els esquemes de les eines.
+	return llm.WithReasoningRoom(ctx, min(maxReasoningRoom, window-window/8-EstimaCalibrat(r.Model, h)))
 }

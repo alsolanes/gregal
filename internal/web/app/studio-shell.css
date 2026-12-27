@@ -7,8 +7,6 @@
 #side .side-spaces>summary {font-weight:500}
 html.mode-dev body:not(.shell-winds) #hero #heroTitle {font-family:inherit;font-weight:580; letter-spacing:-.045em; font-size:clamp(28px,3vw,40px)}
 html.mode-dev body:not(.shell-winds) #hero #heroTitle::before {display:none}
-html.mode-dev body:not(.shell-winds) #heroMore #chips .hero-card {border-radius:11px;transition:background .16s ease}
-html.mode-dev body:not(.shell-winds) #heroMore #chips .hero-card:hover {background:var(--hover-alt)}
 body .space-trigger svg {display:block}
 body #spaceMenu .rail-btn[aria-current=page] svg {color:var(--accent-hi)}
 body #spaceMenu .rail-btn[aria-current=page] {background:color-mix(in srgb,var(--accent) 10%,transparent)}
@@ -112,7 +110,6 @@ body #mpick .mp-tab-page {min-height:256px;gap:4px}
 #prov .prov-result[data-state=bad] {color:var(--danger, #ef8484)}
 
 dialog#prov[open] {display:block;position:fixed;inset:0;margin:auto;max-height:calc(100dvh - 40px);border-radius:20px;overscroll-behavior:contain}
-dialog#prov::backdrop {background:rgb(10 13 18 / .44);backdrop-filter:blur(4px)}
 #prov .prov-badge {display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px;background:hsl(var(--tone) 55% 60% / .18);font-size:16px;font-weight:650}
 #prov .prov-add summary {cursor:pointer;padding:14px 0;color:var(--accent-hi);font-weight:550}
 #prov .prov-add + .prov-advanced {margin-top:0}

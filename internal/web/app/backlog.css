@@ -33,6 +33,7 @@
 .bl-body { display:grid; grid-template-columns:minmax(260px, 2fr) minmax(320px, 3fr); gap:16px; align-items:start; }
 @media (max-width: 900px) { .bl-body { grid-template-columns:1fr; } }
 
+.bl-body:has(.bl-empty) { grid-template-columns:1fr; }
 .bl-list { display:flex; flex-direction:column; gap:14px; }
 .bl-group { display:flex; flex-direction:column; gap:6px; }
 .bl-group-head { display:flex; align-items:center; gap:8px; margin:0; color:var(--muted); font-size:var(--t1); font-weight:600; }

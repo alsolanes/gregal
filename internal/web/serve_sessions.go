@@ -50,6 +50,7 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 			s.convoFile = "" // ja no escrivim en una conversa esborrada
 		}
 		s.mu.Unlock()
+		s.readConversation(name)
 		writeJSON(w, map[string]string{"deleted": name})
 		return
 	}
@@ -105,6 +106,7 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 		Missing bool `json:"missing,omitempty"`
 	}
 	out := []row{}
+	titles, fresh, msgs := s.conversationTitles(), []string{}, map[string]int{}
 	missing := map[string]bool{}
 	for _, in := range infos {
 		// Les converses dels vents (company-<vent>, rotllana-<grup>) són de
@@ -121,7 +123,10 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 				missing[ws] = err != nil
 			}
 		}
-		title := in.Title
+		if len(fresh) < freshTitles && !liveBusyByConversation[in.Name] {
+			fresh, msgs[in.Name] = append(fresh, in.Name), in.Msgs
+		}
+		title := firstNonEmpty(titles[in.Name], in.Title)
 		if title == "" {
 			title = in.Name
 		}
@@ -141,6 +146,7 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 			Missing:     missing[strings.TrimSpace(in.Workspace)],
 		})
 	}
+	s.nameConversations(fresh, msgs)
 	writeJSON(w, out)
 }
 
@@ -504,10 +510,11 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 	activeWs := s.cwd
 	s.mu.Unlock()
 	s.remembers.Clear(webRememberScope)
+	s.readConversation(sess.Name)
 	writeJSON(w, map[string]any{
 		"msgs":       len(sess.Convo),
 		"role":       sess.Role,
-		"title":      sess.Title,
+		"title":      firstNonEmpty(s.conversationTitles()[sess.Name], sess.Title),
 		"name":       sess.Name,
 		"workspace":  activeWs,
 		"compacted":  sess.Compacted,

@@ -112,6 +112,8 @@ var (
 	// noteTaskMark: el «[ ] » que queda d'una tasca després de treure la vinyeta.
 	noteTaskMark = regexp.MustCompile(`^\[[ xX]\]\s*`)
 	// noteInlineMarks: l'extracte és text pla, sense negretes ni [[ ]].
+	noteBlockMark   = regexp.MustCompile(`^(?:(?:#+|>|[-*+])\s+)+`)
+	noteEmphasis    = regexp.MustCompile(`\*([^*\s](?:[^*]*[^*\s])?)\*`)
 	noteInlineMarks = strings.NewReplacer("**", "", "__", "", "`", "", "[[", "", "]]", "", "~~", "")
 	errNoteGone     = errors.New("note not found")
 )
@@ -232,8 +234,8 @@ func noteExcerpt(body, title string) string {
 		if line == "" || strings.HasPrefix(line, "```") {
 			continue
 		}
-		clean := strings.TrimSpace(noteTaskMark.ReplaceAllString(strings.TrimSpace(strings.TrimLeft(line, "#>-*+ ")), ""))
-		clean = noteInlineMarks.Replace(clean)
+		clean := strings.TrimSpace(noteTaskMark.ReplaceAllString(noteBlockMark.ReplaceAllString(line, ""), ""))
+		clean = noteEmphasis.ReplaceAllString(noteInlineMarks.Replace(clean), "$1")
 		if size == 0 && strings.EqualFold(clean, strings.TrimSpace(title)) {
 			continue
 		}

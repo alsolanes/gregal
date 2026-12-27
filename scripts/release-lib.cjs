@@ -77,6 +77,8 @@ function checkConsistency(files) {
   if (l1 !== v || l2 !== v) problems.push(`${FILES.lock} is ${l1 || '?'}/${l2 || '?'} but ${FILES.main} is ${v || '?'}`);
   if (!changelogSection(files.changelog, 'Unreleased')) problems.push(`${FILES.changelog}: missing "## Unreleased" section`);
   if (v && !changelogSection(files.changelog, v)) problems.push(`${FILES.changelog}: missing "## v${v} - YYYY-MM-DD - Title" section`);
+  const vents = ventsVersion(files.android).name;
+  if (vents && vents !== `${v}-vents`) problems.push(`${FILES.android}: Gregal Vents is ${vents} but ${FILES.main} is ${v}`);
   return problems;
 }
 
@@ -112,6 +114,11 @@ function bump(files, { version, title, date, android }) {
       .replace(/versionCode(\s*=\s*)((?:[^\n]*?\belse\s+)?)\d+/,
         (_m, eq, pre) => `versionCode${eq}${pre}${a.code + 1}`);
   }
+  // Gregal Vents follows the release number; the same code would hide the
+  // update from every phone.
+  out.android = out.android
+    .replace(VENTS_NAME, (line, name) => line.replace(`"${name}"`, `"${version}-vents"`))
+    .replace(VENTS_CODE, (line, code) => line.slice(0, -code.length) + (Number(code) + 1));
   return out;
 }
 

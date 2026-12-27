@@ -45,13 +45,13 @@ class PersistentScreenTest {
             ui.onNodeWithTag("persistent-task").assertTextContains("Prova")
             ui.onNodeWithTag("persistent-start").performScrollTo().performClick()
             waitFor("persistent-copy")
-            ui.onNodeWithText("Validada").assertExists()
+            ui.onNodeWithText("A punt").assertExists()
             ui.onNodeWithText("1 pas", substring = true).assertExists()
             ui.runOnIdle { visible = false }
             ui.onNodeWithTag("persistent-copy").assertDoesNotExist()
             ui.runOnIdle { visible = true }
             waitFor("persistent-copy")
-            ui.onNodeWithText("Validada").assertExists()
+            ui.onNodeWithText("A punt").assertExists()
             assertEquals(1, server.requests.count { it.first.startsWith("POST") })
             ui.runOnIdle { visible = false }
             ui.waitForIdle()

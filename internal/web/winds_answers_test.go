@@ -36,7 +36,7 @@ func TestVocabularyFollowUpScope(t *testing.T) {
 		if windDraftTurn(w, q, h) {
 			t.Error(q)
 		}
-		out := windTurnMessagesCtx("system", "", h, q, time.Now())
+		out := windTurnMessagesCtx("system", "", h, q, time.Now(), 0)
 		if len(out) < len(h)+1 || !strings.HasPrefix(out[len(out)-1].Content, q) {
 			t.Fatal(out)
 		}

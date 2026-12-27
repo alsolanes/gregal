@@ -16,7 +16,6 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -28,7 +27,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -87,7 +85,7 @@ fun FlowsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 LazyColumn(Modifier.fillMaxSize().padding(pad).pullToRefresh(carregant) { vm.loadFlows() }.padding(12.dp)) {
                     if (flows.isEmpty() && carregant) item { LoadingBoard(lang) }
                     else if (flows.isEmpty()) item {
-                        EmptyBoard(Icons.Rounded.AccountTree, tr(lang, "graphs.title"), tr(lang, "graphs.lead"))
+                        EmptyBoard(Icons.Rounded.AccountTree, tr(lang, "app.flow.none"), tr(lang, "graphs.lead"))
                     }
                     items(flows, key = { it.slug.ifBlank { it.name } }) { fl ->
                         Card(
@@ -168,19 +166,7 @@ fun FlowsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 }
             }
             confirma?.let { nom ->
-                AlertDialog(
-                    onDismissRequest = { confirma = null },
-                    title = { Text(tr(lang, "btn.delete"), color = Ink) },
-                    text = { Text(nom, color = Muted, fontSize = GregalSize.body) },
-                    confirmButton = {
-                        TextButton(onClick = { vm.deleteFlow(nom); confirma = null }) {
-                            Text(tr(lang, "btn.delete"), color = Sea)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { confirma = null }) { Text(tr(lang, "btn.close")) }
-                    },
-                )
+                ConfirmDelete(lang, nom, { confirma = null }) { vm.deleteFlow(nom) }
             }
         }
     }

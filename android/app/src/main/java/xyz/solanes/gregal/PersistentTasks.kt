@@ -55,7 +55,7 @@ internal data class PersistentRound(
 internal data class PersistentResult(
     val status: String, val reason: String = "", val answer: String = "", val next: String = "",
     val rounds: Int = 0, val steps: Int = 0, val history: List<PersistentRound> = emptyList(),
-    val unverified: List<String> = emptyList(),
+    val unverified: List<String> = emptyList(), val improved: List<String> = emptyList(),
     val calls: Int = 0, val tokens: Long = 0,
     @SerialName("cost_usd") val costUSD: Double = 0.0,
 )

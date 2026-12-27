@@ -78,7 +78,7 @@ internal fun ProgramatsDialog(vm: GregalViewModel, lang: String, onDismiss: () -
                     perr != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(32.dp)) {
                             Text("🌤", fontSize = 40.sp)
-                            Text(tr(lang, "app.programats.loadFail"), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                            Text(tr(lang, "app.programats.loadFail"), color = Red, fontWeight = FontWeight.SemiBold)
                             Text(perr ?: "", color = Muted, fontSize = GregalSize.small)
                             OutlinedButton(onClick = { vm.loadProgramats() }) { Text(tr(lang, "app.jobs.retry")) }
                         }
@@ -145,7 +145,7 @@ internal fun ProgramatsDialog(vm: GregalViewModel, lang: String, onDismiss: () -
             text = { Text(tr(lang, "app.rutines.deleteConfirmBody")) },
             confirmButton = {
                 TextButton(onClick = { vm.deleteRutina(id); confirmDelete = null }) {
-                    Text(tr(lang, "app.rutines.delete"), color = MaterialTheme.colorScheme.error)
+                    Text(tr(lang, "app.rutines.delete"), color = Red)
                 }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr(lang, "app.vents.chatCancel")) } },

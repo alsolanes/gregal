@@ -103,7 +103,9 @@ export async function renderLocal(box, winds = []) {
   const placeRow = el('div', 'local-place');
   const placeName = el('strong', 'local-place-name', form.place?.label || tx('Encara no has triat on ets.', 'You have not chosen where you are yet.'));
   const placeSrc = el('small', 'auto-help', form.place ? ({ device: tx('ubicació del mòbil', 'phone location'), browser: tx('ubicació del navegador', 'browser location') }[form.place.source] || tx('triat a mà', 'chosen by hand')) : '');
-  const setPlace = p => { form.place = p; placeName.textContent = p.label; placeSrc.textContent = p.source === 'browser' ? tx('ubicació del navegador', 'browser location') : tx('triat a mà', 'chosen by hand'); };
+  // Fins que no hi ha un lloc, la resta de preguntes no fan servei.
+  const more = el('div', 'local-more'); more.hidden = !form.place;
+  const setPlace = p => { form.place = p; more.hidden = false; placeName.textContent = p.label; placeSrc.textContent = p.source === 'browser' ? tx('ubicació del navegador', 'browser location') : tx('triat a mà', 'chosen by hand'); };
   placeRow.append(placeName, placeSrc);
   const q = el('input'); q.type = 'search'; q.placeholder = tx('Cerca la teva ciutat o barri…', 'Search your town or neighbourhood…'); q.setAttribute('aria-label', q.placeholder);
   const results = el('div', 'local-results');
@@ -137,12 +139,12 @@ export async function renderLocal(box, winds = []) {
     cb.onchange = () => { form.topics = cb.checked ? [...new Set([...form.topics, tp.id])] : form.topics.filter(x => x !== tp.id); };
     lab.append(cb, el('span', '', tp.label)); tbox.append(lab);
   }
-  f.append(tbox);
+  more.append(tbox);
   const interests = el('input'); interests.value = form.interests || ''; interests.placeholder = tx('M’interessa especialment… (jazz, mercats, activitats per a nens)', 'I am especially into… (jazz, markets, kids’ activities)'); interests.setAttribute('aria-label', interests.placeholder);
   interests.oninput = () => { form.interests = interests.value; };
   const avoid = el('input'); avoid.value = form.avoid || ''; avoid.placeholder = tx('No em portis… (futbol, política)', 'Never bring me… (football, politics)'); avoid.setAttribute('aria-label', avoid.placeholder);
   avoid.oninput = () => { form.avoid = avoid.value; };
-  f.append(interests, avoid);
+  more.append(interests, avoid);
 
   // Distància, freqüència, hora, vent
   const row = el('div', 'local-row');
@@ -160,11 +162,11 @@ export async function renderLocal(box, winds = []) {
     ws.value = form.wind && winds.some(w => w.id === form.wind) ? form.wind : winds[0].id; form.wind = ws.value; ws.onchange = () => { form.wind = ws.value; };
     row.append(ws);
   }
-  f.append(row);
+  more.append(row);
 
   const check = (text, key) => { const lab = el('label', 'local-check'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!form[key]; cb.onchange = () => { form[key] = cb.checked; }; lab.append(cb, el('span', '', text)); return lab; };
-  f.append(check(tx('També com a veu: el vent t’ho diu al seu xat i avisa (mai en hores tranquil·les). Si no, només a «Avui».', 'Also as a voice: the wind tells you in its chat and notifies you (never during quiet hours). Otherwise, only in Today.'), 'voice'));
-  f.append(check(tx('Accepto que Gregal faci servir el lloc que trio (només el nom de la ciutat o el barri, mai la ubicació exacta) per buscar novetats properes.', 'I agree that Gregal uses the place I choose (only the town or neighbourhood name, never my exact location) to look for things nearby.'), 'consent'));
+  more.append(check(tx('També com a veu: el vent t’ho diu al seu xat i avisa (mai en hores tranquil·les). Si no, només a «Avui».', 'Also as a voice: the wind tells you in its chat and notifies you (never during quiet hours). Otherwise, only in Today.'), 'voice'));
+  more.append(check(tx('Accepto que Gregal faci servir el lloc que trio (només el nom de la ciutat o el barri, mai la ubicació exacta) per buscar novetats properes.', 'I agree that Gregal uses the place I choose (only the town or neighbourhood name, never my exact location) to look for things nearby.'), 'consent'));
 
   const acts = el('div', 'auto-actions');
   const save = async enabled => {
@@ -183,7 +185,8 @@ export async function renderLocal(box, winds = []) {
     acts.append(btn(tx('Apaga', 'Turn off'), () => save(false)));
   }
   if (st.place?.label || st.consent) acts.append(btn(tx('Oblida el meu lloc', 'Forget my place'), async () => { try { await post('/api/winds/local', { action: 'forget' }); await renderLocal(box, winds); } catch (e) { say(e.message || String(e), true); } }));
-  f.append(acts, status, tryBox);
+  more.append(acts);
+  f.append(more, status, tryBox);
   box.append(f);
 }
 

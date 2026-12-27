@@ -4,14 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"gregal/internal/tools"
 )
 
 // A static site needs no shell command, public address or persistent process
@@ -20,11 +24,64 @@ import (
 type windSiteChecks struct {
 	mu    sync.Mutex
 	sites map[string]*windSiteCheck
+	// made: folders whose first page was written in this job.
+	made []string
 }
 
 type windSiteCheck struct {
 	base   string
 	server *http.Server
+	forget func()
+}
+
+// newPageDir is the folder where this call writes the first page of a new
+// site, or "". Adding to a site that was already there does not count.
+func newPageDir(workspace, name, args string) string {
+	var a struct {
+		Path string `json:"path"`
+	}
+	if name != "write" || json.Unmarshal([]byte(args), &a) != nil || a.Path == "" {
+		return ""
+	}
+	file := filepath.FromSlash(a.Path)
+	if !filepath.IsAbs(file) {
+		file = filepath.Join(workspace, file)
+	}
+	dir := filepath.Dir(file)
+	before, err := os.ReadDir(dir)
+	if !isPage(file) || (err != nil && !errors.Is(err, os.ErrNotExist)) ||
+		slices.ContainsFunc(before, func(e os.DirEntry) bool { return isPage(e.Name()) }) {
+		return ""
+	}
+	return dir
+}
+
+func isPage(file string) bool {
+	ext := strings.ToLower(filepath.Ext(file))
+	return ext == ".html" || ext == ".htm"
+}
+
+// noteMade remembers it for the job, which may go on in the background.
+func (b *windSiteChecks) noteMade(ctx context.Context, dir string) {
+	if e := windEncarrecOf(ctx); e != nil {
+		_ = e.update(func(r *windEncarrecRec) { r.Made = append(r.Made, dir) })
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.made = append(b.made, dir)
+}
+
+func (b *windSiteChecks) madeHere(ctx context.Context, dir string) bool {
+	if e := windEncarrecOf(ctx); e != nil {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		if slices.Contains(e.r.Made, dir) {
+			return true
+		}
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Contains(b.made, dir)
 }
 
 func (b *windSiteChecks) close() {
@@ -32,11 +89,12 @@ func (b *windSiteChecks) close() {
 	defer b.mu.Unlock()
 	for _, site := range b.sites {
 		_ = site.server.Close()
+		site.forget()
 	}
 	b.sites = nil
 }
 
-func (b *windSiteChecks) serve(dir string) (string, error) {
+func (b *windSiteChecks) serve(dir string, own bool) (string, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if site := b.sites[dir]; site != nil {
@@ -73,9 +131,17 @@ func (b *windSiteChecks) serve(dir string) (string, error) {
 	if b.sites == nil {
 		b.sites = make(map[string]*windSiteCheck)
 	}
-	b.sites[dir] = &windSiteCheck{base: base, server: srv}
+	site := &windSiteCheck{base: base, server: srv, forget: func() {}}
+	if own {
+		site.forget = tools.AllowOwnPreview(base)
+	}
+	b.sites[dir] = site
 	go func() { _ = srv.Serve(l) }()
 	return base, nil
+}
+
+func missingPage(file string) error {
+	return fmt.Errorf("no page %q in the projects folder %s: project: paths start there", file, projectesDir())
 }
 
 func (b *windSiteChecks) prepare(ctx context.Context, s *Server, args string) (string, error) {
@@ -102,7 +168,7 @@ func (b *windSiteChecks) prepare(ctx context.Context, s *Server, args string) (s
 		}
 		dir, err := siteDirectory(projectesDir(), path.Dir(file))
 		if err != nil {
-			return errNoSite
+			return missingPage(file)
 		}
 		full := filepath.Join(dir, path.Base(file))
 		if _, err = s.resolveFilePath(full); err != nil {
@@ -116,9 +182,9 @@ func (b *windSiteChecks) prepare(ctx context.Context, s *Server, args string) (s
 			return errNoSite
 		}
 		if info, err := os.Lstat(full); err != nil || !info.Mode().IsRegular() {
-			return errNoSite
+			return missingPage(file)
 		}
-		base, err := b.serve(dir)
+		base, err := b.serve(dir, b.madeHere(ctx, dir))
 		if err != nil {
 			return err
 		}

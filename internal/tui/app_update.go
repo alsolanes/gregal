@@ -65,7 +65,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sel = seleccio{}
 		vw, vh := m.midaViewport(msg.Width, msg.Height)
 		if !m.ready {
-			m.vp = viewport.New(vw, vh)
+			m.vp = transcriptView{Model: viewport.New(vw, vh)}
 			// Sense el KeyMap de pager del viewport (u/d/k/j/b/f/espai…):
 			// cada lletra que escriuries mouria la conversa. L'scroll va
 			// per dreceres explícites (PgUp/PgDn, Ctrl+Inici/Fi, Ctrl+U/D
@@ -254,10 +254,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// anuncia des de sempre i no estaven implementades enlloc: llegir el
 		// que havia passat amunt era, senzillament, impossible.
 		case "pgup":
-			m.vp.ViewUp()
+			m.vp.PageUp()
 			return m, nil
 		case "pgdown":
-			m.vp.ViewDown()
+			m.vp.PageDown()
 			return m, nil
 		// home/end es queden per al cursor dins del text (són del composer).
 		case "ctrl+home":
@@ -267,10 +267,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.vp.GotoBottom()
 			return m, nil
 		case "shift+up", "ctrl+up":
-			m.vp.LineUp(3)
+			m.vp.ScrollUp(3)
 			return m, nil
 		case "shift+down", "ctrl+down":
-			m.vp.LineDown(3)
+			m.vp.ScrollDown(3)
 			return m, nil
 		case "ctrl+u", "ctrl+d":
 			return m.keyCtrlU(msg)

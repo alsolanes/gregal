@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -15,14 +16,14 @@ import (
 
 // Job és una tasca programada (v1: diària, per interval o manual).
 type Job struct {
-	Wind       string     `json:"wind,omitempty"`
-	WindOwner  string     `json:"wind_owner,omitempty"`
-	ID         string     `json:"id"`
-	Name       string     `json:"name"`
-	Prompt     string     `json:"prompt"`
-	Kind       string     `json:"kind"` // "daily" | "interval" | "event" | "remind" | "manual"
-	Time       string     `json:"time"` // "HH:MM" (daily, hora local)
-	IntervalH  float64    `json:"interval_h"`
+	Wind      string  `json:"wind,omitempty"`
+	WindOwner string  `json:"wind_owner,omitempty"`
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	Prompt    string  `json:"prompt"`
+	Kind      string  `json:"kind"` // "daily" | "interval" | "event" | "remind" | "manual"
+	Time      string  `json:"time"` // "HH:MM" (daily, hora local)
+	IntervalH float64 `json:"interval_h"`
 	// Days limita una feina diària a uns dies de la setmana (0 = diumenge …
 	// 6 = dissabte). Buit vol dir cada dia, com sempre.
 	Days       []int      `json:"days,omitempty"`
@@ -143,7 +144,13 @@ func (s *Store) Save(j Job) (Job, error) {
 		j.Kind = "manual"
 	}
 	if j.ID == "" {
-		j.ID = fmt.Sprintf("job-%s", time.Now().Format("20060102-150405"))
+		// Dues tasques desades en el mateix segon no poden compartir l'ID:
+		// la segona sobreescrivia la primera.
+		base := "job-" + time.Now().Format("20060102-150405")
+		j.ID = base
+		for n := 2; slices.ContainsFunc(jobs, func(e Job) bool { return e.ID == j.ID }); n++ {
+			j.ID = fmt.Sprintf("%s-%d", base, n)
+		}
 		j.CreatedAt = time.Now()
 	}
 	found := false
@@ -346,7 +353,12 @@ func NextDue(j Job, now time.Time) time.Time {
 		for i := 0; i < 7 && !dayAllowed(j.Days, slot.Weekday()); i++ {
 			slot = slot.AddDate(0, 0, -1)
 		}
-		if j.LastAt != nil && !j.LastAt.Before(slot) {
+		// Una franja d'abans de crear la tasca no s'ha perdut: no toca encara.
+		covered := j.CreatedAt
+		if j.LastAt != nil && j.LastAt.After(covered) {
+			covered = *j.LastAt
+		}
+		if !covered.Before(slot) {
 			next := slot.AddDate(0, 0, 1)
 			for i := 0; i < 7 && !dayAllowed(j.Days, next.Weekday()); i++ {
 				next = next.AddDate(0, 0, 1)

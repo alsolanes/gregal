@@ -158,7 +158,7 @@ function render() {
     <div class="dr-head"><div><h1>${T('drassana.title')}</h1><p class="dr-muted">${esc(d.project || '')} · ${esc(d.forge || '')}</p></div></div>
     ${ui.error ? `<div class="dr-error">${esc(ui.error)}</div>` : ''}
     ${st ? statusBar(st, d.running) : ''}
-    <div class="dr-tabs">${tabs.map(t => `<button class="dr-tab${ui.tab === t || (!st && t === 'plan' && ui.tab === 'pieces') ? ' on' : ''}" data-tab="${t}">${T('drassana.tab.' + t)}</button>`).join('')}</div>
+    <div class="dr-tabs">${tabs.map(t => `<button class="dr-tab${(!st && ui.tab === 'pieces' ? 'plan' : ui.tab) === t ? ' on' : ''}" data-tab="${t}">${T('drassana.tab.' + t)}</button>`).join('')}</div>
     ${body}</div>`;
   wire(page);
 }

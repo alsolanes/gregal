@@ -97,7 +97,7 @@ type persistentProof struct {
 // valid source, and a match in the tail retains its real line number.
 func newPersistentProof(label, source, body string, firstLine int) persistentProof {
 	p := persistentProof{label: label, source: source, body: body, firstLine: firstLine}
-	const half = 2000
+	const half = 8000
 	if len(body) > 2*half {
 		if r := []rune(body); len(r) > 2*half {
 			p.body = string(r[:half])

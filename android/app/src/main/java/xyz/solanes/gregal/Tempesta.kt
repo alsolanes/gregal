@@ -10,8 +10,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -132,7 +130,7 @@ internal fun TempestaModelsSection(lang: String, chosen: Map<String, String>, mo
                     OutlinedButton(onClick = { open = true }, modifier = Modifier.widthIn(max = 170.dp).testTag("$tags-model-$slot")) {
                         Text(current.ifBlank { tr(lang, "$keys.auto") }, fontSize = GregalSize.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    DropdownMenu(open, { open = false }) {
+                    GregalMenu(open, { open = false }) {
                         GregalMenuItem(tr(lang, "$keys.auto"), { open = false; onPick(slot, "") },
                             checked = current.isBlank(), modifier = Modifier.testTag("$tags-option-auto"))
                         if (current.isNotBlank() && current !in all) {

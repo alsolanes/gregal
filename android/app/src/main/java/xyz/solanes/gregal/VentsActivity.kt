@@ -156,7 +156,7 @@ fun automationWhen(lang: String, iso: String, today: LocalDate = LocalDate.now()
 
 /** La periodicitat en paraules. Pura. */
 fun automationRepeat(lang: String, a: WindAutomation): String = when (a.repeat) {
-    "daily" -> tr(lang, "act.daily", a.time)
+    "daily" -> tr(lang, "act.daily", a.time).trim()
     "interval" -> tr(lang, "act.every", if (a.intervalH % 1.0 == 0.0) a.intervalH.toInt().toString() else a.intervalH.toString())
     "watch" -> tr(lang, "act.watchRepeat")
     else -> tr(lang, "act.once")
@@ -190,7 +190,7 @@ private fun KindBadge(lang: String, kind: String) {
     // amb els cinc temes en comptes de trencar-los.
     val color = when (kind) {
         "followup" -> Sea
-        "watch" -> Algua
+        "watch" -> Green
         "routine" -> Lila
         else -> Sand
     }
@@ -226,8 +226,8 @@ fun WindAutomationRow(lang: String, a: WindAutomation, showWind: Boolean, winds:
                         KindBadge(lang, a.kind)
                         // Absoluta i, si és a prop, també relativa: «avui 18:00 · d'aquí a 2 h».
                         val whenText = if (!a.enabled) tr(lang, "act.paused")
-                            else listOf(automationWhen(lang, a.nextAt), automationRelative(lang, a.nextAt)).filter { it.isNotBlank() }.joinToString(" · ")
-                        Text(listOfNotNull(if (showWind) a.windName else null, whenText.ifBlank { null }, automationRepeat(lang, a).takeIf { a.repeat != "once" })
+                            else listOf(automationWhen(lang, a.nextAt), if (a.repeat == "once") automationRelative(lang, a.nextAt) else "").filter { it.isNotBlank() }.joinToString(" · ")
+                        Text(listOfNotNull(if (showWind) a.windName else null, whenText.ifBlank { null }, automationRepeat(lang, if (a.nextAt.isBlank()) a else a.copy(time = "")).takeIf { a.repeat != "once" })
                             .joinToString(" · "), color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -255,30 +255,15 @@ fun WindAutomationRow(lang: String, a: WindAutomation, showWind: Boolean, winds:
             onDismissRequest = { confirmDelete = false },
             title = { Text(tr(lang, "act.deleteTitle")) },
             text = { Text(a.title, maxLines = 4, overflow = TextOverflow.Ellipsis) },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; onAction(a, "delete") }) { Text(tr(lang, "act.delete")) } },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onAction(a, "delete") }) { Text(tr(lang, "act.delete"), color = Red) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr(lang, "act.cancel")) } },
         )
     }
 }
 
-/** Resum de dalt: què passarà avui, aquesta setmana i què hi ha en pausa. */
-@Composable
-fun WindAutomationSummary(lang: String, c: WindAutomationCounts) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for ((label, n) in listOf(tr(lang, "act.sumToday") to c.today, tr(lang, "act.sumWeek") to c.week, tr(lang, "act.sumPaused") to c.paused)) {
-            Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium, modifier = Modifier.weight(1f)) {
-                Column(Modifier.padding(vertical = 10.dp, horizontal = 12.dp)) {
-                    Text(n.toString(), color = Ink, fontSize = GregalSize.title, fontWeight = FontWeight.SemiBold)
-                    Text(label, color = Muted, fontSize = GregalSize.caption)
-                }
-            }
-        }
-    }
-}
-
 /** La llista d'activitat amb filtres; `wind` buit = tots els vents. */
 @Composable
-fun WindAutomationList(vm: GregalViewModel, lang: String, wind: String = "", showSummary: Boolean = true) {
+fun WindAutomationList(vm: GregalViewModel, lang: String, wind: String = "") {
     val data by vm.automations.collectAsState()
     val winds by vm.winds.collectAsState()
     LaunchedEffect(wind) { vm.loadAutomations(wind) }
@@ -293,7 +278,7 @@ fun WindAutomationList(vm: GregalViewModel, lang: String, wind: String = "", sho
             // Ha fallat la càrrega: no és el mateix que «no hi ha res programat».
             Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text(tr(lang, "act.loadError", got.error), color = MaterialTheme.colorScheme.onErrorContainer, fontSize = GregalSize.body)
+                    Text(tr(lang, "act.loadError", errorText(lang, got.error)), color = MaterialTheme.colorScheme.onErrorContainer, fontSize = GregalSize.body)
                     TextButton(onClick = { vm.loadAutomations(wind) }) { Text(tr(lang, "app.chat.retry")) }
                 }
             }
@@ -306,7 +291,6 @@ fun WindAutomationList(vm: GregalViewModel, lang: String, wind: String = "", sho
             }
             return@Column
         }
-        if (showSummary) WindAutomationSummary(lang, got.counts)
         val kinds = got.items.map { it.kind }.toSet()
         val options = buildList {
             add("all" to tr(lang, "act.f.all"))
@@ -331,7 +315,7 @@ fun WindAutomationList(vm: GregalViewModel, lang: String, wind: String = "", sho
 @Composable
 fun WindSavedGallery(vm: GregalViewModel, lang: String, wind: String = "", onOpenCard: ((WindSaved) -> Unit)? = null) {
     val data by vm.saved.collectAsState()
-    LaunchedEffect(wind) { vm.loadSaved(wind) }
+    LaunchedEffect(wind, LocalOffline.current) { vm.loadSaved(wind) }
     var windFilter by remember { mutableStateOf("") }
     val uri = LocalUriHandler.current
     val got = data[wind]
@@ -346,7 +330,7 @@ fun WindSavedGallery(vm: GregalViewModel, lang: String, wind: String = "", onOpe
         val made = got.filter { it.kind != "link" }
         if (got.isEmpty()) {
             Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium) {
-                Text(tr(lang, if (wind.isBlank()) "saved.emptyAll" else "saved.emptyWind"), color = Tinta, fontSize = GregalSize.body, lineHeight = 20.sp,
+                Text(emptyText(lang, if (wind.isBlank()) "saved.emptyAll" else "saved.emptyWind"), color = Tinta, fontSize = GregalSize.body, lineHeight = 20.sp,
                     modifier = Modifier.padding(16.dp))
             }
             return@Column
@@ -388,7 +372,7 @@ private fun SavedRow(lang: String, s: WindSaved, showWind: Boolean, onOpen: () -
         modifier = Modifier.fillMaxWidth().then(if (s.kind != "chart") Modifier.clickable(onClick = onOpen) else Modifier)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr(lang, "saved.icon.${s.kind}"), fontSize = GregalSize.large)
+                PieceIcon(s.kind)
                 Column(Modifier.weight(1f)) {
                     // El gràfic ja porta el títol a dins: aquí només qui i quan.
                     if (chart == null) Text(s.title.ifBlank { tr(lang, "saved.kind.${s.kind}") }, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body,
@@ -448,7 +432,7 @@ internal fun DesatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val savedNotes by vm.savedNotes.collectAsState()
     var query by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf("") }
-    LaunchedEffect(query, kind) {
+    LaunchedEffect(query, kind, LocalOffline.current) {
         if (query.isNotBlank()) kotlinx.coroutines.delay(250)
         vm.loadSavedNotes(query, kind)
     }
@@ -461,7 +445,7 @@ internal fun DesatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             item(key = "notes") {
                 SavedNotes(lang, savedNotes, query, kind, onQuery = { query = it }, onKind = { kind = it }, onOpen = { vm.openSavedNote(it.id) })
             }
-            item(key = "help") { Text(tr(lang, "saved.help"), color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp) }
+            item(key = "help") { Text(tr(lang, "saved.help"), color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp)) }
             item(key = "gallery") { WindSavedGallery(vm, lang) }
         }
     }
@@ -485,7 +469,7 @@ internal fun SavedNotes(lang: String, page: NotesPage?, query: String, kind: Str
             listOf("" to tr(lang, "saved.notes.all")) + page.kinds.map { it.name to savedKindLabel(lang, it.name) + " · " + it.count },
             kind, onKind)
         val shown = page.notes.sortedByDescending { it.pinned }
-        if (shown.isEmpty()) Text(tr(lang, if (query.isBlank() && kind.isBlank()) "saved.notes.empty" else "saved.noneHere"),
+        if (shown.isEmpty()) Text(emptyText(lang, if (query.isBlank() && kind.isBlank()) "saved.notes.empty" else "saved.noneHere"),
             color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp)
         for (n in shown) key(n.id) {
             Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium,

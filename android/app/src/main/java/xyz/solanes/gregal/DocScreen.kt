@@ -61,8 +61,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -113,7 +111,7 @@ fun DocScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     // Sense modes: els documents del projecte obert, si n'hi ha un.
     val project = docsProjectName(st.cwd, st.project, vents = false)
     // Torna a llegir les llistes en obrir un document: el que s'acaba de crear hi surt.
-    LaunchedEffect(project != null, ref?.id) { vm.loadDocs(project != null) }
+    LaunchedEffect(project != null, ref?.id, LocalOffline.current) { vm.loadDocs(project != null) }
     LaunchedEffect(ref) { ref?.let { vm.followDoc(it) } }
     val open = doc?.takeIf { it.id == ref?.id }
     // Totes les files de la graella es desplacen alhora de costat.
@@ -202,7 +200,7 @@ private fun NewDocRow(vm: GregalViewModel, lang: String) {
                 border = BorderStroke(1.dp, Line), modifier = Modifier.weight(1f).widthIn(min = 104.dp).semantics { contentDescription = tr(lang, key) }.testTag(tag)) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 14.dp)) {
                     KindBadge(kind, 36.dp)
-                    Text(kindLabel(lang, kind), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    Text(if (kind == "sheet") tr(lang, "docs.sheetName") else kindLabel(lang, kind), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
                     Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Add, null, tint = kindTint(kind), modifier = Modifier.size(14.dp))
@@ -252,7 +250,7 @@ private fun NewSlideRow(vm: GregalViewModel, lang: String) {
                         Icon(Icons.Rounded.ArrowDropDown, null, tint = Muted)
                     }
                 }
-                DropdownMenu(menu, { menu = false }) {
+                GregalMenu(menu, { menu = false }) {
                     // La disposició triada es marca amb un ✓, com als menús de model.
                     for (k in slideLayouts) GregalMenuItem(tr(lang, "docs.layout.$k"), { layout = k; menu = false },
                         checked = k == layout)
@@ -341,7 +339,7 @@ private fun SlideForm(vm: GregalViewModel, e: DocEdit, lang: String) {
                 modifier = Modifier.semantics { contentDescription = tr(lang, "docs.layout") }.testTag("slide-layout")) {
                 Text(tr(lang, "docs.layout.$layout").takeIf { layout in slideLayouts } ?: layout)
             }
-            DropdownMenu(menu, { menu = false }) {
+            GregalMenu(menu, { menu = false }) {
                 for (k in slideLayouts) GregalMenuItem(tr(lang, "docs.layout.$k"), { vm.chooseSlideLayout(k); menu = false },
                     checked = k == layout)
             }
@@ -472,7 +470,7 @@ private fun LazyListScope.docSection(vm: GregalViewModel, lang: String, key: Str
     item(key = "h:$key") {
         Text(title, color = Muted, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
-        if (items.isEmpty()) Text(tr(lang, "docs.none"), color = Muted, fontSize = GregalSize.body)
+        if (items.isEmpty()) Text(emptyText(lang, "docs.none"), color = Muted, fontSize = GregalSize.body)
     }
     items(items, key = { "$key:" + it.id }) { d ->
         val on = d.id == open?.id && d.scope == open.scope

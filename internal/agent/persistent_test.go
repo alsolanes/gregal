@@ -85,6 +85,35 @@ func TestPersistentWorkerThenIndependentReview(t *testing.T) {
 	}
 }
 
+const persistentBetter = `{"verdict":"MET","criteria":[{"id":1,"status":"MET","quote":"El far de Roses","detail":"El nom és correcte."}],"next":"Digues de quin any és."}`
+
+func TestPersistentKeepsImprovingAfterMeetingTheRequest(t *testing.T) {
+	const second, first, same = `{"why":"diu la data","better":"B"}`, `{"why":"diu la data","better":"A"}`, `{"why":"igual","better":"SAME"}`
+	cfg, s, o, _ := scriptedPersistent(t, "El far de Roses", persistentBetter, "El far de Roses, de 1864", persistentYes, second, first)
+	v := RunPersistent(context.Background(), llm.New(), cfg, s, o)
+	if v.Status != "done" || v.Rounds != 2 || v.Answer != "El far de Roses, de 1864" || len(v.Improved) != 1 {
+		t.Fatalf("%+v", v)
+	}
+	// Out of rounds with the request met: finished, not cut short.
+	cfg, s, o, _ = scriptedPersistent(t, "El far de Roses", persistentBetter)
+	s.Rounds = 1
+	if v := RunPersistent(context.Background(), llm.New(), cfg, s, o); v.Status != "done" || v.Answer != "El far de Roses" {
+		t.Fatalf("%+v", v)
+	}
+	// Changes nobody would notice are dropped, and two in a row end the work.
+	// Choosing by position (B both times) is not a preference.
+	cfg, s, o, _ = scriptedPersistent(t, "El far de Roses", persistentBetter, "El far de Roses!", persistentBetter, second, second, "Vet aquí: El far de Roses", persistentBetter, same)
+	if v := RunPersistent(context.Background(), llm.New(), cfg, s, o); v.Status != "done" || v.Rounds != 3 || v.Answer != "El far de Roses" || len(v.Improved) != 0 || len(v.Discarded) != 2 {
+		t.Fatalf("%+v", v)
+	}
+	// An attempt that loses something gives way to the last good version.
+	cfg, s, o, _ = scriptedPersistent(t, "El far de Roses", persistentBetter, "El far, de 1864", persistentNo)
+	s.Rounds = 2
+	if v := RunPersistent(context.Background(), llm.New(), cfg, s, o); v.Status != "done" || v.Answer != "El far de Roses" {
+		t.Fatalf("%+v", v)
+	}
+}
+
 func TestPersistentNeverAcceptsInventedQuoteOrLooseVerdict(t *testing.T) {
 	cfg, s, o, n := scriptedPersistent(t, "El far", persistentYes, "All done!")
 	v := RunPersistent(context.Background(), llm.New(), cfg, s, o)
@@ -408,5 +437,28 @@ func TestPersistentReviewUsesObservedSourceLast(t *testing.T) {
 	data = persistentReviewInput(spec, nil, claim, claim)
 	if strings.Count(data, claim) != 1 || strings.Contains(data, "worker_claim") {
 		t.Fatal("duplicate deliverable")
+	}
+}
+
+func TestPersistentWaitsForAServerThatRestarts(t *testing.T) {
+	shortWaits(t)
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		n := calls.Add(1)
+		if n == 2 {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		text := "El far de Roses"
+		if n > 2 {
+			text = persistentYes
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"role": "assistant", "content": text}, "finish_reason": "stop"}}})
+	}))
+	t.Cleanup(srv.Close)
+	_, s, o, _ := scriptedPersistent(t)
+	cfg := &config.Config{Providers: map[string]config.Provider{"local": {BaseURL: srv.URL + "/v1"}}}
+	if v := RunPersistent(context.Background(), llm.New(), cfg, s, o); v.Status != "done" {
+		t.Fatalf("%+v", v)
 	}
 }

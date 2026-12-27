@@ -4,7 +4,6 @@
 dialog.ob { position:fixed; inset:0; margin:auto; height:fit-content;
   width:min(580px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); padding:0; border:1px solid var(--line-hi);
   border-radius:var(--r-lg, 18px); background:var(--surface); color:var(--text); box-shadow:var(--lift), 0 30px 80px -20px var(--ombra); overflow:auto; }
-dialog.ob::backdrop { background:color-mix(in srgb, var(--bg) 60%, transparent); backdrop-filter:blur(3px); }
 .ob-card { display:flex; flex-direction:column; gap:16px; margin:0; padding:24px 24px 20px; }
 .ob-banner {display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:4px;}
 .ob-brand {display:inline-flex; align-items:center; gap:10px; color:var(--ink); font-size:var(--t4); font-weight:650; letter-spacing:-.03em}

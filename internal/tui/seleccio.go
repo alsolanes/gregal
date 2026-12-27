@@ -122,7 +122,7 @@ func (m Model) textSeleccionat() string {
 		return ""
 	}
 	a, b := m.sel.rang()
-	files := strings.Split(m.visual(), "\n")
+	files := m.vp.rows
 	var out []string
 	for f := a.fila; f <= b.fila && f < len(files); f++ {
 		if f < 0 {

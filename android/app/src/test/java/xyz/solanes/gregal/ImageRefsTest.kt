@@ -20,6 +20,15 @@ class ImageRefsTest {
         assertEquals(listOf("ab12"), ImageRefs.leading(t).second.map { it.first })
     }
 
+    @Test fun theChatNeverShowsThePath() {
+        assertEquals("què hi veus?", stripMarkdownImages(ref + "què hi veus?"))
+        assertEquals("", stripMarkdownImages(ref.trim()))
+        assertEquals("mira això", inboxPreview("mira " + ref + "això"))
+        assertEquals("📷", inboxPreview(ref))
+        // Una menció que escrius tu es queda.
+        assertEquals("obre @uploads/a.txt", stripMarkdownImages("obre @uploads/a.txt"))
+    }
+
     @Test fun editsCannotBreakTheHiddenReference() {
         val old = TextFieldValue(ref + "hola", TextRange(ref.length))
         // Un retrocés al principi del text visible esborraria l'espai amagat.

@@ -2,7 +2,6 @@
    i el contingut que es desplaça sol. Fa servir els tokens de sempre
    (--r-sm/md, --ring, --lift de refine.css) i un sol joc de controls:
    segments, interruptors, desplegables, camps i botons. */
-#prefsModal { background:color-mix(in srgb, var(--bg) 55%, rgba(0,0,0,.5)); backdrop-filter:blur(2px); }
 #prefsModal .card { display:flex; flex-direction:column; width:min(920px,95vw); height:min(740px,90vh);
   max-height:none; overflow:hidden; border-radius:var(--r-lg); box-shadow:var(--lift), 0 30px 80px -24px var(--ombra); }
 #prefsModal .pf-head { position:static; flex:none; gap:12px; padding:12px 14px 12px 20px; }
@@ -14,7 +13,7 @@
   border:1px solid var(--line-hi); border-radius:var(--r-sm, 8px); color:var(--ink); font:inherit; font-size:var(--t2);
   background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 11px 50%; }
 #prefsModal .pf-search:focus { outline:none; border-color:color-mix(in srgb, var(--accent) 60%, var(--line)); box-shadow:var(--ring); }
-#prefsBody { flex:1; min-height:0; display:grid; grid-template-columns:200px minmax(0,1fr); padding:0; }
+#prefsBody { flex:1; min-height:0; display:grid; grid-template-columns:244px minmax(0,1fr); padding:0; }
 #prefsModal [hidden] { display:none!important; }
 #prefsModal .pf-group { border-bottom:0; padding:24px 0 20px; }
 #prefsModal .pf-gtitle { font-size:var(--t5); font-weight:550; letter-spacing:-.02em; }
@@ -58,6 +57,8 @@
 .pf-group { padding:20px 0 8px; border-bottom:1px solid var(--line); }
 .pf-group:last-of-type { border-bottom:0; }
 .pf-ghead { margin-bottom:4px; }
+/* The title takes the focus when a tab opens (for screen readers); it is not a control. */
+html body #prefsModal .pf-gtitle:focus-visible { outline:none; }
 .pf-gtitle { margin:0; color:var(--ink); font-size:var(--t4); font-weight:600; letter-spacing:0; text-transform:none; }
 .pf-gdesc { margin:3px 0 6px; color:var(--muted); font-size:var(--t2); line-height:1.45; }
 /* Dins d'un grup, l'h3 de les seccions dels mòduls és un subtítol. */
@@ -164,7 +165,6 @@
 /* Formulari antic d'altres mòduls que encara el facin servir. */
 
 /* Dreceres de teclat (la taula la pinta prefs.js) */
-#keysModal { background:color-mix(in srgb, var(--bg) 55%, rgba(0,0,0,.5)); }
 #keysModal .card { width:min(520px,94vw); border-radius:var(--r-lg); }
 #keysModal .keys-table th { padding:14px 0 4px; color:var(--accent-hi); font-size:var(--t1); font-weight:600; text-align:left; }
 #keysModal .keys-table tr.keys-sec:first-child th { padding-top:4px; }

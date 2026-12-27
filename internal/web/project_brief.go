@@ -6,15 +6,13 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-
-	"gregal/internal/llm"
 )
 
 // Use the authenticated owner's live registry instead of copying deployment
 // facts into model-generated notes. A rollback changes the source immediately.
-func (s *Server) projectBrief(ws string, previous []llm.Message, msg string) string {
-	brief := codeBriefIn(ws, previous, msg)
-	if brief == "" || s == nil || s.remindOwner() == "" {
+func (s *Server) projectBrief(ws, msg string) string {
+	brief := codeBriefIn(ws)
+	if s == nil || s.remindOwner() == "" {
 		return brief
 	}
 	sites := listWebs(s.remindOwner())

@@ -343,11 +343,11 @@ fun turnFailureText(lang: String, error: String): String {
     val en = lang == "en"
     return when {
         "http 401" in e || "api key" in e || "unauthorized" in e || "invalid_api_key" in e ->
-            if (en) "The model provider rejected the request: the API key is missing or wrong. Tap the model at the top and pick the provider to fix the key."
-            else "El proveïdor del model no ha acceptat la petició: falta la clau d'API o no és bona. Toca el model a dalt i tria el proveïdor per arreglar-la."
+            if (en) "The model provider rejected the request: the API key is missing or wrong. Tap the message box, then the model, and pick the provider to fix the key."
+            else "El proveïdor del model no ha acceptat la petició: falta la clau d'API o no és bona. Toca el quadre d'escriure, després el model, i tria el proveïdor per arreglar-la."
         "http 402" in e || "insufficient" in e || "quota" in e || "credit" in e ->
-            if (en) "The model provider says there is no credit or quota left on this key."
-            else "El proveïdor del model diu que aquesta clau no té saldo o quota."
+            if (en) "The model provider account is out of credit or quota. Tap the message box, then the model, and pick another one to continue."
+            else "El compte del proveïdor no té saldo o ha esgotat la quota. Toca el quadre d'escriure, després el model, i tria'n un altre per continuar."
         // 409: el fil ja treballa (una colla, un altre torn). El servidor diu per què; abans sortia
         // «Torn interromput… no l'he repetit», com si s'hagués trencat alguna cosa.
         "http 409" in e -> {

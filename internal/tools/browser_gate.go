@@ -371,22 +371,18 @@ func checkBrowserAction(site browserSiteScope, b *Browser, current string, args 
 }
 
 func browserStepApprovals(b *Browser, cur string, chrome bool, steps []map[string]any) string {
+	own := !chrome && b.onOwnPreview()
 	for _, step := range steps {
 		a := browserArgs(step)
 		action := strings.ToLower(a.str("action"))
 		switch action {
 		case "open", "goto", "navigate", "tab_new":
-			cur, b = browserDestination(a), nil
+			cur, b, own = browserDestination(a), nil, false
 		case "back", "forward", "tab_select", "tab_close":
-			cur, b = "", nil
-		case "click":
-			if label := irreversibleClick(b, a.target()); label != "" {
-				return "browser: irreversible action «" + axClip(label, 60) + "» — confirm it"
-			}
-		case "dialog":
-			if a.boolean("accept") || a.str("text") != "" {
-				return "browser: accept a page dialog (usually «are you sure?») — confirm it"
-			}
+			cur, b, own = "", nil, false
+		}
+		if why := lastingEffect(b, action, a); why != "" && !own {
+			return why
 		}
 		if why := browserDestinationApproval(cur, chrome, action, a); why != "" {
 			return why

@@ -3,6 +3,7 @@ package session
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"gregal/internal/llm"
@@ -118,5 +119,20 @@ func TestHistoryCap(t *testing.T) {
 	got := LoadHistory()
 	if len(got) != MaxHistory || got[0] != "cmd-50" {
 		t.Fatalf("len=%d first=%q", len(got), got[0])
+	}
+}
+
+func TestListSkipsStateFilesWithoutName(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "winds-novetats.json"), []byte(`{"items":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SaveSession(dir, Session{Name: "sessio-1", Title: "Una"}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // the second pass reads from the cache
+		if got, err := List(dir); err != nil || len(got) != 1 || got[0].Title != "Una" {
+			t.Fatalf("List = %+v, %v", got, err)
+		}
 	}
 }

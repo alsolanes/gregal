@@ -46,10 +46,30 @@ const jsInstrument = `(() => {
   window.prompt = function (m, d) { const r = ans('prompt', m, null); return r === true ? (d == null ? '' : d) : r; };
 })()`
 
+// jsStayInside: al navegador propi de l'agent, un enllaç o un formulari que
+// obriria una altra app de l'ordinador (mailto:, tel:…) no l'obre: queda
+// apuntat com un diàleg i l'agent sap què hauria passat.
+const jsStayInside = `(() => {
+  const g = window.__gregal;
+  if (!g || g.inside) return;
+  g.inside = true;
+  const leaves = u => { try { u = new URL(u, document.baseURI); } catch (e) { return false; }
+    if (/^(https?|file|blob|data|about|javascript|chrome|chrome-error|devtools):$/.test(u.protocol)) return false;
+    g.dialogs.push({kind: 'app', msg: u.href.slice(0, 300), v: ''}); return true; };
+  addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (a && !e.defaultPrevented && leaves(a.href)) e.preventDefault(); });
+  if (window.navigation) navigation.addEventListener('navigate', e => { if (e.cancelable && leaves(e.destination.url)) e.preventDefault(); });
+  const open = window.open;
+  window.open = function (u) { return u && leaves(u) ? null : open.apply(this, arguments); };
+})()`
+
 // instrument posa jsInstrument a la pàgina actual i a les que vindran.
 func (b *Browser) instrument() {
-	_, _ = b.call("Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": jsInstrument})
-	_, _ = b.eval(jsInstrument)
+	js := jsInstrument
+	if b.oc != nil {
+		js += ";\n" + jsStayInside
+	}
+	_, _ = b.call("Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": js})
+	_, _ = b.eval(js)
 }
 
 // pageNews és el que la pàgina ha dit des de l'última acció: diàlegs i
@@ -77,6 +97,10 @@ func (b *Browser) pageNews() string {
 	}
 	var out []string
 	for _, d := range news.D {
+		if d.Kind == "app" {
+			out = append(out, fmt.Sprintf("The page handed this to another app (mail, phone…): %q. For a visitor it opens there; here nothing was opened or sent.", d.Msg))
+			continue
+		}
 		line := fmt.Sprintf("A %s dialog appeared: %q", d.Kind, d.Msg)
 		if d.Kind == "confirm" && d.V == "false" {
 			line += " → it was CANCELLED. If it must be accepted: first dialog accept:true, then repeat the action (one call: batch [{action:dialog, accept:true}, {action:click, target:…}])."
@@ -309,14 +333,22 @@ const jsOverflow = `(() => {
 // web al mòbil el model instal·lava puppeteer i escrivia scripts de mesura
 // (desenes de passos en una web senzilla).
 func (b *Browser) ScreenshotAtWidth(width float64) (string, string, error) {
-	return b.ScreenshotAtSize(width, 0)
+	return b.ScreenshotAtSize(width, 0, -1)
 }
 
 // ScreenshotAtSize també admet l'alçada útil del visor, sense les barres
-// del telèfon. En un joc, uns pocs píxels poden amagar tota una fila.
-func (b *Browser) ScreenshotAtSize(width, height float64) (string, string, error) {
+// del telèfon. En un joc, uns pocs píxels poden amagar tota una fila. Amb top
+// >= 0 la captura comença en aquell punt: la pàgina té una altra alçada quan no
+// s'emula, i un desplaçament fet abans no arriba on el model volia mirar.
+func (b *Browser) ScreenshotAtSize(width, height, top float64) (string, string, error) {
 	w, h, mobile := viewportSize(width, height)
-	if _, err := b.call("Emulation.setDeviceMetricsOverride", map[string]any{"width": w, "height": h, "deviceScaleFactor": 1, "mobile": mobile}); err != nil {
+	// Un telèfon es veu a densitat 2, com a la mà: a 1 el text petit i els
+	// detalls surten borrosos i el model no hi veu els defectes.
+	scale := 1
+	if mobile {
+		scale = 2
+	}
+	if _, err := b.call("Emulation.setDeviceMetricsOverride", map[string]any{"width": w, "height": h, "deviceScaleFactor": scale, "mobile": mobile}); err != nil {
 		return "", "", err
 	}
 	if mobile {
@@ -330,6 +362,10 @@ func (b *Browser) ScreenshotAtSize(width, height float64) (string, string, error
 		b.mu.Unlock()
 	}()
 	time.Sleep(350 * time.Millisecond) // el reflow i les media queries
+	if top >= 0 {
+		_, _ = b.evalString(fmt.Sprintf("scrollTo({top: %f, behavior: 'instant'})", top))
+		time.Sleep(350 * time.Millisecond) // el que apareix en desplaçar-se
+	}
 	metrics, evalErr := b.evalString(jsOverflow)
 	img, _, err := b.ScreenshotRegion(nil)
 	if err != nil {
@@ -339,21 +375,28 @@ func (b *Browser) ScreenshotAtSize(width, height float64) (string, string, error
 	if mobile {
 		note += " (phone emulation)"
 	}
+	note += layoutNote(metrics, evalErr)
+	if y, err := b.evalString("String(Math.round(scrollY))"); err == nil {
+		note += " · image starts at y=" + y + " (y:N shows the page from there)"
+	}
+	return img, note + " · the browser is back to its normal size; do not click x/y from this image", nil
+}
+
+// layoutNote says what the person would have to scroll to: the image alone
+// ends at the fold and does not show that a board or a button lies below it.
+func layoutNote(metrics string, err error) string {
 	var layout struct {
 		Overflow string
 		Below    *int
 	}
-	if evalErr != nil || json.Unmarshal([]byte(metrics), &layout) != nil || layout.Below == nil {
-		note += " · layout measurements unavailable"
-	} else {
-		if layout.Overflow != "" {
-			note += " · OVERFLOW: " + layout.Overflow
-		} else {
-			note += " · nothing overflows horizontally"
-		}
-		note += fmt.Sprintf(" · %d px of vertical scroll", *layout.Below)
+	if err != nil || json.Unmarshal([]byte(metrics), &layout) != nil || layout.Below == nil {
+		return " · layout measurements unavailable"
 	}
-	return img, note + " · the browser is back to its normal size; do not click x/y from this image", nil
+	sides := " · nothing overflows horizontally"
+	if layout.Overflow != "" {
+		sides = " · OVERFLOW: " + layout.Overflow
+	}
+	return sides + fmt.Sprintf(" · %d px of vertical scroll", *layout.Below)
 }
 
 func viewportSize(width, height float64) (w, h int, mobile bool) {
@@ -392,7 +435,7 @@ func (b *Browser) ScreenshotRegion(region []float64) (string, string, error) {
 			dpr = f
 		}
 	}
-	params := map[string]any{"format": "jpeg", "quality": 70}
+	params := map[string]any{"format": "jpeg", "quality": 85}
 	note := ""
 	if len(region) == 4 && region[2] > region[0] && region[3] > region[1] {
 		params["clip"] = map[string]any{"x": region[0] / dpr, "y": region[1] / dpr, "width": (region[2] - region[0]) / dpr, "height": (region[3] - region[1]) / dpr, "scale": 2}
@@ -776,7 +819,11 @@ func browserDo(b *Browser, action string, a browserArgs, quiet bool) (string, []
 			}
 		}
 		if w, h := a.num("width"), a.num("height"); w > 0 || h > 0 || a.boolean("mobile") {
-			img, note, err := b.ScreenshotAtSize(w, h)
+			top := -1.0
+			if _, ok := a["y"]; ok {
+				top = a.num("y")
+			}
+			img, note, err := b.ScreenshotAtSize(w, h, top)
 			if err != nil {
 				return "", nil, err
 			}
@@ -785,6 +832,12 @@ func browserDo(b *Browser, action string, a browserArgs, quiet bool) (string, []
 		img, note, err := b.ScreenshotRegion(region)
 		if err != nil {
 			return "", nil, err
+		}
+		if region == nil {
+			if size, err := b.evalString("innerWidth + ' px wide × ' + innerHeight + ' px high'"); err == nil {
+				note = " at " + size
+			}
+			note += layoutNote(b.evalString(jsOverflow))
 		}
 		return "screenshot attached" + note + " · " + b.On() + ". For canvas apps, click x/y uses this image's pixels.", []string{img}, nil
 	case "back", "forward", "reload":
@@ -956,6 +1009,7 @@ func (b *Browser) batch(a browserArgs) (string, []string, error) {
 	var out []string
 	var imgs []string
 	expected := b.host()
+	own := b.onOwnPreview()
 	for i, s := range steps {
 		sa := browserArgs(s)
 		if dir := a.str("_dir"); dir != "" && !sa.has("_dir") {
@@ -972,6 +1026,17 @@ func (b *Browser) batch(a browserArgs) (string, []string, error) {
 		} else if i > 0 && (b.mode == BrowserModeChrome || !BrowserActionSegura(act)) {
 			if host, err := b.liveHost(); err != nil || host != expected {
 				return strings.Join(out, "\n"), imgs, fmt.Errorf("browser: step %d stopped because the destination changed or could not be verified. Earlier steps already ran", i+1)
+			}
+		}
+		switch act {
+		case "open", "goto", "navigate", "tab_new", "back", "forward", "tab_select", "tab_close":
+			own = false // reviewed as any other page
+		}
+		// Approved only because it was the agent's own page: an earlier click
+		// may have led to another one, even on this same computer.
+		if own && lastingEffect(b, act, sa) != "" {
+			if _, err := b.liveHost(); err != nil || !b.onOwnPreview() {
+				return strings.Join(out, "\n"), imgs, fmt.Errorf("browser: step %d stopped because the page is no longer your own preview. Earlier steps already ran", i+1)
 			}
 		}
 		msg, im, err := browserDo(b, act, sa, true)

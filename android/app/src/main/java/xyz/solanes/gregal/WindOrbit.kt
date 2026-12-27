@@ -74,10 +74,11 @@ internal fun WindFlow(tint: Color, modifier: Modifier, compact: Boolean = false,
 internal fun WindOrbit(
     lang: String, winds: List<Wind>, selected: Wind, news: Map<String, Int>, bounce: WindArrival?,
     working: Set<String>, waiting: Set<String>, pick: (Wind) -> Unit, open: (Wind, Rect) -> Unit, selectFirst: Boolean,
+    height: androidx.compose.ui.unit.Dp = 266.dp,
 ) {
     val motion = windMotionEnabled()
     val axis = winds.indexOfFirst { it.id == selected.id }
-    BoxWithConstraints(Modifier.fillMaxWidth().height(266.dp).testTag("start-faces"), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(height).testTag("start-faces"), contentAlignment = Alignment.Center) {
         val width = minOf(maxWidth, 354.dp)
         WindFlow(if (selected.id == "gregal") Color(0xFFB7EB43) else Color(selected.argb),
             Modifier.width(width).fillMaxHeight(), busy = selected.id in working)
@@ -88,11 +89,12 @@ internal fun WindOrbit(
             val angle = when (count) {
                 1 -> 0f
                 2 -> (slot - 1) * tau / 2
-                else -> (slot - 1) * tau / count - tau / 4
+                // Amb un nombre parell, mig pas: ningú no queda just a sobre ni a sota del del mig.
+                else -> (slot - 1) * tau / count - tau / 4 + if (count % 2 == 0) tau / count / 2 else 0f
             }
             val anim = if (motion) tween<androidx.compose.ui.unit.Dp>(470) else snap()
             val dx = animateDpAsState(if (center) 0.dp else (width / 2 - 43.dp) * cos(angle), anim, label = "x")
-            val dy = animateDpAsState(if (center) 0.dp else 91.dp * sin(angle), anim, label = "y")
+            val dy = animateDpAsState(if (center) (if (count > 1 && count % 2 == 1) 12.dp else 0.dp) else (height / 2 - 42.dp) * sin(angle), anim, label = "y")
             var face by remember { mutableStateOf(Rect.Zero) }
             val busy = w.id in working
             val waits = w.id in waiting

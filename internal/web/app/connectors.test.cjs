@@ -27,6 +27,14 @@ test('connectors: estat, botons i escapament', () => {
 });
 
 
+test('connectors: amb la llista buida, el formulari amb etiquetes va primer i la demo queda al final', () => {
+  const html = renderHTML({ servers: [], summary: 'inactiu' }, T, esc);
+  for (const name of ['name', 'url', 'command']) assert.match(html, new RegExp(`<label><span>[^<]+</span><input name="${name}"`));
+  assert.doesNotMatch(html, /Inactive|mcp\.inactive/);
+  assert.ok(html.indexOf('data-mcp-act="demo"') > html.indexOf('type="submit"'));
+  assert.doesNotMatch(html, /class="primary"[^>]*data-mcp-act="demo"/);
+});
+
 test('connectors: botó de la base de dades de demo i pas per connectar-la', () => {
   const { hasDemo, demoStep, ensureDemo } = require('./connectors.js');
   const empty = renderHTML({ servers: [] }, T, esc);

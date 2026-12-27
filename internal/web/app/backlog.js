@@ -54,7 +54,7 @@ export async function load() {
   try {
     data = await call('GET');
   } catch (e) {
-    box.replaceChildren(el('p', 'bl-error', tx('No s’ha pogut obrir el backlog: ', 'Couldn’t open the backlog: ') + e.message));
+    box.replaceChildren(el('h1', 'page-title', 'Backlog'), el('p', 'bl-error', tx('No s’ha pogut obrir el backlog: ', 'Couldn’t open the backlog: ') + e.message));
     return;
   }
   if (selected && !byId(selected)) selected = 0;
@@ -84,7 +84,7 @@ async function act(body, ok, errSlot) {
 function render() {
   const box = $('backlogInner');
   if (!box || !data) return;
-  box.replaceChildren(head(), toolbar(), body());
+  box.replaceChildren(head(), ...(items().length ? [toolbar()] : []), body());
 }
 
 function head() {

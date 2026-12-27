@@ -70,7 +70,7 @@ fun SettingsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             SettingsRow(Icons.Rounded.Dns, t(if (conn.local) "app.server.add" else "app.server.switch"),
                 if (conn.local) t("app.server.thisDevice") else "${conn.host}:${conn.port}", onClick = { vm.switchServer() })
             if (vm.signedInWithAccount()) SettingsRow(Icons.AutoMirrored.Rounded.Logout, tr(lang, "app.server.signOut", user), onClick = { vm.signOut() })
-            UserAvatarRow(vm, lang) { open(PrefsPage.General) }
+            UserAvatarRow(vm, lang, inset = 16.dp, size = 36.dp) { open(PrefsPage.General) }
 
             PrefsSection(t("app.settings.connected"))
             GoogleCard(conn, lang, onNoGoogle = { open(PrefsPage.CalendarMail) }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),

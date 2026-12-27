@@ -41,6 +41,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
+import kotlinx.coroutines.launch
 
 /** WCAG contrast ratio between two colors (1..21), pure math for unit tests. */
 internal fun contrastWith(a: Color, b: Color): Double {
@@ -129,9 +130,9 @@ enum class WindEyes(val key: String) { DOTS("p"), WIDE("b"), STARRY("e"), SLEEPY
 enum class WindMouth(val key: String) { SMILE("s"), OPEN("o"), NEUTRAL("n"), TONGUE("t") }
 enum class WindShape(val key: String) {
     BALL("o"), CLOUD("n"), SPIRAL("s"),
-    /** 170: shapes with a clay sheet only; drawn (no sheets, other packs' fallbacks) they take the nearest drawn shape. */
     DROP("g"), SUN("u"), WAVE("w");
 
+    /** Closest lighting and framing preset. The silhouette uses the actual shape. */
     val drawn: WindShape get() = when (this) { DROP -> BALL; SUN -> CLOUD; WAVE -> SPIRAL; else -> this }
 }
 
@@ -341,7 +342,7 @@ internal fun windPoseBetween(a: WindPose, b: WindPose, f: Float): WindPose {
  * rellotge de 12 s, com `poses` i els bucles de winds.css: en repòs respira i
  * mira de reüll; pensant mira amunt i es decanta a poc a poc; buscant s'acosta
  * i escombra ràpid; llegint els ulls fan línies; escrivint bota una mica;
- * treballant s'aixafa i bota amb força, decidit; discutint es gronxa; esperant
+ * treballant fa una petita assentida; discutint es gronxa; esperant
  * s'inclina cap a tu; quan falla s'ensorra i sospira; acabat queda content;
  * amb novetats fa dos botets de «hola».
  */
@@ -349,21 +350,25 @@ internal fun windPose(mood: WindMood, t: Float, glances: List<Pair<Float, Offset
     fun at(period: Float) = t % period / period
     // wf-breathe: every calm face, and the figure under the other loops too.
     val breathe = track(at(4f), 0f to 0f, .5f to 1f)
-    val calm = WindPose(sx = 1f - .01f * breathe, sy = 1f + .025f * breathe)
+    val calm = WindPose(sx = 1f - .005f * breathe, sy = 1f + .016f * breathe)
     val pose = when (mood) {
-        WindMood.IDLE, WindMood.TALKING -> windGlanceAt(t, glances).let { g -> calm.copy(gx = g.x * 4f, gy = g.y * 1.2f, lid = .07f) }
+        WindMood.IDLE -> windGlanceAt(t, glances).let { g -> calm.copy(gx = g.x * 2.8f, gy = g.y * 1.2f, lid = .07f, tilt = g.x * 1.3f) }
+        WindMood.TALKING -> {
+            val nod = track(at(2.4f), 0f to 0f, .14f to 1f, .33f to 0f, .46f to .4f, .65f to 0f)
+            calm.copy(y = .65f * nod, tilt = -1.2f * nod, smile = .1f)
+        }
         // Android's own «content» (profiles, games): idle with a little smile.
         WindMood.HAPPY -> windGlanceAt(t, glances).let { g -> calm.copy(gx = g.x * 4f, gy = g.y * 1.2f, lid = .07f, smile = .15f) }
         WindMood.THINKING -> {
             val f = at(6f)
-            calm.copy(y = -.5f + track(f, 0f to 0f, .5f to -.6f), tilt = -5f + track(f, 0f to -2.5f, .5f to 2f),
+            calm.copy(y = -.5f + track(f, 0f to 0f, .5f to -.6f), tilt = -3f + track(f, 0f to -1f, .5f to 1f),
                 gx = 2.4f + track(f, 0f to 0f, .3f to -2.4f, .45f to -2.4f, .7f to .6f, .85f to .6f),
                 gy = -3.2f + track(f, 0f to 0f, .3f to .4f, .45f to .4f, .7f to -.6f, .85f to -.6f))
         }
         WindMood.SEARCHING -> {
             val peer = track(at(2.4f), 0f to 0f, .5f to 1f)
-            calm.copy(x = 1.5f + 1.2f * peer, tilt = 4f + 2f * peer, gy = -.6f, lid = .22f, brow = 8f,
-                gx = track(at(1.2f), 0f to -3f, .45f to 3f, .55f to 3f))
+            calm.copy(x = .8f * peer, tilt = 1.2f + 1.5f * peer, gy = -.6f, lid = .22f, brow = 8f,
+                gx = track(at(2.4f), 0f to -2.5f, .38f to 2.5f, .55f to 2.5f, .92f to -2.5f))
         }
         WindMood.READING -> {
             val f = at(3f)
@@ -374,33 +379,27 @@ internal fun windPose(mood: WindMood, t: Float, glances: List<Pair<Float, Offset
         WindMood.WRITING -> calm.copy(x = .5f, y = .5f + track(at(1.2f), 0f to 0f, .5f to -1.5f), tilt = 2f,
             gx = -.6f, gy = 2.6f, lid = .26f, brow = 5f, smile = .1f)
         WindMood.WORKING -> {
-            // wf-busy: a hard squash-bob, its own scale instead of the breath.
-            val f = at(.6f)
-            WindPose(y = .8f + track(f, 0f to 0f, .4f to -3.2f, .8f to 0f),
-                sx = 1.04f * track(f, 0f to 1.03f, .4f to .98f, .8f to 1.04f),
-                sy = .96f * track(f, 0f to .97f, .4f to 1.03f, .8f to .95f),
-                gy = .6f, lid = .38f, brow = 14f)
+            val nod = track(at(3f), 0f to 0f, .18f to 1f, .42f to 0f, .58f to .45f, .78f to 0f)
+            calm.copy(y = .75f * nod, tilt = 1.4f * nod, gy = .8f + nod, lid = .2f, brow = 7f)
         }
         WindMood.DISCUSSING -> at(3f).let { f ->
-            calm.copy(tilt = -3f + track(f, 0f to -4f, .5f to 4f), gx = track(f, 0f to -2.5f, .5f to 2.5f), lid = .08f, smile = .15f)
+            calm.copy(tilt = track(f, 0f to -2f, .5f to 2f), gx = track(f, 0f to -2.5f, .5f to 2.5f), lid = .08f, smile = .15f)
         }
         WindMood.WAITING -> {
             val lean = track(at(4f), 0f to 0f, .5f to 1f)
-            calm.copy(x = -1.5f, y = -.8f * lean, tilt = -7f - 2.5f * lean, gx = -1.8f, gy = 1.6f, smile = .12f)
+            calm.copy(x = -.5f, y = -.5f * lean, tilt = -2f - 1.2f * lean, gx = -1.8f, gy = 1.6f, smile = .12f)
         }
         WindMood.DONE -> calm.copy(gy = -1f, smile = .5f)
         WindMood.FAILED -> {
             val f = at(6f)
-            WindPose(y = 2.4f, tilt = 5f, sx = 1.05f * track(f, 0f to 1f, .4f to 1.02f, .55f to .99f),
-                sy = .92f * track(f, 0f to 1f, .4f to .97f, .55f to 1.015f), gx = -.6f, gy = 2.6f, lid = .42f, brow = -16f)
+            calm.copy(y = 1f, tilt = 2f, sy = .985f + track(f, 0f to 0f, .45f to -.012f, .7f to .005f),
+                gx = -.6f, gy = 2.6f, lid = .42f, brow = -16f)
         }
         WindMood.NEWS -> calm.copy(x = .5f, y = -.5f - 3f * hello(at(4f)), tilt = -4f, gx = 2f, gy = -1.6f, smile = .22f)
     }
-    // Treballant ja bota fort (wf-busy); les altres feines no paren mai del tot:
-    // suren i es gronxen a poc a poc, amb uns períodes que no casen amb cap altre
-    // bucle (ni amb la cara de la capçalera).
+    // Both periods divide the 12-second clock, including at the loop seam.
     if (mood !in windWorkMoods || mood == WindMood.WORKING) return pose
-    return pose.copy(y = pose.y + 1.1f * sin(2f * PI.toFloat() * t / 2.3f), tilt = pose.tilt + 1.6f * sin(2f * PI.toFloat() * t / 3.7f))
+    return pose.copy(y = pose.y + .38f * sin(2f * PI.toFloat() * t / 3f), tilt = pose.tilt + .6f * sin(2f * PI.toFloat() * t / 4f))
 }
 
 /**
@@ -420,20 +419,22 @@ internal class WindMoodBlend(mood: WindMood) {
     }
 }
 
-/** The feet stepping while it works or writes (wf-step, .75 s, the right half a beat later); 0 otherwise. */
+/** A short phrase with a pause, repeated five times per 12-second loop. */
+internal fun windSpeech(t: Float): Float = track(t % 2.4f / 2.4f,
+    0f to 0f, .06f to .9f, .13f to .1f, .19f to .65f, .26f to 0f, .34f to 1f,
+    .42f to 0f, .52f to 0f, .59f to .75f, .66f to .15f, .73f to .55f, .82f to 0f)
+
+/** Feet shift gently under the body instead of running in place. */
 internal fun windStep(mood: WindMood, t: Float, right: Boolean): Float =
     if (mood != WindMood.WORKING && mood != WindMood.WRITING) 0f
-    else track((t + if (right) .375f else 0f) % .75f / .75f, 0f to 0f, .25f to -2.4f, .5f to 0f)
+    else track((t + if (right) .75f else 0f) % 1.5f / 1.5f, 0f to 0f, .25f to -.8f, .5f to 0f)
 
-/**
- * El salt d'acabar (f 0..1 en 1,1 s, wf-hop): s'ajup i s'eixampla, salta
- * estirat, toca a terra aixafat i s'assenta amb un rebot. y (avall positiu,
- * unitats de 80), escala x i escala y.
- */
+/** Crouch, follow a short parabolic arc, then absorb the landing. */
 internal fun windDoneHop(f: Float): Triple<Float, Float, Float> {
-    val y = track(f, 0f to 0f, .16f to 0f, .4f to -9f, .6f to 0f, .72f to -1.5f, .86f to 0f, 1f to 0f)
-    val sx = track(f, 0f to 1f, .16f to 1.12f, .4f to .92f, .6f to 1.1f, .72f to .97f, .86f to 1.02f, 1f to 1f)
-    val sy = track(f, 0f to 1f, .16f to .84f, .4f to 1.1f, .6f to .88f, .72f to 1.03f, .86f to .98f, 1f to 1f)
+    val flight = ((f - .17f) / .48f).coerceIn(0f, 1f)
+    val y = -18f * flight * (1f - flight)
+    val sx = track(f, 0f to 1f, .14f to 1.03f, .32f to .99f, .61f to 1f, .7f to 1.025f)
+    val sy = track(f, 0f to 1f, .14f to .955f, .32f to 1.02f, .61f to 1f, .7f to .965f)
     return Triple(y, sx, sy)
 }
 
@@ -474,25 +475,27 @@ fun WindFace(
         "rosa" -> return RosaFace(size, mood, accent, style.bearing, motion, packCued)
         "mapa" -> return MapFace(size, mood, accent, style, motion, packCued)
     }
-    // A pelut is its clay sheets at every size, without a trade kit (155); without them, the Cares face.
+    // Portraits have fixed features. Only use them for the face they depict.
     val pelut = pack == "pelut"
-    if (pelut && StudioWind(style, size, mood, motion, packCued)) return
-    if (pelut && WindClayFace(size, mood, accent, accent, "pelut", motion, packCued)) return
+    val standardFace = style.eyes == WindEyes.DOTS && style.mouth == WindMouth.SMILE
+    val portrait = pelut && standardFace && style.shape == WindShape.BALL
+    val studio = portrait && studioCharacter(style.character.ifBlank { style.windId }).isNotEmpty()
+    if (portrait && !studio && WindClayFace(size, mood, accent, accent, "pelut", motion, packCued)) return
     // The minairó is a Cares figure in costume: the same eyes, poses and springs, its own body.
     val minairo = pack == "minairo"
     // A face that wears its trade is clay too, the trade's icon on a badge (159); without the sheets, the Canvas figure with its kit. The minairó wears none and has its own sheets (119).
     val wearsKit = !minairo && (size >= 80 || showKit) && windKits[style.kit] != null
-    if (clay && !pelut && WindClayFace(size, mood, accent, minairoLook(style, accent).cap,
+    if (clay && !pelut && standardFace && WindClayFace(size, mood, accent, minairoLook(style, accent).cap,
             if (minairo) "minairo" else style.shape.key, motion, packCued, badge = if (wearsKit) windKitIcon(style.kit) else null)) return
     // A smaller Cares face (a list row, the chat header) holds its sheet's still frame, like the pelut (167); below 28 dp the badge would be a dot.
-    if (!clay && compact && pack == "cares" && WindClayFace(size, mood, accent, accent, style.shape.key, false, packCued,
+    if (!clay && compact && standardFace && pack == "cares" && WindClayFace(size, mood, accent, accent, style.shape.key, false, packCued,
             badge = if (size >= 28 && windKits[style.kit] != null) windKitIcon(style.kit) else null)) return
     // La forma reacciona quan el dit toca la cara i torna amb molla en deixar-la.
     val touch = if (tappable && motion) remember { MutableInteractionSource() } else null
     val pressScale = if (touch != null) {
         val pressed by touch.collectIsPressedAsState()
         animateFloatAsState(
-            targetValue = if (pressed) .91f else 1f,
+            targetValue = if (pressed) .965f else 1f,
             animationSpec = if (pressed) tween(75) else spring(dampingRatio = Spring.DampingRatioMediumBouncy),
             label = "wind-press",
         )
@@ -521,15 +524,14 @@ fun WindFace(
             initialValue = 0f, targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(750, easing = LinearEasing)), label = "blow")
     } else null
-    val seed = remember(accent, style) { ((accent.hashCode() * 31 + style.hashCode()) and 0xffff) / 65535f * 12f }
+    // Editing a colour or expression must not jump to another point in the breath.
+    val seed = remember(style.windId) { (style.windId.hashCode() and 0xffff) / 65536f * 12f }
     val blinks = remember(seed) { windBlinkTimes(seed.toBits()) }
     val glances = remember(seed) { windGlances(seed.toBits()) }
     fun time() = loop?.let { (it.value + seed) % 12f } ?: 0f
-    val doneHop = if (motion && mood == WindMood.DONE) {
-        val hop = remember { Animatable(0f) }
-        LaunchedEffect(hop) { hop.animateTo(1f, tween(1100, easing = LinearEasing)) }
-        hop
-    } else null
+    // A completed turn settles even if its status clears before landing.
+    val doneHop = if (motion) remember { Animatable(1f) } else null
+    val scope = rememberCoroutineScope()
     // D'un estat a l'altre la postura, la insígnia i l'espurna passen en 300 ms
     // amb sortida suau, sense saltar ni reiniciar els bucles (el rellotge és el
     // mateix). Els pesos no són estat de Compose: els llegeix només el dibuix.
@@ -537,6 +539,10 @@ fun WindFace(
     val blend = remember { WindMoodBlend(mood) }
     LaunchedEffect(mood) {
         if (blend.to == mood) return@LaunchedEffect
+        if (mood == WindMood.DONE && doneHop != null) scope.launch {
+            doneHop.snapTo(0f)
+            doneHop.animateTo(1f, tween(800, easing = LinearEasing))
+        }
         blend.retarget(mood, moodMix.value)
         moodMix.snapTo(0f)
         moodMix.animateTo(1f, tween(300, easing = FastOutSlowInEasing))
@@ -560,14 +566,14 @@ fun WindFace(
     val full = size >= 80 || showKit
     // Paral·laxi de volum només a les cares grans (perfil, creador, xat buit):
     // a les llistes petites seria soroll i sensor per a res.
-    val lean = rememberWindLean(motion && !compact)
+    val lean = rememberWindLean(motion && !compact && !studio)
     val bodyPaint = remember(style.shape, accent, minairo) { WindBodyPaint(if (minairo) WindShape.BALL else style.shape.drawn, accent) }
     val look = remember(style, accent) { minairoLook(style, accent) }
     // L'aura entra i surt amb un fos quan el vent comença o acaba la feina.
     val aura by animateFloatAsState(if (windShowsAura(mood, size)) 1f else 0f, tween(450), label = "wind-aura")
     val motionLayer = if (motion) Modifier.graphicsLayer {
         val p = pose(time())
-        val (hop, hopX, hopY) = doneHop?.let { windDoneHop(it.value) } ?: Triple(0f, 1f, 1f)
+        val (hop, hopX, hopY) = doneHop?.takeIf { it.value < 1f }?.let { windDoneHop(it.value) } ?: Triple(0f, 1f, 1f)
         val scale = pressScale?.value ?: 1f
         val k = size.dp.toPx() / 80f
         transformOrigin = TransformOrigin(0.5f, 1f)
@@ -577,13 +583,15 @@ fun WindFace(
         scaleY = scale * p.sy * hopY
         // En tocar-la, un bellugueig curt que s'apaga: «sí, sóc aquí».
         val c = cheer?.value ?: 0f
-        rotationZ = sin((1f - c) * 3f * PI.toFloat()) * c * 9f + p.tilt
+        rotationZ = sin((1f - c) * 2f * PI.toFloat()) * c * 4f + p.tilt
     } else Modifier
     val tap = if (touch != null) Modifier.clickable(interactionSource = touch, indication = null) { punch++; onClick?.invoke() }
         else if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
-    Canvas(cued.then(tap).then(motionLayer).size(size.dp)) {
+    val animated = cued.then(tap).then(motionLayer)
+    if (studio && StudioWind(style, size, accent, motion, animated)) return
+    Canvas(animated.size(size.dp)) {
         with(WindFigure) {
-            draw(time(), size, mood, accent, style, minairo, full, motion, ::pose, blinks, aura, lean.value, cheer?.value, doneHop?.value, blow?.value, look, bodyPaint, ::fade)
+            draw(time(), size, mood, accent, style, minairo, full, motion, ::pose, blinks, aura, lean.value, cheer?.value, doneHop?.value, blow?.value, look, bodyPaint, ::fade, pelut)
         }
     }
 }
@@ -598,15 +606,15 @@ internal object WindFigure {
         cheer: Float?, doneHop: Float?, blow: Float?, look: MinairoLook, bodyPaint: WindBodyPaint,
         /** Quant es veu cada humor mentre passa d'un a l'altre. */
         fade: (WindMood) -> Float = { if (it == mood) 1f else 0f },
+        pelut: Boolean = false,
     ) {
-        val kit = if (full && !minairo) windKits[style.kit] else null
+        val kit = if (full && !minairo && !pelut) windKits[style.kit] else null
         val ink = windInk(accent)
         // Eines i insígnies es dibuixen amb la tinta del mateix vent, no amb un lila fix.
         val tone = lerp(accent, Color(0xFF1B1530), .8f)
         val handEdge = lerp(accent, Color(0xFF1B1530), .45f)
         val breath = windBreathMoods.sumOf { fade(it).toDouble() }.toFloat()
-        fun phase(period: Float) = t % period / period
-        val talkOpen = motion && mood == WindMood.TALKING && phase(.4f) < .5f
+        val talkOpen = if (motion) windSpeech(t) * fade(WindMood.TALKING) else 0f
         val twinkle = if (motion && (mood == WindMood.HAPPY || mood == WindMood.TALKING)) (wave(t, 2f) + 1f) / 2f else 0f
         // A blink closes and opens the lids in 160 ms instead of cutting to closed.
         val blink = if (!motion) 0f else blinks.maxOfOrNull { b -> (t - b).let { if (it in 0f..0.16f) sin(PI.toFloat() * it / .16f) else 0f } } ?: 0f
@@ -671,8 +679,8 @@ internal object WindFigure {
             trails()
             return
         }
-        drawWindBody(style.shape.drawn, paint, cx, cy, r, if (motion) .5f + wave(t, 6f) * 5.5f else 0f,
-            ground = full, stepL = windStep(mood, t, false) / 33f, stepR = windStep(mood, t, true) / 33f)
+        drawWindBody(style.shape, paint, cx, cy, r, if (motion) .5f + wave(t, 6f) * 5.5f else 0f,
+            ground = full, stepL = windStep(mood, t, false) / 33f, stepR = windStep(mood, t, true) / 33f, pelut = pelut)
         // A single small tool on large profiles, never a costume over the eyes.
         // El 'head' del kit (auriculars, gorres...) es dibuixa com al web, en
         // coordenades del cap; així cenyeix les seves vores i les ulleres
@@ -740,9 +748,10 @@ internal object WindFigure {
             }
         }
         // En parlar, la boca de l'estil s'obre i tanca: sembla que vocalitza.
-        if (talkOpen) {
-            drawOval(ink, Offset(hx(36.4f), hy(50.8f)), Size(7.2f * u, 7.2f * u))
-            drawOval(WindTongue, Offset(hx(37.8f), hy(55f)), Size(4.4f * u, 3f * u))
+        if (talkOpen > .01f) {
+            val centerY = if (style.mouth == WindMouth.NEUTRAL) 54f else 57f
+            drawOval(ink, Offset(hx(36.4f), hy(centerY - 3.6f * talkOpen)), Size(7.2f * u, 7.2f * u * talkOpen))
+            drawOval(WindTongue, Offset(hx(37.8f), hy(centerY + .6f * talkOpen)), Size(4.4f * u, 3f * u * talkOpen))
         }
         accessories()
         // Espurnes quan està content o explica coses.
@@ -780,7 +789,7 @@ internal fun windFaceBitmap(wind: Wind, theme: String, px: Int = 128): android.g
             "mapa" -> with(MapFigure) { draw(0f, false, WindMood.IDLE, MapPicture(style, px, accent).image, lerp(accent, Color(0xFF1B1530), .8f)) }
             else -> with(WindFigure) {
                 draw(0f, 48, WindMood.IDLE, accent, style, minairo, false, false, { windPose(WindMood.IDLE, 0f) }, emptyList(), 0f, Offset.Zero,
-                    null, null, null, minairoLook(style, accent), WindBodyPaint(if (minairo) WindShape.BALL else style.shape.drawn, accent))
+                    null, null, null, minairoLook(style, accent), WindBodyPaint(if (minairo) WindShape.BALL else style.shape.drawn, accent), pelut = pack == "pelut")
             }
         }
     }
@@ -934,7 +943,7 @@ private val minairoLips = mapOf(
  * mood's rest. Under 28 dp only the silhouette is left.
  */
 private fun DrawScope.drawMinairo(look: MinairoLook, eyes: WindEyes, p: WindPose, mood: WindMood, t: Float, motion: Boolean, moved: Float,
-    size: Int, accent: Color, ink: Color, paint: WindBodyPaint, tx: Float, ty: Float, talkOpen: Boolean) {
+    size: Int, accent: Color, ink: Color, paint: WindBodyPaint, tx: Float, ty: Float, talkOpen: Float) {
     val s = look.fold.toFloat()
     val small = size < 28
     val full = size >= 80
@@ -988,7 +997,7 @@ private fun DrawScope.drawMinairo(look: MinairoLook, eyes: WindEyes, p: WindPose
 
     // A mouth only shows when it talks or cheers, under the moustache.
     val open = when (mood) {
-        WindMood.TALKING -> if (talkOpen || !motion) 5.2f else 0f
+        WindMood.TALKING -> if (motion) 5.2f * talkOpen else 5.2f
         WindMood.DONE -> 4.4f
         else -> 0f
     }

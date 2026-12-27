@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.CloudUpload
@@ -199,7 +200,7 @@ internal fun VentsChatHeader(
                 IconButton(onClick = { more = true }, modifier = Modifier.floatingPill().testTag("chat-more")) {
                     Icon(Icons.Rounded.MoreHoriz, tr(lang, "app.vents.more"), tint = Ink)
                 }
-                ChatActionsMenu(lang, more, { more = false }, onProfile,
+                ChatActionsMenu(lang, more, { more = false }, onProfile, title, accent, style,
                     onSessions = onSessions, onWiki = onWiki, onComputer = onComputer, onWallpaper = onWallpaper,
                     autonomous = autonomous, onAutonomy = onAutonomy, access = access, onPerm = onPerm,
                     onTransfer = onTransfer, onCode = onCode, onPersistent = onPersistent, onMaintenance = onMaintenance)
@@ -209,15 +210,14 @@ internal fun VentsChatHeader(
 }
 
 /**
- * El «…» d'un xat, per a tots els vents (i la portada): primer el fil (perfil,
- * fils, wiki, ordinador), després els ajustos (fons, treballa sol, permisos) i al
- * final el trasllat al servidor. Cada fila diu el seu estat a la dreta: el nivell
- * de permís en paraules i l'interruptor de «treballa sol».
+ * El «…» d'un xat, per a tots els vents (i la portada): qui és, les converses i
+ * com treballa. El que es fa servir de tant en tant queda a «Més opcions».
  */
 @Composable
 internal fun ChatActionsMenu(
     lang: String, expanded: Boolean, onDismiss: () -> Unit,
     onProfile: () -> Unit,
+    name: String = "", accent: Color = Sea, style: WindStyle = WindStyle(),
     onSessions: (() -> Unit)? = null,
     onWiki: (() -> Unit)? = null,
     onComputer: (() -> Unit)? = null,
@@ -230,31 +230,22 @@ internal fun ChatActionsMenu(
     onTransfer: (() -> Unit)? = null,
     onCode: (() -> Unit)? = null,
     onMaintenance: (() -> Unit)? = null,
-) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        if (onMaintenance != null) GregalMenuItem(
-            if (lang == "en") "PC maintenance" else "Manteniment del PC",
-            { onDismiss(); onMaintenance() }, icon = Icons.Rounded.Computer,
-            help = if (lang == "en") "Only for this task" else "Només per a aquesta feina",
-            modifier = Modifier.testTag("chat-maintenance"))
-        if (onCode != null) {
-            ModeSwitcher(lang, AppArea.Vents, ventsDot = false, onSelect = { area ->
-                onDismiss()
-                if (area == AppArea.Code) onCode()
-            }, modifier = Modifier.width(268.dp).padding(horizontal = 10.dp, vertical = 4.dp)
-                .testTag("chat-mode-switch"))
-        }
-        // Les files tanquen el menú elles mateixes: DropdownMenuItem no ho fa sol.
-        ChatActionsItems(lang, onDismiss, onProfile, onSessions, onWiki, onComputer, onWallpaper,
-            autonomous, onAutonomy, access, onPerm, onTransfer = onTransfer, onPersistent = onPersistent)
-    }
+) = GregalMenu(expanded, onDismiss) {
+    if (onCode != null) ModeSwitcher(lang, AppArea.Vents, ventsDot = false, onSelect = { area ->
+        onDismiss()
+        if (area == AppArea.Code) onCode()
+    }, modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 4.dp).testTag("chat-mode-switch"))
+    // Les files tanquen el menú elles mateixes.
+    ChatActionsItems(lang, onDismiss, onProfile, name, accent, style, onSessions, onWiki, onComputer, onWallpaper,
+        autonomous, onAutonomy, access, onPerm, onPersistent, onTransfer, onMaintenance)
 }
 
-/** Les files del «…» (a part del desplegable, per poder-les provar i retratar). */
+/** Les files del «…» (a part del full, per poder-les provar i retratar). */
 @Composable
 internal fun ChatActionsItems(
     lang: String, close: () -> Unit,
     onProfile: () -> Unit,
+    name: String = "", accent: Color = Sea, style: WindStyle = WindStyle(),
     onSessions: (() -> Unit)? = null,
     onWiki: (() -> Unit)? = null,
     onComputer: (() -> Unit)? = null,
@@ -265,32 +256,44 @@ internal fun ChatActionsItems(
     onPerm: (() -> Unit)? = null,
     onPersistent: (() -> Unit)? = null,
     onTransfer: (() -> Unit)? = null,
+    onMaintenance: (() -> Unit)? = null,
 ) {
-    val settings = onWallpaper != null || onAutonomy != null || (onPerm != null && access != null)
-    GregalMenuItem(tr(lang, "app.vents.menu.profile"), { close(); onProfile() }, icon = Icons.Rounded.Person)
+    val en = lang == "en"
+    GregalMenuItem(name.ifBlank { tr(lang, "app.vents.menu.profile") }, { close(); onProfile() },
+        help = if (name.isBlank()) null else if (en) "Profile, memory and tasks" else "Perfil, memòria i tasques",
+        icon = Icons.Rounded.Person,
+        leading = if (name.isBlank()) null else ({ WindFace(size = 40, accent = accent, style = style) }))
     if (onSessions != null) GregalMenuItem(tr(lang, "app.vents.menu.threads"), { close(); onSessions() }, icon = Icons.Rounded.Forum)
-    if (onWiki != null) GregalMenuItem(tr(lang, "app.vents.menu.wiki"), { close(); onWiki() }, icon = Icons.Rounded.AutoStories)
-    if (onComputer != null) GregalMenuItem(tr(lang, "app.computer.name"), { close(); onComputer() }, icon = Icons.Rounded.Computer)
     // Una feina gran que corre al servidor fins que passa la revisió (com el «Persistent» del compositor web).
     if (onPersistent != null) GregalMenuItem(tr(lang, "app.persistent.menu"), { close(); onPersistent() }, icon = Icons.Rounded.AllInclusive,
         modifier = Modifier.testTag("chat-menu-persistent"))
-    // El permís passa a «Permisos» amb el nivell a la dreta: «Permís d'Actua ·
-    // Edicions automàtiques» era una frase sencera dins d'una fila.
-    if (settings || onTransfer != null) MenuDivider()
-    if (onWallpaper != null) GregalMenuItem(tr(lang, "app.look.wallpaperMenu"), { close(); onWallpaper() },
-        icon = Icons.Rounded.Wallpaper, modifier = Modifier.testTag("chat-menu-wallpaper"))
+    val perm = onPerm != null && access != null
+    if (onAutonomy != null || perm) MenuDivider()
     if (onAutonomy != null) GregalMenuItem(tr(lang, "app.autonomous.menu"), { close(); onAutonomy() }, icon = Icons.Rounded.Bolt,
-        help = if (lang == "en") "All chats with this Wind on this connection" else "Tots els xats d’aquest Vent en aquesta connexió",
+        help = if (en) "In all chats with this Wind" else "A tots els xats amb aquest vent",
         toggle = autonomous, tone = if (autonomous) MenuTone.Warning else MenuTone.Normal,
         modifier = Modifier.testTag("chat-menu-autonomous"))
     if (onPerm != null && access != null) GregalMenuItem(tr(lang, "app.perm.menu"), { close(); onPerm() },
         icon = if (access == "full") Icons.Rounded.LockOpen else Icons.Rounded.Lock,
         value = tr(lang, "app.perm." + access + "Short"),
         modifier = Modifier.testTag("chat-menu-perm"))
-    if (onTransfer != null) {
-        if (settings) MenuDivider()
-        GregalMenuItem(tr(lang, "app.vents.transferToServer"), { close(); onTransfer() }, icon = Icons.Rounded.CloudUpload)
+    if (onWiki == null && onComputer == null && onWallpaper == null && onTransfer == null && onMaintenance == null) return
+    MenuDivider()
+    var more by remember { mutableStateOf(false) }
+    if (!more) {
+        GregalMenuItem(if (en) "More options" else "Més opcions", { more = true }, icon = Icons.Rounded.MoreHoriz,
+            modifier = Modifier.testTag("chat-menu-more"))
+        return
     }
+    if (onWallpaper != null) GregalMenuItem(tr(lang, "app.look.wallpaperMenu"), { close(); onWallpaper() },
+        icon = Icons.Rounded.Wallpaper, modifier = Modifier.testTag("chat-menu-wallpaper"))
+    if (onWiki != null) GregalMenuItem(tr(lang, "app.vents.menu.wiki"), { close(); onWiki() }, icon = Icons.Rounded.AutoStories)
+    if (onComputer != null) GregalMenuItem(tr(lang, "app.computer.name"), { close(); onComputer() }, icon = Icons.Rounded.Computer)
+    if (onMaintenance != null) GregalMenuItem(if (en) "PC maintenance" else "Manteniment del PC",
+        { close(); onMaintenance() }, icon = Icons.Rounded.Build,
+        help = if (en) "Only for this task" else "Només per a aquesta feina",
+        modifier = Modifier.testTag("chat-maintenance"))
+    if (onTransfer != null) GregalMenuItem(tr(lang, "app.vents.transferToServer"), { close(); onTransfer() }, icon = Icons.Rounded.CloudUpload)
 }
 
 /** Alçada de la capçalera flotant del xat: el fil hi deixa aquest marge a dalt. */
@@ -555,7 +558,7 @@ private fun CenteredChatHeader(
                     var more by remember { mutableStateOf(false) }
                     Box {
                         ChatCircleButton(Icons.Rounded.MoreHoriz, tr(lang, "app.vents.more"), Modifier.testTag("chat-more")) { more = true }
-                        ChatActionsMenu(lang, more, { more = false }, onProfile,
+                        ChatActionsMenu(lang, more, { more = false }, onProfile, title, accent, style,
                             onSessions = onSessions, onWiki = onWiki, onTransfer = onTransfer)
                     }
                 }
@@ -734,7 +737,7 @@ internal fun VentsComposer(
                                 Icon(Icons.Rounded.Add, tr(lang, "app.mode.more"), tint = Ink, modifier = Modifier.size(22.dp))
                             }
                         }
-                        DropdownMenu(expanded = showPlus, onDismissRequest = { showPlus = false }) {
+                        GregalMenu(expanded = showPlus, onDismissRequest = { showPlus = false }) {
                             // El que va dins d'un missatge, i després on treballa i com.
                             if (onAttachImage != null) GregalMenuItem(tr(lang, "app.composer.attachImage"), { showPlus = false; onAttachImage() },
                                 icon = Icons.Rounded.Image)

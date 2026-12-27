@@ -139,6 +139,13 @@ func motiuAmable(motiu, lang string) string {
 			return "la clau del proveïdor de models no és vàlida (o ha caducat)"
 		}
 		return "the model provider key is invalid (or expired)"
+	// Abans del 429: alguns proveïdors diuen «insufficient_quota» amb un 429, i
+	// esperar no hi arregla res.
+	case strings.Contains(m, "http 402") || strings.Contains(m, "insufficient_quota") || strings.Contains(m, "insufficient balance") || strings.Contains(m, "insufficient credit") || strings.Contains(m, "payment required"):
+		if ca {
+			return "el compte del proveïdor de models no té saldo o ha esgotat la quota; tria un altre model per continuar"
+		}
+		return "the model provider account is out of credit or quota; pick another model to continue"
 	case strings.Contains(m, "http 429") || strings.Contains(m, "rate limit") || strings.Contains(m, "quota"):
 		if ca {
 			return "el proveïdor de models ha dit que hi ha massa tràfec; torna-ho a provar d'aquí a una mica"
@@ -149,11 +156,6 @@ func motiuAmable(motiu, lang string) string {
 			return "el proveïdor de models té una incidència; torna-ho a provar d'aquí a una mica"
 		}
 		return "the model provider is having trouble; try again in a bit"
-	case strings.Contains(m, "http 402") || strings.Contains(m, "insufficient balance") || strings.Contains(m, "insufficient credit") || strings.Contains(m, "payment required"):
-		if ca {
-			return "el compte del proveïdor de models no té saldo"
-		}
-		return "the model provider account is out of credit"
 	case strings.Contains(m, "http 403") || strings.Contains(m, "forbidden"):
 		if ca {
 			return "el proveïdor de models no permet aquest model amb aquesta clau"

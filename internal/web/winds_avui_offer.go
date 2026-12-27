@@ -23,7 +23,7 @@ const avuiOfferSource = "offer"
 
 // windOfferLoop és la crida al model lateral; els tests la substitueixen.
 var windOfferLoop = func(s *Server, ctx context.Context, msgs []llm.Message) (string, error) {
-	p, role, ok := s.sideRoleRef()
+	p, role, ok := s.windSideRoleRef()
 	if !ok {
 		return "", fmt.Errorf("no side model")
 	}

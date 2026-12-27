@@ -322,7 +322,7 @@
     );
     if (!n.private && S.opts.ask) actions.append(btn(t('Pregunta a un {vent}', 'Ask a {vent}'), () => S.opts.ask(t('Llegeix la meva nota «' + n.title + '» i ', 'Read my note “' + n.title + '” and '))));
     actions.append(btn(t('Esborra', 'Delete'), async () => {
-      if (!await (globalThis.gregalConfirm||confirm)(t('Esborrar «' + n.title + '»?', 'Delete “' + n.title + '”?'))) return;
+      if (!await (globalThis.gregalConfirm||confirm)(t('Esborrar «' + n.title + '»?', 'Delete “' + n.title + '”?'), { danger: true })) return;
       await call('/api/notes', 'POST', { action: 'delete', id: n.id });
       say(t('Nota esborrada.', 'Note deleted.')); closeNote(); loadList();
     }, 'vw-button vw-archive'));
@@ -442,11 +442,6 @@
   /** Pinta la secció de notes dins de content. opts.ask(text) obre el xat amb text. */
   function view(content, opts = {}) {
     S.opts = opts;
-    const head = el('div', 'vw-heading');
-    head.append(el('h1', '', t('Notes', 'Notes')),
-      el('p', '', t('El teu quadern, compartit amb els {vents}: et poden llegir les notes i, si els ho demanes, crear-ne o afegir-hi coses.',
-        'Your notebook, shared with your {vents}: they can read your notes and, when you ask, create them or add to them.')));
-    content.append(head);
     const box = el('div', 'notes-wrap' + (S.open || S.editing ? ' has-note' : ''));
     const side = el('section', 'notes-side');
     const filters = el('div', 'notes-filters');
@@ -476,7 +471,7 @@
     content.append(box, status);
     S.box = box;
     paintList(); paintNote();
-    loadList().catch(fail);
+    loadList().catch(e => { fail(e); if (!S.list) side.querySelector('.notes-list')?.replaceChildren(root.gregalLoadError(e, loadList)); });
     if (opts.open) openNote(opts.open).catch(fail);
     // Entrar a Notes és per apuntar: un full en blanc a punt, amb les altres notes al costat.
     else if (!S.open && !S.editing) newNote();
@@ -535,7 +530,7 @@
       try {
         const d = await call('/api/notes?' + savedQuery(V));
         if (epoch === V.epoch) paint(d);
-      } catch (e) { list.replaceChildren(el('p', 'vw-error', t('No s’han pogut carregar els desats: ', 'Couldn’t load the saved items: ') + (e.message || e))); }
+      } catch (e) { list.replaceChildren(root.gregalLoadError(e, load)); }
     }
     list.append(el('p', 'vw-muted', t('Carregant…', 'Loading…')));
     load();

@@ -49,14 +49,10 @@ const (
 	siteMaxDays     = 365
 )
 
-// siteCSP: la web pot fer el que faria a qualsevol hosting (scripts,
-// formularis, recursos externs), però des d'un origen opac.
-const siteCSP = "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads; frame-ancestors 'none'; base-uri 'self'"
-
-// framedSiteCSP és siteCSP per a les apps (/apps/<id>/) i les webs amb nom
-// servides pel camí (/w/<nom>/): la targeta del xat les encasta. Només el
-// mateix Gregal (frame-ancestors 'self'); el sandbox continua fent opac
-// l'origen, així que la pàgina no pot tocar l'app que l'encasta.
+// framedSiteCSP: la web pot fer el que faria a qualsevol hosting (scripts,
+// formularis, recursos externs), però des d'un origen opac. Només el mateix
+// Gregal la pot encastar (la targeta del xat i storedPage), i el sandbox fa
+// que la pàgina no pugui tocar el que l'encasta.
 const framedSiteCSP = "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads; frame-ancestors 'self'; base-uri 'self'"
 
 // publicBase és l'adreça pública del servidor (l'instal·lador amb domini
@@ -401,6 +397,9 @@ func handleShareSitePage(w http.ResponseWriter, r *http.Request) {
 		ct = "application/vnd.android.package-archive"
 	}
 	if strings.HasPrefix(ct, "text/html") {
+		if servedStored(w, r, siteDir(id), "/share/"+id, raw) {
+			return
+		}
 		// Origen opac: sense el shim, un joc que desa el rècord a
 		// localStorage peta en carregar (apps.go).
 		raw = injectSiteShims(raw, "/share/"+id)
@@ -410,7 +409,7 @@ func handleShareSitePage(w http.ResponseWriter, r *http.Request) {
 	if apk {
 		h.Set("Content-Disposition", `attachment; filename="`+path.Base(clean)+`"`)
 	}
-	h.Set("Content-Security-Policy", siteCSP)
+	h.Set("Content-Security-Policy", framedSiteCSP)
 	// La pàgina corre en un origen opac («null»): el navegador demana els
 	// seus mòduls (<script type="module">), fonts i fetch() amb CORS, i sense
 	// aquesta capçalera els bloqueja. Una web amb app.js com a mòdul quedava

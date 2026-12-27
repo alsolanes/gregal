@@ -69,8 +69,6 @@ internal fun connexioCopy(lang: String, key: String): String {
         "title" -> if (en) "Connected accounts" else "Comptes connectats"
         "help" -> if (en) "The accounts your winds can use. The status is the last real check; having an account connected does not authorize every action: you choose what they may do."
             else "Els comptes que els teus vents poden fer servir. L'estat és el de l'última comprovació real; tenir un compte connectat no autoritza totes les accions: tu tries què hi poden fer."
-        "open" -> if (en) "Connected accounts" else "Comptes connectats"
-        "openHelp" -> if (en) "Connectors, calendars, mailboxes and sessions on the computer, with their real status." else "Connectors, calendaris, bústies i sessions a l'ordinador, amb el seu estat real."
         "empty" -> if (en) "No account is connected yet." else "Encara no hi ha cap compte connectat."
         "available" -> if (en) "Available" else "Disponible"
         "connecting" -> if (en) "Connecting…" else "Connectant…"
@@ -584,18 +582,6 @@ private fun GoogleMark() {
 internal fun OtherAccountsRow(conn: Conn, lang: String) {
     var open by remember { mutableStateOf(false) }
     SettingsRow(Icons.Rounded.Link, connexioCopy(lang, "others"), connexioCopy(lang, "othersHelp"), onClick = { open = true })
-    if (open) ConnexionsSheet(conn, lang) { open = false }
-}
-
-/** Fila de Preferències que obre el full de comptes connectats. */
-@Composable
-internal fun ConnexionsEntry(conn: Conn, lang: String) {
-    var open by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clip(GregalShape.lg).clickable { open = true }.padding(vertical = 8.dp).testTag("connexions-entry"),
-        verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(connexioCopy(lang, "open"), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
-        Text(connexioCopy(lang, "openHelp"), color = Muted, fontSize = GregalSize.caption, lineHeight = 16.sp)
-    }
     if (open) ConnexionsSheet(conn, lang) { open = false }
 }
 

@@ -69,7 +69,7 @@ html.mode-dev body.studio-spaces #hero #heroTitle{
 html.mode-dev body.studio-spaces #hero #heroTitle::before{display:none}
 html.mode-dev body.studio-spaces #hero .workspace-sky{
   display:block;position:absolute;z-index:-1;pointer-events:none;right:-2%;
-  top:50%;width:50%;max-height:200px;transform:translateY(-49%);opacity:.98;
+  top:50%;width:42%;max-height:200px;transform:translateY(-49%);opacity:.98;
 }
 html.mode-dev body.studio-spaces #hero .workspace-sky svg{display:block;width:100%;height:auto}
 #workspaceMeta {display:flex;align-items:center;gap:5px;max-width:64%;margin:12px 0 0;flex-wrap:wrap}

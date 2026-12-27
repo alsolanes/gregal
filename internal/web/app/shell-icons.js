@@ -72,6 +72,9 @@
     // Menú del clip (app/attach.js): abans eren emoji, que canvien a cada sistema.
     image:'M4 5h16v14H4z M4 16l5-5 4 4 2-2 5 5 M14 9a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',
     folderOut:'M3 7V5h7l2 2h9v13H3z M10 16l5-5 M11 11h4v4',
+    chart:'M5 20V11 M12 20V4 M19 20v-6',
+    sheet:'M4 5h16v14H4z M4 10h16 M10 5v14',
+    deck:'M3 4h18v12H3z M12 16v4 M8 20h8',
     swap:'M7 4L3 8l4 4 M3 8h14 M17 12l4 4-4 4 M21 16H7',
   };
   const svg = name => '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + paths[name] + '"/></svg>';

@@ -75,6 +75,11 @@ test('Gregal Vents reads its own version line and names its APKs', () => {
     'versionName = if (project.hasProperty("gregal.plotsPreview")) "1.35.0-vents" else "0.11.3"\n';
   assert.deepEqual(lib.ventsVersion(src), { name: '1.35.0-vents', code: 134 });
   assert.deepEqual(lib.androidVersion(src), { name: '0.11.3', code: 45 });
+  const out = lib.bump({ ...fixture(), android: src }, { version: '1.36.0', title: 'x', date: '2026-12-25' });
+  assert.deepEqual(lib.ventsVersion(out.android), { name: '1.36.0-vents', code: 135 });
+  assert.deepEqual(lib.androidVersion(out.android), { name: '0.11.3', code: 45 }, 'the other app keeps its own version');
+  assert.deepEqual(lib.checkConsistency(out), []);
+  assert.match(lib.checkConsistency({ ...out, android: src }).join(), /Gregal Vents is 1\.35\.0-vents/);
   assert.equal(lib.ventsApkName('1.35.0-vents', null), 'Gregal-Vents-1.35.0.apk');
   assert.equal(lib.ventsApkName('1.35.0-vents', 'arm64-v8a'), 'Gregal-Vents-1.35.0-arm64-v8a.apk');
 });

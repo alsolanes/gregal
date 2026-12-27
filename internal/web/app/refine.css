@@ -54,8 +54,6 @@
 #box .meta-pill:hover, #box .perm-btn:hover { background:var(--hover-alt); }
 
 /* Suggeriments sota el compositor */
-.hero-card { border-radius:var(--r-pill); transition:background-color .15s, border-color .15s, transform .15s var(--ease-out); }
-.hero-card:hover { transform:translateY(-1px); }
 
 /* ---------- Barra lateral ---------- */
 #side { border-right:1px solid var(--line); }
@@ -81,7 +79,6 @@
   font-size:var(--t2); font-weight:600; letter-spacing:0; text-transform:none; color:var(--faint);
 }
 #side .vw-section-label { padding:20px 4px 6px 6px; }
-.vw-today-head h2 { font-size:var(--t2); letter-spacing:0; text-transform:none; }
 #side .conv-grup { font-size:var(--t1); font-weight:600; color:var(--faint); }
 #convSearch { border-radius:var(--r-sm); background:var(--hover); border-color:transparent; }
 #convSearch:focus { background:var(--surface); border-color:var(--line-hi); }
@@ -128,10 +125,6 @@
    Segona passada: canvis que es veuen, no només retocs de to.
    ===================================================================== */
 
-/* Sense suggeriments sota el compositor de Codi («Explora el projecte»,
-   «Corregeix un bug»…): la portada és la salutació i el camp. */
-#chips { display:none!important; }
-
 /* ---------- Portada: la salutació, plana i en la tinta del tema ---------- */
 #hero, .vw-home { background:none; }
 #hero h1, .vw-welcome h1 {
@@ -140,11 +133,6 @@
   background:none; -webkit-background-clip:border-box; background-clip:border-box;
 }
 body.shell-winds .vw-welcome h1 { width:fit-content; max-width:100%; margin-inline:auto; }
-/* Només la portada de Codi: dins d'un :is() amb #hero, la salutació de Vents
-   prenia l'especificitat d'un id i guanyava el seu degradat. */
-:root[data-theme="light"] #hero h1 {
-  background-image:linear-gradient(100deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 55%, var(--lila)) 55%, color-mix(in srgb, var(--accent) 40%, var(--onada)) 100%);
-}
 .vw-welcome > p:last-child { font-size:var(--t3); }
 
 /* ---------- Compositor més gran i amb aire ---------- */
@@ -312,6 +300,8 @@ body.desktop #top :is(button, .folder-chip, .top-meta, .top-session-title) { -we
 
 /* ---------- Eines del projecte: la pestanya ja diu on ets ---------- */
 #toolDock { position:relative; }
+/* En una finestra estreta el panell va per sobre: la conversa conserva l'amplada. */
+@media (max-width:1100px) { #toolDock { position:fixed; top:var(--cx-inset, 56px); } }
 #toolDock .tool-dock-head { position:absolute; top:7px; right:10px; min-height:0; padding:0; border:0; z-index:1; }
 #toolDock #toolDockTitle { display:none; }
 #toolDock .tool-dock-tabs { min-height:50px; align-items:center; padding:8px 52px 8px 12px; }
@@ -1293,7 +1283,6 @@ html body #side #productSwitch button {
 #treeBody .tree-row { padding:4px 8px; border-radius:var(--r-sm); transition:background-color .12s; }
 #terminalPage .proc-row { padding:9px 12px; border-radius:var(--r-lg); }
 
-#prefsModal, #keysModal { backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px); }
 #prefsModal .card, #keysModal .card { border-radius:var(--r-lg); }
 
 /* Grups de dates de la llista de converses («Avui», «Ahir», «Aquesta

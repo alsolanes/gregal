@@ -249,7 +249,7 @@ func TestWindTurnFailureKeepsMessageAndRetryReplacesIt(t *testing.T) {
 	if rows[2]["kind"] != turnErrorKind {
 		t.Fatalf("l'avís ha d'arribar a les apps amb kind error: %+v", rows[2])
 	}
-	for _, m := range windChatTurns(got) {
+	for _, m := range windChatTurns(got, 0) {
 		if strings.Contains(m.Content, "No he pogut acabar") || strings.Contains(m.Content, "couldn't finish") {
 			t.Fatalf("l'avís d'error no ha d'entrar al prompt: %+v", m)
 		}

@@ -399,6 +399,10 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			// Cada delta (raonament inclòs, i també en mode recuperació, on
 			// el text no surt fins al final) alimenta l'event progress.
 			progres.iniciModel()
+			ctx = llm.WithQueueNote(ctx, func(msg string) {
+				s.updateWorkshop(generation, "thinking", pas.Passos, pas.Limit, "", msg)
+				emit("status", map[string]string{"message": msg})
+			})
 			ctx = llm.WithStreamProgress(ctx, progres.delta)
 			ctx = llm.WithReasoningText(ctx, progres.raonament)
 			ctx = llm.WithToolText(ctx, progres.eina)

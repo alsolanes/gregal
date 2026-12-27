@@ -1,6 +1,10 @@
 package xyz.solanes.gregal
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
@@ -29,6 +33,45 @@ import java.io.File
 @LooperMode(LooperMode.Mode.PAUSED)
 class WindCreatorLookTest {
     @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    @Test fun pelutShowsDistinctShapesEyesAndMouthsAtChatSize() {
+        val face = Wind("gregal", "Gregal", "#20BD96", "", "pso").faceStyle
+        val colors = listOf(Color(0xFF20BD96), Color(0xFFF05075), Color(0xFFFFAA22))
+        val rows = listOf(
+            WindShape.entries.map { face.copy(shape = it, eyes = WindEyes.WIDE) },
+            WindEyes.entries.map { face.copy(eyes = it, mouth = WindMouth.OPEN) },
+            WindMouth.entries.map { face.copy(mouth = it, eyes = WindEyes.STARRY) },
+        )
+        ui.setContent {
+            CompositionLocalProvider(LocalPal provides AtmosferaFosc, LocalWindMotion provides false, LocalAvatarTheme provides "pelut") {
+                Column {
+                    for (options in rows) Row {
+                        for (style in options) WindFace(48, accent = Color(0xFF20BD96), style = style, clay = true)
+                    }
+                    Row { for (color in colors) WindFace(96, accent = color, style = face, clay = true) }
+                }
+            }
+        }
+        ui.waitForIdle()
+        val view = ui.activity.window.decorView
+        val edge = with(ui.density) { 48.dp.roundToPx() }
+        val bmp = Bitmap.createBitmap(6 * edge, 5 * edge, Bitmap.Config.ARGB_8888)
+        // The studio portraits decode on a worker. Wait for all three fur colours.
+        ui.waitUntil(10_000) {
+            ui.runOnUiThread { view.draw(android.graphics.Canvas(bmp)) }
+            val samples = colors.indices.map { bmp.getPixel((2 * it + 1) * edge, 3 * edge + edge * 2 / 3) }
+            android.graphics.Color.green(samples[0]) > android.graphics.Color.red(samples[0]) &&
+                android.graphics.Color.red(samples[1]) > android.graphics.Color.green(samples[1]) &&
+                android.graphics.Color.green(samples[2]) > android.graphics.Color.blue(samples[2])
+        }
+        rows.forEachIndexed { y, options ->
+            val faces = options.indices.map { x -> Bitmap.createBitmap(bmp, x * edge, y * edge, edge, edge) }
+            for (i in faces.indices) for (j in 0 until i) {
+                assertTrue("identical options in row $y: $i and $j", !faces[i].sameAs(faces[j]))
+            }
+        }
+        File("build/wind-creator/pelut.png").also { it.parentFile?.mkdirs() }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 
     private fun show(pal: GregalPalette, edit: Wind? = null) {
         ui.mainClock.autoAdvance = false

@@ -91,7 +91,7 @@ func (s *Server) handleDocRephrase(w http.ResponseWriter, r *http.Request) {
 	if !current() {
 		return
 	}
-	p, role, ok := s.sideRoleRef()
+	p, role, ok := s.windSideRoleRef()
 	if !ok || p.BaseURL == "" || role.Model == "" || role.Model == "off" || q.Target != docModelKey(p, role) {
 		fail(409, "Ha canviat el model. Torna a obrir la revisió.", "The model changed. Reopen Review.")
 		return

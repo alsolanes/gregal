@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -137,27 +136,17 @@ func streamPhase(names string) string {
 	}
 }
 
-// codeBriefFor torna les regles de construir si la conversa (el que s'ha
-// dit i el que diu ara) parla de codi, fitxers, projecte o proves; si no,
-// res. És estable dins d'un fil: quan hi entra, s'hi queda.
-func codeBriefFor(previous []llm.Message, msg string) string {
-	if codeAlHist(previous, msg) {
-		return windCodeBrief
-	}
-	return ""
-}
-
 // codeBriefIn: si la carpeta de treball ja és un projecte de codi (un repo,
 // un go.mod, un package.json…), les regles de tocar codi que ja existeix en
 // lloc de les de construir de zero. A l'A/B del 9-12 les de construir feien
 // que el vent posés les proves fora de la carpeta (i després demanés permís
 // per esborrar-les), enviés un .patch amb send_file i deixés notes del nom
 // antic en un refactor: 12/18 contra 16/18 de Codi, amb el doble de passos.
-func codeBriefIn(ws string, previous []llm.Message, msg string) string {
-	b := codeBriefFor(previous, msg)
-	if b == "" {
-		return b
-	}
+//
+// Every conversation carries them. A word list used to decide who got them, so
+// "make me a minigolf" was built without them while "make me a game" was not.
+func codeBriefIn(ws string) string {
+	b := windCodeBrief
 	if windCodeProject(ws) {
 		b = windRepoBrief()
 	}
@@ -175,6 +164,10 @@ func windCodeProject(ws string) bool {
 	if home, err := os.UserHomeDir(); err == nil && filepath.Clean(ws) == filepath.Clean(home) {
 		return false
 	}
+	// A repository with nothing in it yet has no code to respect.
+	if fs, err := os.ReadDir(ws); err == nil && len(fs) == 1 && fs[0].Name() == ".git" {
+		return false
+	}
 	for _, f := range []string{".git", "go.mod", "package.json", "index.html", "pyproject.toml", "setup.py", "Cargo.toml", "pom.xml", "build.gradle", "build.gradle.kts", "CMakeLists.txt", "Makefile", "Gemfile", "composer.json"} {
 		if _, err := os.Stat(filepath.Join(ws, f)); err == nil {
 			return true
@@ -184,8 +177,7 @@ func windCodeProject(ws string) bool {
 }
 
 // Folder contents identify material to inspect, never permission to change it.
-const windProjectScope = "\n\nPROJECT SCOPE: Use local files only for tasks that need them. Read known paths directly, batch independent reads, use glob or grep for discovery. Do not list the folder again or use shell for file discovery. " +
-	"Answer questions and give examples in chat. Write only requested changes, verify with the smallest relevant check and keep temporary checks out of the project."
+const windProjectScope = "\n\nPROJECT SCOPE: Use local files only for tasks that need them. Read known paths directly, batch independent reads, use glob or grep for discovery."
 
 // windRepoBrief: canviar codi que ja existeix, com ho fa Codi.
 func windRepoBrief() string {
@@ -197,23 +189,6 @@ func windRepoBrief() string {
 		"\n5. FINISH what was asked in this turn, then the summary (what changed, how you checked it). Something NEW and separate (a new site, game or program) is not built here: it gets its own folder in the projects folder."
 }
 
-var codeRe = regexp.MustCompile(`(?i)/share/|\.(go|kt|kts|java|py|js|ts|tsx|jsx|rs|c|cc|cpp|h|hpp|cs|rb|php|swift|sh|sql|html|css|scss|json|ya?ml|toml|xml|md|txt)\b|` +
-	`\b(blender|3d|glb|gltf|codi|code|funci[oó]n|function|test|tests|compil\w*|build|error|bug|projectes?|projects?|website|webs|cloudflared|fitxer\w*|file\w*|carpeta|folder|repo\w*|git|commit|terminal|script|api|servidor|server|web|app|aplicaci[o�]|programa|refactor\w*|arregla\w*|trencat|deploy|npm|go test|pytest|gradle|cargo)\b`)
-
-// codeAlHist diu si algun missatge de la persona (l'actual o els d'abans)
-// demana feina de construir o tocar codi.
-func codeAlHist(previous []llm.Message, msg string) bool {
-	if codeRe.MatchString(msg) {
-		return true
-	}
-	for _, m := range previous {
-		if m.Role == "user" && codeRe.MatchString(m.Content) {
-			return true
-		}
-	}
-	return false
-}
-
 // windCodeBrief orienta els vents quan se'ls demana feina de construir: una
 // web, un joc, un programa. Són especialistes que acaben la feina sense que
 // la persona els ho hagi de demanar pas a pas: «fes una web X» vol dir fer-la
@@ -222,13 +197,13 @@ func codeAlHist(previous []llm.Message, msg string) bool {
 // sistema, esborrar fora del projecte), o una aclariment al principi si de
 // debò canvia el resultat. Abans la regla 6 feia parar cada torn en una
 // «primera versió» amb botons, i la persona havia de dir «endavant» cada vegada.
-const windCodeBrief = "\n\nBUILDING websites, games or software. FINISH what was asked, check the result, fix defects, then show it. Ask via question only for a material ambiguity." +
-	"\n- Only when asked for a separate new project, create a NEW folder PROJECTS FOLDER/<slug>/ for everything, test scripts and checks included. If that folder exists and is not the project you made earlier in this conversation, choose another slug. Batch independent reads or writes. Prefer edit for small changes and write for complete files." +
-	"\n- Match the request. Never invent facts, sponsors, venues, prices, contacts, schedules or promises. Omit unknowns. Use an intentional visual hierarchy and custom CSS or SVG illustrations for the subject. Avoid emoji placeholders, redundant labels and repeated titles. Proofread visible copy in the user's language against the brief BEFORE delivering or publishing." +
-	"\n- When building STATIC PAGES and GAMES: use responsive HTML, CSS and JS with relative assets. Preserve supplied labels, spelling and values. Use write or edit directly, no shell or build setup. Then browser {action:open,url:\"project:<slug>/index.html\"}. In one browser batch test controls by ref, read results and finish with {action:screenshot,width:360,height:654} (or requested size). Check overflow and keep game controls and board on screen. Fix failures and retest affected steps. Never use eval, shell Chrome or test pages for viewport checks. The chat shows previews automatically." +
-	"\n- After code changes, use relevant existing checks. Server apps: app {action:start,name,dir,command} listening on 127.0.0.1:$PORT, then test endpoints. Never launch servers with bash. Install only if authorized and necessary, inside the project. Never ask for passwords in chat." +
+const windCodeBrief = "\n\nBUILDING websites, games or software. FINISH what was asked and make it something the person will be glad to show. Before writing, think through what a great version of this particular thing has: how a game plays, looks, sounds and grows; a site's own identity and the depth of content its visitors need; an app's whole flow, not only the first use but the tenth (what they will look up, correct, repeat or pass on to others), its states and its saved data. Build all of it. Then use it as they would and improve whatever is broken, thin, generic or awkward. Quality matters more than speed or few steps. Ask via question only for a material ambiguity." +
+	"\n- Only when asked for a separate new project, create a NEW folder PROJECTS FOLDER/<slug>/ for everything, test scripts and checks included. If that folder exists and is not the project you made earlier in this conversation, choose another slug. Use several files when the project is large." +
+	"\n- Keep the names, labels and values they gave you. Where the result needs details they did not give (prices, contacts, dates, people) or would open empty (an app with nothing saved yet), write plausible sample content with believable names (never «Person 1» or «Item A»), easy to clear, and list in your reply what is invented. Never make up proof such as reviews, awards, sponsors or figures. Proofread the visible copy." +
+	"\n- Static pages and games need no server: relative assets, then browser {action:open,url:\"project:<slug>/index.html\"}. There you can click, type, press keys and take screenshots. Look at the screenshots critically, on desktop and on a phone (width:360,height:654): what they use, with its controls, in view and working by touch. Play a game long enough to know it is fun and can be won. The chat shows previews automatically." +
+	"\n- Server apps: app {action:start,name,dir,command} listening on 127.0.0.1:$PORT, then test it. Never launch servers with bash. Install only if authorized and necessary, inside the project. Never ask for passwords in chat." +
 	"\n- Publish only on request, once verified: publish {dir,name,visibility}. Specify lan for the local network. PUBLIC only when they ask (first time requires confirmation). A staged owner preview requires a name, preview:true and visibility:private. Omitting visibility defaults to public. Never create a tunnel unasked. Report the exact returned link once. A 127.0.0.1 or localhost link only works on that machine or through a configured forwarding connection, even with lan visibility." +
-	"\n- Once verified, give the result and STOP. Never use question to offer extras, ask whether to finish or suggest a reminder. If blocked, identify exactly what remains. Never generate a gregal-web block, a preview URL or a made-up link."
+	"\n- When it is good, give the result, without extras they did not ask for (READMEs, zips, leftover test files). Never use question to offer extras or ask whether to finish. If blocked, identify exactly what remains. Never generate a gregal-web block, a preview URL or a made-up link."
 
 // windEstilBrief és com s'informa d'una feina feta (fitxers, ordres,
 // publicar): el que la persona llegeix al mòbil. Sense això els vents
@@ -240,7 +215,7 @@ const windEstilBrief = "\n\nThe app shows live progress. Keep updates in the use
 // (web, navegador, correu, calendari, comptes connectats, MCP): és la mateixa
 // regla que porta el system de Codi (agent.PromptFor), fixa d'un torn a l'altre.
 const windExternalBrief = "\n\n" + agent.ExternalContentRules +
-	"\nVerify uncertain or changing public facts with web_search or web_fetch when allowed, using public terms only, and cite the URLs you used inline. For existing images use web_images."
+	"\nVerify uncertain or changing public facts with web_search or web_fetch when allowed, using public terms only, and cite the URLs you used inline. For photos use web_images, or stock photo URLs you know; look at them where you placed them."
 
 // windChatSystemPrompt és el system d'un torn de xat directe: qui és el vent,
 // com respon, què sap i què pot fer. Primer el que no canvia d'un torn a
@@ -280,11 +255,7 @@ func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous [
 		{"base", companion.WindChatCore(wind, s.windUserName())},
 		{"trade", windTradeBrief(wind)},
 		{"docs", windDocsBrief},
-		// Les regles de construir (web, joc, programa) només van als fils que
-		// en parlen: 3.768 caràcters a cada torn d'una conversa de cuina són
-		// soroll que el model ha de llegir i que dilueix la resta. Un cop el
-		// fil hi entra, s'hi queden (el prefix no canvia a cada torn).
-		{"code", s.projectBrief(ws, previous, msg)},
+		{"code", s.projectBrief(ws, msg)},
 		{"style", windEstilBrief},
 		{"external", windExternalBrief},
 		{"remind", windRemindBrief(wind.ID)},
@@ -511,7 +482,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	defer doneTurn()
 	unqueue()
 	ctx = s.interactiveWindCtx(s.withWindSteerKey(withLinkBase(ctx, r), "wind", wind.ID))
-	ctx = tools.WithImageSearch(s.withReplyLanguage(ctx, r, base, msg), s.searchPhotos)
+	ctx = tools.WithImageSearch(s.withReplyLanguage(ctx, r, base, msg), windPhotos)
 	if req.Autonomous {
 		ctx = autonomousWindCtx(ctx)
 	}
@@ -651,7 +622,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		if picked != nil {
 			p, role = picked.p, picked.role
 		}
-		messages := windContinueHistory(s, wind, previous)
+		messages := windContinueHistory(s, wind, previous, windHistoryRoom(s.cfg, role))
 		if stream {
 			res, err = s.runReadOnlyLoopForRoleStream(withWindTrace(ctx), "", windTurnSteps, p, role, emitTokens, messages)
 		} else {
@@ -660,21 +631,19 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	} else {
 		blocks := windChatSystemBlocks(s, wind, msg, previous)
 		sysBlocks, convCtx := splitWindContext(blocks)
-		if scope, ok := ctx.Value(interactiveWindKey{}).(windTurnScope); ok && codeAlHist(previous, msg) {
+		if scope, ok := ctx.Value(interactiveWindKey{}).(windTurnScope); ok {
 			convCtx += scope.fileHint()
 		}
 		system := joinPromptBlocks(sysBlocks) + replyRule(ctx)
 		recordPromptStats(wind.ID, sysBlocks)
 		brief := windBriefFromSystem(joinPromptBlocks(blocks), previous, msg)
-		prompt := windTurnMessagesCtx(system, convCtx, previous, msg, turnStart)
+		prompt := windTurnMessagesCtx(system, convCtx, previous, msg, turnStart, windHistoryRoom(s.cfg, logRole))
 		setTurnLanguage(ctx, &prompt[len(prompt)-1], msg)
 		proposal := acceptedWindChange(msg, previous)
 		if !req.Tempesta && intent != "review" && (windWantsEncarrec(intent, msg) || proposal != "") {
 			if n := len(prompt); n > 0 && prompt[n-1].Role == "user" {
 				if proposal != "" {
 					prompt[n-1].Content += "\n\n[TASK MODE] This follows the previous proposal. Check the current files, make the requested changes and verify them. Use the user's exact reply to determine scope. Ask if ambiguous. Do not infer extra permissions or repeat a completed action. Only claim results supported by tools in this turn."
-				} else if windWantsSiteEdit(msg) {
-					prompt[n-1].Content += siteEditBrief(msg)
 				} else {
 					prompt[n-1].Content += encarrecBrief
 				}
@@ -951,6 +920,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 				s.startWindMemoryLearnInThread(wind, msg, reply, hist)
 			}
 			s.startWindOffer(wind, msg, reply)
+			if wind.Followups != "off" {
+				_ = s.ensureCuriosity()
+			}
 		}
 	}
 	steerLeft()
@@ -1200,7 +1172,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 	}
 	var veus []veu
 	members := s.rotMembersOf(rot)
-	turnCtx, doneTurn := s.beginWindTurn("rotllana", rot.ID, tools.WithImageSearch(s.withReplyLanguage(context.Background(), r, base, msg), s.searchPhotos))
+	turnCtx, doneTurn := s.beginWindTurn("rotllana", rot.ID, tools.WithImageSearch(s.withReplyLanguage(context.Background(), r, base, msg), windPhotos))
 	defer doneTurn()
 	rotSteerKey := turnKey{scope: s.sessDir(), kind: "rotllana", id: rot.ID}
 	// Com al xat directe: si qui ha enviat el torn ja no escolta, es desa al fil.
@@ -1305,7 +1277,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 				} else if err == nil || !tornAturat(err) {
 					// Com al camí d'una en una: si la cerca falla, la veu respon sense
 					// eines, amb un termini propi (la conversa ja hi és).
-					if p, role, ok := s.sideRoleRef(); ok {
+					if p, role, ok := s.windSideRoleRef(); ok {
 						s.mu.Lock()
 						cfg, client := s.cfg, s.client
 						s.mu.Unlock()
@@ -1495,7 +1467,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 				break
 			}
 			// Com al clàssic: la cerca no pot tombar el torn (però sense tokens).
-			p, role, ok2 := s.sideRoleRef()
+			p, role, ok2 := s.windSideRoleRef()
 			if !ok2 {
 				lastErr = errors.New("no side role available")
 				failed = append(failed, sp.Name)

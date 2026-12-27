@@ -13,7 +13,9 @@ func TestWindCodeBriefFinishesAndShowsWithoutAsking(t *testing.T) {
 		// Un segon vent va reaprofitar i canviar la web d'un altre amb el mateix nom de carpeta.
 		"is not the project you made earlier in this conversation", "choose another slug",
 		// Els scripts de prova quedaven a la carpeta de treball, fora del projecte.
-		"test scripts and checks included"} {
+		"test scripts and checks included",
+		// Qualitat abans que pressa, i sense passar per real el que és inventat.
+		"Quality matters more than speed", "list in your reply what is invented"} {
 		if !strings.Contains(windCodeBrief, want) {
 			t.Fatalf("el brief de construir ha de dir %q", want)
 		}
@@ -25,5 +27,16 @@ func TestWindCodeBriefFinishesAndShowsWithoutAsking(t *testing.T) {
 	}
 	if encarrecLegSteps <= windTurnSteps {
 		t.Fatal("durable tasks need more steps than ordinary chat")
+	}
+}
+
+// Asking for a thing by its name ("a minigolf") is asking to build it: the rules
+// never depend on the words of the message.
+func TestBuildingRulesDoNotDependOnTheWords(t *testing.T) {
+	s := &Server{cwd: t.TempDir()}
+	for _, msg := range []string{"Fes-me un minigolf", "Make me a puzzle game", "Què puc fer per sopar?"} {
+		if !strings.Contains(s.projectBrief(s.cwd, msg), "BUILDING websites, games or software") {
+			t.Errorf("%q changes the instructions", msg)
+		}
 	}
 }

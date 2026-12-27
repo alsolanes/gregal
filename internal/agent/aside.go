@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"gregal/internal/config"
 	"gregal/internal/llm"
@@ -119,7 +121,12 @@ func transcriptDigest(hist []llm.Message, maxChars int, withSpeakers bool) strin
 		maxChars = 24000
 	}
 	var parts []string
-	for _, m := range hist {
+	// Only the suffix is used. Stop once even the oldest retained line
+	// overflows the budget, then restore chronological order.
+	total := 0
+	for i := len(hist) - 1; i >= 0 && total <= maxChars; i-- {
+		m := &hist[i]
+		start := len(parts)
 		switch m.Role {
 		case "system":
 			continue
@@ -134,15 +141,29 @@ func transcriptDigest(hist []llm.Message, maxChars int, withSpeakers bool) strin
 				parts = append(parts, who+": "+retallaText(t, 2000))
 			}
 			for _, c := range m.ToolCalls {
-				parts = append(parts, "TOOL CALL "+c.Function.Name+" "+retallaText(strings.Join(strings.Fields(c.Function.Arguments), " "), 300))
+				parts = append(parts, "TOOL CALL "+c.Function.Name+" "+retallaText(c.Function.Arguments, 300))
 			}
 		case "tool":
 			parts = append(parts, "TOOL RESULT "+m.Name+": "+retallaText(strings.TrimSpace(m.Content), 600))
 		}
+		slices.Reverse(parts[start:])
+		for j := start; j < len(parts); j++ {
+			if j > 0 {
+				total++
+			}
+			total += utf8.RuneCountInString(parts[j])
+		}
 	}
+	slices.Reverse(parts)
 	text := strings.Join(parts, "\n")
-	if r := []rune(text); len(r) > maxChars {
-		text = "…(earlier part omitted)\n" + string(r[len(r)-maxChars:])
+	if total > maxChars {
+		for pos := range text {
+			if total == maxChars {
+				text = "…(earlier part omitted)\n" + text[pos:]
+				break
+			}
+			total--
+		}
 	}
 	return text
 }

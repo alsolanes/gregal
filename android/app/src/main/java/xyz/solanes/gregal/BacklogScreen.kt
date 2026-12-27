@@ -152,7 +152,7 @@ fun BacklogScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             snackbarHost = { NoticeHost(vm) },
         ) { pad ->
             LazyColumn(Modifier.fillMaxSize().padding(pad).pullToRefresh(carregant) { vm.loadBacklog() }.padding(horizontal = 12.dp)) {
-                item {
+                if (items.isNotEmpty()) item {
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("open" to bx(lang, "Obertes", "Open"), "done" to bx(lang, "Fetes", "Done"), "all" to bx(lang, "Totes", "All")).forEach { (k, l) ->
                             val n = items.count { if (k == "open") it.open else if (k == "all") true else it.status == k }
@@ -355,8 +355,12 @@ private fun CreateItem(lang: String, onDismiss: () -> Unit, onCreate: (org.json.
                     modifier = Modifier.fillMaxWidth(), minLines = 2)
                 OutlinedTextField(criteria, { criteria = it }, label = { Text(bx(lang, "Criteris (un per línia)", "Criteria (one per line)")) },
                     modifier = Modifier.fillMaxWidth(), minLines = 3)
+                Text(bx(lang, "Mida", "Size"), style = GregalType.caption)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("S", "M", "L").forEach { s -> FilterChip(selected = size == s, onClick = { size = if (size == s) "" else s }, label = { Text(s) }) }
+                }
+                Text(bx(lang, "Quan", "When"), style = GregalType.caption)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("now", "next", "later").forEach { p -> FilterChip(selected = prio == p, onClick = { prio = p }, label = { Text(prioLabel(lang, p)) }) }
                 }
             }

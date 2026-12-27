@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ThumbDown
@@ -35,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -268,9 +270,10 @@ private fun AvuiCardView(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(c.windName.ifBlank { wind?.name.orEmpty() }, color = Muted, style = GregalType.caption,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // La cara de 30 dp no porta l'eina de l'ofici: la pastilla diu de qui és la novetat.
-                    wind?.let { WindRolePill(lang, it) }
+                    // Un ofici llarg s'escurça ell; amb la lletra gran no n'hi cabria res i no surt.
+                    if (LocalDensity.current.fontScale <= 1.15f) wind?.let { WindRolePill(lang, it, Modifier.weight(1f, fill = false)) }
                     if (c.held) Icon(Icons.Rounded.Bedtime, tr(lang, "app.avui.heldMark"), tint = Muted.copy(alpha = .8f), modifier = Modifier.size(12.dp))
                     val age = AvuiLogic.ageLabel(lang, c.days)
                     if (age.isNotEmpty()) Text(age, color = if (LocalPal.current.dark) accent else Ink.copy(alpha = .78f), fontSize = GregalSize.label, fontWeight = FontWeight.Medium, maxLines = 1,
@@ -305,15 +308,18 @@ private fun AvuiCardView(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(start = 42.dp), verticalAlignment = Alignment.CenterVertically) {
-            AvuiButton(tr(lang, "app.avui.done"), Icons.Rounded.Check, filled = true, tag = "avui-done") { onAct(c.id, "done") }
-            AvuiButton(tr(lang, "app.avui.later"), Icons.Rounded.Schedule, tag = "avui-later") { onAct(c.id, "later") }
-            AvuiButton(tr(lang, "app.avui.dismiss"), null, tag = "avui-dismiss") { onAct(c.id, "dismiss") }
-            Spacer(Modifier.weight(1f))
-            AvuiFeedback(if (c.feedback == "useful") Icons.Rounded.ThumbUp else Icons.Rounded.ThumbUpOffAlt,
-                tr(lang, "app.avui.useful"), c.feedback == "useful", accent) { onAct(c.id, "useful") }
-            AvuiFeedback(if (c.feedback == "notuseful") Icons.Rounded.ThumbDown else Icons.Rounded.ThumbDownOffAlt,
-                tr(lang, "app.avui.notUseful"), c.feedback == "notuseful", accent) { onAct(c.id, "notuseful") }
+        FlowRow(Modifier.fillMaxWidth().padding(start = 42.dp), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AvuiButton(tr(lang, "app.avui.done"), Icons.Rounded.Check, filled = true, tag = "avui-done") { onAct(c.id, "done") }
+                AvuiButton(tr(lang, "app.avui.later"), Icons.Rounded.Schedule, tag = "avui-later") { onAct(c.id, "later") }
+                AvuiButton(tr(lang, "app.avui.dismiss"), null, tag = "avui-dismiss") { onAct(c.id, "dismiss") }
+            }
+            Row {
+                AvuiFeedback(if (c.feedback == "useful") Icons.Rounded.ThumbUp else Icons.Rounded.ThumbUpOffAlt,
+                    tr(lang, "app.avui.useful"), c.feedback == "useful", accent) { onAct(c.id, "useful") }
+                AvuiFeedback(if (c.feedback == "notuseful") Icons.Rounded.ThumbDown else Icons.Rounded.ThumbDownOffAlt,
+                    tr(lang, "app.avui.notUseful"), c.feedback == "notuseful", accent) { onAct(c.id, "notuseful") }
+            }
         }
     }
 }
@@ -414,10 +420,59 @@ private fun AvuiSettingsCard(lang: String, s: AvuiSettings, onSettings: (AvuiSet
                 modifier = Modifier.testTag("avui-calm"),
             )
         }
+        s.agendaLimit?.let { AvuiInterests(lang, s, it) { next -> onSettings(next, null) } }
     }
     if (editHours) QuietHoursDialog(lang, s, onDismiss = { editHours = false }) { from, to ->
         editHours = false
         onSettings(s.copy(quietFrom = from, quietTo = to), null)
+    }
+}
+
+/** Què han après els vents que t'interessa, i quants missatges poden enviar pel seu compte. */
+@Composable
+private fun AvuiInterests(lang: String, s: AvuiSettings, limit: Int, onSettings: (AvuiSettings) -> Unit) {
+    val p = LocalPal.current
+    val en = lang == "en"
+    var open by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clip(GregalShape.sm).clickable { open = !open }.padding(vertical = 4.dp).testTag("avui-interests"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Icons.Rounded.Lightbulb, null, tint = Muted, modifier = Modifier.size(18.dp))
+        Column(Modifier.weight(1f)) {
+            Text(if (en) "Wind interests" else "Interessos dels vents", color = Ink, style = GregalType.bodySmall.copy(fontWeight = FontWeight.Medium))
+            Text(if (en) "What they have learned from your chats" else "El que han après dels teus xats", color = Muted, style = GregalType.caption)
+        }
+        if (s.interests.isNotEmpty()) Text("${s.interests.size}", color = Muted, style = GregalType.bodySmall)
+        Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = Muted, modifier = Modifier.size(20.dp))
+    }
+    if (!open) return
+    Text(if (en) "Spontaneous messages per day, all winds" else "Missatges espontanis al dia, entre tots", color = Ink, style = GregalType.bodySmall)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(0, 1, 3, 6, 12).forEach { n ->
+            AvuiButton(if (n > 0) "$n" else if (en) "None" else "Cap", null, filled = limit == n, tag = "avui-limit-$n") { onSettings(s.copy(newLimit = n)) }
+        }
+    }
+    Text(if (en) "Extended search sends only the topic to Google News and Bing News." else "La cerca ampliada envia només el tema a Google News i Bing News.", color = Muted, style = GregalType.caption)
+    s.interests.forEach { item -> AvuiInterest(en, item) { topic, action -> onSettings(s.copy(agendaChange = AgendaChange(item.id, topic, action))) } }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AvuiInterest(en: Boolean, item: WindInterest, change: (String, String) -> Unit) {
+    var topic by remember(item.id, item.topic) { mutableStateOf(item.topic) }
+    Column(Modifier.fillMaxWidth().clip(GregalShape.sm).border(1.dp, Line, GregalShape.sm).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(item.name + " · " + if (item.confirmed) (if (en) "Confirmed" else "Confirmat") else (if (en) "Inferred" else "Deduït"), color = Muted, style = GregalType.caption)
+        OutlinedTextField(topic, { topic = it.take(72) }, singleLine = true, shape = GregalShape.sm, modifier = Modifier.fillMaxWidth(), textStyle = GregalType.bodySmall.copy(color = Ink))
+        if (item.question.isNotBlank()) Text(item.question, color = Muted, style = GregalType.caption)
+        if (item.next > 0) Text((if (en) "Next review " else "Propera revisió ") + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(item.next * 1000)), color = Muted, style = GregalType.caption)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AvuiButton(if (en) "Save locally" else "Desa en local", null, filled = true, tag = "avui-interest-save") { change(topic, "confirm") }
+            AvuiButton(if (item.extended) (if (en) "Stop extended search" else "Atura la cerca ampliada") else (if (en) "Extend search" else "Amplia la cerca"), null, tag = "avui-interest-extend") {
+                change(topic, if (item.extended) "local" else "public")
+            }
+            AvuiButton(if (en) "Forget" else "Oblida", null, tag = "avui-interest-forget") { change(topic, "forget") }
+        }
     }
 }
 

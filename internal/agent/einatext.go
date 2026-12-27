@@ -12,6 +12,7 @@ import (
 // estructurada no els surt, l'escriuen al cos del missatge:
 //
 //	<tool_call><function=write><parameter=path>…</parameter></function></tool_call>
+//	[TOOL_CALLS]patch[ARGS]{…}   (Mistral, when the JSON is not valid)
 //
 // El client no hi veu cap tool_call, o sigui que per a l'agent el torn
 // s'ha acabat, i això anava directament a la pantalla. Vist amb el model
@@ -25,7 +26,7 @@ import (
 // el que no s'ha pogut convertir (una eina que no s'ha ofert, markup
 // trencat): no s'executa, es treu del text i es diu què ha passat.
 
-var reEinaText = regexp.MustCompile(`(?is)<tool_call>.*?(</tool_call>|$)|<function\s*=.*?(</function>|$)`)
+var reEinaText = regexp.MustCompile(`(?is)<tool_call>.*?(</tool_call>|$)|<function\s*=.*?(</function>|$)|\[TOOL_CALLS\].*$`)
 
 // SenseEinaText treu del text les crides d'eina escrites en cru i diu si
 // n'hi havia cap.

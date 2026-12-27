@@ -27,7 +27,7 @@ func (s *Server) ownershipChat() (ownership.Chat, bool) {
 	if ownershipChatTest != nil {
 		return ownershipChatTest, true
 	}
-	p, role, ok := s.sideRoleRef()
+	p, role, ok := s.windSideRoleRef()
 	if !ok {
 		return nil, false
 	}

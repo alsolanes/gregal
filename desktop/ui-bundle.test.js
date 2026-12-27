@@ -114,3 +114,19 @@ test("renova la interfície quan canvia el backend sense canviar la versió", as
   await prepare(opts);
   assert.strictEqual(runs, 2);
 });
+test("cached assets follow the active bundle and never retain API data", async t => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gregal-assets-"));
+  t.after(() => fs.rmSync(tmp, {recursive:true, force:true}));
+  let dir, get, n = 0;
+  const ses = {protocol:{handle:(_,fn)=>{get=fn}},fetch:async()=>new Response(String(++n))};
+  install(ses,{root:()=>dir,base:()=>"https://local.invalid"});
+  const read = async pathname => (await get({url:"https://local.invalid"+pathname,method:"GET"})).text();
+  for (const id of ["one","two"]) {
+    dir=path.join(tmp,id);
+    fs.mkdirSync(path.join(dir,"app"),{recursive:true});
+    fs.writeFileSync(path.join(dir,"app","x.js"),id);
+    assert.equal(await read("/app/x.js"),id);
+    assert.equal(await read("/app/x.js"),id);
+    assert.notEqual(await read("/api/state"),await read("/api/state"));
+  }
+});

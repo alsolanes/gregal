@@ -307,7 +307,7 @@ export const attach = {
         this.imatges.set(href, url);
       }
       img.src = url;
-    } catch { img.style.display = 'none'; }
+    } catch { if (img.alt && href.startsWith('/api/office/')) img.replaceWith('📷 ' + img.alt); else img.style.display = 'none'; }
   },
 
   async baixaDocument(href, label) {

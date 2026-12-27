@@ -51,6 +51,25 @@ class AvuiTrayUiTest {
         settings = AvuiSettings("22:00", "08:00", "calm", ""),
     )
 
+    /** Els interessos són plegats al final dels ajustos; cada canvi viatja sol. */
+    @Test fun windInterestsSendOneChangeAtATime() {
+        val sent = mutableListOf<AvuiSettings>()
+        val settings = sample().settings.copy(agendaLimit = 3, interests = listOf(
+            WindInterest("j", "Xaloc", "concerts de jazz", true, false, 4, "Quins concerts hi ha?", 1_798_700_000)))
+        ui.setContent {
+            CompositionLocalProvider(LocalWindMotion provides false, LocalPal provides DarkPal) {
+                AvuiTray("ca", sample().copy(settings = settings), winds, false,
+                    onAct = { _, _ -> }, onRun = { _, _ -> }, onSettings = { s, _ -> sent += s }, onRetry = {})
+            }
+        }
+        ui.onNodeWithTag("avui-interest-save").assertDoesNotExist()
+        ui.onNodeWithTag("avui-interests").performScrollTo().performClick()
+        ui.onNodeWithTag("avui-limit-0").performScrollTo().performClick()
+        ui.onNodeWithTag("avui-interest-extend").performScrollTo().performClick()
+        assertEquals(listOf(0, null), sent.map { it.newLimit })
+        assertEquals(AgendaChange("j", "concerts de jazz", "public"), sent.last().agendaChange)
+    }
+
     @Test fun crowdedGroupsExpandIndependentlyAndRefillAfterDone() {
         val example = sample()
         val cards = (1..12).map { example.now.first().copy(id = "now$it", title = "Prioritat $it") }

@@ -291,7 +291,7 @@ fun CarpetaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
                                         Column(Modifier.weight(1f)) {
-                                            Text(w.name, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.Medium)
+                                            Text(webTitle(w.name, w.path), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.Medium)
                                             Text("${w.path} · ${w.size / 1024} kB", color = Muted, fontSize = GregalSize.label)
                                         }
                                         TextButton(onClick = { vm.openPreview(w.path, w.name) }) {
@@ -446,3 +446,7 @@ internal fun validProjectFolder(path: String): Boolean = path.split('/').all { p
         !part.endsWith('.') && part != "node_modules" && part != "__pycache__" &&
         part.none { it.isISOControl() || it in "\\:*?\"<>|" }
 }
+
+/** Un «index.html» es diu com la seva carpeta: tres files iguals no diuen res. */
+internal fun webTitle(name: String, path: String): String =
+    if (!name.startsWith("index.")) name else path.replace('\\', '/').substringBeforeLast('/', "").substringAfterLast('/').ifBlank { name }

@@ -65,58 +65,60 @@ internal fun StudioSearch(lang: String, query: String, update: (String) -> Unit)
 
 @Composable
 internal fun ProjectOpen(label: String, open: () -> Unit) {
-    Button(onClick = open, shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = StudioTeal, contentColor = Color.White)) {
+    Button(onClick = open, shape = RoundedCornerShape(12.dp)) {
         Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(19.dp))
         Spacer(Modifier.width(8.dp))
         Text(label, fontWeight = FontWeight.Bold)
     }
 }
 
+/** Una línia del dia a la portada. */
+internal data class TodayLine(val kind: String, val text: String, val time: String = "")
 
-
-internal fun todayPreviewText(lang: String, view: AvuiView?, now: java.time.ZonedDateTime): String {
-    val fallback = if (lang == "en") "Open daily summary" else "Obre el resum del dia"
-    if (view == null || view.date != now.toLocalDate().toString()) return fallback
-    fun firstOpen(cards: List<AvuiCard>) = cards.firstOrNull { it.state == "open" && it.title.isNotBlank() }?.title
-    firstOpen(view.now)?.let { return it }
-    val event = view.glance.events.asSequence()
+/** El que compta d'avui, com a molt [max] línies: el que demana decidir, les cites que queden, el temps i les novetats. Pura. */
+internal fun todayLines(lang: String, view: AvuiView?, now: java.time.ZonedDateTime, max: Int = 3): List<TodayLine> {
+    if (view == null || view.date != now.toLocalDate().toString()) return emptyList()
+    fun open(cards: List<AvuiCard>, kind: String) = cards.filter { it.state == "open" && it.title.isNotBlank() }.map { TodayLine(kind, it.title) }
+    val events = view.glance.events
         .filter { it.title.isNotBlank() && !GlanceLogic.eventPast(it, now) }
         .mapNotNull { e -> GlanceLogic.time(e.start, now.zone)?.let { it to e } }
-        .filter { it.first.toLocalDate() == now.toLocalDate() }
-        .minByOrNull { it.first }?.second
-    if (event != null) return GlanceLogic.eventTime(lang, event, now.zone) + " · " + event.title
-    val nearby = view.glance.follows.firstOrNull { follow ->
-        if (!follow.isNearby || follow.title.isBlank()) return@firstOrNull false
-        val at = GlanceLogic.time(follow.at, now.zone) ?: return@firstOrNull false
+        .filter { it.first.toLocalDate() == now.toLocalDate() }.sortedBy { it.first }
+        .map { TodayLine("event", it.second.title, GlanceLogic.eventTime(lang, it.second, now.zone)) }
+    val weather = view.glance.weather?.let { w ->
+        val rain = w.rainHours.firstOrNull { (it.toIntOrNull() ?: -1) >= now.hour }
+        TodayLine("weather", "${kotlin.math.round(w.nowC).toInt()}°, " + when {
+            rain == null -> if (lang == "en") "no rain" else "no plourà"
+            lang == "en" -> "rain from $rain:00"
+            else -> "pluja a partir de les $rain h"
+        })
+    }
+    val nearby = view.glance.follows.filter { follow ->
+        if (!follow.isNearby || follow.title.isBlank()) return@filter false
+        val at = GlanceLogic.time(follow.at, now.zone) ?: return@filter false
         if (follow.kind == "local_news") !at.isAfter(now) && !at.isBefore(now.minusHours(72))
         else at.isAfter(now) && at.isBefore(now.plusDays(14))
-    }
-    return firstOpen(view.fyi) ?: nearby?.title ?: firstOpen(view.ahead) ?: fallback
+    }.map { TodayLine("news", it.title) }
+    return (open(view.now, "now") + events.take(2) + listOfNotNull(weather) + open(view.fyi, "news") + nearby + open(view.ahead, "ahead")).take(max)
 }
 
 @Composable
-internal fun TodayPreview(lang: String, view: AvuiView?, open: () -> Unit) {
-    // Update only this row while visible, including when a meeting ends.
-    val nowState = androidx.compose.runtime.produceState(java.time.ZonedDateTime.now()) {
-        while (true) {
-            kotlinx.coroutines.delay(60_000)
-            value = java.time.ZonedDateTime.now()
-        }
-    }
-    val now = nowState.value
-    val preview = androidx.compose.runtime.remember(lang, view, now) { todayPreviewText(lang, view, now) }
-    val tint = if (StudioPaper.luminance() > .5f) StudioTeal else Color(0xFF62E1D2)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-        .clip(RoundedCornerShape(16.dp)).background(tint.copy(alpha = .085f))
+internal fun TodayLines(lang: String, lines: List<TodayLine>, open: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(16.dp))
         .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = open)
-        .testTag("today-preview").heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(Icons.Rounded.WbSunny, null, tint = tint)
-        Column(Modifier.weight(1f)) {
-            Text(navLabel(lang, NavDest.Today), color = tint, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            Text(preview, color = Ink, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        .padding(horizontal = 12.dp, vertical = 8.dp).testTag("today-lines")) {
+        Text(navLabel(lang, NavDest.Today), color = Muted, style = GregalType.bodySmall, fontWeight = FontWeight.SemiBold)
+        lines.forEach { line ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(when (line.kind) {
+                    "event" -> Icons.Rounded.EventNote
+                    "weather" -> Icons.Rounded.Cloud
+                    "now" -> Icons.Rounded.PriorityHigh
+                    else -> Icons.Rounded.WbSunny
+                }, null, tint = Sea, modifier = Modifier.size(20.dp))
+                Text(line.text, color = Ink, style = GregalType.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (line.time.isNotBlank()) Text(line.time, color = Muted, style = GregalType.caption, maxLines = 1)
+            }
         }
-        Icon(Icons.Rounded.ChevronRight, null, tint = tint)
     }
 }

@@ -417,7 +417,8 @@ func (c *Client) setTimings(t *LocalTimings) {
 // llamaExtras posa cache_prompt i id_slot a una petició cap a llama-server.
 // Torna la funció que allibera el slot.
 func (c *Client) llamaExtras(ctx context.Context, baseURL, apiKey string, req *chatRequest) func() {
-	if ProviderTypeFor(baseURL) != ProviderLlamaCpp {
+	// Crucible assigns its own sessions and rejects llama.cpp's id_slot.
+	if strixCrucible(baseURL, req.Model) || ProviderTypeFor(baseURL) != ProviderLlamaCpp {
 		return func() {}
 	}
 	t := true

@@ -67,7 +67,9 @@ func RunReadBatch[R any](calls []llm.ToolCall, skip func(int) bool, reuse func(R
 	}
 	type query struct{ name, args string }
 	seen := map[query]int{}
-	var repeats map[int]int
+	// Store original index + 1 so zero means an independent call.
+	var repeats []int
+	count := 0
 	for i, c := range calls {
 		if skip != nil && skip(i) {
 			continue
@@ -77,9 +79,10 @@ func RunReadBatch[R any](calls []llm.ToolCall, skip func(int) bool, reuse func(R
 			k := query{c.Function.Name, c.Function.Arguments}
 			if j, ok := seen[k]; ok {
 				if repeats == nil {
-					repeats = make(map[int]int)
+					repeats = make([]int, len(calls))
 				}
-				repeats[i] = j
+				repeats[i] = j + 1
+				count++
 			} else {
 				seen[k] = i
 			}
@@ -91,12 +94,18 @@ func RunReadBatch[R any](calls []llm.ToolCall, skip func(int) bool, reuse func(R
 	if len(repeats) == 0 {
 		return RunCalls(calls, skip, run)
 	}
-	out := RunCalls(calls, func(i int) bool {
-		_, duplicate := repeats[i]
-		return duplicate || (skip != nil && skip(i))
-	}, run)
+	// All calls identical: no scheduler, scan or goroutine required.
+	var out []R
+	if count == len(calls)-1 {
+		out = make([]R, len(calls))
+		out[0] = run(0, calls[0])
+	} else {
+		out = RunCalls(calls, func(i int) bool { return repeats[i] != 0 || (skip != nil && skip(i)) }, run)
+	}
 	for i, original := range repeats {
-		out[i] = reuse(out[original], calls[i])
+		if original > 0 {
+			out[i] = reuse(out[original-1], calls[i])
+		}
 	}
 	return out
 }
@@ -122,7 +131,8 @@ func RunCalls[R any](calls []llm.ToolCall, skip func(i int) bool, run func(i int
 		}
 		// Lot de crides segures seguides (saltant les que no s'executen).
 		j := i
-		var lot []int
+		var local [MaxCridesPerPas]int
+		lot := local[:0]
 		for j < len(calls) && (salta(j) || ParallelSafe(calls[j].Function.Name)) {
 			if !salta(j) {
 				lot = append(lot, j)
@@ -133,15 +143,21 @@ func RunCalls[R any](calls []llm.ToolCall, skip func(i int) bool, run func(i int
 			out[lot[0]] = run(lot[0], calls[lot[0]])
 		} else {
 			var wg sync.WaitGroup
-			sem := make(chan struct{}, MaxParallelTools)
+			// Launch at most six reads. Small batches need no semaphore.
+			var sem chan struct{}
+			if len(lot) > MaxParallelTools {
+				sem = make(chan struct{}, MaxParallelTools)
+			}
 			for _, k := range lot {
-				wg.Add(1)
-				sem <- struct{}{}
-				go func(k int) {
-					defer wg.Done()
-					defer func() { <-sem }()
+				if sem != nil {
+					sem <- struct{}{}
+				}
+				wg.Go(func() {
+					if sem != nil {
+						defer func() { <-sem }()
+					}
 					out[k] = run(k, calls[k])
-				}(k)
+				})
 			}
 			wg.Wait()
 		}

@@ -59,24 +59,15 @@ class VentsSwipeSectionsTest {
         ui.onNodeWithTag("nav-home").assertIsSelected()
         ui.onRoot().performTouchInput { swipeRight() }
         ui.onNodeWithTag("nav-home").assertIsSelected()
-        // Inici → Vents
-        ui.onNodeWithTag("bottom-bar").performTouchInput { swipeLeft() }
-        ui.waitForIdle()
-        ui.onNodeWithTag("nav-winds").assertIsSelected()
-        // Vents → Xats
-        ui.onNodeWithTag("bottom-bar").performTouchInput { swipeLeft() }
-        ui.waitForIdle()
-        ui.onNodeWithTag("nav-chats").assertIsSelected()
-        ui.onRoot().performTouchInput { swipeLeft() }
-        ui.onNodeWithTag("nav-work").assertIsSelected()
-        ui.onRoot().performTouchInput { swipeLeft() }
-        ui.onNodeWithTag("nav-work").assertIsSelected()
-        ui.onRoot().performTouchInput { swipeRight() }
-        ui.onNodeWithTag("nav-chats").assertIsSelected()
-        // Xats → Vents (cap a la dreta)
+        // Inici → Xats → Vents, i allà s'acaba.
+        for (tab in listOf("chats", "winds", "winds")) {
+            ui.onNodeWithTag("bottom-bar").performTouchInput { swipeLeft() }
+            ui.waitForIdle()
+            ui.onNodeWithTag("nav-$tab").assertIsSelected()
+        }
         ui.onNodeWithTag("bottom-bar").performTouchInput { swipeRight() }
         ui.waitForIdle()
-        ui.onNodeWithTag("nav-winds").assertIsSelected()
+        ui.onNodeWithTag("nav-chats").assertIsSelected()
     }
 
     @Test fun horizontalChildKeepsItsOwnGesture() {

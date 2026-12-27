@@ -670,8 +670,8 @@ func heartbeat(ctx context.Context, dir string) func() {
 	beat := func() { _ = os.WriteFile(f, []byte(fmt.Sprint(os.Getpid())), 0o644) }
 	beat()
 	done := make(chan struct{})
+	t := time.NewTicker(heartbeatEvery)
 	go func() {
-		t := time.NewTicker(heartbeatEvery)
 		defer t.Stop()
 		for {
 			select {

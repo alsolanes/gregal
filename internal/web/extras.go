@@ -54,6 +54,7 @@ func (h *Hub) extraRoutes(handle func(string, http.HandlerFunc)) {
 	handle("/api/winds/intent", h.route((*Server).handleWindIntent))
 	handle("/api/winds/cancel", h.route((*Server).handleWindCancel))
 	handle("/api/winds/profile", h.route((*Server).handleWindProfile))
+	handle("/api/winds/shelf", h.route((*Server).handleShelf))
 	handle("/api/winds/cards", h.route((*Server).handleWindCards))
 	handle("/api/server/accounts", h.global(adminOnly((*Server).handleServerAccounts)))
 	handle("/api/server/invitations", h.global(adminOnly((*Server).handleServerInvite)))

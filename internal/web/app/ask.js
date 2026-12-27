@@ -58,7 +58,7 @@
     no.textContent = T('ask.cancel', 'Cancel');
     ok.type = 'submit';
     ok.className = opts.danger ? 'ghost danger' : 'ghost';
-    ok.textContent = opts.ok || T('ask.ok', 'OK');
+    ok.textContent = opts.ok || (opts.danger ? T('ask.delete', 'Delete') : T('ask.ok', 'OK'));
     row.append(no, ok);
     form.append(text, row);
     d.append(form);

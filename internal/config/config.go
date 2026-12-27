@@ -1112,11 +1112,11 @@ providers:
 # context_window: 0 = la que declari el model a GET /models (es detecta a
 # l'arrencada i s'aprèn dels errors de context). Posa un nombre fix només si
 # el proveïdor no ho diu i te la saps.
+# temperature: sense posar-la, el model fa servir la seva.
 roles:
   chat:
     provider: openai
     model: gpt-4.1-mini
-    temperature: 0.7
     max_tokens: 1024
   think:
     provider: openai
@@ -1126,7 +1126,6 @@ roles:
   code:
     provider: openai
     model: gpt-4.1-mini
-    temperature: 0.4
     max_tokens: 8192
     context_window: 0
     long_run: true

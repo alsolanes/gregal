@@ -67,7 +67,7 @@ func Specs() []llm.ToolSpec {
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"query": str, "count": map[string]any{"type": "integer"},
 			}, "required": []string{"query"}}},
-		{Name: "web_images", Description: "Search for IMAGES about a topic (the configured SearXNG, otherwise Wikimedia Commons: freely licensed photos of places, people, artworks and objects). Returns a few results with title, page and the image URL itself, ready to embed in your reply as ![title](image-url) or to use as the image of a card. A real photo of the place, dish, product or thing you talk about makes the answer much better; never a random or unrelated picture.",
+		{Name: "web_images", Description: "Search for IMAGES about a topic (the configured SearXNG, otherwise free photo libraries; simple English subjects work best). Returns a few results with title, page and the image URL itself, ready to embed in your reply as ![title](image-url) or to use as the image of a card. A real photo of the place, dish, product or thing you talk about makes the answer much better; never a random or unrelated picture.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"query": str, "count": map[string]any{"type": "integer"},
 			}, "required": []string{"query"}}},
@@ -234,7 +234,7 @@ func Specs() []llm.ToolSpec {
 				}, "required": []string{"label"}}},
 			}, "required": []string{"query", "options"}}},
 		decideToolSpec(),
-		{Name: "todowrite", Description: "Publish the task's list of steps (at most 20) so the UI shows progress with checks. Optional: only for multi-part tasks. Mark exactly one step as working and the rest pending/done. EXACT statuses: pending, working, done (nothing else).",
+		{Name: "todowrite", Description: "Publish the task's list of steps (at most 20) so the UI shows progress with checks. Optional: only for multi-part tasks. Send it together with the tool calls of the next step, not on its own. Mark exactly one step as working and the rest pending/done. EXACT statuses: pending, working, done (nothing else).",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"items": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{
 					"title": str, "status": map[string]any{"type": "string", "enum": []string{"pending", "working", "done"}},

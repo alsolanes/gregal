@@ -32,13 +32,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -114,7 +113,7 @@ fun JobsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     GregalBg {
         Scaffold(
             containerColor = Color.Transparent,
-            topBar = { GregalTopBar(tr(lang, "nav.activity"), lang, onMenu = onMenu, actions = { RefreshAction(lang, carregant) { vm.loadJobs(); vm.loadRuns() } }) },
+            topBar = { GregalTopBar(tr(lang, "jobs.title"), lang, onMenu = onMenu, actions = { RefreshAction(lang, carregant) { vm.loadJobs(); vm.loadRuns() } }) },
             snackbarHost = { NoticeHost(vm) },
             floatingActionButton = {
                 FloatingActionButton(onClick = {
@@ -147,10 +146,6 @@ fun JobsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 }
                 if (conn.local && jobs.any { it.enabled && it.kind != "manual" }) item {
                     BackgroundJobsCard(lang)
-                }
-                if (jobs.isNotEmpty()) item {
-                    Text(tr(lang, "app.jobs.scheduled"), color = Muted, fontSize = GregalSize.small,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
                 }
                 items(jobs, key = { "job:${it.id}" }, contentType = { "job" }) { j -> JobCard(j, vm, onEdit = { editing = it }, lang = lang) }
                 } else {
@@ -210,14 +205,16 @@ fun JobCard(j: JobItem, vm: GregalViewModel, onEdit: (JobItem) -> Unit, lang: St
                         Text(tr(lang, "app.jobs.runNow"))
                     }
                     var menu by remember { mutableStateOf(false) }
+                    var deleting by remember { mutableStateOf(false) }
+                    if (deleting) ConfirmDelete(lang, stripMdForTitle(j.name.ifEmpty { tr(lang, "app.jobs.unnamed") }), { deleting = false }) { vm.deleteJob(j.id) }
                     Box {
                         IconButton(onClick = { menu = true }) {
                             Icon(Icons.Rounded.MoreVert, tr(lang, "app.jobs.more"), tint = Muted)
                         }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        GregalMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             GregalMenuItem(tr(lang, "app.jobs.edit"), { menu = false; onEdit(j) }, icon = Icons.Rounded.Edit)
-                            // Esborrar una feina és definitiu: en vermell, que no es toqui per error.
-                            GregalMenuItem(tr(lang, "btn.delete"), { menu = false; vm.deleteJob(j.id) },
+                            // Esborrar una feina és definitiu: en vermell, i es pregunta.
+                            GregalMenuItem(tr(lang, "btn.delete"), { menu = false; deleting = true },
                                 icon = Icons.Rounded.Delete, tone = MenuTone.Danger)
                         }
                     }
@@ -304,11 +301,7 @@ fun JobEditor(base: JobItem, onDismiss: () -> Unit, onSave: (JobItem) -> Unit, l
                         "interval" to tr(lang, "app.jobs.interval"),
                         "manual" to tr(lang, "app.jobs.manual"),
                     ).forEach { (k, label) ->
-                        OutlinedButton(
-                            onClick = { kind = k },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
-                        ) { Text(label, color = if (kind == k) Sea else Muted, fontSize = GregalSize.caption, maxLines = 1, softWrap = false) }
+                        FilterChip(selected = kind == k, onClick = { kind = k }, label = { Text(label, maxLines = 1) })
                     }
                 }
                 if (kind == "daily") {
@@ -348,7 +341,7 @@ fun JobEditor(base: JobItem, onDismiss: () -> Unit, onSave: (JobItem) -> Unit, l
                 },
             ) { Text(tr(lang, "btn.save")) }
         },
-        dismissButton = { OutlinedButton(onClick = onDismiss) { Text(tr(lang, "btn.close")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(lang, "act.cancel")) } },
     )
 }
 
@@ -381,8 +374,7 @@ fun TemplatePicker(lang: String, onPick: (JobItem) -> Unit) {
 
 /**
  * Què cal perquè els jobs corrin amb l'app tancada: alarmes exactes,
- * notificacions i, només si el fabricant atura l'app igualment, treure-li
- * les restriccions de bateria. Es torna a mirar en tornar de la configuració.
+ * notificacions i, quan això ja hi és, treure-li les restriccions de bateria. Es torna a mirar en tornar de la configuració.
  */
 @Composable
 fun BackgroundJobsCard(lang: String) {
@@ -420,7 +412,7 @@ fun BackgroundJobsCard(lang: String) {
                 open(JobAlarms.notificationSettings(ctx))
             }
             if (health.exactAlarms && health.notifications) line(tr(lang, "app.jobs.bg.ok"), null)
-            if (!health.unrestrictedBattery) line(tr(lang, "app.jobs.bg.battery"), tr(lang, "app.jobs.bg.batteryBtn")) {
+            if (health.exactAlarms && health.notifications && !health.unrestrictedBattery) line(tr(lang, "app.jobs.bg.battery"), tr(lang, "app.jobs.bg.batteryBtn")) {
                 open(JobAlarms.batterySettings(ctx))
             }
         }

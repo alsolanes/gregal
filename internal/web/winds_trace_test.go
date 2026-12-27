@@ -20,7 +20,7 @@ func TestWindTraceFilePreviewKeepsPathsAndCountsInsteadOfBrokenJSON(t *testing.T
 		args["path"] = "projectes/port/index.html"
 		b, _ := json.Marshal(args)
 		w := newWindWork()
-		w.add(name, string(b), "", nil)
+		w.add(name, string(b), "", nil, "")
 		for _, raw := range []string{windTraceTool(name, string(b)).Args, w.message().Steps[0].Args} {
 			var obj map[string]any
 			if json.Unmarshal([]byte(raw), &obj) != nil || obj["path"] != args["path"] || obj["summarized"] != true ||

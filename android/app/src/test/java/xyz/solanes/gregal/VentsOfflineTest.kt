@@ -198,6 +198,7 @@ class VentsOfflineTest {
 
     @Test fun unTornFallitDiuElMotiuQuanEsConegut() {
         assertTrue(turnFailureText("ca", "provider [url] HTTP 401: You didn't provide an API key").contains("clau d'API"))
+        assertTrue(turnFailureText("ca", "provider [url] HTTP 402: limit is used up").contains("tria'n un altre"))
         assertTrue(turnFailureText("en", "HTTP 429 rate limit").contains("limiting"))
         assertEquals("", turnFailureText("ca", "context deadline exceeded"))
         // 409: el motiu del servidor i que el missatge no ha sortit, no «torn interromput».

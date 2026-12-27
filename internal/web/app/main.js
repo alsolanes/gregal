@@ -158,13 +158,15 @@ async function loadJobsPage() {
   if (!box) return;
   const notice = $('jobNotice');
   const showJobNotice = (message, bad = true) => { if (!notice) return; notice.hidden = !message; notice.textContent = message || ''; notice.style.color = bad ? 'var(--red)' : 'var(--muted)'; };
+  const jobWhen = () => { $('jobTime').hidden = $('jobKind').value !== 'daily'; $('jobInterval').hidden = $('jobKind').value !== 'interval'; };
   if (!box.dataset.bound) {
     box.dataset.bound = '1';
-    $('jobReset').onclick = () => { ['jobName','jobTime','jobInterval','jobPrompt'].forEach(id => $(id).value=''); $('jobKind').value='manual'; $('jobEnabled').checked=true; $('jobNotify').checked=false; delete $('jobSave').dataset.id; };
+    $('jobReset').onclick = () => { ['jobName','jobTime','jobInterval','jobPrompt'].forEach(id => $(id).value=''); $('jobKind').value='daily'; $('jobTime').value='09:00'; $('jobEnabled').checked=true; $('jobNotify').checked=false; delete $('jobSave').dataset.id; $('jobForm').firstElementChild.textContent=gregalT('jobs.new'); jobWhen(); };
+    $('jobKind').onchange = jobWhen;
     $('jobSave').onclick = async () => {
       try {
         const body = {id:$('jobSave').dataset.id || '', name:$('jobName').value.trim(), kind:$('jobKind').value, time:$('jobTime').value.trim(), interval_h:Number($('jobInterval').value || 0), prompt:$('jobPrompt').value.trim(), enabled:$('jobEnabled').checked, notify:$('jobNotify').checked};
-        await jobAction('/api/jobs/save', body); showJobNotice(gregalT('jobs.saved'), false); $('jobReset').click(); await loadJobsPage();
+        await jobAction('/api/jobs/save', body); showJobNotice(gregalT('jobs.saved'), false); $('jobReset').click(); $('jobForm').open = false; await loadJobsPage();
       } catch (e) { showJobNotice(gregalT('jobs.saveFailed') + (e.message || e)); }
     };
   }
@@ -173,13 +175,13 @@ async function loadJobsPage() {
     if (!r.ok) throw new Error(await r.text());
     const d = await r.json();
     const jobs = d.jobs || [];
-    box.innerHTML = jobs.length ? jobs.map(j => '<div class="job-row" style="border-bottom:1px solid var(--line)"><div class="status-line" style="padding:10px 0;gap:8px"><span><b>' + escapeHTML(j.name || j.id) + '</b><small style="display:block;color:var(--muted)">' + escapeHTML(j.prompt || '') + '</small></span><span class="spacer"></span><span>' + escapeHTML(gregalT(j.enabled ? 'jobs.active' : 'jobs.paused')) + (j.next_due ? ' · ' + escapeHTML(j.next_due) : '') + '</span><button class="ghost tiny" data-job-run="' + escapeHTML(j.id) + '">' + escapeHTML(gregalT('jobs.run')) + '</button><button class="ghost tiny" data-job-edit="' + escapeHTML(j.id) + '">' + escapeHTML(gregalT('jobs.edit')) + '</button><button class="ghost tiny" data-job-history="' + escapeHTML(j.id) + '">' + escapeHTML(gregalT('jobs.history')) + '</button><button class="ghost tiny" data-job-delete="' + escapeHTML(j.id) + '">' + escapeHTML(gregalT('jobs.delete')) + '</button></div><div data-job-runs-body hidden style="padding:0 10px 10px;color:var(--muted)"></div></div>').join('') : '<div class="activity-empty">' + escapeHTML(gregalT('jobs.empty')) + '</div>';
+    box.innerHTML = jobs.length ? jobs.map(j => '<div class="job-row"><div class="status-line"><span><b>' + escapeHTML(j.name || j.id) + '</b><small style="display:block;color:var(--muted)">' + escapeHTML(j.prompt || '') + '</small></span><span class="spacer"></span><span class="job-state' + (j.enabled ? ' on' : '') + '">' + escapeHTML(gregalT(j.enabled ? 'jobs.active' : 'jobs.paused')) + (j.next_due ? ' · ' + escapeHTML(j.next_due) : '') + '</span><button class="ghost tiny" data-job-run="' + escapeHTML(j.id) + '">' + escapeHTML(gregalT('jobs.run')) + '</button><button class="ghost tiny" data-job-edit="' + escapeHTML(j.id) + '">' + escapeHTML(gregalT('jobs.edit')) + '</button><button class="ghost tiny" data-job-history="' + escapeHTML(j.id) + '">' + escapeHTML(gregalT('jobs.history')) + '</button><button class="ghost tiny" data-job-delete="' + escapeHTML(j.id) + '">' + escapeHTML(gregalT('jobs.delete')) + '</button></div><div data-job-runs-body hidden style="padding:0 10px 10px;color:var(--muted)"></div></div>').join('') : '<div class="activity-empty">' + escapeHTML(gregalT('jobs.empty')) + '</div>';
     box.querySelectorAll('[data-job-run]').forEach(b => b.onclick = async () => {
       try { await jobAction('/api/jobs/run', {id:b.dataset.jobRun}); await loadJobsPage(); }
       catch (e) { showJobNotice(gregalT('jobs.runFailed') + (e.message || e)); }
     });
     box.querySelectorAll('[data-job-delete]').forEach(b => b.onclick = async () => {
-      if (!await (globalThis.gregalConfirm||confirm)(gregalT('jobs.confirmDelete'))) return;
+      if (!await (globalThis.gregalConfirm||confirm)(gregalT('jobs.confirmDelete'), { danger: true })) return;
       try { await jobAction('/api/jobs/delete', {id:b.dataset.jobDelete}); await loadJobsPage(); }
       catch (e) { showJobNotice(gregalT('jobs.deleteFailed') + (e.message || e)); }
     });
@@ -197,7 +199,7 @@ async function loadJobsPage() {
         target.innerHTML = runs.length ? runs.map(x => '<div style="padding:5px 0;border-top:1px solid var(--line)"><b>' + escapeHTML(x.status || '—') + '</b> · ' + escapeHTML(x.started_at || '') + (x.error ? ' · ' + escapeHTML(x.error) : '') + (x.output ? '<small style="display:block;white-space:pre-wrap">' + escapeHTML(String(x.output).slice(0, 240)) + '</small>' : '') + '</div>').join('') : escapeHTML(gregalT('jobs.noRuns'));
       } catch (e) { target.textContent = gregalT('jobs.historyFailed') + (e.message || e); }
     });
-    box.querySelectorAll('[data-job-edit]').forEach(b => b.onclick = () => { const j = jobs.find(x => x.id === b.dataset.jobEdit); if (j) { $('jobName').value=j.name||''; $('jobKind').value=j.kind||'manual'; $('jobTime').value=j.time||'09:00'; $('jobInterval').value=j.interval_h||''; $('jobPrompt').value=j.prompt||''; $('jobEnabled').checked=!!j.enabled; $('jobNotify').checked=!!j.notify; $('jobSave').dataset.id=j.id; } });
+    box.querySelectorAll('[data-job-edit]').forEach(b => b.onclick = () => { const j = jobs.find(x => x.id === b.dataset.jobEdit); if (j) { $('jobName').value=j.name||''; $('jobKind').value=j.kind||'manual'; $('jobTime').value=j.time||'09:00'; $('jobInterval').value=j.interval_h||''; $('jobPrompt').value=j.prompt||''; $('jobEnabled').checked=!!j.enabled; $('jobNotify').checked=!!j.notify; $('jobSave').dataset.id=j.id; $('jobForm').firstElementChild.textContent=gregalT('jobs.edit'); jobWhen(); $('jobForm').open = true; $('jobPrompt').focus(); } });
   } catch (e) { box.innerHTML = '<div class="activity-empty">' + escapeHTML(gregalT('jobs.loadFailed')) + escapeHTML(e.message || e) + '</div>'; }
 }
 async function jobAction(path, body) {
@@ -276,20 +278,6 @@ $('moreMenu').addEventListener('click', e => {
   if (e.target.closest('.ghost')) setMore(false);
 });
 mobile.addEventListener?.('change', e => { setSide(!e.matches); if(!e.matches) setSideCompact(sideCompacta()); });
-const SUGG = ['sugg.explora', 'sugg.bug', 'sugg.tests', 'sugg.millora'];
-SUGG.forEach(clau => {
-  const b = document.createElement('button'); b.className = 'hero-card';
-  // Amb data-i18n, no amb gregalT: aquestes targetes es construeixen en
-  // carregar la pàgina, abans que sapiguem l'idioma, i cridant gregalT aquí
-  // sortirien buides i ja no canviarien mai més. Així les omple aplica() i
-  // les torna a omplir cada cop que es canvia de llengua.
-  b.innerHTML = '<b data-i18n="' + clau + '.t"></b><small data-i18n="' + clau + '.d"></small>';
-  // El prompt també segueix la llengua: és el que hauria escrit l'usuari,
-  // i enviar-lo en català des d'una interfície en anglès fa que l'agent
-  // respongui en català a algú que no l'ha triat.
-  b.onclick = () => { input.value = gregalT(clau + '.p'); sendByMode(); };
-  $('chips').appendChild(b);
-});
 // Dades de demo: connecta la base de dades de demostració (si cal) i
 // demana el dashboard de vendes. També la fa servir el buit de Plots.
 window.gregalDemoDashboard = async () => {
@@ -303,12 +291,6 @@ window.gregalDemoDashboard = async () => {
   input.value = gregalT('sugg.demo.p');
   sendByMode();
 };
-{
-  const b = document.createElement('button'); b.className = 'hero-card'; b.style.gridColumn = '1 / -1';
-  b.innerHTML = '<b data-i18n="sugg.demo.t"></b><small data-i18n="sugg.demo.d"></small>';
-  b.onclick = () => { b.disabled = true; window.gregalDemoDashboard().finally(() => { b.disabled = false; }); };
-  $('chips').appendChild(b);
-}
 // md renderitza el markdown del model amb /app/md.js (títols, llistes,
 // cites, taules, enllaços, èmfasi, codi). El d'abans només feia codi,
 // negreta i salts de línia i les respostes sortien amb els "##" en cru. Si
@@ -1649,6 +1631,10 @@ document.addEventListener('click', e => {
   const m = $('permMenu');
   if (m && !m.hidden && !e.target.closest('#permMenu') && !e.target.closest('#permBtn')) togglePermMenu(false);
 });
+document.addEventListener('keydown', e => {
+  const m = $('permMenu');
+  if (e.key === 'Escape' && m && !m.hidden) { e.preventDefault(); e.stopPropagation(); togglePermMenu(false); $('permBtn').focus(); }
+}, true);
 async function setPermMode(next, confirmed = false) {
   // Els noms dels menús antics (preferències desades, integradors).
   next = ({manual:'edits', accept:'edits', review:'edits', auto:'full'})[next] || next;
@@ -1792,6 +1778,7 @@ document.querySelectorAll('.side-view[data-view]').forEach(b => { if (!productAl
     all.forEach(([p, href, key, fallback]) => {
       const t = document.createElement('button');
       t.type = 'button';
+      t.dataset.product = p;
       t.setAttribute('role', 'tab');
       t.setAttribute('aria-selected', String(p === PRODUCT));
       t.tabIndex = p === PRODUCT ? 0 : -1;
@@ -3231,7 +3218,7 @@ async function toggleProv(force) {
       save.onclick=async()=>{save.disabled=true;const msg=await pact('key',{name:p.name,key:ki.value.trim()});if(msg.startsWith('error:')){feedback.dataset.state='bad';feedback.textContent=msg;save.disabled=false;return;}sys(msg);ed.remove();toggleProv(true);refresh();};
       row.after(ed); ki.focus();
     };
-    const rb=document.createElement('button');rb.textContent=en?'Delete':'Esborra';rb.className='danger';rb.onclick=async()=>{if(await (globalThis.gregalConfirm||confirm)((en?'Delete ':'Esborrar ')+p.name+'?')){sys(await pact('rm',{name:p.name}));toggleProv(true);}};
+    const rb=document.createElement('button');rb.textContent=en?'Delete':'Esborra';rb.className='danger';rb.onclick=async()=>{if(await (globalThis.gregalConfirm||confirm)((en?'Delete ':'Esborrar ')+p.name+'?', {danger:true})){sys(await pact('rm',{name:p.name}));toggleProv(true);}};
     const badge=document.createElement('span');badge.className='prov-badge';badge.setAttribute('aria-hidden','true');
     badge.textContent=p.name.slice(0,1).toUpperCase();
     badge.style.setProperty('--tone',[...p.name].reduce((n,c)=>(n*31+c.charCodeAt(0))%360,7));

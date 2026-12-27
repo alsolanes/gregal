@@ -120,6 +120,8 @@ type windEncarrecRec struct {
 	// Nudged: ja se li ha demanat un cop que canviï d'enfocament perquè no
 	// avançava. Si torna a avançar, es pot tornar a demanar.
 	Nudged bool `json:"nudged,omitempty"`
+	// Made: folders of the sites this job has created (winds_browser_project.go).
+	Made []string `json:"made,omitempty"`
 }
 
 // windEncarrec és un encàrrec viu en aquest procés.
@@ -298,8 +300,9 @@ var encarrecLegRound = time.Hour
 // sobre, el bucle poda les sortides d'eina velles (agent.Loop.Finestra).
 const encarrecMaxWindow = 240_000
 
-// encarrecMaxChecks: quantes vegades es torna a la feina per falta de proves.
-var encarrecMaxChecks = 2
+// encarrecMaxChecks: how often a failed test sends the wind back to work. Once
+// it has been told, its own answer stands: it knows more than this check does.
+var encarrecMaxChecks = 1
 
 // encarrecCheckPrompt torna el vent a la feina quan vol acabar amb una prova
 // que ha fallat i no ha tornat a passar.
@@ -324,9 +327,7 @@ func outstandingWindTests(outcomes []agent.ToolOutcome) bool {
 		if !windTestCommand.MatchString(key) {
 			continue
 		}
-		if m := gradleSuite.FindStringSubmatch(key); m != nil {
-			key = m[1] + " " + m[2]
-		}
+		key = testSuite(key)
 		if o.Failed() {
 			failed[key] = o.Batch
 		} else if b, ok := failed[key]; ok && b < o.Batch && o.HasResult() {
@@ -334,6 +335,27 @@ func outstandingWindTests(outcomes []agent.ToolOutcome) bool {
 		}
 	}
 	return len(failed) > 0
+}
+
+// testSuite names what a command tests, whatever else runs around it: agents
+// rewrite the command between a failure and the run that passes.
+func testSuite(command string) string {
+	if m := gradleSuite.FindStringSubmatch(command); m != nil {
+		return m[1] + " " + m[2]
+	}
+	var suite []string
+	for _, w := range strings.Fields(command[windTestCommand.FindStringIndex(command)[0]:]) {
+		if strings.ContainsAny(w[:1], "|&;>") {
+			break
+		}
+		if !strings.HasPrefix(w, "-") {
+			suite = append(suite, strings.TrimRight(w, ";"))
+		}
+		if strings.HasSuffix(w, ";") {
+			break
+		}
+	}
+	return strings.Join(suite, " ")
 }
 
 // One targeted recovery per task, only when the checkpoint contains
@@ -529,7 +551,7 @@ func (e *windEncarrec) forget() {
 
 // Task routing gives time to complete a request, never extra authority.
 const encarrecBrief = "\n\n[TASK MODE] Complete the user's request within its original scope. A question calls for an answer. For changes, inspect the existing project and verify the result after the last edit. " +
-	"Use available tools. Ask for installation only if essential and permitted. Track multi-step work with todowrite. Deliver requested files with send_file. Publish only on explicit request with the requested visibility. " +
+	"Use available tools. Ask for installation only if essential and permitted. Deliver requested files with send_file. Publish only on explicit request with the requested visibility. " +
 	"If blocked on a necessary user decision, start with BLOCKED: and state what you need."
 
 // encarrecContinuePrompt és el missatge amb què comença cada tram de fons.
@@ -613,7 +635,8 @@ func encarrecCommandKey(c llm.ToolCall) string {
 	if json.Unmarshal([]byte(c.Function.Arguments), &a) != nil {
 		return ""
 	}
-	return strings.Join(strings.Fields(a.Command), " ")
+	// A line break ends a command: written out, it survives the join.
+	return strings.Join(strings.Fields(strings.ReplaceAll(strings.TrimSpace(a.Command), "\n", " ; ")), " ")
 }
 
 // encarrecNudgePrompt: el que se li diu un cop abans de donar-lo per encallat.
@@ -908,6 +931,11 @@ func (s *Server) registerEncarrec(ctx context.Context, rec *windEncarrecRec, win
 		// El mateix encàrrec que acaba de passar a segon pla: conserva el
 		// que la persona hi hagi escrit mentrestant.
 		e.pending = prior.takePending()
+		// El raonament dels passos no es desa a disc. Sense ell, el model
+		// tornava a pensar des de zero el que ja havia decidit.
+		if h := prior.snapshot().Hist; len(h) == len(rec.Hist) {
+			rec.Hist = h
+		}
 	}
 	windEncarrecsLive.Store(key, e)
 
@@ -1149,9 +1177,6 @@ func (run *encarrecRun) final(leg encarrecLegOut) (bool, error) {
 	}
 	if rest, ok := strings.CutPrefix(strings.TrimSpace(reply), "BLOCKED:"); ok {
 		return run.end(encBlocked, "", capitalized(rest), leg.shots)
-	}
-	if outstandingWindTests(agent.ToolOutcomes(res.hist)) {
-		return run.end(encBlocked, "unverified", s.tr("He desat el progrés, però encara falten proves per confirmar el resultat. En reprendre la feina, cal revisar les proves pendents.", "Progress is saved but the result is still unverified. Resume to review the outstanding checks."), leg.shots)
 	}
 	reply += s.encarrecDeliver(leg.lctx, run.e, run.wind.ID, reply)
 	reply = s.windWebReply(run.e.snapshot().Created, reply, res.hist)

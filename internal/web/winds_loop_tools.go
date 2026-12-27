@@ -151,7 +151,11 @@ func (r *windLoopTools) execute(ctx context.Context, name, args string) (string,
 	if out, ok, err := windSudoRun(ctx, r.sudo, cwd, args); ok {
 		return out, nil, err
 	}
+	made := newPageDir(cwd, name, args)
 	out, imgs, err := s.runWindWorkspaceTool(ctx, cwd, name, args)
+	if err == nil && made != "" {
+		r.sites.noteMade(ctx, made)
+	}
 	if err == nil && windDocTool(name) {
 		s.noteWindOutput(ctx, name, args, out)
 	}

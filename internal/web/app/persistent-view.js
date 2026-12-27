@@ -19,7 +19,7 @@ export const scopeName=s=>({code:t('Codi','Code'),inspect:t('Inspecció','Inspec
 export function stateName(s) {
   return ({
     queued:t('A la cua','Queued'),running:t('En marxa','Running'),stopping:t('Aturant…','Stopping…'),
-    done:t('Validada','Verified'),paused:t('En pausa','Paused'),stopped:t('Aturada','Stopped'),
+    done:t('A punt','Ready'),paused:t('En pausa','Paused'),stopped:t('Aturada','Stopped'),
     stalled:t('Sense avenços','No progress'),blocked:t('Cal intervenir','Needs attention'),
     limit:t('Límit assolit','Limit reached'),error:t('Interrompuda','Interrupted'),
     work:t('Treballant','Working'),review:t('Revisant','Reviewing'),approval:t('Cal permís','Needs approval'),
@@ -136,23 +136,35 @@ function leaseControls(info,draft,notify,previous){
   if(info.hasLocal)line.append(discover);
   const settings=append(tag('div','pr-settings'),field(t('Rondes','Rounds'),rounds),field(t('Minuts','Minutes'),minutes),field(t('Revisió','Review'),reviewer));
   node.append(line,status,settings);sync();
-  return {node,values,sync,valid:()=>rounds.reportValidity()&&minutes.reportValidity()};
+  return {node,values,sync,minutes,valid:()=>rounds.reportValidity()&&minutes.reportValidity()};
 }
 
 function shellChoice(info,spec){
   const shell=tag('select','pr-shell');
-  if(!spec.verify_only)shell.append(option(t('Confirma cada ordre','Approve each command'),''),
+  if(!spec.verify_only)shell.append(option(t('Les que calguin','Whatever it needs'),''),
     option(t('Sense terminal','No shell'),'none'));
   for(const name of info.checks||[])shell.append(option(t('Exigeix','Require')+' · '+name,name));
   shell.value=spec.check||'';
   return shell;
 }
 
+// The one limit people think in: how long it may take.
+function timeChoice(info,draft,lease){
+  const node=tag('div','pr-switch pr-time');
+  node.setAttribute('role','group');node.setAttribute('aria-label',t('Temps màxim','Time limit'));
+  const choices=[[30,'30 min'],[120,'2 h'],[480,t('Tota la nit','Overnight')]].filter(([m])=>m<=info.maxMinutes);
+  const sync=()=>{for(const b of node.children)b.setAttribute('aria-pressed',String(Number(b.dataset.minutes)===draft.minutes))};
+  for(const [minutes,label] of choices){
+    const b=button(label,()=>{draft.minutes=minutes;lease.minutes.value=String(minutes);sync()});
+    b.dataset.minutes=String(minutes);node.append(b);
+  }
+  return {node,sync};
+}
 export function startForm(info,draft,submit){
   const form=tag('form','pr-form');
   const headline=tag('div','pr-headline');
-  headline.append(tag('h2','',t('Què vols deixar enllestit?','What needs to be finished?')),
-    tag('p','pr-muted',t('A cada ronda un revisor comprova els criteris i proposa el pas següent.','After each round a separate review checks your criteria and proposes the next step.')));
+  headline.append(tag('h2','',t('Què vols que faci o millori?','What should I make or improve?')),
+    tag('p','pr-muted',t('Gregal ho fa, ho revisa amb ulls nous i ho millora, una versió darrere l’altra, fins que no troba res més que valgui la pena o s’acaba el temps.','Gregal makes it, reviews it with fresh eyes and improves it, version after version, until nothing worthwhile is left or the time is up.')));
   const scopes=tag('div','pr-switch');
   scopes.setAttribute('role','group');scopes.setAttribute('aria-label',t('Àmbit','Scope'));
   const help=tag('p','pr-help');
@@ -164,16 +176,19 @@ export function startForm(info,draft,submit){
   const shellRule=field(t('Terminal i verificació','Shell and verification'),shell);
   const verify=tag('input');verify.type='checkbox';verify.checked=!!draft.verify;
   const verifyRule=append(tag('label','pr-check-only'),verify,document.createTextNode(t('Verifica sense eines d’edició','Verify without editing tools')));
-  const scopeRow=append(tag('div','pr-scope-row'),scopes,shellRule);
+  const scopeRow=append(tag('div','pr-scope-row'),scopes);
   const lease=leaseControls(info,draft,()=>choose(draft.scope));
+  const time=timeChoice(info,draft,lease);
+  const look=tag('input');look.type='checkbox';
+  const more=append(tag('label','pr-check-only'),look,document.createTextNode(t('Només mirar, sense canviar res','Only look, change nothing')));
   const meta=tag('div','pr-destination');
   const begin=button(t('Comença la tasca','Start task'),null,'pr-primary');
   begin.type='submit';
   const limits=t('Fins a','Up to')+' '+info.maxSteps+' '+t('passos','steps')+(info.maxCost?' · $'+info.maxCost:'');
-  const bottom=append(tag('div','pr-row pr-submit'),tag('span','pr-muted',limits),begin);
+  const bottom=append(tag('div','pr-row pr-submit'),tag('span','pr-muted'),begin);
   const choose=scope=>{
     draft.scope=scope;lease.sync();
-    for(const b of scopes.children)b.setAttribute('aria-pressed',String(b.dataset.scope===scope));
+    for(const b of scopes.children)b.setAttribute('aria-pressed',String((b.dataset.scope==='draft')===(scope==='draft')));
     const writing=scope==='draft';
     shellRule.hidden=scope!=='code'||!info.checks?.length;
     verifyRule.hidden=shellRule.hidden||!info.verify_only||!shell.value||shell.value==='none';
@@ -183,27 +198,32 @@ export function startForm(info,draft,submit){
     task.placeholder=writing?t('Escriu una proposta per a…','Write a proposal for…'):scope==='inspect'||checking?t('Comprova per què…','Investigate why…'):t('Implementa el canvi i comprova que…','Implement the change and verify that…');
     criteria.placeholder=writing?t('Conserva totes les dates\nMenys de 300 paraules','Keep all dates\nFewer than 300 words'):t('Una prova per a cada cas límit\nCap canvi d’API','A test for each edge case\nNo API changes');
     help.textContent=writing?t('Només treballa amb el text que hi escriguis. Sense eines ni fitxers.','Only the text you enter. No tools or files.'):
-      (scope==='inspect'?t('Només lectura','Read only'):t('Permís per a cada edició i ordre de terminal','Approval for each change and shell command'))+' · '+basename(info.workspace);
+      (scope==='inspect'?t('Només lectura','Read only'):t('Fa els canvis amb el nivell de permís que tens triat','Works with the permission level you chose'));
     if(!shellRule.hidden&&shell.value){
-      const detail=checking?t('Només lectura i aquesta prova amb permís. La prova pot executar codi del projecte i escriure fitxers.','Only inspection and this check with approval. The check can run project code and write files.'):shell.value==='none'?t('Confirma cada edició. Terminal desactivada.','Approve each edit. Shell disabled.'):
+      const detail=checking?t('Només lectura i aquesta prova amb permís. La prova pot executar codi del projecte i escriure fitxers.','Only inspection and this check with approval. The check can run project code and write files.'):shell.value==='none'?t('Terminal desactivada.','Shell disabled.'):
         t('Només es pot demanar aquesta ordre. Cal autoritzar-la i ha de passar després de l’últim canvi.', 'Only this command can be requested. It needs your approval and must pass after the last change.');
       help.textContent=basename(info.workspace)+' · '+detail;
     }
     help.title=writing?'':info.workspace;
+    more.hidden=writing;look.checked=scope==='inspect';time.sync();
     meta.replaceChildren();
     if(model.target!==reviewer.target)meta.append(tag('p','',t('El revisor també rebrà la tasca, el resultat i les evidències.','The reviewer will also receive the task, result and evidence.')));
     const err=info.gated?'setup':!allowed?'model':!writing&&!info.workspace?'workspace':'';
     begin.disabled=!!err;
     if(err)meta.append(tag('p','',explain(err)));
   };
-  for(const s of ['code','inspect','draft']){
-    const b=button(scopeName(s),()=>choose(s));b.dataset.scope=s;scopes.append(b);
+  // Two everyday choices. Looking without changing anything is an extra.
+  for(const s of ['code','draft']){
+    const b=button(s==='code'?t('El projecte','The project')+(info.workspace?' · '+basename(info.workspace):''):t('Un text','A text'),()=>choose(s));b.dataset.scope=s;scopes.append(b);
   }
+  look.onchange=()=>choose(look.checked?'inspect':'code');
   verify.onchange=()=>{draft.verify=verify.checked;choose(draft.scope)};
   shell.onchange=()=>{draft.check=shell.value;choose(draft.scope)};
   choose(draft.scope);
-  form.append(headline,append(tag('div',''),scopeRow,verifyRule,help),field(t('Objectiu','Goal'),task),
-    field(t('Criteris addicionals · un per línia','Extra criteria · one per line'),criteria),lease.node,meta,bottom);
+  task.setAttribute('aria-label',t('Què vols','What you want'));
+  const extra=append(tag('details','pr-extra'),tag('summary','',t('Més opcions','More options')),
+    field(t('Què no pot faltar · un per línia','Must have · one per line'),criteria),more,shellRule,verifyRule,lease.node,tag('p','pr-muted',limits));
+  form.append(headline,task,append(tag('div','pr-basics'),scopeRow,time.node),help,extra,meta,bottom);
   form.onsubmit=async e=>{
     e.preventDefault();
     const checks=criteria.value.split('\n').map(s=>s.trim()).filter(Boolean);
@@ -368,7 +388,11 @@ export function taskDetail(d,info,drafts,change,report){
   }
   const msg=explain(r.reason);
   if(msg)box.append(tag('p','pr-next',msg));
-  if(r.next){
+  if(r.improved?.length){
+    const better=append(tag('ul','pr-improved'),...r.improved.map(text=>tag('li','',text)));
+    box.append(append(tag('section','pr-better'),tag('h3','',t('Millores','Improvements')),better));
+  }
+  if(r.next&&r.status!=='done'){
     const gap=r.history?.at(-1)?.reason;
     box.append(append(tag('div','pr-next'),tag('b','',t('Pas proposat','Proposed next step')),tag('p','',explain(gap)||r.next)));
   }

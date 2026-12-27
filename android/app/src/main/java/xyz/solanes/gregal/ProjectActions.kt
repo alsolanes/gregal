@@ -99,7 +99,7 @@ internal fun ProjectChatDialog(vm: GregalViewModel, project: ProjectRef, lang: S
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(project.source.ifBlank { project.url }, style = GregalType.caption)
                 if (point.isNotEmpty()) Text(point,style=GregalType.caption)
-                OutlinedTextField(request, { request = it }, minLines = 3, maxLines = 7,
+                OutlinedTextField(request, { request = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 7,
                     label = { Text(if (en) "Ask Gregal" else "Demana-ho a Gregal") })
                 if (edit) Text(if (en) "Gregal will be asked to prepare a preview without publishing."
                     else "Demanarem a Gregal una previsualització sense publicar.", style = GregalType.caption)
@@ -121,7 +121,7 @@ internal fun ProjectChatDialog(vm: GregalViewModel, project: ProjectRef, lang: S
                             Text(if(en) "Use server notes" else "Utilitza les del servidor")
                         }
                     }
-                    OutlinedTextField(notes, { notes = it.take(2000) }, enabled=!syncing, minLines=2,maxLines=5,
+                    OutlinedTextField(notes, { notes = it.take(2000) }, modifier = Modifier.fillMaxWidth(), enabled=!syncing, minLines=2,maxLines=5,
                         label = { Text(if(en) "Stack, design, deployment" else "Tecnologies, disseny, desplegament") })
                     TextButton(enabled = !syncing && revision != null && (notes != saved || serverCopy != null), onClick = {
                         scope.launch { sync(true) }
@@ -137,8 +137,9 @@ internal fun ProjectChatDialog(vm: GregalViewModel, project: ProjectRef, lang: S
         }) { Text(if (en) "Send" else "Envia") } })
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ProjectThreads(vm: GregalViewModel, project: ProjectRef, lang: String, favorite: Boolean = false, toggle: (() -> Unit)? = null, edit: () -> Unit) {
+internal fun ProjectThreads(vm: GregalViewModel, project: ProjectRef, lang: String, favorite: Boolean = false, toggle: (() -> Unit)? = null, extra: @Composable () -> Unit = {}, edit: () -> Unit) {
     val en = lang == "en"
     val conn by vm.conn.collectAsState()
     val threads by vm.windThreads.collectAsState()
@@ -147,7 +148,7 @@ internal fun ProjectThreads(vm: GregalViewModel, project: ProjectRef, lang: Stri
     val code = remember(project, sessions) { projectChats(project, sessions) }
     var open by remember(conn, project.key) { mutableStateOf(false) }
     val total = linked.size + code.size
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         if (toggle != null) {
             val label = if (favorite) (if (en) "Remove favorite" else "Treu dels preferits")
                 else (if (en) "Add favorite" else "Afegeix als preferits")
@@ -160,6 +161,7 @@ internal fun ProjectThreads(vm: GregalViewModel, project: ProjectRef, lang: Stri
         TextButton(onClick = { open = true }, modifier = Modifier.testTag("project-threads-${project.key}")) {
             Text(if (en) "Chats · $total" else "Xats · $total", color = Ink)
         }
+        extra()
     }
     if (!open) return
     val scope = rememberCoroutineScope()
@@ -183,7 +185,7 @@ internal fun ProjectThreads(vm: GregalViewModel, project: ProjectRef, lang: Stri
     AlertDialog(onDismissRequest = { open = false }, title = { Text(project.name) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(search, { search = it }, singleLine = true,
+                OutlinedTextField(search, { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
                     placeholder = { Text(if (en) "Search chats" else "Cerca xats") })
                 if (error.isNotBlank()) Text(error, color = Red)
                 LazyColumn(Modifier.heightIn(max = 400.dp)) {
@@ -221,9 +223,9 @@ internal fun StageWebsite(lang: String, initial: ProjectRef, close: () -> Unit, 
     AlertDialog(onDismissRequest = close, title = { Text(if (en) "Private draft" else "Esborrany privat") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(name, { name = it }, readOnly = initial.named, singleLine = true,
+                OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(), readOnly = initial.named, singleLine = true,
                     label = { Text(if (en) "Site name" else "Nom de la web") })
-                OutlinedTextField(dir, { dir = it }, label = { Text(if (en) "Web folder" else "Carpeta web") })
+                OutlinedTextField(dir, { dir = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (en) "Web folder" else "Carpeta web") })
                 Text(if (en) "Choose the finished folder containing index.html. All eligible files will be included. The live site stays unchanged."
                     else "Tria la carpeta final amb index.html. S’hi inclouran tots els fitxers admesos. La web publicada es mantindrà igual.", style = GregalType.bodySmall)
             }

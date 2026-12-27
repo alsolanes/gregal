@@ -79,6 +79,13 @@ type Info struct {
 }
 
 var titleLink = regexp.MustCompile(`(?i)https?://[^\s<>"]+`)
+
+// A photo sent in the chat and the path that lets the model open it.
+var titlePhoto = regexp.MustCompile(`!\[[^\]\n]*\]\(gregal-image:[^)\s]+\)[ \t]*(?:@\S+[ \t]*)?`)
+
+// StripPhotos is the text without the photos it carries.
+func StripPhotos(text string) string { return titlePhoto.ReplaceAllString(text, "") }
+
 var titlePage = regexp.MustCompile(`^\pL[\pL0-9._-]{0,22}$`)
 
 // CompactTitleLinks keeps a useful source name before a generated title
@@ -112,7 +119,7 @@ func TitleFrom(convo []llm.Message) string {
 		if m.Role != "user" {
 			continue
 		}
-		t := strings.TrimSpace(m.Content)
+		t := strings.TrimSpace(StripPhotos(m.Content))
 		// Les mencions expandides i els blocs adjunts van a part: el títol
 		// surt de la primera línia del que va escriure la persona.
 		if i := strings.Index(t, "\n\n[@"); i > 0 {
@@ -277,6 +284,12 @@ func ListMatching(dir string, match func(string) bool) ([]Info, error) {
 		return nil, err
 	}
 	var out []Info
+	add := func(i Info) {
+		// The sessions folder also holds other state (winds-*.json): no name, no session.
+		if i.Name != "" {
+			out = append(out, i)
+		}
+	}
 	for _, f := range files {
 		if match != nil && !match(strings.TrimSuffix(filepath.Base(f), ".json")) {
 			continue
@@ -287,7 +300,7 @@ func ListMatching(dir string, match func(string) bool) ([]Info, error) {
 			cached, ok := infoCache[f]
 			infoCacheMu.RUnlock()
 			if ok && cached.modUnix == st.ModTime().UnixNano() && cached.size == st.Size() {
-				out = append(out, cached.info)
+				add(cached.info)
 				continue
 			}
 		}
@@ -319,7 +332,7 @@ func ListMatching(dir string, match func(string) bool) ([]Info, error) {
 			infoCache[f] = infoCacheEntry{modUnix: st.ModTime().UnixNano(), size: st.Size(), info: info}
 			infoCacheMu.Unlock()
 		}
-		out = append(out, info)
+		add(info)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].SavedAt.After(out[j].SavedAt) })
 	return out, nil

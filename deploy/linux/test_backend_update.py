@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 spec = importlib.util.spec_from_file_location("updater", Path(__file__).with_name("gregal-backend-update.py"))
 u = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(u)
+wait_ready = u.wait_ready
 
 
 class UpdateTest(unittest.TestCase):
@@ -42,6 +43,12 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual((self.root / "rejected").read_text(), "v2.1.6")
         self.assertEqual(self.commands[-2:], [("restart", u.UNITS[0]), ("start", u.TIMER)])
         u.wait_ready.assert_called_with("v2.1.5")
+
+    def test_waits_while_the_process_is_starting(self):
+        u.healthy.side_effect = [StopIteration, True, True]
+        with patch.object(u.time, "sleep"):
+            wait_ready("v2.1.6")
+        self.assertEqual(u.healthy.call_count, 3)
 
     def test_success(self):
         self.assertTrue(self.deploy())
