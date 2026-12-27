@@ -5,7 +5,7 @@
 // compte (/api/winds/…, /api/connections): la Marta hi veu les seves.
 
 import { idioma } from './i18n.js';
-import { renderAutomations } from './vents-activity.js';
+import { loadError, renderAutomations } from './vents-activity.js';
 import { renderResponsabilitats } from './vents-responsabilitats.js';
 import { renderLocal } from './vents-local.js';
 import { t } from './i18n.js';
@@ -43,8 +43,9 @@ function empty(text) { return el('p', 'auto-empty', text); }
 
 async function render(box) {
   box.replaceChildren(el('p', 'auto-help', tx('Carregant…', 'Loading…')));
+  let failed;
   const [conn, prog, rut, winds] = await Promise.all([
-    getJSON('/api/connections').catch(() => null),
+    getJSON('/api/connections').catch(e => { failed = e; return null; }),
     getJSON('/api/winds/programats').catch(() => ({})),
     getJSON('/api/winds/rutines').catch(() => ({ rutines: [] })),
     getJSON('/api/winds').catch(() => ({ winds: [] })),
@@ -61,6 +62,9 @@ async function render(box) {
     el('p', 'page-copy', tx('Tot el que els teus vents fan sols: el resum del matí, els recordatoris, les rutines i el que vigilen. Pots provar-ho ara, pausar-ho o veure què han fet.',
       'Everything your winds do on their own: the morning briefing, reminders, routines and what they keep an eye on. Run it now, pause it or see what they did.')));
   box.append(head, status);
+
+  // Sense les connexions no se sap què hi ha engegat: «Desactivat» seria mentida.
+  if (failed) { box.append(loadError(failed, () => render(box))); return; }
 
   // Resum del matí i connexions
   const b = (conn && conn.briefing) || {};

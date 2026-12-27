@@ -1095,7 +1095,7 @@
  // «Avui» a la barra: la safata, com a l'Android (abans portava a la conversa de
  // Gregal, igual que la fila «Gregal», i si ja hi eres semblava que no feia res).
  function todayView(){content.classList.add('vw-today-page');const feed=el('section','vw-avui');feed.setAttribute('aria-label',t('Avui','Today'));content.append(feed);
-  const load=()=>paintAvui(feed).catch(e=>feed.replaceChildren(el('h2','',t('Avui','Today')),el('p','vw-muted',e.message||String(e)),btn(t('Torna-ho a provar','Try again'),load,'vw-button')));load();}
+  const load=()=>paintAvui(feed).catch(e=>feed.replaceChildren(el('h2','',t('Avui','Today')),root.gregalLoadError(e,load)));load();}
  // ---- «Avui»: la safata dels vents (winds_avui.go), a l'estil de Duet i del Daily Brief ----
  // Tot el que un vent t'ha dit pel seu compte és una targeta amb una decisió; la safata s'acaba.
  async function paintAvui(feed){

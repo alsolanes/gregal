@@ -554,6 +554,8 @@ body.product-bare #conversationNav, body.product-bare .side-quick, body.product-
 .auto-page { max-width:860px; }
 .auto-section { margin-top:22px; padding:16px 18px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--raised); }
 .auto-section h2 { font-size:var(--t3); font-weight:600; color:var(--ink); margin:0 0 6px; }
+.load-error { display:flex; flex-direction:column; align-items:center; gap:14px; margin:8px 0; padding:36px 24px; border:1px dashed var(--line-hi); border-radius:20px; text-align:center; color:var(--muted); font-size:var(--t2); }
+.load-error p { margin:0; }
 .auto-help, .auto-empty { color:var(--muted); font-size:var(--t2); line-height:1.5; margin:4px 0 8px; }
 .act-summary { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:6px 0 10px; }
 .act-count { padding:10px 12px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--bg); }
@@ -1338,7 +1340,8 @@ button.tiny.ok { color:var(--green); }
 /* Dues columnes, no tres: el llenç és l'objecte de la pàgina i s'ha
    d'emportar l'espai. L'inspector flota sobre el llenç i només surt quan
    hi ha alguna cosa triada, com als editors de nodes de debò. */
-.flow-layout { display:grid; grid-template-columns:230px minmax(0,1fr); height:100%; }
+.flow-layout { display:grid; grid-template-columns:250px minmax(0,1fr); height:100%; }
+.flow-side .nav-label { padding-left:2px; }
 .flow-side { padding:16px; overflow:auto; border-right:1px solid var(--line); }
 .flow-cos { flex:1; display:flex; min-height:0; }
 /* L'inspector és una columna, no un panell flotant: flotant tapava el
@@ -1348,7 +1351,7 @@ button.tiny.ok { color:var(--green); }
 .flow-insp[hidden] { display:none; }
 .flow-centre { display:flex; flex-direction:column; min-width:0; position:relative; }
 .flow-afegeix { display:flex; flex-wrap:wrap; gap:6px; }
-.flow-afegeix button { padding:7px 11px; border:1px solid var(--line-hi); border-radius:var(--r-sm);
+.flow-afegeix button { flex:1; white-space:nowrap; padding:7px 6px; border:1px solid var(--line-hi); border-radius:var(--r-sm);
   background:var(--surface); font:var(--t2)/1 var(--mono); cursor:pointer; }
 .flow-afegeix button:hover { background:var(--surface-hi); }
 .flow-item { display:block; width:100%; text-align:left; padding:8px 10px; margin-bottom:4px;
@@ -1361,15 +1364,15 @@ button.tiny.ok { color:var(--green); }
   border-bottom:1px solid var(--line); background:var(--panel); }
 .flow-barra input[type=text], .flow-barra #flowNom, .flow-barra #flowDesc {
   padding:7px 10px; border:1px solid var(--line-hi); border-radius:var(--r-sm); background:var(--surface); color:var(--ink); }
-.flow-barra #flowNom { width:120px; }
+.flow-barra #flowNom { flex:0 0 180px; }
 .flow-estat:empty { display:none; }
-.flow-barra #flowDesc { flex:1; width:0; min-width:80px; }
+.flow-barra #flowDesc { flex:1 0 calc(100% - 200px); min-width:0; }
 .flow-barra button { padding:7px 13px; border:1px solid var(--line-hi); border-radius:var(--r-sm);
   background:var(--surface); cursor:pointer; font-size:var(--t3); }
 .flow-barra button:hover:not(:disabled) { background:var(--surface-hi); }
 .flow-barra button.primary { background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:600; }
 .flow-estat { font:var(--t2)/1 var(--mono); color:var(--muted); max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.flow-check { display:flex; align-items:center; gap:6px; font-size:var(--t2); white-space:nowrap; color:var(--muted); cursor:pointer; }
+.flow-check { margin-right:auto; display:flex; align-items:center; gap:6px; font-size:var(--t2); white-space:nowrap; color:var(--muted); cursor:pointer; }
 .flow-llenc-marc { flex:1; overflow:auto; position:relative;
   /* Quadrícula: dona referència en arrossegar i fa que els passos alineats
      es vegin alineats. */
@@ -1789,14 +1792,14 @@ body.sense-inspector #inspector { display:none; }
         <div class="page-inner">
           <div class="page-kicker" data-i18n="pg.github.kicker">Read-only integration</div>
           <h1 class="page-title">GitHub</h1>
-          <p class="page-copy" data-i18n-html="gh.lead">Read issues, pull requests, diffs and checks without exposing an arbitrary shell. Needs the <code>gh</code> CLI signed in.</p>
+          <p class="page-copy" data-i18n-html="gh.lead">Read issues, pull requests, diffs and checks. Needs the <code>gh</code> CLI signed in.</p>
           <article class="page-card" style="margin-top:28px">
             <div class="frm" style="display:flex;flex-wrap:wrap;gap:8px">
               <select id="ghTool" data-i18n-aria="gh.type" aria-label="GitHub type"><option value="gh_issue">Issue</option><option value="gh_pr">Pull request</option></select>
               <select id="ghAction" data-i18n-aria="gh.action" aria-label="GitHub action"></select>
-              <input id="ghNumber" type="number" min="1" data-i18n-ph="gh.numberPlaceholder" placeholder="# (optional)" style="width:140px">
-              <input id="ghQuery" data-i18n-ph="gh.queryPlaceholder" placeholder="Search (optional)" style="min-width:180px;flex:1">
-              <input id="ghRepo" data-i18n-ph="gh.repoPlaceholder" placeholder="owner/repo (optional)" style="min-width:180px;flex:1">
+              <input id="ghNumber" type="number" min="1" data-i18n-ph="gh.numberPlaceholder" placeholder="# (optional)" style="width:136px">
+              <input id="ghQuery" data-i18n-ph="gh.queryPlaceholder" placeholder="Search (optional)" style="min-width:140px;flex:1">
+              <input id="ghRepo" data-i18n-ph="gh.repoPlaceholder" placeholder="owner/repo (optional)" style="min-width:140px;flex:1">
               <button class="primary" id="ghRun" data-i18n="pg.github.run">Query</button>
             </div>
             <pre id="ghOutput"></pre>

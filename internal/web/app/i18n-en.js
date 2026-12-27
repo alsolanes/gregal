@@ -706,7 +706,7 @@ export const EN = {
   'graphs.note': 'Note',
   'graphs.name.ph': 'Graph name',
   'graphs.desc.ph': 'What it is for',
-  'graphs.auto': 'without asking permission',
+  'graphs.auto': 'Without asking permission',
   'graphs.auto.help': 'A graph runs on its own and nobody is there to answer the permission dialog. Denied tools stay blocked.',
   'graphs.empty': 'Start with an Agent or Tool step from the left. Drag from the dot under a step to another one to connect them, and click the arrow to say when it is taken.',
 
@@ -957,7 +957,7 @@ export const EN = {
   'sugg.demo.t': 'Try the demo data',
   'sugg.demo.d': 'Build a sales dashboard',
   'sugg.demo.p': 'Use the demo database (tools list_tables, describe_table and query) to build a sales dashboard for Northwind Outfitters. Query the real data and answer with one gregal-plot chart per metric: 1) monthly revenue over the last 24 months (line; completed orders grouped by month(order_date)); 2) revenue by product category (bar; products.category, highest first); 3) revenue by region (bar; regions.name); 4) support tickets by priority (bar; support_tickets grouped by priority). Add a one-sentence insight under each chart. Remind me I can save them to a dashboard named "Demo sales" with the Add to dashboard button; do not claim they are already saved.',
-  'gh.lead': 'Read issues, pull requests, diffs and checks without exposing an arbitrary shell. Needs the <code>gh</code> CLI signed in.',
+  'gh.lead': 'Read issues, pull requests, diffs and checks. Needs the <code>gh</code> CLI signed in.',
   'fitxers.buit': 'Pick a file from the tree.',
   'office.lead': 'Drop a document and ask the agent for things: summarise, correct, translate, fill in values. The document stays in a side pane while you talk and is re-read whenever the agent touches it. You can download it too.',
   'office.buit': 'No document in this session yet.',
