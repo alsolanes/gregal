@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -271,8 +272,8 @@ private fun AvuiCardView(
                     Text(c.windName.ifBlank { wind?.name.orEmpty() }, color = Muted, style = GregalType.caption,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // La cara de 30 dp no porta l'eina de l'ofici: la pastilla diu de qui és la novetat.
-                    // Un ofici llarg s'escurça ell: el nom i des de quan espera sempre es llegeixen.
-                    wind?.let { WindRolePill(lang, it, Modifier.weight(1f, fill = false)) }
+                    // Un ofici llarg s'escurça ell; amb la lletra gran no n'hi cabria res i no surt.
+                    if (LocalDensity.current.fontScale <= 1.15f) wind?.let { WindRolePill(lang, it, Modifier.weight(1f, fill = false)) }
                     if (c.held) Icon(Icons.Rounded.Bedtime, tr(lang, "app.avui.heldMark"), tint = Muted.copy(alpha = .8f), modifier = Modifier.size(12.dp))
                     val age = AvuiLogic.ageLabel(lang, c.days)
                     if (age.isNotEmpty()) Text(age, color = if (LocalPal.current.dark) accent else Ink.copy(alpha = .78f), fontSize = GregalSize.label, fontWeight = FontWeight.Medium, maxLines = 1,
@@ -307,15 +308,18 @@ private fun AvuiCardView(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(start = 42.dp), verticalAlignment = Alignment.CenterVertically) {
-            AvuiButton(tr(lang, "app.avui.done"), Icons.Rounded.Check, filled = true, tag = "avui-done") { onAct(c.id, "done") }
-            AvuiButton(tr(lang, "app.avui.later"), Icons.Rounded.Schedule, tag = "avui-later") { onAct(c.id, "later") }
-            AvuiButton(tr(lang, "app.avui.dismiss"), null, tag = "avui-dismiss") { onAct(c.id, "dismiss") }
-            Spacer(Modifier.weight(1f))
-            AvuiFeedback(if (c.feedback == "useful") Icons.Rounded.ThumbUp else Icons.Rounded.ThumbUpOffAlt,
-                tr(lang, "app.avui.useful"), c.feedback == "useful", accent) { onAct(c.id, "useful") }
-            AvuiFeedback(if (c.feedback == "notuseful") Icons.Rounded.ThumbDown else Icons.Rounded.ThumbDownOffAlt,
-                tr(lang, "app.avui.notUseful"), c.feedback == "notuseful", accent) { onAct(c.id, "notuseful") }
+        FlowRow(Modifier.fillMaxWidth().padding(start = 42.dp), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AvuiButton(tr(lang, "app.avui.done"), Icons.Rounded.Check, filled = true, tag = "avui-done") { onAct(c.id, "done") }
+                AvuiButton(tr(lang, "app.avui.later"), Icons.Rounded.Schedule, tag = "avui-later") { onAct(c.id, "later") }
+                AvuiButton(tr(lang, "app.avui.dismiss"), null, tag = "avui-dismiss") { onAct(c.id, "dismiss") }
+            }
+            Row {
+                AvuiFeedback(if (c.feedback == "useful") Icons.Rounded.ThumbUp else Icons.Rounded.ThumbUpOffAlt,
+                    tr(lang, "app.avui.useful"), c.feedback == "useful", accent) { onAct(c.id, "useful") }
+                AvuiFeedback(if (c.feedback == "notuseful") Icons.Rounded.ThumbDown else Icons.Rounded.ThumbDownOffAlt,
+                    tr(lang, "app.avui.notUseful"), c.feedback == "notuseful", accent) { onAct(c.id, "notuseful") }
+            }
         }
     }
 }

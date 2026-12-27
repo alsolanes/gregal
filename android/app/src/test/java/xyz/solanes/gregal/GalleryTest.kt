@@ -60,6 +60,11 @@ class GalleryTest {
     private fun gallery(name: String, pal: GregalPalette) {
         val at = System.getenv("GREGAL_GALLERY").orEmpty()
         assumeTrue(at.contains(':'))
+        // Pantalla estreta i lletra gran: on primer es tallen els textos.
+        System.getenv("GREGAL_GALLERY_FONT")?.toFloatOrNull()?.let {
+            org.robolectric.RuntimeEnvironment.setQualifiers("+w360dp-h740dp")
+            org.robolectric.RuntimeEnvironment.setFontScale(it)
+        }
         val app = ApplicationProvider.getApplicationContext<Application>()
         val vm = GregalViewModel(app).also {
             it.attachPrefs(Prefs(app))

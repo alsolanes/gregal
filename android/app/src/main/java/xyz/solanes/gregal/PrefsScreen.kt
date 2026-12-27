@@ -372,7 +372,7 @@ private fun AccentTria(triat: String, fosc: Boolean, nom: (String) -> String, on
 private fun TemaMostra(tem: GregalTema, fosc: Boolean, triat: Boolean, nom: String, onPick: () -> Unit) {
     val p = tem.perMode(fosc)
     Column(
-        Modifier.width(96.dp)
+        Modifier.width(96.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f))
             .clip(RoundedCornerShape(14.dp))
             .background(p.surface)
             .border(if (triat) 2.dp else 1.dp, if (triat) p.sea else p.lineHi, RoundedCornerShape(14.dp))

@@ -444,11 +444,10 @@ fun WebsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             }
             if (sending) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (focused.isEmpty() && folder != null && !typing) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) {
-                        ProjectThreads(vm, folder, lang) { conversation = folder to true }
-                    }
-                    if (named.canPublish) TextButton(onClick = { staging = folder }) { Text(if (en) "Draft" else "Esborrany", color = Ink) }
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    ProjectThreads(vm, folder, lang, extra = {
+                        if (named.canPublish) TextButton(onClick = { staging = folder }) { Text(if (en) "Draft" else "Esborrany", color = Ink) }
+                    }) { conversation = folder to true }
                 }
             }
             if (focused.isNotEmpty()) {
