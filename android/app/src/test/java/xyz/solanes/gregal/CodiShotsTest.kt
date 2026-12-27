@@ -3,6 +3,7 @@ package xyz.solanes.gregal
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -123,4 +124,16 @@ class CodiShotsTest {
     @Test fun openingLight() = opening("codi-opening-clar", CodiClar)
     @Test fun thinkingDark() = thinking("codi-thinking-fosc", CodiFosc)
     @Test fun thinkingLight() = thinking("codi-thinking-clar", CodiClar)
+
+    @Test fun bibliotecariClar() = shot("bibliotecari-clar", LightPal) { librarian() }
+    @Test fun bibliotecariFosc() = shot("bibliotecari-fosc", DarkPal) { librarian() }
+
+    @Composable
+    private fun librarian() = Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        ShelfBody(org.json.JSONObject("""{"Notes":[
+            {"ID":"a1","Kind":"stable","Pinned":true,"Text":"El refugi obre de maig a octubre.","Checked":1766700000,"Due":1767700000,"Source":"Conversa del 12 de desembre"},
+            {"ID":"b2","Kind":"temporary","Card":{"Titol":"publica-web"},"Text":"1. Comprova els enllaços.\n2. Puja els canvis.","Due":1767700000}],
+            "Learning":{"Drafts":[{"ID":"d1","Name":"copia","Description":"x"}],"Quality":{"b2":{"Uses":4,"Passed":3,"Helpful":2}},"Advice":{"b2":"recheck"}}}"""),
+            "ca", false, { _, _, _ -> }) {}
+    }
 }

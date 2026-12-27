@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Bibliotecari dels vents, més clar.** Les notes, els esborranys i els suggeriments de skills tenen espai i jerarquia, les dates van en una sola línia i ja no surten identificadors interns. Un diàleg obert sobre un altre ja no enfosqueix tota la pantalla.
+- **Bibliotecari dels vents, més clar.** Les notes, els esborranys i els suggeriments de skills tenen espai i jerarquia, les dates van en una sola línia i ja no surten identificadors interns. Un diàleg obert sobre un altre ja no enfosqueix tota la pantalla. Al mòbil, cada nota té la seva targeta.
 
 ## v2.1.81 - 2026-12-27 - Vents i Codi bé en finestres mitjanes
 
