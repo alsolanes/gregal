@@ -119,6 +119,7 @@ class GalleryTest {
                     shoot("sota-$page", Screen.Settings); shoot("sota-$page", s, before = before)
                 }
             }
+            shoot("Esborra", Screen.Notes, { ConfirmDelete(lang, "Sopar de dissabte", {}) {} })
             press("Codi", Screen.Chat); press("Feina", Screen.Work); press("Sessions", Screen.Sessions)
             for (d in listOf(NavDest.Today, NavDest.Chats, NavDest.Winds)) press("Vents-$d", Screen.Company) { vm.openVentsChat(null); vm.openTab(d) }
             press("Vents-xat", Screen.Company) { vm.openTab(NavDest.Chats); vm.openVentsChat("wind:mestral") }
