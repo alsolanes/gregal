@@ -139,7 +139,8 @@ func commandFiles(dir, command string) []string {
 				f = filepath.Join(base, f)
 			}
 			rel, err := filepath.Rel(dir, f)
-			if err != nil || rel == "." || !filepath.IsLocal(rel) {
+			// What Gregal keeps for itself is no work of theirs.
+			if err != nil || rel == "." || !filepath.IsLocal(rel) || strings.HasPrefix(filepath.ToSlash(rel), ".gregal/") {
 				continue
 			}
 			info, err := os.Lstat(f)
