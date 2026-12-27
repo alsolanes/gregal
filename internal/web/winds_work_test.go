@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -57,10 +59,10 @@ func TestWindWorkKeepsTheLastStepsTrimsAndHidesSecrets(t *testing.T) {
 		t.Fatal("un torn sense eines no porta feina")
 	}
 	w := newWindWork()
-	w.add("secret", `{"name":"clau"}`, "s3cr3t", nil)
-	w.add("bash", `{"command":"`+strings.Repeat("x", 2000)+`"}`, strings.Repeat("y", 5000), errors.New("exit 1"))
+	w.add("secret", `{"name":"clau"}`, "s3cr3t", nil, "")
+	w.add("bash", `{"command":"`+strings.Repeat("x", 2000)+`"}`, strings.Repeat("y", 5000), errors.New("exit 1"), "")
 	for i := 0; i < windWorkStepsMax; i++ {
-		w.add("read", fmt.Sprintf(`{"path":"f%d"}`, i), "ok", nil)
+		w.add("read", fmt.Sprintf(`{"path":"f%d"}`, i), "ok", nil, "")
 	}
 	m := w.message()
 	if m.Total != windWorkStepsMax+2 || len(m.Steps) != windWorkStepsMax {
@@ -70,8 +72,8 @@ func TestWindWorkKeepsTheLastStepsTrimsAndHidesSecrets(t *testing.T) {
 		t.Fatalf("no s'han desat les últimes: %+v", m.Steps[len(m.Steps)-1])
 	}
 	w2 := newWindWork()
-	w2.add("secret", `{"name":"clau"}`, "s3cr3t", nil)
-	w2.add("bash", `{"command":"`+strings.Repeat("x", 2000)+`"}`, strings.Repeat("y", 5000), errors.New("exit 1"))
+	w2.add("secret", `{"name":"clau"}`, "s3cr3t", nil, "")
+	w2.add("bash", `{"command":"`+strings.Repeat("x", 2000)+`"}`, strings.Repeat("y", 5000), errors.New("exit 1"), "")
 	m2 := w2.message()
 	if m2.Steps[0].Args != "" || m2.Steps[0].Result != "" {
 		t.Fatalf("una eina de secrets ensenya què fa: %+v", m2.Steps[0])
@@ -124,10 +126,10 @@ func TestWindTurnSavesItsWorkWithTheReply(t *testing.T) {
 // «Leave it as it was» only works if the next turn sees what the edit replaced.
 func TestNextTurnSeesEarlierWork(t *testing.T) {
 	work := newWindWork()
-	work.add("web_fetch", `{"url":"https://example.com"}`, "OUTSIDE TEXT", nil)
-	work.add("edit", `{"path":"index.html","old_string":"8 a 13 h","new_string":"9 a 14 h `+strings.Repeat("x", 600)+`"}`, "OK", nil)
+	work.add("web_fetch", `{"url":"https://example.com"}`, "OUTSIDE TEXT", nil, "")
+	work.add("edit", `{"path":"index.html","old_string":"8 a 13 h","new_string":"9 a 14 h `+strings.Repeat("x", 600)+`"}`, "OK", nil, "")
 	for range 60 {
-		work.add("bash", `{"command":"`+strings.Repeat("ls ", 100)+`"}`, "OK", nil)
+		work.add("bash", `{"command":"`+strings.Repeat("ls ", 100)+`"}`, "OK", nil, "")
 	}
 	at := time.Unix(1_700_000_000, 0)
 	turn := []llm.Message{
@@ -149,5 +151,38 @@ func TestNextTurnSeesEarlierWork(t *testing.T) {
 	turn = append(turn, llm.Message{Role: "user", Content: "Torna'l a deixar com estava", Ts: at.Unix()}, llm.Message{Role: "assistant", Content: "Ja està."})
 	if again := windTurnMessagesAt("s", turn, "Gràcies", at, 0); again[3].Content != last.Content {
 		t.Errorf("prefix changed:\n%q\n%q", again[3].Content, last.Content)
+	}
+}
+
+// The copy is the file from before the turn, once, and never of a file with keys.
+func TestNextTurnCanReadTheFileAsItWas(t *testing.T) {
+	dir := t.TempDir()
+	page, env := filepath.Join(dir, "estil.css"), filepath.Join(dir, ".env")
+	for _, f := range []string{page, env} {
+		if err := os.WriteFile(f, []byte("original"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	work := newWindWork()
+	run := work.wrap(dir, func(_ context.Context, _, args string) (string, []string, error) {
+		var a struct{ Path, Content string }
+		_ = json.Unmarshal([]byte(args), &a)
+		return "OK", nil, os.WriteFile(a.Path, []byte(a.Content), 0o600)
+	})
+	for _, f := range []string{page, page, env, filepath.Join(dir, "nou.css")} {
+		args, _ := json.Marshal(map[string]string{"path": f, "content": "canviat"})
+		if _, _, err := run(t.Context(), "write", string(args)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	steps := work.message().Steps
+	if steps[0].Before == "" || steps[1].Before != "" || steps[2].Before != "" || steps[3].Before != "" {
+		t.Fatalf("only the first edit of an existing plain file has a copy: %+v", steps)
+	}
+	if !strings.Contains(windWorkNote(work.message()), steps[0].Before) {
+		t.Error("the next turn does not know where the copy is")
+	}
+	if raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(steps[0].Before))); err != nil || string(raw) != "original" {
+		t.Fatalf("copy = %q, %v", raw, err)
 	}
 }

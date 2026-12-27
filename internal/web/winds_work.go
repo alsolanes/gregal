@@ -2,12 +2,14 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"sync"
 	"time"
 
 	"gregal/internal/agent"
 	"gregal/internal/llm"
+	"gregal/internal/tools"
 )
 
 // La feina d'un torn de vent (llm.MessageWork): les eines que ha cridat, amb
@@ -31,6 +33,7 @@ type windWork struct {
 	start time.Time
 	steps []llm.WorkStep
 	total int
+	kept  map[string]bool // files already copied in this turn
 }
 
 func newWindWork() *windWork { return &windWork{start: time.Now()} }
@@ -51,8 +54,8 @@ func takeWindWork(ctx context.Context) (context.Context, *windWork) {
 	return context.WithValue(ctx, windWorkKey{}, (*windWork)(nil)), w
 }
 
-func (w *windWork) add(name, args, out string, err error) {
-	st := llm.WorkStep{Tool: trimTrace(name, 64), Failed: err != nil}
+func (w *windWork) add(name, args, out string, err error, before string) {
+	st := llm.WorkStep{Tool: trimTrace(name, 64), Failed: err != nil, Before: before}
 	if !windTraceSecret(name) {
 		limit := windWorkArgsMax
 		if encarrecEdits[name] {
@@ -74,15 +77,37 @@ func (w *windWork) add(name, args, out string, err error) {
 	}
 }
 
+// keepBefore copies a file the first time the turn edits it, so that a later
+// "leave it as it was" does not depend on what the model can remember.
+func (w *windWork) keepBefore(dir, name, args string) string {
+	var a struct {
+		Path string `json:"path"`
+	}
+	if !encarrecEdits[name] || json.Unmarshal([]byte(args), &a) != nil {
+		return ""
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.kept[a.Path] {
+		return ""
+	}
+	if w.kept == nil {
+		w.kept = map[string]bool{}
+	}
+	w.kept[a.Path] = true
+	return tools.KeepBefore(dir, a.Path)
+}
+
 // wrap apunta cada crida d'eina (no la de carregar eines, que no és feina).
-func (w *windWork) wrap(run func(ctx context.Context, name, args string) (string, []string, error)) func(ctx context.Context, name, args string) (string, []string, error) {
+func (w *windWork) wrap(dir string, run func(ctx context.Context, name, args string) (string, []string, error)) func(ctx context.Context, name, args string) (string, []string, error) {
 	if w == nil {
 		return run
 	}
 	return func(ctx context.Context, name, args string) (string, []string, error) {
+		before := w.keepBefore(dir, name, args)
 		out, imgs, err := run(ctx, name, args)
 		if name != loadToolName {
-			w.add(name, args, out, err)
+			w.add(name, args, out, err, before)
 		}
 		return out, imgs, err
 	}
@@ -123,6 +148,9 @@ func windWorkNote(w *llm.MessageWork) string {
 			}
 			if st.Failed {
 				line += " (failed)"
+			}
+			if st.Before != "" {
+				line += " (the file as it was before: " + st.Before + ")"
 			}
 			if len(line) <= room {
 				keep[i], room = line+"\n", room-len(line)

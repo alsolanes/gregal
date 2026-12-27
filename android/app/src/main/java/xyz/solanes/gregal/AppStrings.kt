@@ -332,7 +332,6 @@ val STR_APP_CA: Map<String, String> = mapOf(
     "vnts.groups" to "Grups",
     "vnts.code" to "Codi",
     "vnts.explore" to "Explora",
-    "vnts.exploreHelp" to "Eines tranquil·les, en un sol lloc",
     "vnts.explore.crew" to "Convoca especialistes que en parlin, ho facin i ho revisin",
     "vnts.explore.feines" to "Tasques llargues en marxa i els fitxers resultants",
     "vnts.explore.programats" to "Recordatoris, cors en guàrdia i rutines",

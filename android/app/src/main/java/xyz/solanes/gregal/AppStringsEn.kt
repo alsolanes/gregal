@@ -327,7 +327,6 @@ val STR_APP_EN: Map<String, String> = mapOf(
     "vnts.groups" to "Groups",
     "vnts.code" to "Code",
     "vnts.explore" to "Explore",
-    "vnts.exploreHelp" to "Quiet tools, gathered in one place",
     "vnts.explore.crew" to "Summon specialists to discuss, build and review",
     "vnts.explore.feines" to "Long tasks running on the server and their files",
     "vnts.explore.programats" to "Reminders, watches and routines",

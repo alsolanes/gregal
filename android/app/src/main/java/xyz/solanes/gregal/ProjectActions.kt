@@ -137,8 +137,9 @@ internal fun ProjectChatDialog(vm: GregalViewModel, project: ProjectRef, lang: S
         }) { Text(if (en) "Send" else "Envia") } })
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ProjectThreads(vm: GregalViewModel, project: ProjectRef, lang: String, favorite: Boolean = false, toggle: (() -> Unit)? = null, edit: () -> Unit) {
+internal fun ProjectThreads(vm: GregalViewModel, project: ProjectRef, lang: String, favorite: Boolean = false, toggle: (() -> Unit)? = null, extra: @Composable () -> Unit = {}, edit: () -> Unit) {
     val en = lang == "en"
     val conn by vm.conn.collectAsState()
     val threads by vm.windThreads.collectAsState()
@@ -147,7 +148,7 @@ internal fun ProjectThreads(vm: GregalViewModel, project: ProjectRef, lang: Stri
     val code = remember(project, sessions) { projectChats(project, sessions) }
     var open by remember(conn, project.key) { mutableStateOf(false) }
     val total = linked.size + code.size
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         if (toggle != null) {
             val label = if (favorite) (if (en) "Remove favorite" else "Treu dels preferits")
                 else (if (en) "Add favorite" else "Afegeix als preferits")
@@ -160,6 +161,7 @@ internal fun ProjectThreads(vm: GregalViewModel, project: ProjectRef, lang: Stri
         TextButton(onClick = { open = true }, modifier = Modifier.testTag("project-threads-${project.key}")) {
             Text(if (en) "Chats · $total" else "Xats · $total", color = Ink)
         }
+        extra()
     }
     if (!open) return
     val scope = rememberCoroutineScope()

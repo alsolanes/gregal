@@ -60,10 +60,16 @@ class GalleryTest {
     private fun gallery(name: String, pal: GregalPalette) {
         val at = System.getenv("GREGAL_GALLERY").orEmpty()
         assumeTrue(at.contains(':'))
+        val lang = System.getenv("GREGAL_GALLERY_LANG") ?: "ca"
+        // Pantalla estreta i lletra gran: on primer es tallen els textos.
+        System.getenv("GREGAL_GALLERY_FONT")?.toFloatOrNull()?.let {
+            org.robolectric.RuntimeEnvironment.setQualifiers("+w360dp-h740dp")
+            org.robolectric.RuntimeEnvironment.setFontScale(it)
+        }
         val app = ApplicationProvider.getApplicationContext<Application>()
         val vm = GregalViewModel(app).also {
             it.attachPrefs(Prefs(app))
-            it.setIdioma("ca")
+            it.setIdioma(lang)
             it.setConn(Conn(at.substringBefore(':'), at.substringAfter(':'), "", local = System.getenv("GREGAL_GALLERY_REMOTE") == null))
         }
         app.getSharedPreferences("gregal_guide", 0).edit().putBoolean("seen", true).apply()
@@ -95,10 +101,10 @@ class GalleryTest {
         shoot("Vents-xat", Screen.Company) { vm.openTab(NavDest.Chats); vm.openVentsChat("wind:mestral") }
         shoot("Vents-explore", Screen.Company) { vm.openVentsChat(null); vm.openVentsPanel("explore") }
         shoot("Vents-guide", Screen.Company) { vm.openVentsPanel("guide") }
-        shoot("Calaix", Screen.Company, { GregalDrawerContent(vm, "ca", Screen.Company, false, "casa", "botiga", "main", {}) {} })
-        shoot("Calaix-Codi", Screen.Chat, { CodiTheme(pal) { GregalDrawerContent(vm, "ca", Screen.Chat, false, "casa", "botiga", "main", {}) {} } })
-        shoot("Persistent", Screen.Feina, { PersistentScreen(vm.conn.value, "ca") {} })
-        vm.winds.value.firstOrNull { it.id == "mestral" }?.let { w -> shoot("Perfil", Screen.Company, { WindProfileDialog(vm, "ca", w) {} }) }
+        shoot("Calaix", Screen.Company, { GregalDrawerContent(vm, lang, Screen.Company, false, "casa", "botiga", "main", {}) {} })
+        shoot("Calaix-Codi", Screen.Chat, { CodiTheme(pal) { GregalDrawerContent(vm, lang, Screen.Chat, false, "casa", "botiga", "main", {}) {} } })
+        shoot("Persistent", Screen.Feina, { PersistentScreen(vm.conn.value, lang) {} })
+        vm.winds.value.firstOrNull { it.id == "mestral" }?.let { w -> shoot("Perfil", Screen.Company, { WindProfileDialog(vm, lang, w) {} }) }
         shoot("Nota", Screen.Notes) { vm.notes.value?.notes?.firstOrNull()?.let { vm.openNote(it.id) } }
         shoot("Doc", Screen.Docs) { vm.docs.value.firstOrNull()?.let { vm.openDoc(it) } }
     }

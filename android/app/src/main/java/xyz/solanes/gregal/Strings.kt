@@ -348,7 +348,7 @@ val STR_EN: Map<String, String> = mapOf(
     "docs.untitled" to "Untitled document",
     "docs.createError" to "Could not create the document: %s",
     "docs.kind.doc" to "Document",
-    "docs.kind.deck" to "Presentation",
+    "docs.kind.deck" to "Slides",
     "docs.loading" to "Opening the document…",
     "docs.error" to "Could not open the document: %s",
     "docs.save" to "Save",
