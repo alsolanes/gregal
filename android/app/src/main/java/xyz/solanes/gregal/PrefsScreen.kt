@@ -196,7 +196,7 @@ fun PrefsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     PrefsPage.Models -> {
                         // One model for everything the winds do, in the background too.
                         WindsModelRow(vm, idioma, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                        SettingsRow(Icons.Rounded.Code, if (idioma == "en") "Code" else "Codi",
+                        if (st.model.isNotBlank()) SettingsRow(Icons.Rounded.Code, if (idioma == "en") "Code" else "Codi",
                             listOf(st.provider, st.model).filter { it.isNotBlank() }.joinToString(" · "))
                         if (conn.local || admin) PrefsLink(PrefsPage.Provider, idioma, st.provider, ::open)
                         // Imatges: d'on surten (servei gratuït, un model triat o cap). Només si el servidor ho diu.
@@ -569,6 +569,7 @@ private fun ConnectionsCard(vm: GregalViewModel, lang: String, page: PrefsPage) 
             Text("Google Calendar", color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
             Text(tr(lang, "app.conn.calHelp"), color = Muted, fontSize = GregalSize.caption, lineHeight = 16.sp,
                 modifier = Modifier.clickable { uris.openUri("https://calendar.google.com/calendar/r/settings") })
+            Spacer(Modifier.height(8.dp))
             cs.calendars.forEach { (name, url) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("$name · $url", color = Ink, fontSize = GregalSize.caption, modifier = Modifier.weight(1f))
@@ -577,7 +578,8 @@ private fun ConnectionsCard(vm: GregalViewModel, lang: String, page: PrefsPage) 
             }
             androidx.compose.material3.OutlinedTextField(calName, { calName = it }, label = { Text(tr(lang, "app.conn.calName")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             androidx.compose.material3.OutlinedTextField(calUrl, { calUrl = it.trim() }, label = { Text(tr(lang, "app.conn.calUrl")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            androidx.compose.material3.OutlinedButton(onClick = {
+            Spacer(Modifier.height(12.dp))
+            androidx.compose.material3.Button(onClick = {
                 vm.saveConnections(org.json.JSONObject().put("add_calendar", org.json.JSONObject().put("name", calName).put("url", calUrl)), tr(lang, "app.conn.calAdded"))
                 calName = ""; calUrl = ""
             }, enabled = calUrl.isNotBlank(), shape = RoundedCornerShape(14.dp)) { Text(tr(lang, "app.conn.add")) }
@@ -588,9 +590,11 @@ private fun ConnectionsCard(vm: GregalViewModel, lang: String, page: PrefsPage) 
             Text("Gmail", color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
             Text(tr(lang, "app.conn.mailHelp"), color = Muted, fontSize = GregalSize.caption, lineHeight = 16.sp,
                 modifier = Modifier.clickable { uris.openUri("https://myaccount.google.com/apppasswords") })
+            Spacer(Modifier.height(8.dp))
             androidx.compose.material3.OutlinedTextField(mailUser, { mailUser = it.trim() }, label = { Text(tr(lang, "app.conn.mailUser")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             androidx.compose.material3.OutlinedTextField(mailPass, { mailPass = it }, label = { Text(tr(lang, if (cs.mailConnected) "app.conn.mailPassSaved" else "app.conn.mailPass")) },
                 singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.Button(onClick = {
                     vm.saveConnections(org.json.JSONObject().put("mail", org.json.JSONObject().put("host", "imap.gmail.com").put("port", 993).put("user", mailUser).put("password", mailPass)), tr(lang, "app.conn.mailOk"))
@@ -614,13 +618,14 @@ private fun ConnectionsCard(vm: GregalViewModel, lang: String, page: PrefsPage) 
                     }
                 }
             }
-            androidx.compose.material3.OutlinedButton(onClick = {
+            Spacer(Modifier.height(12.dp))
+            androidx.compose.material3.Button(onClick = {
                 vm.saveConnections(org.json.JSONObject().put("briefing", org.json.JSONObject().put("enabled", briefOn).put("time", briefTime).put("wind", briefWind)),
                     tr(lang, if (briefOn) "app.conn.briefOk" else "app.conn.briefOff"))
             }, enabled = !briefOn || (briefWind.isNotBlank() && Regex("^\\d{2}:\\d{2}$").matches(briefTime)), shape = RoundedCornerShape(14.dp)) { Text(tr(lang, "app.conn.save")) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { vm.testConnections() }) { Text(tr(lang, "app.conn.test"), color = Sea) }
+            TextButton(onClick = { vm.testConnections() }, contentPadding = PaddingValues(0.dp)) { Text(tr(lang, "app.conn.test"), color = Sea) }
             if (msg.isNotBlank()) Text(msg, color = Muted, fontSize = GregalSize.caption, modifier = Modifier.weight(1f))
         }
     }
