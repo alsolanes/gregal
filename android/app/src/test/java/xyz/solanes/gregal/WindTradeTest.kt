@@ -51,6 +51,18 @@ class WindTradeTest {
         assertEquals("un cop per setmana", t.watches[2].schedule("ca"))
     }
 
+    @Test fun activeAcrossLanguageChangesButNotPauseOrOtherWinds() {
+        val w = WindProfile.parse(profile).trade!!.watches.first().copy(watchId = "rutina-trade-abc", enabled = true)
+        val r = GregalApi.WindRutina("rutina-old","one","Gregal","old","daily","08:00",0.0,w.promptEn,true,"","","")
+        assertEquals(true, w.active("one", null))
+        assertEquals(true, w.active("one", listOf(r)))
+        assertEquals(false, w.active("two", listOf(r)))
+        assertEquals(false, w.active("one", listOf(r.copy(enabled = false))))
+        assertEquals(false, w.active("one", emptyList()))
+        assertEquals(true, w.active("one", listOf(r.copy(id = w.watchId, prompt = "edited"))))
+        assertEquals(true, w.rutina("one","ca").getBoolean("trade"))
+    }
+
     @Test fun senseOficiEsNull() {
         val base = """{"wind":{"id":"a","name":"A","color":"#29BCA3","role":"x"},"knowledge":"","personal_memory":""}"""
         assertNull(WindProfile.parse(base).trade)
@@ -62,12 +74,13 @@ class WindTradeTest {
     @Test fun pintaElPanellIActivaUnaVigilancia() {
         val p = WindProfile.parse(profile)
         val activated = mutableListOf<String>()
+        var studying = false
         ui.setContent {
             CompositionLocalProvider(LocalWindMotion provides false, LocalPal provides DarkPal) {
                 MaterialTheme(colorScheme = DarkPal.scheme()) {
                     Box(Modifier.width(393.dp).background(DarkPal.surface).padding(16.dp).testTag("shot")) {
                         WindTradePanel(null, "ca", p.wind, p.trade!!,
-                            onActivate = { w, done -> activated += w.label("ca"); done(true) }, onExpert = {})
+                            onActivate = { w, done -> activated += w.label("ca"); done(true) }, onExpert = { studying = true })
                     }
                 }
             }
@@ -92,5 +105,11 @@ class WindTradeTest {
                 shot.compress(Bitmap.CompressFormat.PNG, 100, it)
             }
         }
+        ui.onNodeWithTag("wind-trade-expert").performClick()
+        ui.onNodeWithText("Què vols que estudiï?").assertExists()
+        assertEquals(false, studying)
+        ui.onNodeWithText("Comença a estudiar").performClick()
+        ui.waitForIdle()
+        assertEquals(true, studying)
     }
 }

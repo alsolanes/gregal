@@ -1853,7 +1853,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
  function tradePanel(w,tr){const box=el('section','vw-trade');const head=el('div','vw-trade-head');head.append(el('strong','',t(tr.name_ca,tr.name_en)),el('span','vw-trade-level',t('Nivell ','Level ')+tr.level));const meter=el('span','vw-trade-meter');meter.style.setProperty('--lvl',String(Math.min(10,tr.level)));head.append(meter);box.append(head);
   box.append(el('p','vw-muted',t(tr.knowledge+' coneixements estudiats · '+tr.lessons+' lliçons apreses de les converses',tr.knowledge+' studied topics · '+tr.lessons+' lessons learned from chats')));
   if((tr.sources||[]).length){const row=el('div','vw-trade-sources');row.append(el('span','',t('Les seves fonts','Its sources')));for(const src of tr.sources)row.append(el('span','vw-trade-source',src));box.append(row);}
-  if((tr.watches||[]).length){box.append(el('h3','',t('El que pot vigilar per tu','What it can watch for you')));for(const wt of tr.watches){const row=el('div','vw-trade-watch');const label=t(wt.label_ca,wt.label_en);row.append(el('span','',label),el('small','',wt.interval_h?t('cada '+wt.interval_h+' h','every '+wt.interval_h+' h'):wt.monthly?t('un cop al mes','once a month'):wt.weekly?t('un cop per setmana','once a week'):t('cada dia a les ','daily at ')+wt.time));const on=btn(t('Activa','Turn on'),async()=>{on.disabled=true;try{await call('/api/winds/rutina','POST',wt.interval_h?{wind:w.id,kind:'interval',interval_h:wt.interval_h,prompt:t(wt.prompt_ca,wt.prompt_en),name:label}:{wind:w.id,kind:'daily',time:wt.time,prompt:t(wt.prompt_ca,wt.prompt_en),name:label});on.textContent=t('Activada','On');on.classList.add('is-on');}catch(e){on.disabled=false;fail(e);}},'vw-button');row.append(on);box.append(row);}}
+  if((tr.watches||[]).length){box.append(el('h3','',t('El que pot vigilar per tu','What it can watch for you')));for(const wt of tr.watches){const row=el('div','vw-trade-watch');const label=t(wt.label_ca,wt.label_en);row.append(el('span','',label),el('small','',wt.interval_h?t('cada '+wt.interval_h+' h','every '+wt.interval_h+' h'):wt.monthly?t('un cop al mes','once a month'):wt.weekly?t('un cop per setmana','once a week'):t('cada dia a les ','daily at ')+wt.time));const on=btn(t('Activa','Turn on'),async()=>{on.disabled=true;on.textContent=t('Activant…','Turning on…');try{await call('/api/winds/rutina','POST',wt.interval_h?{trade:true,wind:w.id,kind:'interval',interval_h:wt.interval_h,prompt:t(wt.prompt_ca,wt.prompt_en),name:label}:{trade:true,wind:w.id,kind:'daily',time:wt.time,prompt:t(wt.prompt_ca,wt.prompt_en),name:label});on.textContent=t('Activada','On');on.classList.add('is-on');}catch(e){on.disabled=false;on.textContent=t('Torna-ho a provar','Retry');fail(e);}},'vw-button');if(wt.enabled){on.disabled=true;on.textContent=t('Activada','On');on.classList.add('is-on');}row.append(on);box.append(row);}}
   box.append(btn(t('Fes-lo més expert','Make it more expert'),()=>expertStudy(w,tr),'vw-avui-tune'));
   return box;}
  // «Fes-lo més expert»: una sessió d'estudi (winds_expert.go) que acaba en un coneixement desat.
@@ -1861,7 +1861,37 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   const topic=field(d,t('Què vols que estudiï?','What should it study?'),'');topic.placeholder=t('Per exemple: ','For example: ')+(tr?.kit==='sports'?t('la plantilla i el calendari del Barça','Barça squad and fixtures'):tr?.kit==='cooking'?t('cuina de temporada a Catalunya','seasonal cooking'):(roleName(w)||'').toLowerCase());
   const status=el('p','vw-expert-status');d.append(status,el('p','vw-error'));
   const phases={cerca:t('Cercant…','Searching…'),lectura:t('Llegint…','Reading…'),apren:t('Aprenent i escrivint el manual…','Learning and writing it up…'),fet:t('Fet: ja ho sap.','Done: it knows it now.'),error:t('No ha pogut acabar.','It could not finish.')};
-  const go=btn(t('Comença a estudiar','Start studying'),async()=>{const tema=topic.value.trim()||topic.placeholder.replace(/^.*?: /,'');go.disabled=true;await call('/api/winds/expert','POST',{wind:w.id,tema});const tick=async()=>{if(!d.open)return;const st=await call('/api/winds/expert?wind='+encodeURIComponent(w.id)).catch(()=>null);if(!st)return;status.textContent=(phases[st.fase]||'')+(st.passos?' '+st.pas+'/'+st.passos:'');if(st.fase==='fet'||st.fase==='error'){go.disabled=false;return;}setTimeout(tick,2000);};tick();},'vw-primary');
+  const path='/api/winds/expert',url=path+'?wind='+encodeURIComponent(w.id);
+  let attempts=0,started=false;
+  status.setAttribute('role','status');
+  const waiting=value=>{go.disabled=value;topic.disabled=value;};
+  async function tick(){
+   if(!d.open)return;
+   try{
+    const st=await call(url);
+    if(!d.open)return;
+    attempts=0;
+    if(st.tema)topic.value=st.tema;
+    status.textContent=[phases[st.fase],st.error||st.result||(st.pas?st.pas+'/'+st.passos:'')].filter(Boolean).join(' · ');
+    if(!['cerca','lectura','apren'].includes(st.fase)){
+     waiting(false);
+     if(started&&!st.fase)status.textContent=t('L’estudi s’ha interromput. Torna-ho a provar.','Study interrupted. Please retry.');
+     return;
+    }
+   }catch(e){
+    if(++attempts>=5){status.textContent=t('No s’ha pogut recuperar l’estat. Torna-ho a provar.','Could not retrieve progress. Retry.');waiting(false);return;}
+    status.textContent=t('Recuperant la connexió…','Reconnecting…');
+   }
+   setTimeout(tick,2000);
+  }
+  const go=btn(t('Comença a estudiar','Start studying'),async()=>{
+   const tema=topic.value.trim()||roleName(w)||t(tr.name_ca,tr.name_en);
+   attempts=0;started=true;waiting(true);status.textContent=t('Preparant l’estudi…','Starting…');
+   try{await call(path,'POST',{wind:w.id,tema});}
+   catch(e){if(!String(e.message).includes('estudi en marxa')){status.textContent=t('No s’ha pogut iniciar l’estudi. Torna-ho a provar.','Could not start. Please retry.');waiting(false);return;}}
+   tick();
+  },'vw-primary');
+  waiting(true);tick();
   const foot=el('div','vw-dialog-foot');foot.append(btn(t('Tanca','Close'),()=>d.close(),'vw-button'),go);d.append(foot);setTimeout(()=>topic.focus(),0);}
  // ---- El calaix del vent (winds_calaix.go): el que guarda per respondre a l'instant ----
  const rowKey=it=>{for(const k of ['id','key','title','name','team','equip','artist','titol','nom']){const v=it?.[k];if(v!=null&&String(v).trim())return String(v).trim().toLowerCase();}return JSON.stringify(it);};

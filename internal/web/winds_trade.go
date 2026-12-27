@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"gregal/internal/companion"
+	"gregal/internal/jobs"
 )
 
 // Eines d'ofici: el que fa que parlar amb el cuiner no sigui com parlar amb
@@ -195,6 +196,30 @@ func windTradeBrief(w companion.Wind) string {
 	return b.String()
 }
 
+func (s *Server) tradeID(wind string, wt tradeWatch) string {
+	return "rutina-trade-" + respHash(s.localOwner(), wind, wt.CA)
+}
+
+// Older clients created ordinary routines. Match either language and prefer
+// a running copy if an earlier double tap created several.
+func (s *Server) tradeRoutine(list []jobs.Job, wind string, wt tradeWatch) jobs.Job {
+	id := s.tradeID(wind, wt)
+	var paused jobs.Job
+	for _, j := range list {
+		if j.Wind != wind || !s.canSeeWindRoutine(j) || !strings.HasPrefix(j.ID, "rutina-") {
+			continue
+		}
+		if j.ID != id && j.Prompt != wt.PromptCA && j.Prompt != wt.PromptEN {
+			continue
+		}
+		if j.Enabled {
+			return j
+		}
+		paused = j
+	}
+	return paused
+}
+
 // tradeProfile és el que l'app ensenya al perfil: l'ofici, les fonts i les
 // vigilàncies que el vent t'ofereix.
 func (s *Server) tradeProfile(w companion.Wind) map[string]any {
@@ -207,8 +232,14 @@ func (s *Server) tradeProfile(w companion.Wind) map[string]any {
 		sources = append(sources, src.Name)
 	}
 	watches := []map[string]any{}
+	var list []jobs.Job
+	if s.jobs != nil {
+		list, _ = s.jobs.List()
+	}
 	for _, wt := range k.Watches {
+		j := s.tradeRoutine(list, w.ID, wt)
 		watches = append(watches, map[string]any{"label_ca": wt.CA, "label_en": wt.EN, "prompt_ca": wt.PromptCA, "prompt_en": wt.PromptEN, "time": wt.Time, "weekly": wt.Weekly, "interval_h": wt.IntervalH,
+			"routine_id": j.ID, "enabled": j.Enabled, "watch_id": s.tradeID(w.ID, wt),
 			// Les que només parlen el dia 1 es miren cada dia però són mensuals.
 			"monthly": strings.Contains(wt.PromptEN, "1st of the month")})
 	}

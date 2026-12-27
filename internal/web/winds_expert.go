@@ -53,6 +53,7 @@ type expertEstat struct {
 	iniciat time.Time
 	acabat  time.Time
 	error   string
+	result  string
 }
 
 var (
@@ -60,23 +61,25 @@ var (
 	expertActius = map[string]*expertEstat{} // per wind ID
 )
 
-func expertDe(windID string) *expertEstat {
+func (s *Server) expertKey(id string) string { return respHash(s.windStateDir(), s.localOwner(), id) }
+func (s *Server) expertDe(windID string) *expertEstat {
 	expertMu.Lock()
 	defer expertMu.Unlock()
-	return expertActius[windID]
+	return expertActius[s.expertKey(windID)]
 }
 
 // engegaExpert guarda l'estat d'un estudi nou; false si ja hi ha un en marxa.
-func engegaExpert(windID, tema string) *expertEstat {
+func (s *Server) engegaExpert(windID, tema string) *expertEstat {
 	expertMu.Lock()
 	defer expertMu.Unlock()
-	if e, ok := expertActius[windID]; ok {
+	key := s.expertKey(windID)
+	if e, ok := expertActius[key]; ok {
 		if fase, _ := e.estat(); fase != expertFaseFet && fase != expertFaseError && fase != expertFaseInactiu {
 			return nil
 		}
 	}
 	e := &expertEstat{wind: windID, tema: tema, fase: expertFaseCerca, pas: 0, passos: expertPassos, iniciat: time.Now()}
-	expertActius[windID] = e
+	expertActius[key] = e
 	return e
 }
 
@@ -107,6 +110,7 @@ func (e *expertEstat) json() map[string]any {
 	defer e.mu.Unlock()
 	return map[string]any{
 		"wind": e.wind, "tema": e.tema, "fase": e.fase, "pas": e.pas, "passos": e.passos,
+		"error": e.error, "result": e.result,
 		"iniciat": e.iniciat.Unix(), "acabat": e.acabat.Unix(),
 	}
 }
@@ -127,6 +131,7 @@ func expertSystem(w companion.Wind, tema, userName, practica, coneix string) str
 		b.WriteString("\n\nPRACTICE FOLDER (you may write files and run commands only here): " + practica)
 	}
 	b.WriteString("\n\nRULES:")
+	b.WriteString("\n- Start with a gap in your current knowledge. Research that gap, compare independent sources and test your understanding on a concrete example. Preserve correct material on updates. Distinguish evidence from uncertainty. Include a short practical example, common pitfalls, and a repeatable way to verify changing data. Never copy a live prediction into the manual.")
 	b.WriteString("\n- Keep durable facts and reusable methods. Never save a one-off forecast, match odds, live prices or standings as durable facts. Instead keep how, when and where to verify them afresh, with reliable sources.")
 	b.WriteString("\n- Only verified facts from the sources you fetched, and only commands you actually ran successfully here. Never invent facts.")
 	b.WriteString("\n- If a search or a command fails, try another way; note the failure and the fix (it is valuable).")
@@ -157,9 +162,12 @@ func extrauSkill(text string) (nom, titol, descripcio, cos string, ok bool) {
 	if i := strings.Index(t, "---END---"); i >= 0 {
 		t = strings.TrimSpace(t[:i])
 	}
-	// treu tanques de codi que el model hi hagi posat
+	// Strip only a wrapping fence. Keep examples and commands inside the manual.
 	for _, fence := range []string{"```markdown", "```md", "```"} {
-		t = strings.ReplaceAll(t, fence, "")
+		if strings.HasPrefix(t, fence+"\n") {
+			t = strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(t, fence), "```"))
+			break
+		}
 	}
 	// salta qualsevol preàmbul del model: el fitxer comença al primer
 	// "---" que obre línia.
@@ -220,13 +228,18 @@ var expertLoop = func(s *Server, ctx context.Context, brief string, onPas func(p
 // executaExpert és la sessió d'estudi: cercar, practicar i escriure el
 // coneixement (un manual, per a un ofici).
 func (s *Server) executaExpert(w companion.Wind, e *expertEstat) {
+	defer func() {
+		if _, end := e.estat(); end.IsZero() {
+			e.final(expertFaseError, s.tr("L’estudi s’ha interromput. Torna-ho a provar.", "Study interrupted. Please retry."))
+		}
+	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Minute)
 	defer cancel()
 
 	// Carpeta de pràctiques: dins de la de projectes, separada de les feines.
 	practica := ""
 	if base := asseguraProjectes(); base != "" {
-		practica = filepath.Join(base, "_practica", w.ID, practiceSlug(e.tema))
+		practica = filepath.Join(base, "_practica", s.expertKey(w.ID), practiceSlug(e.tema))
 		if os.MkdirAll(practica, 0o755) == nil {
 			ctx = s.windStudyCtx(ctx, practica)
 		} else {
@@ -240,7 +253,7 @@ func (s *Server) executaExpert(w companion.Wind, e *expertEstat) {
 		}
 	}
 	ctx = agent.WithSkillsDirs(ctx, s.windSkillsDir(w.ID))
-	brief := expertSystem(w, e.tema, s.windUserName(), practica, strings.TrimSpace(coneix.String())) + s.windKnowledgeBrief(w.ID)
+	brief := expertSystem(w, e.tema, s.windUserName(), practica, strings.TrimSpace(coneix.String())) + s.windKnowledgeBrief(w.ID) + windTradeBrief(w) + "\nUse the trade sources when relevant, but always return the requested Markdown knowledge file."
 	res, err := expertLoopActual()(s, ctx, brief, func(n int, eines string) {
 		e.mu.Lock()
 		if e.pas < e.passos-1 {
@@ -255,15 +268,15 @@ func (s *Server) executaExpert(w companion.Wind, e *expertEstat) {
 		}
 		e.mu.Unlock()
 	})
-	if err != nil {
-		e.final(expertFaseError, err.Error())
+	if err != nil || res.esgotat || res.parcial {
+		e.final(expertFaseError, s.tr("L’estudi ha quedat incomplet. Prova un tema més concret.", "Incomplete study. Try a narrower topic."))
 		return
 	}
 	e.set(expertFaseApren, e.passos)
 
 	nom, titol, descripcio, cos, ok := extrauSkill(res.text)
 	if !ok {
-		e.final(expertFaseError, "no he pogut escriure el coneixement")
+		e.final(expertFaseError, s.tr("No s’ha pogut preparar la fitxa. Torna-ho a provar.", "Could not prepare the study notes. Please retry."))
 		return
 	}
 	sk := skills.Skill{Nom: skills.Normalitza(nom), Titol: titol, Descripcio: descripcio, Cos: cos}
@@ -271,9 +284,16 @@ func (s *Server) executaExpert(w companion.Wind, e *expertEstat) {
 		sk.Nom = practiceSlug(e.tema) // el manual no trepitja les lliçons
 	}
 	if err := s.saveStudy(w.ID, sk); err != nil {
-		e.final(expertFaseError, err.Error())
+		msg := s.tr("No s’ha pogut desar la fitxa.", "Could not save the study notes.")
+		if err == errShelfConflict {
+			msg = s.tr("La fitxa està fixada. Desfixa-la al Bibliotecari o tria un altre tema.", "Pinned notes. Unpin them in the librarian or choose a different topic.")
+		}
+		e.final(expertFaseError, msg)
 		return
 	}
+	e.mu.Lock()
+	e.result = oneLine(descripcio, 320)
+	e.mu.Unlock()
 	e.final(expertFaseFet, "")
 	// El vent ho diu al seu xat (i l'app en rep la novetat, com el cor).
 	msg := "He après «" + e.tema + "»: " + descripcio + " Ho tinc al coneixement «" + sk.Nom + "»."
@@ -333,7 +353,7 @@ func learnRequest(msg string) (string, bool) {
 // startLearnFromChat engega l'estudi des del xat i torna la resposta del vent.
 func (s *Server) startLearnFromChat(w companion.Wind, tema string) string {
 	ca := s.cfg.Lang() == "ca"
-	e := engegaExpert(w.ID, tema)
+	e := s.engegaExpert(w.ID, tema)
 	if e == nil {
 		if ca {
 			return "Ja estic estudiant: quan acabi t'ho dic aquí."
@@ -368,7 +388,7 @@ func (s *Server) handleWindsExpert(w http.ResponseWriter, r *http.Request) {
 		if tema == "" {
 			tema = vent.Role
 		}
-		e := engegaExpert(vent.ID, tema)
+		e := s.engegaExpert(vent.ID, tema)
 		if e == nil {
 			http.Error(w, "estudi en marxa", http.StatusConflict)
 			return
@@ -380,7 +400,7 @@ func (s *Server) handleWindsExpert(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"ok": true, "wind": vent.ID, "tema": tema})
 	case http.MethodGet:
 		id := strings.TrimSpace(r.URL.Query().Get("wind"))
-		e := expertDe(id)
+		e := s.expertDe(id)
 		if e == nil {
 			writeJSON(w, map[string]any{"wind": id, "fase": expertFaseInactiu})
 			return
