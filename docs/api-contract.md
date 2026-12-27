@@ -814,14 +814,13 @@ Older events have only `text` and no `payload`.
 Autonomous runs also emit `autonomous_checkpoint` with a structured durable
 `payload`: `{number, checks:[{command,code,output?}], review}`. The same data
 is available through event polling and SSE replay, even when the event's
-display `text` is shortened. `checks` is always an array: `[]` when no
-`agent.autonomous.verify` commands are configured (older servers sent
-`null`). `review` is empty when no review ran at this checkpoint, otherwise
-the reviewer verdict (`APROVAT`, `CAL REVISAR: <summary>` or
-`error: <message>`). A zero `code` means the check passed; a missing or
+display `text` is shortened. There are checkpoints only when
+`agent.autonomous.verify` lists commands. `checks` is always an array.
+`review` is now always empty; in older runs it may hold a reviewer verdict
+(`APROVAT`, `CAL REVISAR: <summary>` or `error: <message>`), and those runs
+may also have a checkpoint without checks (`[]` or `null`). A zero `code` means the check passed; a missing or
 invalid code does not establish a result. A `status` line in the session
-language accompanies the checkpoint only when there is something to report
-(check results or a review). Older events may contain only JSON in `text`;
+language with the check results accompanies the checkpoint. Older events may contain only JSON in `text`;
 clients should ignore checkpoint details they cannot parse.
 
 ## Shared Run Queue

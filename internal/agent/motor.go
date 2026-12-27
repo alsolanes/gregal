@@ -344,10 +344,8 @@ type Torn struct {
 	autoInici          time.Time
 	autoCheckpoint     int
 	autoNextCheckpoint int
-	// ckRevisor guarda d'on parteix el torn autònom (CheckpointDiff).
-	ckRevisor         *CheckpointReviewer
-	checkpointPendent bool
-	longRunChecked    bool
+	checkpointPendent  bool
+	longRunChecked     bool
 
 	sintesiDemanada bool
 	// esgotat: la síntesi l'ha forçada el motor (pressupost, model encallat
@@ -406,11 +404,6 @@ func NouTorn(o OpcionsTorn) *Torn {
 	if o.Cfg != nil {
 		t.autoNextCheckpoint = o.Cfg.AutonomousConfig().CheckpointEvery
 	}
-	if t.autonom() {
-		if dir := t.dirProjecte(); dir != "" {
-			t.ckRevisor = NewCheckpointReviewer(dir)
-		}
-	}
 	return t
 }
 
@@ -424,16 +417,6 @@ func (t *Torn) dirProjecte() string {
 		return t.o.Pol.ProjectDir
 	}
 	return ""
-}
-
-// CheckpointDiff és el diff que ha de veure el revisor d'un checkpoint: el
-// que ha canviat dir des que va començar el torn, i si cal revisar-lo (no si
-// és buit ni si és igual que a l'última revisió).
-func (t *Torn) CheckpointDiff(dir string) (string, bool) {
-	if t.ckRevisor == nil || t.ckRevisor.dir != dir {
-		t.ckRevisor = &CheckpointReviewer{dir: dir}
-	}
-	return t.ckRevisor.Diff()
 }
 
 // Tasca és la tasca del torn (el revisor automàtic la llegeix).
@@ -1516,7 +1499,7 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 		t.descartaPendents()
 		return append(evs, avisClau("app.autonomAturat", motiu))
 	}
-	if t.autonom() && t.execs >= t.autoNextCheckpoint {
+	if t.autonom() && t.execs >= t.autoNextCheckpoint && t.o.Cfg != nil && len(t.o.Cfg.AutonomousConfig().Verify) > 0 {
 		t.checkpointPendent = true
 	}
 	return evs
@@ -1591,21 +1574,13 @@ func (t *Torn) topall() string {
 }
 
 // RepCheckpoint alimenta el resultat d'un checkpoint autònom.
-func (t *Torn) RepCheckpoint(resum, veredicte string) []Event {
+func (t *Torn) RepCheckpoint(resum string) []Event {
 	t.autoCheckpoint++
 	if t.o.Cfg != nil {
 		t.autoNextCheckpoint += t.o.Cfg.AutonomousConfig().CheckpointEvery
 	}
 	t.Hist = append(t.Hist, llm.Message{Role: "user", Content: resum})
-	evs := []Event{notaClau("app.checkpoint", t.autoCheckpoint)}
-	if veredicte != "" {
-		if strings.HasPrefix(veredicte, "APROVAT") {
-			evs = append(evs, nota("✓ "+veredicte))
-		} else {
-			evs = append(evs, avis("⚠ "+veredicte))
-		}
-	}
-	return evs
+	return []Event{notaClau("app.checkpoint", t.autoCheckpoint)}
 }
 
 // CheckpointNum és el número del checkpoint autònom en curs.

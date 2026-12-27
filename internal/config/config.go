@@ -212,7 +212,6 @@ type VerifyCfg struct {
 // completen amb defaults quan es carrega el config.
 type AutonomousCfg struct {
 	CheckpointEvery int      `yaml:"checkpoint_every"`
-	ReviewEvery     int      `yaml:"review_every"`
 	MaxMinutes      int      `yaml:"max_minutes"`
 	MaxToolSteps    int      `yaml:"max_tool_steps"`
 	MaxCostUSD      float64  `yaml:"max_cost_usd"`
@@ -562,9 +561,6 @@ func (c *Config) AutonomousConfig() AutonomousCfg {
 	a := c.Agent.Autonomous
 	if a.CheckpointEvery <= 0 {
 		a.CheckpointEvery = 10
-	}
-	if a.ReviewEvery <= 0 {
-		a.ReviewEvery = 2
 	}
 	if a.MaxMinutes <= 0 {
 		a.MaxMinutes = 600
@@ -1161,7 +1157,6 @@ agent:
   # Mode autònom: treballa per fites, verifica i reprèn mentre hi hagi progrés.
   autonomous:
     checkpoint_every: 10
-    review_every: 2
     max_minutes: 600
     max_tool_steps: 2000
     max_cost_usd: 0
@@ -1309,9 +1304,6 @@ func Load(path string) (*Config, string, error) {
 	}
 	if c.Agent.Autonomous.CheckpointEvery <= 0 {
 		c.Agent.Autonomous.CheckpointEvery = 10
-	}
-	if c.Agent.Autonomous.ReviewEvery <= 0 {
-		c.Agent.Autonomous.ReviewEvery = 2
 	}
 	if c.Agent.Autonomous.MaxMinutes <= 0 {
 		c.Agent.Autonomous.MaxMinutes = 600
@@ -1489,9 +1481,6 @@ func (c *Config) Validate() error {
 	a := c.AutonomousConfig()
 	if a.CheckpointEvery < 1 || a.CheckpointEvery > 200 {
 		return fmt.Errorf("agent.autonomous.checkpoint_every %d fora de rang (1-200)", a.CheckpointEvery)
-	}
-	if a.ReviewEvery < 1 || a.ReviewEvery > 50 {
-		return fmt.Errorf("agent.autonomous.review_every %d fora de rang (1-50)", a.ReviewEvery)
 	}
 	if a.MaxMinutes < 1 || a.MaxMinutes > 7*24*60 {
 		return fmt.Errorf("agent.autonomous.max_minutes %d fora de rang (1-10080)", a.MaxMinutes)

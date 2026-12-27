@@ -67,8 +67,7 @@ With a local server Gregal:
 
 Things that did not matter on short tasks and that you can leave at their
 defaults: the design decision step (it answers NONE on small tasks; on a
-two-hour task it cost about two minutes), the autonomous checkpoints and
-reviews (about a second each) and the context window (read from `/props` or
+two-hour task it cost about two minutes) and the context window (read from `/props` or
 `/v1/models`). No short task hit `max_tokens: 8192` on `code`.
 
 **For long tasks, give `code` `max_tokens: 16384`** if the window is large

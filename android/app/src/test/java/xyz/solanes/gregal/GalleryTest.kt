@@ -141,6 +141,9 @@ class GalleryTest {
         shoot("Calaix", Screen.Company, { GregalDrawerContent(vm, lang, Screen.Company, false, "casa", "botiga", "main", {}) {} })
         shoot("Calaix-Codi", Screen.Chat, { CodiTheme(pal) { GregalDrawerContent(vm, lang, Screen.Chat, false, "casa", "botiga", "main", {}) {} } })
         shoot("Persistent", Screen.Feina, { PersistentScreen(vm.conn.value, lang) {} })
+        shoot("Persistent-nova", Screen.Feina, { PersistentScreen(vm.conn.value, lang, "") {} })
+        ui.onNode(androidx.compose.ui.test.hasTestTag("persistent-more")).performSemanticsAction(SemanticsActions.OnClick)
+        shoot("Persistent-opcions", Screen.Feina, instead.value)
         vm.winds.value.firstOrNull { it.id == "mestral" }?.let { w -> shoot("Perfil", Screen.Company, { WindProfileDialog(vm, lang, w) {} }) }
         shoot("Nota", Screen.Notes) { vm.notes.value?.notes?.firstOrNull()?.let { vm.openNote(it.id) } }
         shoot("Doc", Screen.Docs) { vm.docs.value.firstOrNull()?.let { vm.openDoc(it) } }

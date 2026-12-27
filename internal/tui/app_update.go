@@ -1032,7 +1032,6 @@ func (m Model) onAutonomousCheckpointMsg(msg autonomousCheckpointMsg) (tea.Model
 		return m, nil
 	}
 	m.busy = false
-	resum := agent.RenderCheckpoint(msg.checks, msg.verdict)
-	m.pinta(m.torn.RepCheckpoint(resum, msg.verdict))
+	m.pinta(m.torn.RepCheckpoint(agent.RenderCheckpoint(msg.checks)))
 	return m.avanca()
 }

@@ -43,9 +43,6 @@ const TimeoutCompactacio = 10 * time.Minute
 // tests l'escurcin.
 var EsperesCaiguda = []time.Duration{30 * time.Second, 90 * time.Second, 3 * time.Minute}
 
-// timeoutRevisioCheckpoint és el temps del revisor d'un checkpoint autònom.
-const timeoutRevisioCheckpoint = 60 * time.Second
-
 // Conductor fa les crides de model d'un torn.
 type Conductor struct {
 	Client *llm.Client
@@ -178,42 +175,15 @@ func (c *Conductor) Decisio(ctx context.Context, p Pas, onText func(string)) (st
 }
 
 // Checkpoint passa el checkpoint autònom (OrdreCheckpoint) i n'alimenta el
-// motor. Torna també les comprovacions i el veredicte per a qui els pinta.
-func (c *Conductor) Checkpoint(ctx context.Context) ([]AutonomousCheck, string, []Event) {
-	checks, veredicte := CheckpointAutonom(ctx, c.Client, c.Cfg, c.Dir, c.Torn, c.Torn.Hist, c.Torn.CheckpointNum()+1)
-	return checks, veredicte, c.Torn.RepCheckpoint(RenderCheckpoint(checks, veredicte), veredicte)
+// motor.
+func (c *Conductor) Checkpoint(ctx context.Context) []Event {
+	return c.Torn.RepCheckpoint(RenderCheckpoint(CheckpointAutonom(ctx, c.Cfg, c.Dir)))
 }
 
-// CheckpointAutonom corre les comprovacions del config (agent.autonomous.
-// verify) i, cada review_every checkpoints, el revisor. num és el número
-// del checkpoint que es passa ara (el primer és l'1). El veredicte és "",
-// "APROVAT", "CAL REVISAR: …" o "error: …". El revisor només mira el que ha
-// fet aquest torn (torn.CheckpointDiff), i res si no ha canviat des de
-// l'última revisió: tornar-hi repetia la mateixa queixa. Sense torn no hi
-// ha revisió.
-func CheckpointAutonom(ctx context.Context, client *llm.Client, cfg *config.Config, dir string, torn *Torn, hist []llm.Message, num int) ([]AutonomousCheck, string) {
-	autoCfg := cfg.AutonomousConfig()
-	var checks []AutonomousCheck
-	if len(autoCfg.Verify) > 0 {
-		cctx, cancel := context.WithTimeout(ctx, verifyTimeout)
-		checks = RunAutonomousChecks(cctx, dir, autoCfg.Verify)
-		cancel()
-	}
-	if autoCfg.ReviewEvery <= 0 || num%autoCfg.ReviewEvery != 0 || torn == nil {
-		return checks, ""
-	}
-	diff, nou := torn.CheckpointDiff(dir)
-	if !nou {
-		return checks, ""
-	}
-	rctx, cancel := context.WithTimeout(ctx, timeoutRevisioCheckpoint)
+// CheckpointAutonom corre les comprovacions del config
+// (agent.autonomous.verify). Sense comprovacions no hi ha checkpoint.
+func CheckpointAutonom(ctx context.Context, cfg *config.Config, dir string) []AutonomousCheck {
+	cctx, cancel := context.WithTimeout(ctx, verifyTimeout)
 	defer cancel()
-	v, _, err := AutonomousReview(rctx, client, cfg, AutonomousTranscript(hist), diff)
-	switch {
-	case err != nil:
-		return checks, "error: " + err.Error()
-	case v.Approved:
-		return checks, "APROVAT"
-	}
-	return checks, "CAL REVISAR: " + v.Summary
+	return RunAutonomousChecks(cctx, dir, cfg.AutonomousConfig().Verify)
 }

@@ -20,8 +20,8 @@ mode comes from `mode:` in the config.
   saved to the project's backlog as a proposed item, and a block with
   `id: <n>` revises item n. `/goal` lists the open items and starts one.
 - **autonomous** — work through milestones without asking at every step:
-  checks run every `checkpoint_every` steps and a reviewer passes every
-  `review_every`, with a time cap (`max_minutes`). The mode for long jobs.
+  the configured checks (`verify`) run every `checkpoint_every` steps, with a
+  time cap (`max_minutes`). The mode for long jobs.
 
 Shift+Tab cycles through code, inspect, chat and goal. Autonomous must be
 requested explicitly (`/mode autonomous`): it can work alone for hours,
