@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.79 - 2026-12-27 - Codi acaba abans
+
 - **Codi acaba abans.** Ja no demana una crítica del seu propi pla abans de començar, i la tria de tecnologia només es fa en projectes que encara no tenen codi. En deu proves amb un model local, el temps mitjà ha baixat de 638 a 431 segons. Quan demanes tu un pla, la crítica es manté.
 - **Targetes iguals a tot el mòbil.** Notes, Automatitzacions, Activitat, Desat i Feina fan servir les mateixes targetes que la resta de pantalles, en clar i en fosc.
 - **La portada dels Vents en finestres mitjanes** manté els botons del missatge en una sola fila mentre hi càpiguen.
