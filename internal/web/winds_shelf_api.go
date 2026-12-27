@@ -28,10 +28,16 @@ func (s *Server) handleShelf(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown wind", 400)
 		return
 	}
+	if r.Method == http.MethodPost && q.Action == "review" {
+		if err := s.reviewShelf(r.Context(), q.Wind, q.ID, time.Now(), true); err != nil {
+			http.Error(w, "knowledge review unavailable", http.StatusServiceUnavailable)
+			return
+		}
+	}
 	windLibraryMu.Lock()
 	defer windLibraryMu.Unlock()
 	now := time.Now()
-	if r.Method == http.MethodPost {
+	if r.Method == http.MethodPost && q.Action != "review" {
 		if err := s.applyShelfRequest(q, now); err != nil {
 			http.Error(w, err.Error(), http.StatusConflict)
 			return

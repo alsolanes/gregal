@@ -127,6 +127,7 @@ func expertSystem(w companion.Wind, tema, userName, practica, coneix string) str
 		b.WriteString("\n\nPRACTICE FOLDER (you may write files and run commands only here): " + practica)
 	}
 	b.WriteString("\n\nRULES:")
+	b.WriteString("\n- Keep durable facts and reusable methods. Never save a one-off forecast, match odds, live prices or standings as durable facts. Instead keep how, when and where to verify them afresh, with reliable sources.")
 	b.WriteString("\n- Only verified facts from the sources you fetched, and only commands you actually ran successfully here. Never invent facts.")
 	b.WriteString("\n- If a search or a command fails, try another way; note the failure and the fix (it is valuable).")
 	b.WriteString("\n- Write in the user's language (Catalan if unsure). Practical, under ~250 lines.")
@@ -269,7 +270,7 @@ func (s *Server) executaExpert(w companion.Wind, e *expertEstat) {
 	if sk.Nom == windLessonsSkill {
 		sk.Nom = practiceSlug(e.tema) // el manual no trepitja les lliçons
 	}
-	if err := s.saveWindSkill(w.ID, sk); err != nil {
+	if err := s.saveStudy(w.ID, sk); err != nil {
 		e.final(expertFaseError, err.Error())
 		return
 	}
@@ -285,6 +286,22 @@ func (s *Server) executaExpert(w companion.Wind, e *expertEstat) {
 		}
 	}
 	postWindMessage(s, w, "expert", msg)
+}
+
+// Expert study must not overwrite pinned material.
+func (s *Server) saveStudy(id string, sk skills.Skill) error {
+	windLibraryMu.Lock()
+	defer windLibraryMu.Unlock()
+	b, err := s.readShelf(id, time.Now())
+	if err != nil {
+		return err
+	}
+	for _, n := range b.Notes {
+		if n.Pinned && shelfCard(n) == sk.Nom {
+			return errShelfConflict
+		}
+	}
+	return s.saveWindSkill(id, sk)
 }
 
 // practiceSlug fa un nom de carpeta curt del tema.

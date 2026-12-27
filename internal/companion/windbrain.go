@@ -74,5 +74,5 @@ func WindBrainSystem(brain string) string {
 	if strings.TrimSpace(brain) == "" {
 		return ""
 	}
-	return "\n\nSAVED NOTES ABOUT YOUR TOPIC (past facts, possibly outdated: check what can change):\n" + brain
+	return "\n\nSAVED NOTES ABOUT YOUR TOPIC (past facts, possibly outdated: check what can change). Never reuse past odds, forecasts or standings as current. Verify against fresh sources or say you cannot confirm:\n" + brain
 }
