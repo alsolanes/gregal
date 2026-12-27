@@ -21,3 +21,9 @@ before making changes.
   explicit verdict there is no approval.
 - Do not commit `config.yaml` (it holds keys), binaries, session history or
   personal identifiers.
+
+- Every new or changed user-facing feature must ship with wind-readable
+  documentation in `internal/skills/integrades/gregal-<topic>.md`. Include
+  Catalan and English discovery terms in the description, purpose, entry
+  points, permissions and limits in the body. Add a retrieval test with a
+  natural user question. Keep the guide in sync when renaming or removing features.

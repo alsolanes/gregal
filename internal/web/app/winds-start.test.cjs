@@ -349,7 +349,7 @@ test('in Free mode a wind’s profile and the create dialog let you pick its ava
   assert.equal(pick.value, 'esperit');
   pick.value = 'cares'; await pick.onchange();
   assert.deepEqual([lastWindPost(f).id, lastWindPost(f).avatar], ['xaloc', 'cares']);
-  await byText(f.page, 'button', 'Create your own wind').click(); await settle();
+  await byText(f.page, 'button', 'Create a wind').click(); await settle();
   const dialog = f.doc.body.children.at(-1);
   dialog.querySelector('input').value = 'Lupa';
   dialog.querySelector('#windAvatar').value = 'esperit';
@@ -371,7 +371,7 @@ function creatorBoot(suggest) {
 }
 async function openCreator(f) {
   await byText(f.nav, 'button', 'Winds').click(); await settle();
-  await byText(f.page, 'button', 'Create your own wind').click(); await settle();
+  await byText(f.page, 'button', 'Create a wind').click(); await settle();
   return f.doc.body.children.at(-1);
 }
 const creatorFields = d => { const [name, role, tint] = d.querySelectorAll('input'), [describe, persona] = d.querySelectorAll('textarea'), [shape, eyes, mouth] = d.querySelectorAll('select'); return { name, role, tint, describe, persona, shape, eyes, mouth }; };
@@ -1535,4 +1535,76 @@ test('choosing a specialist on the start page keeps the draft and starts a fresh
   await settle();
   assert.deepEqual(f.requests.find(r => r.url === '/api/winds/chat/stream').body,
     { wind: 'xaloc', session: 'company-xaloc-s9', message: 'Busca concerts' });
+});
+
+test('Importing Ada previews selected skills before writing',async()=>{
+ const url='/api/winds/import-skills',ok=data=>({ok:true,json:async()=>data});
+ const f=await boot({api:r=>{
+  if(r.url===url+'?source=ada')return ok({items:[{Name:'demo',Body:'Read me',Learned:true},{Name:'other',Body:'Do not copy'}]});
+  if(r.url===url)return ok(r.method==='GET'?{sources:[{Label:'Hermes · Ada',ID:'ada'}]}:{Count:1});
+ }});
+ await byText(f.nav, 'button', 'Winds').click(); await settle();
+ const create=byText(f.page,'button','Create a wind');
+ const launch=byText(f.page,'button','Import an agent');
+ assert.equal(create.parentNode,launch.parentNode);
+ await launch.click();
+ const click=async text=>byText(f.doc.body,'button',text).click();
+ await click('Hermes · Ada');
+ await click('Select learned');
+ const d=f.doc.body.querySelector('.vw-import'),target=d.querySelector('select');
+ target.value='new';target.onchange();
+ await click('Review import');
+ const posts=()=>f.requests.filter(r=>r.method==='POST'&&r.url===url);
+ assert.equal(posts().length,1);
+ assert.equal(posts()[0].body.Create,'Ada');
+ assert.equal(posts()[0].body.Items.length,1);
+ assert.equal(posts()[0].body.Confirm,undefined);
+ await click('Import (1)');
+ assert.equal(posts()[1].body.Confirm,true);
+});
+
+test('home proposes a server profile without loading its instructions until selected',async()=>{
+ const url='/api/winds/import-skills',ok=data=>({ok:true,json:async()=>data});
+ const profile={Label:'Hermes · Ada',ID:'ada',Name:'Ada',Revision:'v1',Count:1};
+ const f=await boot({api:r=>{
+  if(r.url===url+'?offers=1')return ok({offers:[profile]});
+  if(r.url===url+'?source=ada')return ok({items:[{Name:'demo',Body:'Read me',Learned:true}],persona:'Profile voice'});
+  if(r.url===url)return ok(r.method==='GET'?{sources:[profile]}:{Count:1});
+ }});
+ await settle();
+ const notice=f.page.querySelector('.vw-agent-offer');
+ assert.ok(notice?.textContent.includes('Ada'));
+ assert.equal(f.requests.some(r=>r.url.includes('?source=')),false);
+ await byText(notice,'button','Create a wind').click();
+ const d=f.doc.body.querySelector('.vw-import');
+ assert.ok(d.textContent.includes('Profile instructions'));
+ await byText(d,'button','Select learned').click();
+ await byText(d,'button','Review import').click();
+ const req=f.requests.find(r=>r.method==='POST'&&r.url===url);
+ assert.equal(req.body.Source,'ada');
+ assert.equal(req.body.Revision,'v1');
+ assert.equal(req.body.Persona,undefined);
+ assert.equal(req.body.Create,'Ada');
+});
+
+test('a complex reply offers an editable brief without generating or saving on its own',async()=>{
+ const done={wind:'xaloc',messageId:'m1',skillBrief:'Check dates',history:[{from:'user',text:'Dates'},{from:'pet',id:'m1',text:'Done'}]};
+ const f=await boot({api:r=>{
+  if(r.url==='/api/winds/chat/stream')return slowStream([['done',done]],()=>{});
+  if(r.url==='/api/winds/skill-draft')return {ok:true,json:async()=>({Name:'dates',Description:'Check dates',Body:'Check the format'})};
+ }});
+ await byText(f.page.querySelector('.vw-start-faces'),'button','Xaloc').click();
+ await settle();
+ f.page.querySelector('textarea').value='Dates';
+ await f.page.querySelector('.vw-composer').requestSubmit();
+ await settle();
+ await byText(f.page,'button','Turn into a skill').click();
+ const d=f.doc.body.querySelector('.vw-dialog'),brief=d.querySelector('textarea');
+ assert.equal(brief.value,'Check dates');
+ assert.ok(!f.requests.some(r=>r.url==='/api/winds/skill-draft'));
+ brief.value='Check date formats';
+ await byText(d,'button','Draft with AI').click();
+ assert.equal(f.requests.find(r=>r.url==='/api/winds/skill-draft').body.Brief,brief.value);
+ assert.ok(byText(d,'button','Save skill'));
+ assert.ok(!f.requests.some(r=>r.method==='POST'&&r.url==='/api/winds/import-skills'));
 });

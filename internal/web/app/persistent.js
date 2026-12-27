@@ -63,11 +63,13 @@ function statusBadge(tasks){
   const running=tasks.filter(x=>active(x.status));
   const approval=running.some(x=>x.approval);
   document.querySelectorAll('#persistentEntry,[data-rail=persistent]').forEach(b=>{
+    if(b.id==='persistentEntry')b.hidden=!running.length;
     b.classList.toggle('pr-live',running.length>0);
     b.classList.toggle('pr-wait',approval);
     b.title='Persistent'+(approval?' · '+stateName('approval'):running.length?' · '+running.length+' '+stateName('running').toLowerCase():'');
     b.setAttribute('aria-label',b.title);
   });
+  updateChatTasks(tasks);
   lastActive=running.length>0;
   observe(tasks,running);
   if(lastActive&&document.hidden&&window.gregalDesktop&&!watcher)watcher=setTimeout(watch,4600);
@@ -90,7 +92,7 @@ async function watch(){
 }
 document.addEventListener('visibilitychange',watch);
 if(document.getElementById('persistentEntry')){
-  document.getElementById('persistentEntry').addEventListener('click',()=>showPersistent({compose:true}));
+  document.getElementById('persistentEntry').addEventListener('click',()=>showPersistent());
   watcher=setTimeout(watch,3000);
 }
 
@@ -307,3 +309,81 @@ function showPersistent({compose=false,taskID='',seed}={}) {
   }).catch(e=>{view.replaceChildren();report(e)});
 }
 window.gregalPersistent=showPersistent;
+
+
+// Mode belongs to the composer thread. Changing it never stops submitted work.
+const chatModes=new Map();
+const mountedChat=new WeakMap();
+function mountChat(input,key){
+  if(!input)return;
+  const previous=mountedChat.get(input);
+  if(previous?.key===key)return;
+  previous?.node.remove();
+  const node=document.createElement('button');
+  node.type='button';node.className='pr-inline';node.hidden=true;
+  const row=input.closest('form')?.querySelector('.composer-row');
+  if(row)row.prepend(node);else input.before(node);
+  mountedChat.set(input,{key,node});
+  node.onclick=()=>{
+    const mode=chatModes.get(key);
+    if(mode?.id)showPersistent({taskID:mode.id});
+    else input.focus();
+  };
+  if(chatModes.has(key)){chatModes.get(key).node=node;paintMode(chatModes.get(key));}
+}
+function paintMode(mode){
+  const node=mode.node;
+  if(!node?.isConnected)return;
+  node.hidden=!mode.enabled&&!mode.error&&!mode.sending;
+  node.textContent=mode.error||['Persistent',mode.sending?t('Enviant…','Sending…'):mode.label||t('Actiu','On')].join(' · ');
+  node.title=t('/persistent per desactivar','Type /persistent to turn off');
+}
+function updateChatTasks(tasks){
+  for(const mode of chatModes.values()){
+    const item=tasks.find(x=>x.id===mode.id);
+    if(!item){
+      if(mode.id)mode.label=t('Veure la feina','View task');
+      paintMode(mode);continue;
+    }
+    mode.label=stateName(item.approval?'approval':item.status);paintMode(mode);
+  }
+}
+function sendChat(input,key,scope,attachments,clearDraft){
+  const text=input.value.trim(),toggle=/^\/persistent$/i.test(text);
+  let mode=chatModes.get(key);
+  if(!toggle&&!mode?.enabled)return false;
+  mountChat(input,key);
+  if(!mode){mode={enabled:false};chatModes.set(key,mode);}
+  mode.node=mountedChat.get(input).node;
+  const clear=()=>{
+    if(mountedChat.get(input)?.key!==key||input.value.trim()!==text)return;
+    input.value='';clearDraft?.();input.dispatchEvent(new Event('input'));
+  };
+  if(toggle){
+    mode.enabled=!mode.enabled;mode.error='';clear();paintMode(mode);
+    if(!mode.enabled&&!mode.sending)chatModes.delete(key);
+    return true;
+  }
+  if(mode.sending||!text)return true;
+  if(attachments||text.length>6000){
+    mode.error=t('Persistent admet text de fins a 6.000 caràcters, sense adjunts.','Persistent takes up to 6,000 characters of text without attachments.');
+    paintMode(mode);return true;
+  }
+  mode.sending=true;mode.error='';paintMode(mode);
+  (async()=>{
+    try{
+      const info=await request(),worker=info.models[scope];
+      if(!mode.enabled||mountedChat.get(input)?.key!==key||!input.isConnected||input.value.trim()!==text)return;
+      if(info.gated||!worker?.allowed||scope==='code'&&!info.workspace)throw new Error(explain(info.gated?'setup':!worker?.allowed?'model':'workspace'));
+      const task=await request('',{action:'start',target:worker.target,reviewTarget:worker.target,
+        workspace:scope==='draft'?'':info.workspace,
+        spec:{task:text,scope,criteria:[],reviewer:false,rounds:Math.min(MAX_ROUNDS,info.maxRounds),minutes:Math.min(120,info.maxMinutes)}});
+      mode.id=task.id;mode.label=t('Veure la feina','View task');clear();watch();
+    }catch(e){mode.error=e.message;}
+    finally{mode.sending=false;paintMode(mode);}
+  })();
+  return true;
+}
+window.gregalPersistentChat={mount:mountChat,send:sendChat};
+document.addEventListener('gregal:session',e=>mountChat(document.getElementById('in'),'code:'+e.detail.id));
+document.addEventListener('gregal:session-closed',e=>chatModes.delete('code:'+e.detail.id));

@@ -124,7 +124,7 @@ internal fun FeinaScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     // «Tasca persistent» des d'un xat: s'obre la pestanya amb el formulari i el text ja posat.
     val seed by vm.persistentSeed.collectAsState()
     var seedTask by rememberSaveable(origin) { mutableStateOf<String?>(null) }
-    LaunchedEffect(seed) { seed?.let { seedTask = it; persistent = true; vm.persistentSeedUsed() } }
+    LaunchedEffect(seed) { seed?.let { seedTask = it.takeIf { value -> value.isNotBlank() }; persistent = true; vm.persistentSeedUsed() } }
     val tabs = androidx.compose.runtime.key(origin) { androidx.compose.runtime.saveable.rememberSaveableStateHolder() }
     val tasks by vm.windTasks.collectAsState()
     val tasksError by vm.windTasksError.collectAsState()

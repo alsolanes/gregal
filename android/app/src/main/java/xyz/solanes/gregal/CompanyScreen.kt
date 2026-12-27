@@ -1,5 +1,7 @@
 package xyz.solanes.gregal
 
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.runtime.key
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -141,6 +143,8 @@ fun CompanyScreen(vm: GregalViewModel, openDrawer: () -> Unit) {
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLibrary: () -> Unit = {}, openPet: (Pet?) -> Unit) {
+    var importing by remember { mutableStateOf(false) }
+    val importLabel = if (lang == "en") "Import an agent" else "Importa un agent"
     var rulesOpen by remember { mutableStateOf(false) }
     var fesOpen by remember { mutableStateOf(false) }
     var apresOpen by remember { mutableStateOf(false) }
@@ -190,6 +194,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     val newsCount by vm.windNewsCount.collectAsState()
     val pendingNews by vm.windPending.collectAsState()
     val conn by vm.conn.collectAsState()
+    var offer by remember(conn) { mutableStateOf<AgentOffer?>(null) }
+    if (importing) key(conn) { AgentImport(vm, conn, lang, offer) { importing = false; offer = null } }
     // Qui treballa segons el servidor (RemoteWorking.kt): també el que han engegat un altre dispositiu, un
     // recordatori o la colla d'un grup. Abans només es veia el que havia engegat aquest mòbil.
     LifecyclePoll(conn) { vm.followRemoteWorking() }
@@ -411,8 +417,10 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         GregalMenuItem(tr(lang, "app.shared.new"), { menu = false; sharedCreate = true },
                             icon = Icons.Rounded.FolderShared)
                         MenuDivider()
-                        GregalMenuItem(tr(lang, "app.company.windNew"), { menu = false; vm.showWindCreator(true) },
+                        GregalMenuItem(tr(lang, "app.company.windNewTitle"), { menu = false; vm.showWindCreator(true) },
                             icon = Icons.Rounded.Air)
+                        GregalMenuItem(importLabel, { menu = false; importing = true },
+                            icon = Icons.Rounded.FileDownload)
                         GregalMenuItem(tr(lang, "app.crew.title"), { menu = false; vm.openCrew() },
                             icon = Icons.Rounded.Diversity3)
                     }
@@ -437,6 +445,9 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 } else Column {
                     val backHome = !manage && tab != "home"
                     if (manage) StudioHeader(navLabel(lang, NavDest.Winds), lang, null) {
+                        IconButton(onClick = { importing = true }) {
+                            Icon(Icons.Rounded.FileDownload, importLabel, tint = Sea)
+                        }
                         IconButton(onClick = { vm.showWindCreator(true) }, modifier = Modifier.size(42.dp).background(Sea, CircleShape)) {
                             Icon(Icons.Rounded.Add, tr(lang, "app.company.windNew"), tint = Color.White)
                         }
@@ -499,6 +510,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                             activeWind?.let { live.value[it] }?.let { windProgressLabel(lang, it) }
                         }
                     }
+                    ProfileNotice(conn, lang) { offer = it; importing = true }
+                    PersistentHint(vm, "home:" + homeWind.id, lang)
                     VentsStartPage(
                         // El quadre de la portada comença una conversa nova: només el bloqueja un torn d'aquest mòbil.
                         lang, userName, winds, threads, askText.value, { askText.value = it }, busy = homeWind.id in localBusy,
@@ -507,7 +520,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         },
                         selectedId = homeWind.id, onSelect = { selectedId = it.id },
                         onSend = { text ->
-                            if (vm.startWindConversation(homeWind.id, text, initialThinking = level) { askText.value = it }) askText.value = ""
+                            if (!vm.chatPersistence("home:" + homeWind.id, text) { if (askText.value.trim() == text.trim()) askText.value = "" } &&
+                                vm.startWindConversation(homeWind.id, text, initialThinking = level) { askText.value = it }) askText.value = ""
                         },
                         onWind = { w, face -> landing = w.id to face; vm.openWindFromHome(w.id) },
                         onThread = { t -> vm.resumeWindThread(t.wind, t.name) },
@@ -556,7 +570,9 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     onSend = { text ->
                         // Al Ventet: respon ell o ho passa a qui toca, i el xat es
                         // queda aquí mateix; res de canviar de finestra.
-                        homeFollow.send(); vm.askCap(text); askText.value = ""
+                        if (!vm.chatPersistence("cap", text) { if (askText.value.trim() == text.trim()) askText.value = "" }) {
+                            homeFollow.send(); vm.askCap(text); askText.value = ""
+                        }
                     },
                     modifier = Modifier.fillMaxSize().padding(pad),
                     chat = if (chatting) ({ VentetThread(vm, lang, winds, homeList, homeFollow, Color(capSt.argb), showEmpty = false) }) else null,
@@ -858,6 +874,9 @@ internal fun windStateLabel(lang: String, mood: WindMood, busy: Boolean): String
  */
 @Composable
 private fun VentsWelcome(vm: GregalViewModel, lang: String) {
+    var importing by remember { mutableStateOf(false) }
+    val source by vm.conn.collectAsState()
+    if (importing) key(source) { AgentImport(vm, source, lang) { importing = false } }
     val squads by vm.squads.collectAsState()
     val user by vm.usuari.collectAsState()
     var activating by remember { mutableStateOf(false) }
@@ -901,6 +920,9 @@ private fun VentsWelcome(vm: GregalViewModel, lang: String) {
             }
         } else androidx.compose.material3.TextButton(onClick = { vm.showWindCreator(true) }) {
             Text(tr(lang, "app.vents.welcomeOwn"), color = Sea, fontSize = GregalSize.body)
+        }
+        androidx.compose.material3.TextButton(onClick = { importing = true }) {
+            Text(if (en) "Import an agent" else "Importa un agent", color = Sea)
         }
         androidx.compose.material3.OutlinedButton(onClick = { vm.codeInVents() },
             modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = RoundedCornerShape(16.dp)) {

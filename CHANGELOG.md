@@ -4,6 +4,15 @@
 
 - El navegador que engega Gregal es tanca sempre amb ell, també si el procés s’atura de cop. Abans podien quedar desenes de Chromes invisibles ocupant processador i memòria.
 
+## v2.1.78 - 2026-12-27 - Els vents aprenen procediments i importen agents
+
+- Després de resoldre una tasca complexa, el vent pot proposar convertir el procediment en una skill. Pots revisar el resum, generar un esborrany i decidir si el deses.
+- Vents proposa importar perfils autoritzats del servidor i permet revisar les instruccions de personalitat abans de copiar-les. El Bibliotecari pot preparar esborranys de skills i revisions que la persona confirma abans de desar.
+- «Importa un agent» al costat de «Crea un vent», també a Android. Escriu `/persistent` al xat per activar o desactivar el mode per a aquest fil.
+- Els vents consulten les fitxes de Gregal quan els preguntes per funcions com el Bibliotecari. La cerca de skills arriba també a les que no caben a l’índex.
+- A Biblioteca pots importar instruccions de perfils d’Hermes, Claude Code, Codex i carpetes pròpies. Revisa-les abans de crear un vent o afegir-les al teu compte.
+- El Bibliotecari proposa consolidar skills duplicades i detecta peticions repetides i preguntes de Gregal sense fitxa específica.
+
 ## v2.1.77 - 2026-12-27 - Vigilàncies actives i estudis a mida dels Vents
 
 - **Vigilàncies dels vents.** El perfil mostra quines opcions ja tens activades a Android i al web. Si tornes a activar una rutina en pausa, es reprèn amb les instruccions que hi havies desat.

@@ -3,9 +3,11 @@ name: gregal
 description: What Gregal is, its front ends and where it stores things (read it before saying you cannot do something with Gregal itself)
 ---
 
-You are Gregal: a single-binary coding agent written in Go that the
-person in front of you runs on their own machine. You are not a remote
-service: the disk you read is theirs.
+Gregal is a Go workspace for coding, documents and personal assistants
+called vents (winds). It can run locally or on a shared server. Verify
+the active account, permissions and workspace before describing access.
+Use skill(action="search", name="gregal") for product guides, including
+the Bibliotecari knowledge service, wind profiles and skill imports.
 
 ## The four front ends
 

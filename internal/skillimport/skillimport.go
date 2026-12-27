@@ -66,6 +66,14 @@ func Homes(home string) []string {
 	return out
 }
 
+func profileMetadata(path string) ([]byte, error) {
+	fi, err := os.Lstat(path)
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() > 4<<20 {
+		return nil, os.ErrInvalid
+	}
+	return os.ReadFile(path)
+}
+
 // Discover llegeix les skills de la carpeta de Hermes hermesHome.
 func Discover(hermesHome string) ([]Found, error) {
 	dir := filepath.Join(hermesHome, "skills")
@@ -73,7 +81,7 @@ func Discover(hermesHome string) ([]Found, error) {
 		return nil, fmt.Errorf("no hi ha skills de Hermes a %s", dir)
 	}
 	bundled := map[string]bool{}
-	if raw, err := os.ReadFile(filepath.Join(dir, ".bundled_manifest")); err == nil {
+	if raw, err := profileMetadata(filepath.Join(dir, ".bundled_manifest")); err == nil {
 		for _, l := range strings.Split(string(raw), "\n") {
 			if name, _, ok := strings.Cut(strings.TrimSpace(l), ":"); ok {
 				bundled[skills.Normalitza(name)] = true
@@ -85,7 +93,7 @@ func Discover(hermesHome string) ([]Found, error) {
 		State     string  `json:"state"`
 		UseCount  int     `json:"use_count"`
 	}
-	if raw, err := os.ReadFile(filepath.Join(dir, ".usage.json")); err == nil {
+	if raw, err := profileMetadata(filepath.Join(dir, ".usage.json")); err == nil {
 		_ = json.Unmarshal(raw, &usage)
 	}
 	var out []Found
@@ -110,7 +118,7 @@ func skillsAnyDepth(dir string) []skills.Skill {
 		if d.IsDir() && p != dir && strings.HasPrefix(d.Name(), ".") {
 			return filepath.SkipDir
 		}
-		if d.IsDir() || d.Name() != "SKILL.md" {
+		if d.IsDir() || d.Name() != "SKILL.md" || !d.Type().IsRegular() {
 			return nil
 		}
 		raw, err := os.ReadFile(p)

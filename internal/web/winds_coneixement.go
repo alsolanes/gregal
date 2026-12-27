@@ -65,7 +65,7 @@ func (s *Server) windSkillsSystem(windID string) string {
 		}
 	}
 	own = kept
-	idx := skills.Index(windAndPersonalSkills(own, agent.DirsSkills("")))
+	idx := skills.Index(windAndPersonalSkills(append(skills.ProductGuides(), own...), agent.DirsSkillsWith(s.userSkillsDirs(), "")))
 	if idx == "" {
 		return ""
 	}

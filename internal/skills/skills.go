@@ -294,23 +294,6 @@ func Noms(dirs ...string) []string {
 	return out
 }
 
-// Index és el bloc que va al prompt: una línia per skill. Buit si no
-// n'hi ha cap, perquè el prompt no porti una capçalera sense res a sota.
-func Index(cat []Skill) string {
-	if len(cat) == 0 {
-		return ""
-	}
-	var b strings.Builder
-	b.WriteString("SKILLS (knowledge you can open when you need it: call the `skill` tool with the name to read it in full, and do it BEFORE saying you don't know something or guessing it; after a hard task, save what worked with the `skill` tool, action save):\n")
-	for _, s := range cat {
-		if !Habilitada(s.Nom) {
-			continue
-		}
-		fmt.Fprintf(&b, "- %s: %s\n", s.Nom, s.Descripcio)
-	}
-	return strings.TrimRight(b.String(), "\n")
-}
-
 // Normalitza deixa el nom com el guarda el catàleg.
 func Normalitza(nom string) string {
 	return strings.ToLower(strings.TrimSpace(strings.TrimSuffix(nom, ".md")))

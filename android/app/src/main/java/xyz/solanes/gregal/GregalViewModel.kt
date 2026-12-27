@@ -746,6 +746,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * torna a la portada, l'arrel, amb aquella part oberta.
      */
     /** El text amb què s'obre el formulari de Persistent (del compositor); null = cap petició pendent. */
+    internal val persistentChats = MutableStateFlow<Map<String, ChatPersistence>>(emptyMap())
     private val _persistentSeed = MutableStateFlow<String?>(null)
     internal val persistentSeed: StateFlow<String?> = _persistentSeed.asStateFlow()
     internal fun openPersistent(task: String) { _persistentSeed.value = task.trim(); go(Screen.Feina) }
@@ -1221,6 +1222,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal val _windTraceDone = MutableStateFlow<Map<String, TurnTrace>>(emptyMap())
     val windTraceDone: StateFlow<Map<String, TurnTrace>> = _windTraceDone
 
+    internal val skillOffers = MutableStateFlow<Map<String, Pair<String, String>>>(emptyMap())
     internal val _lastWindReply = MutableStateFlow<Pair<String, Long>?>(null)
     internal val lastWindReply = _lastWindReply.asStateFlow()
     internal data class StoppedWind(val id: String, val thread: String, val message: PetMsg) {

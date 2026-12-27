@@ -209,6 +209,9 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
         return JSONObject(submitOnce("/api/v2/push/test", payload, 16)).optBoolean("accepted")
     }
 
+    internal fun importAgent(body: JSONObject): JSONObject =
+        JSONObject(submitOnce("/api/winds/import-skills", body))
+
     internal fun persistentSubmit(body: JSONObject): PersistentDetail {
         val detail = GregalJson.decodeFromString<PersistentDetail>(submitOnce("/api/persistent", body))
         require(persistentId.matches(detail.id) && (!body.has("id") || body.getString("id") == detail.id))
@@ -1382,7 +1385,7 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
                 it.str("kind") !in setOf("memory", "progress", "error") }?.str("id").orEmpty()
         }
         val reply = WindReply(d.reply, reminds, d.parcial, remindAt, actions, jump, id,
-            waiting != null || o["background"] is JsonObject, o.str("session"))
+            waiting != null || o["background"] is JsonObject, o.str("session"), o.str("skillBrief"))
         if (!reply.pending && reply.session.isNotBlank() && id.isNotBlank() && history != null && last?.str("id") == id &&
             last.str("from") == "pet" && last.str("kind") !in setOf("progress", "pending", "memory")) {
             reply.recent = history.takeLast(ChatPageSize)

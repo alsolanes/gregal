@@ -156,6 +156,13 @@ func (s *Server) applyVerdict(id string, snapshot shelfNote, v shelfVerdict, src
 	if n.Text != snapshot.Text {
 		v.Kind = "conflict"
 	}
+	// A skill may contain deliberate instructions. Recommend changes instead of applying them.
+	if n.Card != nil && (v.Kind == "duplicate" || v.Kind == "obsolete" || v.Kind == "temporary" || v.Replace != "" || v.Same != "") {
+		v.Kind = "conflict"
+		v.Same = ""
+		v.Replace = ""
+		v.With = ""
+	}
 	n.Checked = now.Unix()
 	n.Reason = oneLine(v.Reason, 240)
 	n.Kind, n.Due = shelfClass(n, v, now)

@@ -1,0 +1,156 @@
+package skills
+
+import (
+	"fmt"
+	"golang.org/x/text/unicode/norm"
+	"os"
+	"sort"
+	"strconv"
+	"strings"
+	"unicode"
+)
+
+func words(s string) string {
+	return strings.Join(strings.FieldsFunc(strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		return unicode.ToLower(r)
+	}, norm.NFD.String(s)), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }), " ")
+}
+
+func ProductGuides() []Skill {
+	var guides []Skill
+	for _, s := range Integrades() {
+		if strings.HasPrefix(s.Nom, "gregal-") {
+			guides = append(guides, s)
+		}
+	}
+	return guides
+}
+
+// Only the bundled, trusted text may be inserted into the system message.
+func ProductBrief(msg string) string {
+	q := " " + words(msg) + " "
+	var matches []Skill
+	for _, s := range ProductGuides() {
+		for _, a := range strings.Split(s.Descripcio, "|") {
+			if strings.Contains(q, " "+words(a)+" ") {
+				matches = append(matches, s)
+				break
+			}
+		}
+	}
+	if len(matches) == 0 && !strings.Contains(q, " gregal ") {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n\nGREGAL PRODUCT HELP. Distinguish built-in services from chat winds. Use these facts for questions about Gregal. Verify account state separately. Search skill(action=search,name=keywords) before denying a feature. Do not send private questions to the web.\n")
+	for i, s := range matches {
+		if i == 3 {
+			break
+		}
+		fmt.Fprintf(&b, "%s: %s\n", s.Nom, s.Cos)
+	}
+	return b.String()
+}
+
+func Search(cat []Skill, query string) string {
+	terms := strings.Fields(words(query))
+	if len(terms) > 12 {
+		terms = terms[:12]
+	}
+	type hit struct {
+		Skill
+		score int
+	}
+	var hits []hit
+	for _, s := range cat {
+		if !Habilitada(s.Nom) {
+			continue
+		}
+		title, desc, body := words(s.Nom+" "+s.Titol), words(s.Descripcio), words(s.Cos)
+		score := 0
+		for _, t := range terms {
+			switch {
+			case strings.Contains(title, t):
+				score += 8
+			case strings.Contains(desc, t):
+				score += 4
+			case strings.Contains(body, t):
+				score++
+			}
+		}
+		if score > 0 {
+			hits = append(hits, hit{s, score})
+		}
+	}
+	sort.SliceStable(hits, func(i, j int) bool { return hits[i].score > hits[j].score })
+	if len(hits) == 0 {
+		return "No matching skills."
+	}
+	var b strings.Builder
+	for i, h := range hits {
+		if i == 8 {
+			break
+		}
+		fmt.Fprintf(&b, "- %.120s: %.240s\n", h.Nom, h.Descripcio)
+	}
+	return b.String()
+}
+
+// Bound the index independently of the model's tokenizer.
+func indexBudget() int {
+	budget := 4000
+	if n, err := strconv.Atoi(os.Getenv("GREGAL_SKILL_INDEX_CHARS")); err == nil && n >= 512 && n <= 32000 {
+		budget = n
+	}
+	return budget
+}
+
+func Index(cat []Skill) string {
+	budget := indexBudget()
+	const header = "SKILLS: open with skill(name). Search all enabled skills with skill(action=search,name=keywords) before guessing. Save reusable procedures with skill(action=save).\n"
+	var b strings.Builder
+	remaining := budget - len(header) - 48
+	omitted := 0
+	var groups [3][]Skill
+	for _, s := range cat {
+		if !Habilitada(s.Nom) {
+			continue
+		}
+		i := 1
+		if strings.HasPrefix(s.Nom, "gregal-") {
+			i = 0
+		} else if s.Font == "integrada" || EsCurada(s.Nom) {
+			i = 2
+		}
+		groups[i] = append(groups[i], s)
+	}
+	for _, group := range groups {
+		for _, s := range group {
+			line := fmt.Sprintf("- %s: %.100s\n", s.Nom, strings.Join(strings.Fields(s.Descripcio), " "))
+			if EsCurada(s.Nom) {
+				line = fmt.Sprintf("- %s: %s\n", s.Nom, s.Descripcio)
+			}
+			n := len([]rune(line))
+			if n > remaining {
+				line = "- " + s.Nom + "\n"
+				n = len([]rune(line))
+			}
+			if n > remaining {
+				omitted++
+				continue
+			}
+			remaining -= n
+			b.WriteString(line)
+		}
+	}
+	if omitted > 0 {
+		fmt.Fprintf(&b, "+ %d more available via search.\n", omitted)
+	}
+	if b.Len() == 0 {
+		return ""
+	}
+	return header + strings.TrimSpace(b.String())
+}
