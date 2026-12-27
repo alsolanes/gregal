@@ -434,14 +434,6 @@ func (m Model) rolAgent() config.Role {
 	return r
 }
 
-// checkpointNum és el checkpoint autònom en curs (0 sense torn).
-func (m Model) checkpointNum() int {
-	if m.torn == nil {
-		return 0
-	}
-	return m.torn.CheckpointNum()
-}
-
 // clausDelMotor són les claus de traducció que emet internal/agent (el
 // motor treballa amb claus perquè no depèn de la i18n de cap client, i
 // aquí es resolen). La llista també fa que el test de claus mortes les

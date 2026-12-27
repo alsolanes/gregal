@@ -761,14 +761,10 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 			tm.Synth += ms(t0)
 
 		case OrdreCheckpoint:
-			_, veredicte, _ := cond.Checkpoint(ctx)
+			cond.Checkpoint(ctx)
 			tm.Checkpoint += ms(t0)
 			if onStep != nil {
-				tag := fmt.Sprintf("autonom: checkpoint %d", torn.CheckpointNum())
-				if veredicte != "" {
-					tag += " · " + veredicte
-				}
-				onStep(p.Passos, []string{tag})
+				onStep(p.Passos, []string{fmt.Sprintf("autonom: checkpoint %d", torn.CheckpointNum())})
 			}
 
 		case OrdreError:

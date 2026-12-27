@@ -464,10 +464,8 @@ bucle:
 			pinta(cond.Sintesi(tctx, p, nil))
 
 		case agent.OrdreCheckpoint:
-			// Les comprovacions i la revisió del config, com a les altres
-			// superfícies (abans el bot marcava el checkpoint sense passar-lo).
-			_, _, evs := cond.Checkpoint(tctx)
-			pinta(evs)
+			// Les comprovacions del config, com a les altres superfícies.
+			pinta(cond.Checkpoint(tctx))
 
 		case agent.OrdreError:
 			if reportedError != p.Text {

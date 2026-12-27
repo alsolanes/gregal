@@ -222,7 +222,7 @@ func TestTruncatedCallGuidesInsteadOfEnding(t *testing.T) {
 func TestTascaDeSurvivesGuidesAndASecondCompaction(t *testing.T) {
 	const task = "Port the parser to the new API and keep the public names."
 	guides := []string{
-		RenderCheckpoint(nil, "APROVAT"), DoomGuide, GuiaFracasRepetit, GuiaVerificacioFallida,
+		RenderCheckpoint(nil), DoomGuide, GuiaFracasRepetit, GuiaVerificacioFallida,
 		AvisPassosRestants(2), GuiaInterjeccio("also update the docs"), GuiaCridaTallada("write"),
 	}
 	head := []llm.Message{{Role: "user", Content: task}}

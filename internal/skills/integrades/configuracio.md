@@ -35,7 +35,7 @@ respond.
   user is asked whether it is worth continuing. Turns that stop halfway
   with "the N available steps are used up" (Catalan: «s'han acabat els N
   passos») usually mean this number is too low for the task.
-- `agent.autonomous` — `checkpoint_every`, `review_every`, `max_minutes`
+- `agent.autonomous` — `checkpoint_every`, `max_minutes`
   for autonomous mode.
 - `router:` — automatic role selection by task (`mode: auto|off`).
 - `hooks:` — `post_edit` runs a command with `{file}` after every

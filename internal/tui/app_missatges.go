@@ -107,9 +107,7 @@ type agentExecMsg struct {
 }
 
 type autonomousCheckpointMsg struct {
-	checks  []agent.AutonomousCheck
-	verdict string
-	err     error
+	checks []agent.AutonomousCheck
 }
 
 // agentExtensioMsg és la resposta del model a si cal continuar (CONTINUA

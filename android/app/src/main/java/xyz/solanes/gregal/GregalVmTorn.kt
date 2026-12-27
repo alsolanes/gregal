@@ -239,9 +239,10 @@ internal fun GregalViewModel.onEvent(kind: String, o: JSONObject, text: String =
         "tool_text" -> step(StepKind.Info, f("message").ifBlank { appText("app.chat.toolTextFallback") })
         "escalate", "gated" -> step(StepKind.Info, oneLine(f("message").ifBlank { f("reason") }.ifBlank { text }, 140))
         "autonomous_checkpoint" -> {
-            val checks = o.optJSONArray("checks")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
+            val checks = o.optJSONArray("checks")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
             step(StepKind.Info, appText("app.work.checkpoint", o.optInt("number")),
-                oneLine(checks.joinToString(" · "), 120), detail = f("review"))
+                oneLine(checks.joinToString(" · ") { (if (it.optInt("code", 1) == 0) "✓ " else "✗ ") + it.optString("command") }, 120), detail = f("review"),
+                state = if (checks.any { it.optInt("code", 1) != 0 }) StepState.Failed else StepState.Ok)
         }
         "bet" -> step(StepKind.Info, appText("app.work.bet"), oneLine(f("command"), 100),
             f("p").takeIf { it.isNotEmpty() }?.let { "p=$it" }.orEmpty(),

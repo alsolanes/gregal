@@ -36,4 +36,14 @@ class NarrationWorkTest {
         assertEquals("Arreglat.", msgs.last().text)
         assertEquals("work", msgs[msgs.size - 2].kind)
     }
+
+    @Test fun checkpointNamesTheChecksAndMarksTheFailedOne() {
+        val vm = GregalViewModel(ApplicationProvider.getApplicationContext())
+        vm.beginTurn()
+        event(vm, "autonomous_checkpoint", JSONObject("""{"number":2,"review":"","checks":[{"command":"go vet","code":0},{"command":"go test","code":1,"output":"FAIL"}]}"""))
+        vm.endTurn(false)
+        val step = vm.msgs.value.single { it.kind == "work" }.work!!.steps.single()
+        assertEquals("✓ go vet · ✗ go test", step.target)
+        assertEquals(StepState.Failed, step.state)
+    }
 }

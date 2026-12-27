@@ -176,7 +176,6 @@ func TestFunctionalAutonomousRunStopsAtToolBudget(t *testing.T) {
 	cfg := functionalConfig(server.URL)
 	cfg.Agent.Autonomous = config.AutonomousCfg{
 		CheckpointEvery: 5,
-		ReviewEvery:     50,
 		MaxMinutes:      10,
 		MaxToolSteps:    20,
 	}
