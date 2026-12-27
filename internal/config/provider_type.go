@@ -94,9 +94,12 @@ func (c *Config) RegisterProviderTypes() {
 	for base, t := range m {
 		llm.RegisterProviderType(base, t)
 	}
-	for _, p := range c.Providers {
+	for name, p := range c.Providers {
 		if strings.TrimSpace(p.BaseURL) == "" {
 			continue
+		}
+		if strings.EqualFold(name, "strix") {
+			llm.RegisterStrix(p.BaseURL)
 		}
 		llm.RegisterLocalOptions(p.BaseURL, llm.LocalOptions{NumCtx: p.NumCtx, KeepAlive: p.KeepAlive, Slot: p.Slot, SideSlot: p.SideSlot})
 		llm.RegisterLocal(p.BaseURL, p.Local)

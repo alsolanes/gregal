@@ -30,6 +30,32 @@ var delegateParallelDefault atomic.Int32
 
 // ParallelSubagents diu quants subagents poden córrer alhora en un torn.
 func ParallelSubagents(cfg *config.Config) int {
+	return delegateLoad(cfg).limit(configuredParallel(cfg))
+}
+
+type delegateServer struct{ base, model string }
+
+func delegateLoad(cfg *config.Config) delegateServer {
+	if cfg == nil {
+		return delegateServer{}
+	}
+	role, ok := cfg.Roles["delegate"]
+	if !ok {
+		role = cfg.Roles["code"]
+	}
+	return delegateServer{cfg.Providers[role.Provider].BaseURL, role.Model}
+}
+
+var defaultServer atomic.Pointer[delegateServer]
+
+func (d delegateServer) limit(n int) int {
+	if free := llm.AvailableStreams(d.base, d.model); free > 0 {
+		return min(n, free)
+	}
+	return n
+}
+
+func configuredParallel(cfg *config.Config) int {
 	if cfg != nil && cfg.Agent.ParallelSubagents > 0 {
 		if cfg.Agent.ParallelSubagents > MaxDelegateLiveTotal {
 			return MaxDelegateLiveTotal

@@ -89,6 +89,7 @@ func (e *windLoopEvents) tools(calls []llm.ToolCall) {
 }
 
 func (e *windLoopEvents) startModel(ctx context.Context) context.Context {
+	ctx = llm.WithBackgroundPriority(ctx)
 	if e.send == nil {
 		return ctx
 	}
@@ -110,6 +111,7 @@ func (e *windLoopEvents) startModel(ctx context.Context) context.Context {
 			last = ""
 		}
 	})
+	ctx = llm.WithQueueNote(ctx, func(msg string) { e.emit("status", msg) })
 	ctx = llm.WithRetryHook(ctx, func(_, _ int, _ time.Duration, _ error) {
 		last = "retry"
 		preparing, draftChars = "", 0
