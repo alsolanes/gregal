@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.76 - 2026-12-27 - Un reinici del model ja no deixa la feina a mitges
+
 - **Un reinici del model ja no deixa la feina a mitges.** Si el servidor del model s'atura mentre respon, Gregal ho torna a demanar i continua on era, en lloc de tancar el torn dient que no ho ha pogut fer. Fallava amb els models locals i els proveïdors compatibles amb OpenAI.
 - **Els vents ja no enganxen fotos fora de lloc.** Una regla antiga n'afegia si el missatge deia «foto» i en treia si deia «preu» o «quan». Ara ho decideix el vent.
 - **Menús del mòbil iguals a tot arreu:** projectes de les notes, proveïdors, mode persistent i carpetes noves surten de baix, i un ✓ marca l'opció triada. Totes les opcions dels menús principals porten icona.
