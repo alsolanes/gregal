@@ -635,22 +635,34 @@ fun GregalViewModel.summarizeToWiki(wind: String? = null, rotllana: String? = nu
 }
 
 fun GregalViewModel.startWindExpert(windId: String, tema: String, onError: () -> Unit = {}) {
+    if (_windExpert.value[windId]?.actiu == true) return
+    val starting = GregalApi.WindExpert(windId, tema, "starting", 0, 0, 0, 0)
+    _windExpert.update { it + (windId to starting) }
     val source = _conn.value
     val epoch = companionEpoch
     viewModelScope.launch {
-        val ok = runCatching { withContext(Dispatchers.IO) { source.api().startWindExpert(windId, tema) } }.getOrDefault(false)
+        val ok = runCatching { withContext(Dispatchers.IO) { source.api().startWindExpert(windId, tema) } }
+            .getOrElse { it.message?.startsWith("HTTP 409") == true }
         if (!isCompanionOrigin(source, epoch)) return@launch
         if (ok) { expertPolling[windId]?.cancel(); expertPolling[windId] = pollWindExpert(windId, source, epoch) }
-        else onError()
+        else {
+            _windExpert.update { it + (windId to starting.copy(fase = "error")) }
+            onError()
+        }
     }
 }
 
 private fun GregalViewModel.pollWindExpert(windId: String, source: Conn, epoch: Long): Job = viewModelScope.launch {
+    var failures = 0
     while (isCompanionOrigin(source, epoch)) {
         val est = runCatching { withContext(Dispatchers.IO) { source.api().getWindExpert(windId) } }.getOrNull()
         if (est != null) {
+            failures = 0
             if (!isCompanionOrigin(source, epoch)) break
-            _windExpert.update { it + (windId to est) }
+            val current = if (est.fase.isBlank()) {
+                _windExpert.value[windId]?.copy(fase = "error") ?: est.copy(fase = "error")
+            } else est
+            _windExpert.update { it + (windId to current) }
             if (est.actiu) {
                 delay(2000)
             } else {
@@ -659,21 +671,37 @@ private fun GregalViewModel.pollWindExpert(windId: String, source: Conn, epoch: 
                     // Ja és expert: refresca coneixements i marcador de novetats.
                     loadVentDetall(windId)
                     refreshWindNews()
+                    val profile = _windProfile.value
+                    if (profile?.wind?.id == windId) {
+                        val fresh = runCatching { withContext(Dispatchers.IO) { source.api().getWindProfile(windId) } }.getOrNull()
+                        if (fresh != null && isCompanionOrigin(source, epoch) && fresh.wind.id == windId) {
+                            _windProfile.compareAndSet(profile, fresh)
+                        }
+                    }
                 }
                 break
             }
         } else {
+            currentCoroutineContext().ensureActive()
+            if (!isCompanionOrigin(source, epoch)) break
+            val stop = ++failures >= 5
+            _windExpert.value[windId]?.let { previous ->
+                _windExpert.update { it + (windId to previous.copy(fase = if (stop) "error" else "reconnecting")) }
+            }
+            if (stop) { expertPolling.remove(windId); break }
             delay(3000)
         }
     }
 }
 
 fun GregalViewModel.loadWindExpertOnce(windId: String) {
+    if (windId in expertPolling || _windExpert.value[windId]?.fase == "starting") return
+    val previous = _windExpert.value[windId]
     val source = _conn.value
     val epoch = companionEpoch
     viewModelScope.launch {
         val est = runCatching { withContext(Dispatchers.IO) { source.api().getWindExpert(windId) } }.getOrNull() ?: return@launch
-        if (!isCompanionOrigin(source, epoch)) return@launch
+        if (!isCompanionOrigin(source, epoch) || _windExpert.value[windId] !== previous) return@launch
         _windExpert.update { it + (windId to est) }
         if (est.actiu && windId !in expertPolling) expertPolling[windId] = pollWindExpert(windId, source, epoch)
     }

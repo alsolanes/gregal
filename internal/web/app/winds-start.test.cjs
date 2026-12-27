@@ -54,8 +54,8 @@ class Element {
   async click() { if (this.onclick) await this.onclick({ target: this, stopPropagation() {} }); for (const f of this.listeners.click || []) await f({ target: this }); }
   requestSubmit() { return this.onsubmit && this.onsubmit({ preventDefault() {} }); }
   focus() {}
-  showModal() {}
-  close() { for (const f of this.listeners.close || []) f({ target: this }); }
+  showModal() { this.open = true; }
+  close() { this.open = false; for (const f of this.listeners.close || []) f({ target: this }); }
   scrollIntoView() { const s = this.closest('.side-scroll'); if (s) s.scrollTop = s.scrollHeight; }
   getBoundingClientRect() { return { top: 0 }; }
 }
@@ -310,12 +310,27 @@ test('the Librarian reviews the selected wind and restores archived notes by ID'
     { wind: 'xaloc', action: 'restore', id: 'expired' });
 });
 
-function avatarBoot(theme) {
+test('a saved watch is marked and an existing study is read without a second POST', async () => {
+  const f = await avatarBoot('free', true);
+  await byText(f.nav, 'button', 'Winds').click(); await settle();
+  await byText(byText(f.page, '.vw-member', 'Xaloc'), 'button', 'Profile').click(); await settle();
+  const profile = f.doc.body.children.at(-1);
+  assert.equal(byText(profile, '.vw-trade-watch', 'Concerts').querySelector('button').disabled, true);
+  await byText(profile, 'button', 'Make it more expert').click(); await settle();
+  const dialog = f.doc.body.children.at(-1);
+  assert.equal(dialog.querySelector('input').value, 'Jazz');
+  assert.match(dialog.textContent, /Saved notes/);
+  assert.equal(f.requests.filter(r => r.url === '/api/winds/expert' && r.method === 'POST').length, 0);
+});
+
+function avatarBoot(theme, trade = false) {
   // More winds than the sidebar lists; the profiles are under «All winds».
   const mine = [{ id: 'xaloc', name: 'Xaloc', color: '#F5B45D', role: 'Música', style: 'pso', avatar: 'esperit' }, winds[1],
     { id: 'ponent', name: 'Ponent', color: '#EACF87', style: 'msn' }, { id: 'mestral', name: 'Mestral', color: '#BFCFA4', style: 'esn' }];
   const ok = data => ({ ok: true, status: 200, json: async () => data });
   return boot({ api: r => r.url === '/api/winds' && r.method === 'GET' ? ok({ winds: mine, avatarTheme: theme }) : isWindPost(r) ? ok({ wind: r.body })
+    : trade && r.url.startsWith('/api/winds/profile?') ? ok({trade:{name_en:'Music',level:2,watches:[{label_en:'Concerts',enabled:true,time:'10:00'}]}})
+    : trade && r.url.startsWith('/api/winds/expert?') ? ok({tema:'Jazz',fase:'fet',result:'Saved notes'})
     : r.url.startsWith('/api/winds/shelf') ? ok({Archive:[{ID:'expired', Text:'Old odds', Kind:'obsolete'}]})
     : r.url === '/api/winds/tidy' ? ok({ groups: [], test: [], unused: [] }) : null });
 }

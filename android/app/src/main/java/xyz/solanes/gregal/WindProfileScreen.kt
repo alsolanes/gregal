@@ -216,7 +216,7 @@ internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Wind, p
                         HorizontalDivider(color = Muted.copy(alpha = .15f))
                         VentMemorySection(vm, lang, wind)
                         HorizontalDivider(color = Muted.copy(alpha = .15f))
-                        VentSkillsSection(vm, lang, wind)
+                        VentSkillsSection(vm, lang, wind, profile.trade == null)
                     }
                     "saved" -> {
                         WindShelfSection(vm, lang, wind.id, onLeave = onDismiss)
@@ -350,10 +350,29 @@ private fun VentMemorySection(vm: GregalViewModel, lang: String, wind: Wind) {
  *  com a coneixement. La cara s'anima segons la fase (cercant → llegint →
  *  escrivint) i la barra mostra com en va. */
 @Composable
-private fun expertRow(vm: GregalViewModel, lang: String, wind: Wind) {
-    val expert by vm.windExpert.collectAsState()
-    val est = expert[wind.id]
-    LaunchedEffect(wind.id) { vm.loadWindExpertOnce(wind.id) }
+private fun expertRow(vm: GregalViewModel?, lang: String, wind: Wind, trade: WindTrade? = null, onExpert: (() -> Unit)? = null) {
+    val est = vm?.windExpert?.collectAsState()?.value?.get(wind.id)
+    val ca = lang == "ca"
+    var choosing by remember(wind.id) { mutableStateOf(false) }
+    LaunchedEffect(wind.id) { vm?.loadWindExpertOnce(wind.id) }
+    if (choosing && est?.actiu != true) {
+        var topic by remember { mutableStateOf(est?.tema?.takeIf { it.isNotBlank() } ?: wind.role.ifBlank { trade?.name(lang).orEmpty() }) }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(topic, { topic = it }, label = { Text(if (ca) "Què vols que estudiï?" else "What should it study?") }, maxLines = 4, modifier = Modifier.fillMaxWidth())
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                trade?.watches?.take(2)?.forEach { w ->
+                    SuggestionChip(onClick = { topic = (if (ca) "Com investigar i verificar " else "How to research and verify ") + w.label(lang) }, label = { Text(w.label(lang)) })
+                }
+            }
+            Text(if (ca) "Revisarà què sap, contrastarà fonts i desarà una fitxa amb exemples. Pots tancar el perfil mentre estudia." else "It will check existing notes, compare sources and save examples. You can close the profile while it studies.", color = Muted, style = GregalType.bodySmall)
+            Button(modifier = Modifier.fillMaxWidth(), enabled = topic.isNotBlank(), onClick = {
+                choosing = false
+                if (onExpert != null) onExpert() else vm?.startWindExpert(wind.id, topic.trim())
+            }) { Text(if (ca) "Comença a estudiar" else "Start studying") }
+            TextButton(onClick = { choosing = false }) { Text(tr(lang, "app.company.windCancel")) }
+        }
+        return
+    }
     Surface(shape = RoundedCornerShape(14.dp), color = Color(wind.argb).copy(alpha = 0.07f),
         border = androidx.compose.foundation.BorderStroke(1.dp, Color(wind.argb).copy(alpha = 0.30f)),
         modifier = Modifier.fillMaxWidth()) {
@@ -367,11 +386,19 @@ private fun expertRow(vm: GregalViewModel, lang: String, wind: Wind) {
                             else -> WindMood.SEARCHING
                         })
                     Column(Modifier.weight(1f)) {
-                        Text(tr(lang, "app.vents.expertStudying"), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body)
-                        Text(tr(lang, "app.vents.expertStudyingHelp", est.tema.ifBlank { wind.role }), color = Muted, fontSize = GregalSize.caption)
+                        val stage = when (est.fase) {
+                            "starting" -> if (ca) "Preparant l’estudi…" else "Starting…"
+                            "reconnecting" -> if (ca) "Recuperant la connexió…" else "Reconnecting…"
+                            "lectura" -> if (ca) "Llegint i contrastant" else "Checking sources"
+                            "apren" -> if (ca) "Desant la fitxa" else "Saving notes"
+                            else -> if (ca) "Cercant fonts" else "Searching sources"
+                        }
+                        Text(stage, color = Ink, fontWeight = FontWeight.SemiBold)
+                        Text(est.tema.ifBlank { wind.role }, color = Muted, fontSize = GregalSize.caption)
                     }
                 }
-                LinearProgressIndicator(progress = { est.progres }, modifier = Modifier.fillMaxWidth(),
+                if (est.pas == 0 || est.fase == "reconnecting") LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                else LinearProgressIndicator(progress = { est.progres }, modifier = Modifier.fillMaxWidth(),
                     color = Color(wind.argb), trackColor = Color(wind.argb).copy(alpha = 0.15f))
             }
         } else if (est != null && est.exit) {
@@ -379,19 +406,16 @@ private fun expertRow(vm: GregalViewModel, lang: String, wind: Wind) {
                 WindFace(size = 44, accent = Color(wind.argb), style = wind.faceStyle, mood = WindMood.DONE)
                 Column(Modifier.weight(1f)) {
                     Text(tr(lang, "app.vents.expertDone"), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body)
-                    Text(tr(lang, "app.vents.expertDoneHelp", est.tema.ifBlank { wind.role }), color = Muted, fontSize = GregalSize.caption)
+                    Text(est.result.ifBlank { tr(lang, "app.vents.expertDoneHelp", est.tema.ifBlank { wind.role }) }, color = Muted, fontSize = GregalSize.caption)
                 }
-                TextButton(onClick = { vm.startWindExpert(wind.id, wind.role) }) { Text(tr(lang, "app.vents.expertAgain")) }
+                TextButton(onClick = { choosing = true }) { Text(tr(lang, "app.vents.expertAgain")) }
             }
         } else {
-            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WindFace(size = 44, accent = Color(wind.argb), style = wind.faceStyle, mood = WindMood.IDLE)
-                Column(Modifier.weight(1f)) {
-                    Text(tr(lang, "app.vents.expertTitle"), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body)
-                    Text(tr(lang, "app.vents.expertHelp", wind.role), color = Muted, fontSize = GregalSize.caption)
-                }
-                Button(onClick = { vm.startWindExpert(wind.id, wind.role) }, colors = ButtonDefaults.buttonColors(containerColor = Color(wind.argb))) {
-                    Text(tr(lang, "app.vents.expertGo"))
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (est?.fase == "error") Text(est.error.ifBlank { if (ca) "No s’ha pogut confirmar l’estudi. Torna-ho a provar." else "Could not confirm study. Please retry." }, color = Red)
+                else Text(tr(lang, "app.vents.expertHelp", wind.role), color = Muted, fontSize = GregalSize.caption)
+                Button(onClick = { choosing = true }, modifier = Modifier.fillMaxWidth().testTag("wind-trade-expert")) {
+                    Text(tr(lang, if (trade != null) "app.trade.moreExpert" else "app.vents.expertGo"))
                 }
             }
         }
@@ -399,13 +423,13 @@ private fun expertRow(vm: GregalViewModel, lang: String, wind: Wind) {
 }
 
 @Composable
-private fun VentSkillsSection(vm: GregalViewModel, lang: String, wind: Wind) {
+private fun VentSkillsSection(vm: GregalViewModel, lang: String, wind: Wind, showExpert: Boolean) {
     val detall by vm.ventDetall.collectAsState()
     val (_, coneix) = detall[wind.id] ?: ("" to emptyList())
     var editor by remember(wind.id) { mutableStateOf<GregalApi.Coneixement?>(null) }
     var creating by remember(wind.id) { mutableStateOf(false) }
     var confirmDel by remember(wind.id) { mutableStateOf<GregalApi.Coneixement?>(null) }
-    expertRow(vm, lang, wind)
+    if (showExpert) expertRow(vm, lang, wind)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(tr(lang, "app.vents.skillsTitle"), color = Ink, fontWeight = FontWeight.SemiBold)
@@ -533,7 +557,6 @@ internal fun WindTradePanel(vm: GregalViewModel?, lang: String, wind: Wind, trad
     /** Nivell, xifres i fonts. La fitxa del vent les mostra plegades a «Instruccions i ofici». */
     showStats: Boolean = true) {
     val accent = Color(wind.argb)
-    val expert = vm?.windExpert?.collectAsState()?.value?.get(wind.id)
     Surface(shape = GregalShape.lg, color = accent.copy(alpha = 0.07f),
         border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.30f)),
         modifier = Modifier.fillMaxWidth().testTag("wind-trade")) {
@@ -544,17 +567,7 @@ internal fun WindTradePanel(vm: GregalViewModel?, lang: String, wind: Wind, trad
                 Text(tr(lang, "app.trade.watches"), color = Muted, style = GregalType.overline, modifier = Modifier.padding(top = if (showStats) 4.dp else 0.dp))
                 trade.watches.forEach { w -> TradeWatchRow(vm, lang, wind, w, accent, onActivate) }
             }
-            when {
-                expert != null && expert.actiu -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(tr(lang, "app.vents.expertStudying"), color = Ink, fontSize = GregalSize.small, fontWeight = FontWeight.Medium)
-                    LinearProgressIndicator(progress = { expert.progres }, modifier = Modifier.fillMaxWidth(),
-                        color = accent, trackColor = accent.copy(alpha = 0.15f))
-                }
-                else -> Text(tr(lang, "app.trade.moreExpert"), color = Sea, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(GregalShape.sm).clickable {
-                        if (onExpert != null) onExpert() else vm?.startWindExpert(wind.id, trade.name(lang).ifBlank { wind.role })
-                    }.padding(vertical = 4.dp).testTag("wind-trade-expert"))
-            }
+            expertRow(vm, lang, wind, trade, onExpert)
         }
     }
 }
@@ -586,7 +599,8 @@ private fun TradeStats(lang: String, trade: WindTrade, accent: Color) {
 private fun TradeWatchRow(vm: GregalViewModel?, lang: String, wind: Wind, w: WindTradeWatch, accent: Color,
     onActivate: ((WindTradeWatch, (Boolean) -> Unit) -> Unit)?) {
     // null: sense tocar; true: activada; false: ha fallat (es pot tornar a provar).
-    var state by remember(wind.id, w) { mutableStateOf<Boolean?>(null) }
+    val saved = w.active(wind.id, vm?.rutines?.collectAsState()?.value)
+    var state by remember(wind.id, w, saved) { mutableStateOf<Boolean?>(null) }
     var busy by remember(wind.id, w) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.weight(1f)) {
@@ -594,8 +608,9 @@ private fun TradeWatchRow(vm: GregalViewModel?, lang: String, wind: Wind, w: Win
             Text(if (state == false) tr(lang, "app.trade.failed") else w.schedule(lang),
                 color = if (state == false) Red else Muted, style = GregalType.caption)
         }
-        val on = state == true
-        Text(tr(lang, if (on) "app.trade.on" else "app.trade.activate"),
+        val on = state == true || saved
+        if (on) Text("✓", color = Ink)
+        Text(if (busy) "…" else tr(lang, if (on) "app.trade.on" else "app.trade.activate"),
             color = if (on) Ink else Superficie, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.clip(GregalShape.pill)
                 .background(if (on) accent.copy(alpha = .14f) else Ink)

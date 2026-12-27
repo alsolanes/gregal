@@ -959,8 +959,9 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
         val iniciat: Long,     // unix s
         val acabat: Long,      // unix s
         val error: String = "",
+        val result: String = "",
     ) {
-        val actiu get() = fase == "cerca" || fase == "lectura" || fase == "apren"
+        val actiu get() = fase in listOf("starting", "cerca", "lectura", "apren", "reconnecting")
         val exit get() = fase == "fet"
         val progres: Float get() = if (passos <= 0) 0f else (pas.coerceIn(0, passos) / passos.toFloat()) * .9f + (if (exit) .1f else 0f)
     }
@@ -1654,7 +1655,7 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
 
     fun getWindExpert(windId: String): WindExpert {
         val o = getAs<ExpertDto>("/api/winds/expert?wind=${URLEncoder.encode(windId, "UTF-8")}")
-        return WindExpert(o.wind, o.tema, o.fase, o.pas, o.passos, o.iniciat, o.acabat, o.error)
+        return WindExpert(o.wind, o.tema, o.fase, o.pas, o.passos, o.iniciat, o.acabat, o.error, o.result)
     }
 
     fun getJobs(): List<JobItem> =
@@ -2335,7 +2336,7 @@ internal class WikiPageDto(
 @Serializable
 internal class ExpertDto(
     val wind: String = "", val tema: String = "", val fase: String = "", val pas: Int = 0, val passos: Int = 0,
-    val iniciat: Long = 0L, val acabat: Long = 0L, val error: String = "",
+    val iniciat: Long = 0L, val acabat: Long = 0L, val error: String = "", val result: String = "",
 )
 
 @Serializable
