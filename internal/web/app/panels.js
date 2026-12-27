@@ -1206,7 +1206,7 @@ export const models = {
         : errs.length
           ? T('models.noneAvailable')
           : T('models.noneListed');
-      list.innerHTML = '<div class="mp-empty">' + esc(empty) + '</div>';
+      list.innerHTML = '<div class="mp-empty' + (this.all.length ? '' : ' mp-none') + '">' + esc(empty) + '</div>';
       return;
     }
     if (this.idx >= this.filtered.length) this.idx = 0;

@@ -60,7 +60,9 @@
       b.type = 'button'; b.className = 'think-item' + (l === cur ? ' on' : ''); b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(l === cur));
       b.innerHTML = '<span class="think-mark">' + (l === cur ? '✓' : '') + '</span><span class="think-name"></span><small></small>';
       b.querySelector('.think-name').textContent = label(l);
-      b.querySelector('small').textContent = help[l] || '';
+      b.querySelector('small').textContent = l === 'default' && (last.think_effective || 'default') !== 'default'
+        ? (lang() === 'ca' ? 'El que digui la configuració: ara, ' : 'Whatever the config says: now, ') + label(last.think_effective).toLowerCase()
+        : help[l] || '';
       b.addEventListener('click', () => choose(l));
       menu.append(b);
     }
@@ -68,7 +70,7 @@
     const r = at || pill.getBoundingClientRect();
     menu.hidden = false;
     const above = r.top > window.innerHeight / 2;
-    menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 280)) + 'px';
+    menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
     menu.style.top = above ? 'auto' : (r.bottom + 6) + 'px';
     menu.style.bottom = above ? (window.innerHeight - r.top + 6) + 'px' : 'auto';
     pill.setAttribute('aria-expanded', 'true');

@@ -4,6 +4,8 @@
 
 - **Canvis, només els del projecte.** Si el projecte és una subcarpeta d'un repositori, el panell Canvis ja no barreja els de la resta del repositori, i Obre i Descarta van al fitxer correcte. El missatge de commit suggerit també es basa només en aquests canvis.
 - **Bibliotecari dels vents, més clar.** Les notes, els esborranys i els suggeriments de skills tenen espai i jerarquia, les dates van en una sola línia i ja no surten identificadors interns. Un diàleg obert sobre un altre ja no enfosqueix tota la pantalla. Al mòbil, cada nota té la seva targeta.
+- **Codi, menús més clars.** El menú de raonament diu quin nivell s'aplica ara i ja no queda enganxat a la vora, i el selector de model no deixa un gran buit quan no n'hi ha cap de disponible.
+- **Memòria del projecte** explica com s'omple quan encara és buida.
 
 ## v2.1.81 - 2026-12-27 - Vents i Codi bé en finestres mitjanes
 

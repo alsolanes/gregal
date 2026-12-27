@@ -39,7 +39,7 @@
     const neta=root.gregalProduct==='codi';
     if(neta) barraNeta(side, rail, quick, foot);
     const more=$('sideMore')?.querySelector('summary');
-    const label=()=>{ if(more) more.dataset.label=title(neta ? 'nav.moreTools' : 'nav.more'); };
+    const label=()=>{ if(more) more.dataset.label=title('nav.more'); };
     label(); document.addEventListener('gregal:idioma',label);
   }
   // Barra neta (Codi, 2026-12-04). A dalt, «Nova conversa» i la cerca; al
