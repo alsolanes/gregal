@@ -2108,3 +2108,17 @@ html body .vw-wind-mark[data-mark="working"] { max-width:min(36vw,26ch); overflo
 .vw-forecast-day b {grid-column:4}
 .vw-forecast-day small {grid-column:3}
 .vw-glance-row:has(.vw-forecast[open]) {align-items:start}
+
+.vw-import-choices { display:flex; flex-wrap:wrap; gap:8px; margin-block:12px; }
+.vw-import-list { margin:8px 0 18px; max-height:34vh; overflow:auto; border-block:1px solid var(--line-hi); }
+.vw-import-row { display:grid; grid-template-columns:20px minmax(0,1fr); gap:8px; padding:10px 0; align-items:start; }
+.vw-import-row + .vw-import-row { border-top:1px solid var(--line); }
+.vw-import-row summary { cursor:pointer; font-weight:600; overflow-wrap:anywhere; }
+.vw-import-row small { display:block; font-weight:400; margin-top:4px; }
+.vw-import-row pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
+.vw-import select { width:100%; padding:10px; background:var(--surface); color:inherit; border:1px solid var(--line-hi); border-radius:var(--r-sm); }
+.vw-import input[type=checkbox] { width:16px; height:16px; margin:2px 6px 0 0; }
+
+.vw-agent-offer { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px; margin:12px auto; max-width:680px; color:var(--muted); font-size:14px; }
+.vw-agent-offer .vw-button { min-height:32px; padding:4px 9px; font-size:13px; }
+.vw-profile-preview { white-space:pre-wrap; overflow-wrap:anywhere; max-height:30vh; overflow:auto; }

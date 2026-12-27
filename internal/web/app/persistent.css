@@ -282,3 +282,12 @@ dialog.pr-panel[open]{display:flex;flex-direction:column}
 @media (max-width:570px){.pr-panel .pr-basics{grid-template-columns:1fr}}
 
 .pr-improved{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
+
+#composer #persistentEntry[hidden],.pr-inline[hidden]{display:none!important}
+#composer .pr-inline,.vw-composer .pr-inline{
+  display:block;grid-column:1/-1;max-width:100%;width:fit-content;
+  margin:2px 6px;padding:4px 8px;border:0;border-radius:var(--r-sm);
+  background:none;color:var(--muted);font:inherit;font-size:var(--t2);
+  text-align:start;overflow-wrap:anywhere;cursor:pointer;
+}
+#composer .pr-inline:hover,.vw-composer .pr-inline:hover{color:var(--ink);background:var(--hover)}

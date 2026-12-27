@@ -32,7 +32,7 @@
  const folder=()=>{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('class','vw-folder');svg.setAttribute('aria-hidden','true');const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d','M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v10H3Z');p.setAttribute('fill','none');p.setAttribute('stroke','currentColor');p.setAttribute('stroke-width','1.6');svg.append(p);return svg;};
  // Icones: el joc de traç de shell-icons.js (window.gregalIcon), igual que a Codi;
  // les que aquell joc no té van aquí amb el mateix traç i graella. Res de glifs de text.
- const ownIcons={clip:'M21 11.5l-8.5 8.5a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15.5 7.5',person:'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M4.5 20a7.5 7.5 0 0 1 15 0',sidePane:'M4 5h16v14H4z M15 5v14',computer:'M3 5h18v11H3z M8 20h8 M12 16v4',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v5l3 2',thumbUp:'M7 10v10H4V10z M7 10l4-7a2 2 0 0 1 3 2l-1 4h5a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 16.8 20H7',thumbDown:'M17 14V4h3v10z M17 14l-4 7a2 2 0 0 1-3-2l1-4H6a2 2 0 0 1-2-2.3l1.2-7A2 2 0 0 1 7.2 4H17',tune:'M4 6h10 M18 6h2 M4 12h4 M12 12h8 M4 18h12 M20 18h0 M14 4v4 M8 10v4 M16 16v4',plus:'M12 5v14 M5 12h14',close:'M7 7l10 10 M17 7L7 17',menu:'M4 5h16v14H4z M9 5v14',star:'M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z',back:'M19 12H5 M11 6l-6 6 6 6',arrow:'M5 12h14 M13 6l6 6-6 6',open:'M8 16 16 8 M9.5 8H16v6.5',bell:'M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z M10 20.5h4',chat:'M4 5h16v11H10l-5 4v-4H4z',work:'M4 8h16v11H4z M9 8V5h6v3 M4 13h16',sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4',sparkles:'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',calendar:'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',pin:'M9 3h6 M10 3v6l-3 4h10l-3-4V3 M12 13v8',lock:'M6 11h12v9H6z M8 11V8a4 4 0 0 1 8 0v3',eyeOff:'M3 3l18 18 M10.6 6.1A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3.2 3.7 M6.6 7.6C4.4 9.1 3 12 3 12s4 6 9 6a8.7 8.7 0 0 0 4-1 M9.9 9.9a3 3 0 0 0 4.2 4.2',notebook:'M6 3h12v18H6z M9 3v18 M12 8h3',tasks:'M5 12l3 3 6-6 M4 4h16v16H4z',mapPin:'M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z M12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4'};
+ const ownIcons={agentImport:'M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',clip:'M21 11.5l-8.5 8.5a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15.5 7.5',person:'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M4.5 20a7.5 7.5 0 0 1 15 0',sidePane:'M4 5h16v14H4z M15 5v14',computer:'M3 5h18v11H3z M8 20h8 M12 16v4',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v5l3 2',thumbUp:'M7 10v10H4V10z M7 10l4-7a2 2 0 0 1 3 2l-1 4h5a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 16.8 20H7',thumbDown:'M17 14V4h3v10z M17 14l-4 7a2 2 0 0 1-3-2l1-4H6a2 2 0 0 1-2-2.3l1.2-7A2 2 0 0 1 7.2 4H17',tune:'M4 6h10 M18 6h2 M4 12h4 M12 12h8 M4 18h12 M20 18h0 M14 4v4 M8 10v4 M16 16v4',plus:'M12 5v14 M5 12h14',close:'M7 7l10 10 M17 7L7 17',menu:'M4 5h16v14H4z M9 5v14',star:'M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z',back:'M19 12H5 M11 6l-6 6 6 6',arrow:'M5 12h14 M13 6l6 6-6 6',open:'M8 16 16 8 M9.5 8H16v6.5',bell:'M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z M10 20.5h4',chat:'M4 5h16v11H10l-5 4v-4H4z',work:'M4 8h16v11H4z M9 8V5h6v3 M4 13h16',sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4',sparkles:'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',calendar:'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',pin:'M9 3h6 M10 3v6l-3 4h10l-3-4V3 M12 13v8',lock:'M6 11h12v9H6z M8 11V8a4 4 0 0 1 8 0v3',eyeOff:'M3 3l18 18 M10.6 6.1A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3.2 3.7 M6.6 7.6C4.4 9.1 3 12 3 12s4 6 9 6a8.7 8.7 0 0 0 4-1 M9.9 9.9a3 3 0 0 0 4.2 4.2',notebook:'M6 3h12v18H6z M9 3v18 M12 8h3',tasks:'M5 12l3 3 6-6 M4 4h16v16H4z',mapPin:'M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z M12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4'};
  function icon(name){const s=el('span','vw-ic');s.setAttribute('aria-hidden','true');const html=root.gregalIcon?.(name);if(html)s.innerHTML=html;else if(ownIcons[name])s.innerHTML='<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+ownIcons[name]+'"/></svg>';return s;}
  // Botó amb icona i text: el text continua sent el nom accessible.
  const iconBtn=(name,label,action,cls)=>{const b=btn('',action,cls);b.append(icon(name),el('span','',label));return b;};
@@ -483,6 +483,7 @@
   pick.append(select);tools.append(pick);tools.append(clip,model);if(storm)tools.append(storm);const team=root.gregalGabinet?.toggle(state);if(team)tools.append(team);tools.append(...voiceButtons());foot.append(tools,send);
   if(address)composer.append(address);
   composer.append(input,foot);paintPhotos();
+  root.gregalPersistentChat?.mount(input,'wind:'+composerContext());
   if(root.gregalStudio)clip.after(studio);
   // En repòs, una sola barra: el camp i el botó d'enviar. El model, «A fons», l'equip,
   // la veu i a qui parles surten en tocar el camp i se'n tornen quan perd el focus
@@ -1058,6 +1059,7 @@
   row.append(faces);
   if(state.winds.length>5)row.append(btn(t('Tots els vents','All winds')+' · '+state.winds.length,()=>route('crew'),'vw-start-all'));
   content.append(row);busyDots();loadAsks();
+  agentOffer(content);
   // Exemples per començar i les converses recents (a l'escriptori ja són a la barra: vents.css les amaga; al mòbil, els exemples cedeixen el lloc).
   const prompts=el('div','vw-prompts');
   if(root.gregalWindDraft&&state.squad!=='software'&&state.squad!=='data'){
@@ -1299,7 +1301,9 @@
   // Una graella de targetes, com la galeria d'assistents dels referents: tota la targeta obre la conversa.
   const member=(w,grid)=>{const row=el('article','vw-member'),copy=el('div');copy.append(el('h2','',w.name),...tag(w));row.append(root.gregalWinds.face(w,false,waitMood(w)),copy,btn(t('Parla','Talk'),()=>talkTo(w)),btn(t('Perfil','Profile'),()=>profile(w)));row.addEventListener('click',e=>{if(!e.target.closest('button'))talkTo(w);});grid.append(row);};
   const personal=state.winds.filter(w=>!w.squad),mineGrid=el('div','vw-crew-grid');if(personal.length){content.append(el('h2','vw-subtitle',t('Els teus vents','Your winds')));for(const w of personal)member(w,mineGrid);}
-  mineGrid.append(iconBtn('plus',t('Crea un vent propi','Create your own wind'),createWind,'vw-button vw-add'));content.append(mineGrid);
+  mineGrid.append(
+   iconBtn('plus',t('Crea un vent','Create a wind'),createWind,'vw-button vw-add'),
+   iconBtn('agentImport',t('Importa un agent','Import an agent'),importSkills,'vw-button vw-add'));content.append(mineGrid);
   {const tpl=state.squads.find(x=>x.id===state.squad),mine=new Set(crew().map(w=>w.specialty));const missing=crew().length?(tpl?.members||[]).filter(m=>!mine.has(m.key)):[];
    if(missing.length){const card=el('div','vw-newcomers'),faces=el('span','vw-owner-faces');for(const m of missing)faces.append(root.gregalWinds.face({name:m.name,color:m.color,style:m.style,kit:m.key},false));const copy=el('span','');copy.append(el('strong','',t('Vents nous a l’equip: ','New winds in the team: ')),document.createTextNode(missing.map(m=>m.name+' ('+(ca()?m.ca:m.en).toLowerCase()+')').join(t(' i ',' and '))));
     card.append(faces,copy,btn(t('Afegeix-los','Add them'),async()=>{await activate(state.squad);render();},'vw-primary'));content.append(card);}}
@@ -1357,6 +1361,37 @@
   update();
   const foot=el('div','vw-dialog-foot');foot.append(btn(t('Cancel·la','Cancel'),()=>d.close(),'vw-button'),btn(t('Crea el vent','Create wind'),async()=>{if(!name.value.trim()){name.focus();return;}await call('/api/winds?create=1','POST',{name:name.value.trim(),role:role.value.trim(),persona:persona.value.trim(),color:tint.value,style:style(),avatar:avatar?.value});d.close();await load();route('crew');},'vw-primary'));d.append(foot);
  }
+ function openSkillEditor(w,seed,n,onSaved){
+   const editor=dialog(n?t('Millora la skill','Improve skill'):t('Crea una skill','Create skill'));
+   const brief=field(editor,t('Què vols que aprengui o canviï?','What should it learn or change?'),seed,true);
+   const note=el('p','vw-muted'),result=el('div');
+   const generate=btn(t('Genera un esborrany','Draft with AI'),async()=>{
+    if(!brief.value.trim()){brief.focus();return;}
+    generate.disabled=true;note.textContent=t('Preparant…','Drafting…');result.replaceChildren();
+    try{
+     const draft=await call('/api/winds/skill-draft','POST',{Wind:w.id,Brief:brief.value,ID:n?.ID||''});
+     const name=field(result,t('Nom','Name'),draft.Name),desc=field(result,t('Quan cal fer-la servir','When to use it'),draft.Description);
+     name.disabled=desc.disabled=!!n;
+     if(n){const original=el('details');original.append(el('summary','',t('Versió actual','Current version')),el('p','',n.Text));result.append(original);}
+     const body=field(result,t('Instruccions','Instructions'),draft.Body,true);
+     note.textContent=t('Revisa el contingut abans de desar.','Review before saving.');
+     const save=btn(t('Desa la skill','Save skill'),async()=>{
+      save.disabled=true;
+      try{
+       if(n)await call('/api/winds/shelf','POST',{wind:w.id,id:n.ID,action:'edit',text:body.value});
+       else{
+        const slug=name.value.trim(),description=desc.value.trim();
+        if(!/^[a-z0-9_-]+$/.test(slug)||!description||!body.value.trim())throw Error(t('Revisa el nom i els camps.','Check the name and fields.'));
+        const saved=await call('/api/winds/import-skills','POST',{Winds:[w.id],Confirm:true,Items:[{Name:slug,Body:'---\nname: '+slug+'\ndescription: '+description+'\n---\n'+body.value}]});
+        if(!saved.Count)throw Error(t('Aquest nom ja existeix.','That name is taken.'));
+       }
+       editor.close();await onSaved();
+      }catch(e){note.textContent=e.message;save.disabled=false;}
+     },'vw-primary');result.append(save);
+    }catch(e){note.textContent=e.message;}finally{generate.disabled=false;}
+   });
+   editor.append(el('p','vw-muted',t('El model rebrà la petició i, si escau, la skill actual.','The model receives your request and the current skill if editing.')),generate,note,result);
+  }
  function librarian(w,profileData,refresh){
   const d=dialog(t('Bibliotecari','Librarian')+' · '+w.name),tabs=el('div','vw-tabs'),body=el('div','vw-profile-body'),status=el('p','vw-muted');
   let filter='',section='Notes',busy=false,data={};
@@ -1372,7 +1407,20 @@
   const date=v=>new Date(v*1000).toLocaleString();
   const review=btn(t('Revisa i neteja ara','Review and clean now'),()=>request('review'),'vw-primary');
   status.setAttribute('role','status');
-  d.append(el('p','vw-muted',t('Les notes fixades es conserven. Pots recuperar les arxivades durant 30 dies.','Pinned notes are protected. Archived notes can be restored for 30 days.')),review,status,tabs,body);
+  d.append(el('p','vw-muted',t('Les notes fixades es conserven. Pots recuperar les arxivades durant 30 dies.','Pinned notes are protected. Archived notes can be restored for 30 days.')),review,btn(t('Suggeriments de skills','Skill suggestions'),async()=>{
+   const data=await call('/api/winds/shelf?suggestions=1&wind='+encodeURIComponent(w.id));
+   const report=dialog(t('Suggeriments de skills','Skill suggestions'));
+   report.append(el('p','vw-muted',t('Revisió local de les skills i de fins a 80 peticions del fil actual. Cap canvi automàtic.','Local review of skills and up to 80 requests in this thread. No automatic changes.')));
+   for(const [key,title] of [['Duplicates',t('Skills per consolidar','Skills to consolidate')],['Repeated',t('Peticions repetides que podrien ser skills','Repeated requests that could become skills')],['Gaps',t('Preguntes de Gregal sense fitxa específica','Gregal questions without a matching guide')]]){
+    report.append(el('h3','',title));
+    for(const text of data[key]||[]){
+     report.append(el('p','',text));
+     if(key==='Repeated')report.append(btn(t('Prepara una skill','Draft a skill'),()=>draftSkill(text)));
+    }
+    if(!data[key]?.length)report.append(el('p','vw-muted',t('Cap coincidència','No matches')));
+   }
+  }),btn(t('Crea una skill','Create a skill'),()=>draftSkill('')),status,tabs,body);
+  function draftSkill(seed,n=null){openSkillEditor(w,seed,n,async()=>{await request();Object.assign(profileData,await call('/api/winds/profile?wind='+encodeURIComponent(w.id)));refresh();});}
   async function request(action,id,text){
    if(busy)return;
    busy=true;review.disabled=true;body.inert=true;status.textContent=t('Revisant…','Checking…');
@@ -1396,6 +1444,7 @@
    if(end)row.append(el('p','vw-muted',(archived||n.Kind==='temporary'?t('Fins al ','Until '):t('Revisió ','Review '))+date(end)));
    if(n.Reason)row.append(el('p','vw-muted',n.Reason));
    if(n.Source)row.append(el('p','vw-muted',n.Source));
+   if(n.Card&&!archived&&!n.Pinned)row.append(btn(t('Millora la skill','Improve skill'),()=>draftSkill('',n)));
    for(const action of archived?['restore','delete']:[n.Pinned?'unpin':'pin','edit',...n.Pinned?[]:['review'],'archive']){
     row.append(btn(names[action],()=>change(action,n),'vw-button'));
    }
@@ -1467,7 +1516,147 @@
   const title=field(d,t('Nom de la fitxa','Card title')),prompt=field(d,t('Què ha de cercar i actualitzar?','What should be researched and updated?'),'',true);d.append(btn(t('Crea la fitxa','Create card'),async()=>{await call('/api/winds/cards','POST',{wind:w.id,action:'create',title:title.value,prompt:prompt.value});title.value='';prompt.value='';await draw();},'vw-primary'));await draw();
  }
  function knowledgeDocument(w){const d=dialog(t('Afegeix coneixement','Add knowledge')),title=field(d,t('Títol','Title')),description=field(d,t('Quan li serà útil?','When is it useful?')),body=field(d,t('Contingut','Content'),'',true),file=el('input');file.type='file';file.accept='.md,.txt,.csv,.json';file.setAttribute('aria-label',t('Importa un document de text','Import a text document'));file.onchange=async()=>{const f=file.files[0];if(f){if(f.size>50000)throw new Error(t('El document és massa gran (màxim 50 KB).','Document too large (maximum 50 KB).'));body.value=await f.text();if(!title.value)title.value=f.name;}};d.append(file,btn(t('Desa el document','Save document'),async()=>{if(!title.value.trim()){title.focus();return;}await call('/api/winds/coneixements','PUT',{wind:w.id,nom:title.value,titol:title.value,descripcio:description.value||t('Document de referència: ','Reference document: ')+title.value,cos:body.value});d.close();},'vw-primary'));}
- async function library(){heading(t('Biblioteca','Library'),t('La memòria i el coneixement es poden conservar, recuperar i compartir entre vents.','Memory and knowledge can be kept, recovered and shared between winds.'));const tabs=el('div','vw-tabs');for(const [id,a,b]of [['all','Tot','All'],['active','Actius','Active'],['archived','Arxivats','Archived']]){const n=btn(t(a,b),()=>{state.filter=id;render();});n.dataset.selected=String(state.filter===id);tabs.append(n);}content.append(tabs);const search=el('input','vw-search');search.placeholder=t('Cerca a la biblioteca…','Search the library…');search.setAttribute('aria-label',search.placeholder);content.append(search);const list=el('div','vw-library-list');content.append(list);const target=content;
+
+ async function agentOffer(host){
+  const url='/api/winds/import-skills';
+  try{
+   const {offers}=await call(url+'?offers=1');
+   if(!offers?.length||!host.isConnected||host!==content)return;
+   const box=el('aside','vw-agent-offer');
+   box.setAttribute('role','status');
+   const offer=offers[0];
+   box.append(el('span','',t('He trobat '+offer.Count+' skills de '+offer.Label+'.','I found '+offer.Count+' skills from '+offer.Label+'.')));
+   box.append(btn(t('Crea un vent','Create a wind'),()=>importSkills(offer,'new')),
+    btn(t('Importa skills','Import skills'),()=>importSkills(offer,'winds')),
+    btn(t('Descarta','Dismiss'),async()=>{
+     await call(url,'POST',{Dismiss:true,Source:offer.ID,Revision:offer.Revision});box.remove();
+    }));
+   host.append(box);
+  }catch{/* Discovery must not interrupt chat. */}
+ }
+ async function importSkills(offer=null,destination='new'){
+  const url='/api/winds/import-skills', d=dialog(t('Importa un agent','Import an agent'));
+  d.classList.add('vw-import');
+  const message=el('p','vw-muted',t('Buscant agents…','Looking for agents…'));
+  message.setAttribute('role','status');d.append(message);
+  const error=e=>{message.textContent=e.message;message.scrollIntoView?.({block:'nearest'});};
+  try{
+   const [{sources},{winds}]=await Promise.all([call(url),call('/api/winds')]);
+   message.textContent=t('Tria un perfil o obre la carpeta skills del teu agent. Només s’importa el text dels fitxers SKILL.md seleccionats.','Choose a profile or open your agent’s skills folder. Only text from selected SKILL.md files is imported.');
+   const choices=el('div','vw-import-choices'),panel=el('div');
+   let version=0;
+   function show(items,label,source=null,persona=""){
+    panel.replaceChildren();
+    panel.append(el('h3','',label));
+    if(!items.length){panel.append(el('p','vw-muted',t('Cap SKILL.md disponible.','No SKILL.md available.')));return;}
+    const picked=new Set(),search=field(panel,t('Cerca per nom, tema o contingut','Find by name, topic or content'));
+    const count=el('strong'),list=el('div','vw-import-list');
+    const sync=()=>{count.textContent=t(picked.size+' de '+items.length+' seleccionades',picked.size+' of '+items.length+' selected');review.disabled=!picked.size;};
+    const visible=()=>items.filter(x=>[x.Name,x.Category,x.Description,x.Body].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()));
+    function draw(){
+     list.replaceChildren();
+     for(const x of visible()){
+      const row=el('div','vw-import-row'),check=el('input'),detail=el('details');
+      check.type='checkbox';check.checked=picked.has(x);check.setAttribute('aria-label',x.Name);
+      check.onchange=()=>{if(check.checked)picked.add(x);else picked.delete(x);sync();};
+      const title=el('summary','',x.Name);
+      const providerTools=/\b(?:skill_view|skill_manage|skills_list|execute_code|delegate_task|send_message)\b|\$HERMES_HOME/i.test(x.Body);
+      const kind=x.Learned?t('Apresa','Learned'):x.Bundled?t('De sèrie','Bundled'):t('Externa','External');
+      title.append(el('small','vw-muted',[kind,x.Category,x.Description,providerTools?t('Comprova les eines del proveïdor','Check provider-specific tools'):''].filter(Boolean).join(' · ')));
+      detail.append(title,el('pre','',x.Body));row.append(check,detail);list.append(row);
+     }
+     sync();
+    }
+    search.oninput=draw;
+    const actions=el('div','vw-import-choices');
+    actions.append(btn(t('Tria les visibles','Select visible'),()=>{visible().forEach(x=>picked.add(x));draw();}),
+      btn(t('Desmarca-les','Clear'),()=>{picked.clear();draw();}));
+    if(items.some(x=>x.Learned))actions.append(btn(t('Tria les apreses','Select learned'),()=>{items.filter(x=>x.Learned).forEach(x=>picked.add(x));draw();}));
+    panel.append(actions,count,list,el('h3','',t('Qui les podrà consultar?','Who can use them?')));
+    const target=el('select'),newWind=el('div'),existing=el('div','vw-import-choices');
+    target.setAttribute('aria-label',t('Destí','Destination'));
+    for(const [id,text] of [['new',t('Un vent nou','A new wind')],['winds',t('Vents concrets','Selected winds')],['shared',t('Tots els meus vents i Codi','All my winds and Codi')]]){
+     const option=el('option','',text);option.value=id;target.append(option);
+    }
+    const name=field(newWind,t('Nom del vent','Wind name'),label.includes(' · ')?label.split(' · ').pop().replace(/^default$/,''):'');
+    target.value=destination;
+    const voice=persona?field(newWind,t('Instruccions del perfil · revisa-les abans de copiar','Profile instructions · review before copying'),persona,true):null;
+    const useVoice=el('input');useVoice.type='checkbox';
+    if(voice){const opt=el('label');opt.append(useVoice,t('Copia aquestes instruccions al nou vent','Copy these instructions to the new wind'));newWind.append(opt);}
+    if(source?.Name)name.value=source.Name;
+    const selected=new Set();
+    for(const w of winds){
+     const wrap=el('label'),check=el('input');check.type='checkbox';check.onchange=()=>check.checked?selected.add(w.id):selected.delete(w.id);
+     wrap.append(check,w.name);existing.append(wrap);
+    }
+    target.onchange=()=>{newWind.hidden=target.value!=='new';existing.hidden=target.value!=='winds';};target.onchange();
+    const status=el('p','vw-muted');status.setAttribute('role','status');
+    const review=btn(t('Revisa la importació','Review import'),async()=>{
+     const req={Items:[...picked].map(({Name,Body})=>({Name,Body}))};
+     if(source?.ID){req.Source=source.ID;if(offer?.ID===source.ID)req.Revision=offer.Revision;}
+     if(target.value==='new'&&voice&&useVoice.checked)req.Persona=voice.value;
+     if(target.value==='new'){req.Create=name.value.trim();if(!req.Create){name.focus();return;}}
+     if(target.value==='winds'){req.Winds=[...selected];if(!selected.size){status.textContent=t('Tria un vent.','Select a wind.');return;}}
+     if(target.value==='shared')req.Shared=true;
+     review.disabled=true;
+     try{
+      const plan=await call(url,'POST',req);
+      const confirm=dialog(t('Revisa la importació','Review import'));
+      const destination=req.Create||req.Winds?.map(id=>winds.find(w=>w.id===id).name).join(', ')||t('Tots els meus vents i Codi','All my winds and Codi');
+      confirm.append(el('h3','',destination),el('p','',req.Items.map(x=>x.Name).join(', ')));
+      if(req.Persona)confirm.append(el('pre','vw-profile-preview',req.Persona));
+      if(plan.Skipped?.length)confirm.append(el('p','',t('Ja hi són','Already present')+' · '+plan.Skipped.join(', ')));
+      if(plan.Changed?.length)confirm.append(el('p','',t('Versions diferents que es conservaran','Different versions kept unchanged')+' · '+plan.Changed.join(', ')));
+      confirm.append(el('p','vw-muted',t('Revisa les instruccions i els possibles secrets. Les eines pròpies del proveïdor, els adjunts, les converses i la memòria queden fora.','Review instructions and possible secrets. Provider tools, attachments, chats and memory are excluded.')));
+      const note=el('p');confirm.append(note);
+      if(plan.Count){
+       const save=btn(t('Importa','Import')+' ('+plan.Count+')',async()=>{
+        save.disabled=true;
+        try{
+         const result=await call(url,'POST',{...req,Confirm:true});
+         confirm.close();panel.replaceChildren();choices.replaceChildren();
+         message.textContent=t('Skills importades','Skills imported')+' · '+result.Count+' · '+destination;
+         if(mounted){state.winds=(await call('/api/winds')).winds;renderNav();render();}
+        }catch(e){note.textContent=e.message;save.disabled=false;}
+       },'vw-primary');confirm.append(save);
+      }
+      confirm.append(btn(t('Torna','Back'),()=>confirm.close()));
+     }catch(e){status.textContent=e.message;}finally{sync();}
+    },'vw-primary');
+    panel.append(target,newWind,existing,el('p','vw-muted',t('En revisar, enviaràs les skills triades al teu servidor Gregal.','Review sends the selected skills to your Gregal server.')),review,status);draw();
+   }
+   async function loadSource(src){
+    const v=++version;panel.replaceChildren(el('p','vw-muted',t('Llegint…','Reading…')));
+    try{const data=await call(url+'?source='+encodeURIComponent(src.ID));if(v===version)show(data.items||[],src.Label,src,data.persona);}catch(e){error(e);}
+   }
+   for(const src of sources||[])choices.append(btn(src.Label,()=>loadSource(src)));
+   const initial=(sources||[]).find(src=>src.ID&&src.ID===offer?.ID);
+   if(initial)await loadSource(initial);
+   const files=el('input');files.type='file';files.multiple=true;files.setAttribute('webkitdirectory','');files.hidden=true;
+   files.onchange=async()=>{
+    const v=++version;
+    try{
+     const chosen=Array.from(files.files).filter(f=>f.name==='SKILL.md'&&!f.webkitRelativePath.split('/').slice(1).some(n=>n.startsWith('.')));
+     if(chosen.length>500||chosen.some(f=>f.size>262144)||chosen.reduce((a,f)=>a+f.size,0)>8388608)throw Error(t('Tria una subcarpeta més petita.','Choose a smaller subfolder.'));
+     const items=await Promise.all(chosen.map(async f=>{
+      const Body=await f.text(),parts=f.webkitRelativePath.split('/');
+      return {Name:parts.at(-2),Category:parts.slice(1,-2).join('/'),Body};
+     }));
+     if(v===version)show(items,chosen[0]?.webkitRelativePath.split('/')[0]||t('Carpeta','Folder'));
+    }catch(e){error(e);}
+   };
+   choices.append(files,btn(t('Tria una carpeta…','Choose a folder…'),()=>files.click()));d.append(choices,panel);
+  }catch(e){error(e);}
+ }
+ async function library(){heading(t('Biblioteca','Library'),t('La memòria i el coneixement es poden conservar, recuperar i compartir entre vents.','Memory and knowledge can be kept, recovered and shared between winds.'));const offer=btn(t('Importa skills','Import skills'),importSkills);
+  content.append(offer);
+  // List profiles only. Read their instructions after the user picks one.
+  call('/api/winds/import-skills').then(({sources})=>{
+   if(!offer.isConnected||!sources?.length)return;
+   const providers=[...new Set(sources.map(src=>src.Label.split(' · ')[0].replace(/^Hermes \d+$/,'Hermes')))];
+   offer.textContent=t('Importa skills de ','Import skills from ')+providers.join(', ')+'…';
+  }).catch(()=>{});
+  const tabs=el('div','vw-tabs');for(const [id,a,b]of [['all','Tot','All'],['active','Actius','Active'],['archived','Arxivats','Archived']]){const n=btn(t(a,b),()=>{state.filter=id;render();});n.dataset.selected=String(state.filter===id);tabs.append(n);}content.append(tabs);const search=el('input','vw-search');search.placeholder=t('Cerca a la biblioteca…','Search the library…');search.setAttribute('aria-label',search.placeholder);content.append(search);const list=el('div','vw-library-list');content.append(list);const target=content;
   try{state.library=(await call('/api/winds/library')).items||[];if(content!==target)return;
    const draw=()=>{list.replaceChildren();const items=state.library.filter(i=>(state.filter==='all'||state.filter==='active'&&i.kind==='active'||state.filter==='archived'&&['archived','recovered'].includes(i.kind))&&(i.wind.name+' '+i.memory+' '+i.knowledge).toLowerCase().includes(search.value.toLowerCase()));for(const item of items){const row=el('article','vw-library-item');const copy=el('div');copy.append(el('h2','',item.wind.name),el('p','vw-muted',(item.kind==='active'?t('Actiu','Active'):item.kind==='version'?t('Còpia abans d’un traspàs','Copy before a transfer'):t('Arxivat · recuperable','Archived · recoverable'))),el('p','',(item.memory?t('Memòria','Memory'):'')+(item.memory&&item.knowledge?' · ':'')+(item.knowledge?t('Coneixement','Knowledge'):'')));row.append(face(item.wind),copy);const actions=el('div','vw-actions');actions.append(btn(t('Consulta','View'),()=>{const d=dialog(item.wind.name);d.append(el('h3','',t('Memòria','Memory')),el('pre','vw-library-text',item.memory||'—'),el('h3','',t('Coneixement','Knowledge')),el('pre','vw-library-text',item.knowledge||'—'));for(const sk of item.skills||[])d.append(el('h3','',sk.Titol||sk.Nom),el('pre','vw-library-text',sk.Cos));}));if(item.kind!=='active'&&item.kind!=='version'&&!state.winds.some(w=>w.id===item.wind.id))actions.append(btn(t('Recupera','Restore'),async()=>{await call('/api/winds/library','POST',{action:'restore',source:item.id});await load();route('library');}));actions.append(btn(t('Assigna…','Assign…'),()=>transfer(item)),btn(t('Exporta','Export'),()=>exportItem(item)));row.append(actions);list.append(row);}if(!items.length)list.append(el('p','vw-empty',t('Encara no hi ha informació en aquesta secció.','No information in this section yet.')));};search.oninput=draw;draw();
   }catch(e){fail(e);}
@@ -2444,6 +2633,14 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   // L'última resposta, saltant les notes de memòria («Ho recordaré») que hi
   // van darrere: si no, les opcions d'una resposta desapareixien.
   const last=[...state.history].reverse().find(m=>m.kind!=='memory');if(last&&last.from!=='user'&&!busyHere()){const opts=root.gregalChoices?root.gregalChoices.extract(last.text):[];if(opts.length){const row=el('div','vw-choices');for(const o of opts)row.append(btn(o,()=>{if(!input)return;state.replyOnce=last.speaker_id||null;input.value=o;composer.requestSubmit();},'vw-choice'));add(row);}}
+  const offer=state.skillOffer;
+  if(offer&&offer.thread===state.active?.id&&last?.id===offer.id&&!busyHere()){
+   const row=el('div','vw-choices');
+   const dismiss=()=>{if(state.skillOffer===offer)state.skillOffer=null;row.remove();};
+   row.append(btn(t('Converteix-ho en una skill','Turn into a skill'),()=>openSkillEditor({id:offer.wind},offer.brief,null,dismiss),'vw-choice'),
+    iconOnly('close',t('Ara no','Not now'),dismiss,'vw-small'));
+   add(row);
+  }
   const empty=!last&&state.active?.legacyWind&&emptyWindThread();if(empty)add(empty);
   if(live)add(live);
   // La targeta de permís va dins del fil, sota l'últim missatge (com a la maqueta).
@@ -2467,6 +2664,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   state.cheer=null;
  }
  async function submit(){
+  if(root.gregalPersistentChat?.send(input,'wind:'+composerContext(),'draft',!!state.photos.length,()=>{state.draft='';}))return;
   if(!steerable()&&root.gregalNews?.command(input.value)){
    state.draft='';input.value='';input.dispatchEvent(new Event('input'));return;
   }
@@ -2558,7 +2756,8 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
     // Acabat aquest torn (després del finally), la conversa salta al xat que el vent ha obert.
     {const jump=(data.actions||[]).find(x=>x.kind==='chat'&&x.link);if(jump)setTimeout(()=>{if(current())followChatAct(jump).catch(fail);},0);}
     if(voice.on){const last=[...(data.history||[])].reverse().find(m=>m.from!=='user'&&m.kind!=='memory');voiceReply(last?.text||'');}
-    suggestOther(sentTo,text,data.suggest);
+    state.skillOffer=data.skillBrief&&data.messageId?{thread:sentTo.id,id:data.messageId,wind:data.wind,brief:data.skillBrief}:null;
+    if(!state.skillOffer)suggestOther(sentTo,text,data.suggest);
     if(data.failed?.length)state.notice={thread:sentTo.id,text:t('No han pogut completar el torn: ','Could not complete the turn: ')+data.failed.join(', ')+(data.failed_reason?' · '+root.gregalFriendlyRunError(data.failed_reason):'')};
    }
   }catch(error){if(sentTo&&!turn.lost)state.cheer={thread:sentTo.id,kind:'shrug'};
@@ -2650,7 +2849,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
  root.gregalWindsNotes=openNotes;
  // Les notes (winds-notes.js) fan servir les mateixes icones.
  root.gregalWindIcon=icon;
- root.gregalWindWorkspace={mountSetting,threads,open(view){if(root.gregal?.viewActual?.()!=='vents')root.gregal.setView('vents');route(view);},update(snapshot){if(snapshot.source!=='winds')return;state.liveSnapshot=snapshot;if(state.active?.live)state.snapshot=snapshot;paintWork();},event(event){const events=state.liveEvents||state.events;events.push(event);if(events.length>160)events.shift();paintWork();},load};
+ root.gregalWindWorkspace={importSkills,mountSetting,threads,open(view){if(root.gregal?.viewActual?.()!=='vents')root.gregal.setView('vents');route(view);},update(snapshot){if(snapshot.source!=='winds')return;state.liveSnapshot=snapshot;if(state.active?.live)state.snapshot=snapshot;paintWork();},event(event){const events=state.liveEvents||state.events;events.push(event);if(events.length>160)events.shift();paintWork();},load};
  // Error de connexió del proveïdor traduït a humà (mateixa taula que Go i l'app).
  root.gregalFriendlyRunError=function(raw){const e=(raw||'').trim();if(!e)return e;const l=e.toLowerCase();const m=e.match(/lookup ([a-z0-9.-]+)/i);const host=m?m[1]:'';if(l.includes('no such host')||l.includes('dns'))return host?t('No s’ha pogut arribar al proveïdor: el dispositiu no resol l’adreça '+host+'. Comprova que hi ha internet i torna-ho a provar.','Could not reach the provider: the device cannot resolve '+host+'. Check the connection and try again.'):t('No s’ha pogut arribar al proveïdor: no es resol la seva adreça. Comprova que hi ha internet i torna-ho a provar.','Could not reach the provider: its address cannot be resolved. Check the connection and try again.');if(l.includes('connection refused'))return t('No s’ha pogut arribar al proveïdor (connexió refusada). Pot ser un tall puntual: torna-ho a provar més tard.','Could not reach the provider (connection refused). Might be a transient outage: try again later.');if(l.includes('context deadline exceeded')||l.includes('timeout'))return t('El proveïdor ha trigat massa a respondre. Torna-ho a provar: si continua així, pot estar saturat.','The provider took too long to respond. Try again: if it persists it may be overloaded.');if(l.includes('certificate')||l.includes('x509'))return t('El proveïdor presenta un certificat que no es confia. Comprova la data/hora del dispositiu.','The provider certificate is not trusted. Check the device date/time.');if(l.includes('401')||l.includes('unauthorized'))return t('El proveïdor ha rebutjat la clau (401). Revisa la clau API a la configuració.','The provider rejected the key (401). Check the API key in settings.');if(l.includes('http 402')||l.includes('insufficient_quota')||l.includes('insufficient balance'))return t('El compte del proveïdor no té saldo o ha esgotat la quota. Tria un altre model per continuar.','The provider account is out of credit or quota. Pick another model to continue.');if(l.includes('429')||l.includes('too many requests'))return t('El proveïdor ha limitat les peticions (429). Espera una mica i torna-ho a provar.','The provider is rate limiting (429). Wait a bit and try again.');if(l.includes('no route to host')||l.includes('network is unreachable'))return t('No hi ha ruta cap al servidor. Comprova que hi ha internet i torna-ho a provar.','No route to the server. Check the connection and try again.');if(l==='eof'||l.endsWith('eof'))return t('La connexió amb el proveïdor s’ha tallat a mig camí. Torna-ho a provar.','The connection to the provider was cut midway. Try again.');return e;};
  root.loadWindsPage=load;
