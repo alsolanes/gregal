@@ -46,8 +46,7 @@ html.mode-simple #top #topSessionTitle:not([hidden]) { display:block; font-size:
 /* ---- Inici: salutació i compositor, res més ---- */
 html.mode-simple #hero .hero-inner > p,
 html.mode-simple #heroMore,
-html.mode-simple #homeContext,
-html.mode-simple #chips { display:none !important; }
+html.mode-simple #homeContext { display:none !important; }
 
 /* ---- Compositor: +, model, micròfon i enviar ---- */
 html.mode-simple #composer :is(#thinkPill, #modePicker, .mode-switch, .composer-meta, #speedReadout, #hudCost, #ctxGauge) { display:none !important; }

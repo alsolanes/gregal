@@ -178,7 +178,6 @@ body.has-tool-dock #inspector { display:none; }
   body #composer #box { padding:12px 14px 9px; }
   body #in { min-height:24px; }
   body #composer .composer-row { margin-top:8px; }
-  body .hero-card { min-height:46px; padding:9px 34px 9px 13px; font-size:var(--t2); }
   body #hero h1 { font-size:clamp(24px,2.2vw,32px); margin-bottom:6px; }
   body #side .project-parent { margin-left:4px; color:var(--faint); font-size:var(--t1); font-weight:400; }
   /* Les accions de cada missatge (copiar, reintentar…) ocupaven una franja de
@@ -218,13 +217,6 @@ body.has-tool-dock #inspector { display:none; }
 #heroMore .home-recent-head { padding:0 4px 4px; background:none; border:0; color:var(--faint); font-size:var(--t1); font-weight:500; letter-spacing:0; text-transform:none; }
 #heroMore .home-recent-row { padding:8px 10px; border:0; border-radius:var(--r-sm); }
 #heroMore .home-recent-row:hover { background:var(--hover); }
-#heroMore #chips { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:16px; }
-#heroMore #chips[hidden] { display:none; }
-#heroMore .hero-card { display:inline-flex; align-items:center; min-height:0; width:auto; padding:6px 14px; border:1px solid var(--line); border-radius:99px;
-  background:transparent; grid-column:auto !important; }
-#heroMore .hero-card:hover { border-color:var(--accent); background:var(--hover); }
-#heroMore .hero-card b { font-size:var(--t2); font-weight:500; color:var(--text); }
-#heroMore .hero-card small, #heroMore .hero-card::after, #heroMore .hero-card .ico { display:none; }
 @media(max-width:600px) {
   #conversationPane:has(#hero:not([hidden])) { justify-content:flex-end; padding-bottom:0; }
   #conversationPane:has(#hero:not([hidden])) #hero { flex:1 1 auto; align-items:flex-end; padding:16px 16px 0; }

@@ -76,9 +76,6 @@
 #hero { padding-top:20px; }
 #hero h1 { font-weight:550; letter-spacing:-.04em; }
 #hero p { line-height:1.65; max-width:520px; }
-#chips { gap:10px; margin-top:26px; }
-.hero-card { border-radius:var(--r-lg); padding:13px 38px 13px 15px; min-height:64px; }
-.hero-card .ico { display:none; }
 #composer { padding:12px 24px 22px; }
 #box { border-radius:var(--r-lg); padding:16px 18px 12px; border-color:var(--line-hi);
   box-shadow:none; }
@@ -147,13 +144,11 @@
   #hero { padding:20px 20px 0; }
   #conversationPane:has(#main:not(.on)) #hero { flex:1; min-height:0; overflow:auto; }
   #conversationPane:has(#hero:not([hidden])) #composer { padding:8px 12px 14px; }
-  #chips { gap:8px; margin-top:20px; }
-  .hero-card { min-height:50px; padding:10px 35px 10px 13px; }
   .msg-acts { opacity:1; }
   .run-summary { padding:14px; border-radius:var(--r-lg); }
 }
 @media (prefers-reduced-motion:reduce) {
-  .icon-btn, .ghost, #box, #send, .hero-card { transition:none; }
+  .icon-btn, .ghost, #box, #send { transition:none; }
 }
 @media (max-width:480px) {
   #top { display:grid; grid-template-columns:30px minmax(0,1fr) auto; grid-template-rows:34px 16px; height:68px; min-height:68px; padding:6px 10px; gap:2px 7px; }
@@ -441,7 +436,6 @@ body.view-summary .work-group { display:none; }
 .home-recent-row:hover { background:var(--hover); color:var(--ink); }
 .home-recent-t { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .home-recent-w { flex:none; color:var(--faint); font-size:var(--t1); }
-#hero #chips[hidden] { display:none; }
 @media (prefers-reduced-motion:reduce) { .home-pill-dot.busy { animation:none; } }
 
 /* Live "what is it doing now" line in the running work group. */

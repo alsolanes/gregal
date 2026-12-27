@@ -5,7 +5,7 @@ html.general-web #hero .hero-inner,html.general-web body #side #productSwitch,ht
 .gc-breeze {position:relative;height:clamp(90px,18vh,168px);display:grid;place-items:center}
 .gc-breeze svg {width:100%;position:absolute;inset:0;height:100%}
 .gc-breeze img {width:70px;position:relative;filter:drop-shadow(0 6px 24px #8984ed66)}
-#hero .gc-greeting {font-size:clamp(38px,5vw,62px);font-weight:580;letter-spacing:-.055em;line-height:1.16;margin:0;background:linear-gradient(112deg,#47acac 27%,#9089eb 55%,#d385a4 78%);background-clip:text;color:transparent}
+#hero .gc-greeting {font-size:clamp(38px,5vw,62px);font-weight:580;letter-spacing:-.055em;line-height:1.16;margin:0;padding-bottom:.12em;background:linear-gradient(112deg,#47acac 27%,#9089eb 55%,#d385a4 78%);background-clip:text;color:transparent}
 #hero .gc-lead {font-size:clamp(20px,3vw,32px);letter-spacing:-.035em;color:var(--ink);margin:4px 0 0}
 
 .gc-suggestions {display:none}

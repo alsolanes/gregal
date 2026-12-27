@@ -954,8 +954,6 @@ export const EN = {
   'retro.failed': 'Could not complete: ',
   'retro.agents': 'Participants',
   'retro.mentions': 'Agents',
-  'sugg.demo.t': 'Try the demo data',
-  'sugg.demo.d': 'Build a sales dashboard',
   'sugg.demo.p': 'Use the demo database (tools list_tables, describe_table and query) to build a sales dashboard for Northwind Outfitters. Query the real data and answer with one gregal-plot chart per metric: 1) monthly revenue over the last 24 months (line; completed orders grouped by month(order_date)); 2) revenue by product category (bar; products.category, highest first); 3) revenue by region (bar; regions.name); 4) support tickets by priority (bar; support_tickets grouped by priority). Add a one-sentence insight under each chart. Remind me I can save them to a dashboard named "Demo sales" with the Add to dashboard button; do not claim they are already saved.',
   'gh.lead': 'Read issues, pull requests, diffs and checks. Needs the <code>gh</code> CLI signed in.',
   'fitxers.buit': 'Pick a file from the tree.',
