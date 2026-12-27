@@ -111,7 +111,7 @@ class CodeInboxTest {
             // La del vent (Company Mestral) no surt dues vegades com a conversa de codi.
             ui.onNodeWithText("Company Mestral").assertDoesNotExist()
             ui.onNodeWithText("Login rebutja tokens caducats").performClick()
-            idleUntil { vm.screen.value == Screen.Chat }
+            idleUntil { vm.screen.value == Screen.Chat && server.requests.any { it.startsWith("POST /api/resume") } }
             assertTrue(server.requests.any { it.startsWith("POST /api/resume") })
             assertEquals(Screen.Chat, vm.screen.value)
         }
