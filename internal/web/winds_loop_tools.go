@@ -173,6 +173,11 @@ func (s *Server) runWindWorkspaceTool(ctx context.Context, cwd, name, args strin
 	}
 	dirs := append([]string{}, agent.SkillsDirsOf(ctx)...)
 	dirs = append(dirs, s.userSkillsDirs()...)
+	if name == "skill" {
+		if out, ok := s.searchWindSkills(ctx, cwd, args, dirs); ok {
+			return out, nil, nil
+		}
+	}
 	ctx, args, secrets, err := s.withSecrets(ctx, name, args)
 	if err != nil {
 		return "", nil, err

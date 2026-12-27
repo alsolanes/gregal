@@ -85,7 +85,7 @@ func (s *Server) windKnowledgeBrief(windID string) string {
 // windKnowledgeTool respon la crida que obre aquestes notes.
 func (s *Server) windKnowledgeTool(ctx context.Context, name, args string) (string, bool) {
 	var a struct{ Name, Action string }
-	if name != "skill" || json.Unmarshal([]byte(args), &a) != nil || a.Action == "save" || a.Name != windKnowledgeSkill {
+	if name != "skill" || json.Unmarshal([]byte(args), &a) != nil || (strings.EqualFold(a.Action, "save") || strings.EqualFold(a.Action, "search")) || a.Name != windKnowledgeSkill {
 		return "", false
 	}
 	brain := s.currentBrain(s.windOfTurn(ctx))
