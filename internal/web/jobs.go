@@ -228,6 +228,9 @@ func (s *Server) executeJob(ctx context.Context, job jobs.Job, queued runs.Run) 
 		return s.executeFollow(jobCtx, job)
 	}
 	// Els fils oberts a «Avui» (winds_avui_loops.go): targetes, cap missatge.
+	if job.ID == shelfJobID(s.localOwner()) && job.WindOwner == s.localOwner() {
+		return s.executeShelf(jobCtx, job)
+	}
 	if job.ID == curiosityJobID(s.localOwner()) && job.WindOwner == s.localOwner() {
 		return s.executeCuriosity(jobCtx, job)
 	}

@@ -12,6 +12,9 @@ import (
 
 func curiosityJobID(owner string) string { return "avui-curiosity-" + respHash(owner) }
 func (s *Server) ensureCuriosity() error {
+	if err := s.ensureShelf(); err != nil {
+		return err
+	}
 	owner := s.localOwner()
 	id := curiosityJobID(owner)
 	if s.jobs == nil || s.jobs.Has(id) {
