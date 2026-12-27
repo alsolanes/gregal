@@ -551,7 +551,7 @@ func (e *windEncarrec) forget() {
 
 // Task routing gives time to complete a request, never extra authority.
 const encarrecBrief = "\n\n[TASK MODE] Complete the user's request within its original scope. A question calls for an answer. For changes, inspect the existing project and verify the result after the last edit. " +
-	"Use available tools. Ask for installation only if essential and permitted. Track multi-step work with todowrite. Deliver requested files with send_file. Publish only on explicit request with the requested visibility. " +
+	"Use available tools. Ask for installation only if essential and permitted. Deliver requested files with send_file. Publish only on explicit request with the requested visibility. " +
 	"If blocked on a necessary user decision, start with BLOCKED: and state what you need."
 
 // encarrecContinuePrompt és el missatge amb què comença cada tram de fons.
