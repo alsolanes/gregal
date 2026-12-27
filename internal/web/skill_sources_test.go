@@ -75,7 +75,8 @@ func hermesFixture(t *testing.T, root, profile string) {
 }
 
 func TestHermesAutomaticAccountDiscovery(t *testing.T) {
-	home := t.TempDir()
+	// t.TempDir ends in "001", which a hexadecimal ID can contain by chance.
+	home := filepath.Join(t.TempDir(), "owner-home")
 	other := t.TempDir()
 	hermesFixture(t, home, "Ada")
 	hermesFixture(t, other, "Private")

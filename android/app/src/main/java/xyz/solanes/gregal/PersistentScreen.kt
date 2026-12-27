@@ -1,6 +1,7 @@
 package xyz.solanes.gregal
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -326,7 +327,7 @@ private fun PersistentList(index: PersistentIndex, lang: String, open: (String) 
             }
         }
         items(index.tasks, key = { it.id }) { task ->
-            Surface(onClick = { open(task.id) }, shape = RoundedCornerShape(18.dp), color = Superficie,
+            Surface(onClick = { open(task.id) }, shape = RoundedCornerShape(18.dp), color = Superficie, border = BorderStroke(1.dp, Line),
                 modifier = Modifier.fillMaxWidth().testTag("persistent-item")) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -338,7 +339,7 @@ private fun PersistentList(index: PersistentIndex, lang: String, open: (String) 
                         val at = remember(task.updated) { runCatching { java.time.Instant.parse(task.updated).toEpochMilli() }.getOrNull() }
                         if (at != null) Text(inboxWhen(at, lang), color = Muted, style = GregalType.caption)
                     }
-                    Text(task.task, color = Ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(task.task, color = Ink, style = GregalType.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -397,7 +398,7 @@ private fun PersistentForm(
         PairTabs(listOf(30, 120, 480).filter { it <= index.maxMinutes }.map { it to when (it) {
             30 -> "30 min"; 120 -> "2 h"; else -> if (en) "Overnight" else "Tota la nit"
         } }, minutes.toIntOrNull() ?: 0) { if (!sending) minutes = it.toString() }
-        TextButton(onClick = { more = !more }, modifier = Modifier.testTag("persistent-more")) {
+        TextButton(onClick = { more = !more }, contentPadding = PaddingValues(0.dp), modifier = Modifier.testTag("persistent-more")) {
             Text(if (en) "More options" else "Més opcions")
             Icon(if (more) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
         }
@@ -408,18 +409,18 @@ private fun PersistentForm(
                     label = { Text(if (en) "Must have" else "Què no pot faltar") },
                     supportingText = { Text(if (en) "One requirement per line, up to 6." else "Un criteri per línia, fins a 6.") })
                 if (scope != "draft") Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (en) "Only look, change nothing" else "Només mirar, sense canviar res", color = Ink, modifier = Modifier.weight(1f))
+                    Text(if (en) "Only look, change nothing" else "Només mirar, sense canviar res", color = Ink, style = GregalType.bodySmall, modifier = Modifier.weight(1f))
                     Switch(scope == "inspect", { scope = if (it) "inspect" else "code" }, enabled = !sending)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(minutes, { if (it.length <= 4 && it.all(Char::isDigit)) minutes = it },
-                    Modifier.weight(1f).testTag("persistent-minutes"), singleLine = true, enabled = !sending,
+                    Modifier.weight(1f).testTag("persistent-minutes"), singleLine = true, enabled = !sending, shape = RoundedCornerShape(16.dp),
                     label = { Text(if (en) "Minutes" else "Minuts") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = (minutes.toIntOrNull() ?: 0) !in 1..index.maxMinutes)
                 OutlinedTextField(rounds, { if (it.length <= 3 && it.all(Char::isDigit)) rounds = it },
-                    Modifier.weight(1f).testTag("persistent-rounds"), singleLine = true, enabled = !sending,
+                    Modifier.weight(1f).testTag("persistent-rounds"), singleLine = true, enabled = !sending, shape = RoundedCornerShape(16.dp),
                     label = { Text(if (en) "Rounds" else "Rondes") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = (rounds.toIntOrNull() ?: 0) !in 1..index.maxRounds)
@@ -447,7 +448,7 @@ private fun PersistentForm(
                         catch (_: Exception) { catalog = PersistentCatalog(offline = 1) }
                         finally { looking = false }
                     }
-                }, enabled = !looking && !sending) {
+                }, enabled = !looking && !sending, contentPadding = PaddingValues(0.dp)) {
                     Text(if (looking) (if (en) "Loading…" else "Carregant…") else (if (en) "Find local models" else "Cerca models locals"))
                 }
                 if ((catalog?.offline ?: 0) > 0) Text(if (en) "Some local models could not be loaded." else "No s’han pogut carregar tots els models locals.", color = WaitAmber, style = GregalType.caption)
@@ -455,7 +456,7 @@ private fun PersistentForm(
             val choices = catalog?.models.orEmpty()
             PersistentModelPicker(en, false, workers, worker, choices) { picked = it }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (en) "Use a different reviewer" else "Tria un altre revisor", color = Ink, modifier = Modifier.weight(1f))
+                Text(if (en) "Use a different reviewer" else "Tria un altre revisor", color = Ink, style = GregalType.bodySmall, modifier = Modifier.weight(1f))
                 Switch(separate, { separate = it }, enabled = !sending)
             }
             if (separate) PersistentModelPicker(en, true, reviewers, reviewer, choices) { review = it }
@@ -706,7 +707,7 @@ private fun PersistentCriterionView(en: Boolean, r: PersistentRound, c: Persiste
     val fold = proved && c.detail.length > 160
     var more by rememberSaveable { mutableStateOf(false) }
     if (fold) {
-        TextButton(onClick = { more = !more }, modifier = Modifier.testTag("persistent-explain-${r.n}-${c.id}")) {
+        TextButton(onClick = { more = !more }, contentPadding = PaddingValues(0.dp), modifier = Modifier.testTag("persistent-explain-${r.n}-${c.id}")) {
             Text(if (more) (if (en) "Hide explanation" else "Amaga l’explicació")
                 else (if (en) "Why it passed" else "Per què s’ha validat"), color = Ink)
             Icon(if (more) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = Muted)

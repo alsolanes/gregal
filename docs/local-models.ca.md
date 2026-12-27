@@ -71,8 +71,7 @@ Amb un servidor local, Gregal:
 
 Coses que en tasques curtes no van canviar res i que pots deixar com són: el
 pas de decisió de disseny (en tasques petites respon NONE; en una de dues
-hores va costar uns dos minuts), els checkpoints i les revisions del mode
-autònom (un segon cadascun) i la finestra de context (es llegeix de `/props`
+hores va costar uns dos minuts) i la finestra de context (es llegeix de `/props`
 o de `/v1/models`). Cap tasca curta no va arribar a `max_tokens: 8192` a
 `code`.
 

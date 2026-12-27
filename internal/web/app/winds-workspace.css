@@ -295,7 +295,7 @@ label.vw-pick-card > span:last-child { min-width:0; overflow:hidden; text-overfl
 .vw-mobile-menu:hover { background:var(--hover-alt); color:var(--ink); }
 .vw-mobile-menu .vw-ic { width:18px; height:18px; }
 @media(min-width:1500px) { .vw-content { padding-left:max(40px,calc((100% - 900px)/2)); padding-right:max(40px,calc((100% - 900px)/2)); } }
-@media(max-width:1000px) { body:is(.shell-winds,.winds-side) #side { width:210px; min-width:210px; } .vw-content { padding-left:28px; padding-right:28px; } .vw-actions { max-width:140px; } }
+@media(max-width:1000px) { body:is(.shell-winds,.winds-side) #side { width:210px; min-width:210px; } body:is(.shell-winds,.winds-side) #side.closed { margin-left:-210px; } .vw-content { padding-left:28px; padding-right:28px; } .vw-actions { max-width:140px; } }
 @media(max-width:760px) {
  .vw-top { padding:0 18px; gap:9px; min-height:50px; } .vw-top > span:last-of-type { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
  .vw-content { padding:26px 20px; } .vw-home { padding-top:40px; } .vw-welcome h1 { font-size:36px; }
@@ -1174,7 +1174,7 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-computer-body { flex:1; overflow:auto; overscroll-behavior:contain; padding:12px 16px 16px; }
 .vw-computer-pane .vw-live-shot { max-height:none; }
 /* Flota sobre el xat a la mateixa amplada que Gregal Docs (docs-panel.js). */
-@media(max-width:1000px) { .vw-computer-pane { position:fixed; inset:92px 0 0 auto; width:min(100%, 560px); z-index:30; box-shadow:none; } .vw-pane-grip { display:none; } }
+@media(max-width:1000px) { .vw-computer-pane { position:fixed; inset:56px 0 0 auto; width:min(100%, 440px); z-index:30; box-shadow:none; } .vw-pane-grip { display:none; } }
 /* 126: al costat del xat, el lateral (document o ordinador) fa l'amplada que s'hi ha arrossegat (winds-workspace.js),
    i el xat en guarda 420 px encara que la finestra s'estrenyi. */
 @media(min-width:1001px) {

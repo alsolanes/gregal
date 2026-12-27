@@ -1,72 +1,88 @@
 package agent
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
+	"gregal/internal/config"
 	"gregal/internal/llm"
+	"gregal/internal/tools"
 )
 
-// El revisor dels checkpoints veu les comprovacions que l'agent ha corregut:
-// sense elles, a l'execució 551 va demanar «evidència de go test» cinc cops.
-func TestAutonomousTranscriptPortaLesComprovacions(t *testing.T) {
-	call := func(id, cmd string) llm.ToolCall {
-		c := llm.ToolCall{ID: id}
-		c.Function.Name = "bash"
-		c.Function.Arguments = `{"command":"` + cmd + `"}`
-		return c
-	}
-	hist := []llm.Message{
-		{Role: "user", Content: "arregla-ho"},
-		{Role: "assistant", ToolCalls: []llm.ToolCall{call("1", "cat motor.go"), call("2", "go test ./internal/web")}},
-		{Role: "tool", ToolCallID: "1", Content: "package web"},
-		{Role: "tool", ToolCallID: "2", Content: "ok  \tgregal/internal/web\t0.3s"},
-		{Role: "assistant", Content: "fet"},
-	}
-	got := AutonomousTranscript(hist)
-	if !strings.Contains(got, "$ go test ./internal/web") || !strings.Contains(got, "ok  \tgregal/internal/web") {
-		t.Fatalf("hi falta la comprovació:\n%s", got)
-	}
-	if strings.Contains(got, "cat motor.go") {
-		t.Fatalf("una lectura no és una comprovació:\n%s", got)
-	}
-}
-
-// El revisor només veu el que ha fet el torn i no torna a revisar un diff
-// que no ha canviat.
-func TestCheckpointDiffNomesElTornISenseRepetir(t *testing.T) {
+// tiradaAmbCheckpoints fa una tirada autònoma de tres lectures amb un
+// checkpoint a cada pas i torna quantes crides ha rebut el revisor i els
+// checkpoints que ha vist el model.
+func tiradaAmbCheckpoints(t *testing.T, comprovacions []string) (int32, []string) {
+	t.Helper()
 	dir := t.TempDir()
-	git := func(args ...string) {
-		c := exec.Command("git", append([]string{"-C", dir, "-c", "user.email=t@t", "-c", "user.name=t"}, args...)...)
-		if out, err := c.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	write := func(name, body string) {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+	for i := range 3 {
+		if err := os.WriteFile(filepath.Join(dir, functionalInputName(i)), []byte("x"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	git("init", "-q")
-	write("tui.go", "package tui\n")
-	write("web.go", "package web\n")
-	git("add", ".")
-	git("commit", "-qm", "inici")
-	write("tui.go", "package tui\n\n// una altra sessió\n")
+	var passos, revisor atomic.Int32
+	var vistos []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct {
+			Model    string        `json:"model"`
+			Messages []llm.Message `json:"messages"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Error(err)
+		}
+		if request.Model == "revisor" {
+			revisor.Add(1)
+			functionalReply(w, "VERDICT: APPROVED")
+			return
+		}
+		vistos = vistos[:0]
+		for _, m := range request.Messages {
+			if strings.HasPrefix(m.Content, "AUTONOMOUS CHECKPOINT:") {
+				vistos = append(vistos, m.Content)
+			}
+		}
+		n := int(passos.Add(1))
+		if n > 3 {
+			functionalReply(w, "fet")
+			return
+		}
+		functionalReply(w, "", functionalCall(t, "read-"+functionalInputName(n), "read", map[string]any{"path": functionalInputName(n - 1)}))
+	}))
+	defer server.Close()
+	cfg := functionalConfig(server.URL)
+	code := cfg.Roles["code"]
+	code.Model = "revisor"
+	cfg.Roles["reviewer"] = code
+	cfg.Agent.Autonomous = config.AutonomousCfg{CheckpointEvery: 1, Verify: comprovacions}
+	tools.TodoClear()
+	t.Cleanup(tools.TodoClear)
+	if _, err := RunNonInteractiveExIn(context.Background(), llm.New(), cfg, "Read the inputs", ModeAutonomous, 10, true, dir, nil); err != nil {
+		t.Fatal(err)
+	}
+	return revisor.Load(), vistos
+}
 
-	torn := NouTorn(OpcionsTorn{Mode: ModeAutonomous, Workspace: dir})
-	if _, nou := torn.CheckpointDiff(dir); nou {
-		t.Fatal("sense feina del torn no hi ha res a revisar")
+// Sense comprovacions configurades, un checkpoint no té res a dir: ni crida
+// el revisor ni interromp el model.
+func TestSenseComprovacionsNoHiHaCheckpoint(t *testing.T) {
+	revisor, vistos := tiradaAmbCheckpoints(t, nil)
+	if revisor != 0 || len(vistos) != 0 {
+		t.Fatalf("revisor=%d checkpoints=%q", revisor, vistos)
 	}
-	write("web.go", "package web\n\n// el torn\n")
-	d, nou := torn.CheckpointDiff(dir)
-	if !nou || !strings.Contains(d, "// el torn") || strings.Contains(d, "una altra sessió") {
-		t.Fatalf("nou=%v diff:\n%s", nou, d)
-	}
-	if _, nou := torn.CheckpointDiff(dir); nou {
-		t.Fatal("el mateix diff no s'ha de tornar a revisar")
+}
+
+// Una comprovació configurada que falla arriba al model a mitja tirada, i
+// tampoc no fa entrar cap revisor.
+func TestLaComprovacioQueFallaArribaAlModel(t *testing.T) {
+	revisor, vistos := tiradaAmbCheckpoints(t, []string{"exit 3"})
+	if revisor != 0 || len(vistos) == 0 || !strings.Contains(vistos[0], "exit 3: FAIL (exit code 3)") {
+		t.Fatalf("revisor=%d checkpoints=%q", revisor, vistos)
 	}
 }

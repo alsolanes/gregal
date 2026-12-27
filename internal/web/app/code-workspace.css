@@ -19,12 +19,16 @@ html body #toolDock .cp-grip:is(:focus-visible,:hover,[data-drag])::before{backg
 #toolDock.cp-expanded .cp-grip,#toolDock:not(:has(.cp-workspace:not([hidden]))) .cp-grip{display:none}
 
 @media(max-width:1100px){
-  html body.has-tool-dock #toolDock:has(.cp-workspace:not([hidden])){position:fixed;inset:var(--cx-inset,50px) 0 0 auto;z-index:26;width:min(760px,94vw);box-shadow:-12px 0 42px #08172718}
+  html body.has-tool-dock #toolDock:has(.cp-workspace:not([hidden])){position:fixed;inset:var(--cx-inset,50px) 0 0 auto;z-index:26;width:min(760px,calc(100vw - 272px));box-shadow:-12px 0 42px #08172718}
   html body.has-tool-dock #toolDock.cp-expanded:has(.cp-workspace:not([hidden])){width:100vw}
   html body #toolDock .cp-grip{display:none}
 }
 @media(max-width:660px){
   html body.has-tool-dock #toolDock:has(.cp-workspace:not([hidden])){width:100%;border-left:0}
+}
+/* Amb la barra lateral plegada hi ha lloc per al panell al costat del xat: no el tapa. */
+@media(min-width:861px) and (max-width:1100px){
+  html body.has-tool-dock:has(#side.closed) #toolDock:not(.cp-expanded){position:relative;inset:auto;z-index:auto;box-shadow:none;width:clamp(345px,47%,calc(100% - 440px))}
 }
 html body #toolDock .cp-workspace:not([hidden]){
   display:flex;flex-direction:column;padding:0;overflow:hidden;height:100%;width:100%;min-height:0;
