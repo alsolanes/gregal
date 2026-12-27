@@ -13,6 +13,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Summarize
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.focus.focusRequester
@@ -990,9 +994,14 @@ private fun NoteAIButton(lang: String, busy: Boolean, onRun: (action: String, in
     Box {
         IconButton(onClick = { open = true }, enabled = !busy) { Icon(Icons.Rounded.AutoAwesome, tr(lang, "notes.ai"), tint = if (busy) Faint else Sea) }
         GregalMenu(open, { open = false }) {
-            for (a in NOTE_AI_ACTIONS) GregalMenuItem(tr(lang, "notes.ai.$a"), { open = false; onRun(a, "") }, help = tr(lang, "notes.ai.$a.help"))
+            for (a in NOTE_AI_ACTIONS) GregalMenuItem(tr(lang, "notes.ai.$a"), { open = false; onRun(a, "") }, icon = when (a) {
+                "tidy" -> Icons.Rounded.AutoFixHigh
+                "organize" -> Icons.AutoMirrored.Rounded.FormatListBulleted
+                "summarize" -> Icons.Rounded.Summarize
+                else -> Icons.Rounded.Checklist
+            }, help = tr(lang, "notes.ai.$a.help"))
             MenuDivider()
-            GregalMenuItem(tr(lang, "notes.ai.custom"), { open = false; asking = true })
+            GregalMenuItem(tr(lang, "notes.ai.custom"), { open = false; asking = true }, icon = Icons.Rounded.Edit)
         }
     }
     if (asking) {

@@ -1,5 +1,7 @@
 package xyz.solanes.gregal
 
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 
@@ -94,7 +96,11 @@ internal fun VentsInboxFilters(lang: String, selected: String, unread: Int = 0, 
             }
             GregalMenu(expanded = more, onDismissRequest = { more = false }) {
                 extra.forEach { key ->
-                    GregalMenuItem(label(key), { more = false; onSelected(key) })
+                    GregalMenuItem(label(key), { more = false; onSelected(key) }, icon = when (key) {
+                        "history" -> Icons.Rounded.History
+                        "groups" -> Icons.Rounded.Groups
+                        else -> Icons.Rounded.Terminal
+                    })
                 }
             }
         }

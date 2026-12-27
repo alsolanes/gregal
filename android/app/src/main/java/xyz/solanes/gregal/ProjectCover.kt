@@ -1,5 +1,8 @@
 package xyz.solanes.gregal
 
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.Icons
 import android.content.Context
 import android.view.ViewGroup
 import androidx.compose.ui.platform.LocalView
@@ -253,12 +256,12 @@ internal fun ProjectBanner(name: String, key: String, conn: Conn?, lang: String,
                 Text(listOf(badge,"✎").filter { it.isNotBlank() }.joinToString("  "),color=Color.White,fontSize=12.sp,
                     modifier=Modifier.background(Color.Black.copy(alpha=.55f),RoundedCornerShape(16.dp)).padding(horizontal=10.dp,vertical=5.dp))
                 GregalMenu(expanded=menu,onDismissRequest={menu=false}) {
-                    GregalMenuItem(if(en) "Choose cover" else "Tria una portada",{ menu=false; picker.launch("image/*") })
+                    GregalMenuItem(if(en) "Choose cover" else "Tria una portada",{ menu=false; picker.launch("image/*") }, icon = Icons.Rounded.Image)
                     GregalMenuItem(if(custom) (if(en) "Restore automatic cover" else "Recupera la portada automàtica")
                         else (if(en) "Refresh cover" else "Actualitza la portada"),{
                         menu=false
                         scope.launch { withContext(Dispatchers.IO) { manual.delete(); auto.delete() }; revision++ }
-                    })
+                    }, icon = Icons.Rounded.Refresh)
                 }
             }
         }
