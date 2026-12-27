@@ -219,11 +219,9 @@ type OpcionsTorn struct {
 	Ctx       context.Context
 	Sessio    string
 	Workspace string
-	// Aposta i CriticaPla són ganxos opcionals (motor_caps.go): la
-	// predicció lateral d'una comprovació sense «bet» i el crític del
-	// contracte de fites del mode autònom.
-	Aposta     ApostaFunc
-	CriticaPla CriticaPlaFunc
+	// Aposta és un ganxo opcional (motor_caps.go): la predicció lateral
+	// d'una comprovació sense «bet».
+	Aposta ApostaFunc
 	// Decisio és el pas de decisió de disseny d'una tasca autònoma en un
 	// projecte nou (decisio.go).
 	Decisio DecisioFunc
@@ -1471,7 +1469,6 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 			evs = append(evs, ev)
 		}
 	}
-	evs = append(evs, t.criticaContracte(res)...)
 	guide, stuck := t.doom.sequence.observe(len(res), func(i int) (llm.ToolCall, string, bool) {
 		return res[i].Call, res[i].Sortida, len(res[i].Imatges) > 0
 	})
