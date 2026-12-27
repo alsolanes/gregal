@@ -123,6 +123,7 @@ class GalleryTest {
             press("Codi", Screen.Chat); press("Feina", Screen.Work); press("Sessions", Screen.Sessions)
             for (d in listOf(NavDest.Today, NavDest.Chats, NavDest.Winds)) press("Vents-$d", Screen.Company) { vm.openVentsChat(null); vm.openTab(d) }
             press("Vents-xat", Screen.Company) { vm.openTab(NavDest.Chats); vm.openVentsChat("wind:mestral") }
+            shoot("sota-Nota", Screen.Notes) // les notes han d'haver carregat per obrir-ne una
             press("Nota", Screen.Notes) { vm.notes.value?.notes?.firstOrNull()?.let { vm.openNote(it.id) } }
             for (s in listOf(Screen.Automatitzacions, Screen.Desat, Screen.Activitat, Screen.Webs, Screen.Docs, Screen.Backlog, Screen.Jobs, Screen.Flows, Screen.Feina)) press(s.name, s)
             for (p in PrefsPage.entries) if (p != PrefsPage.Index) press("Prefs-$p", Screen.Prefs) { vm.openPreferences(p) }
