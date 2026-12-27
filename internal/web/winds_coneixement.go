@@ -288,6 +288,10 @@ func (s *Server) handleWindConeixements(w http.ResponseWriter, r *http.Request) 
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		if err := s.protectShelf(id, sk.Nom, false); err != nil {
+			http.Error(w, "cannot protect knowledge", 500)
+			return
+		}
 		writeJSON(w, map[string]any{"ok": true, "nom": sk.Nom})
 	case http.MethodDelete:
 		var req struct {
@@ -309,6 +313,10 @@ func (s *Server) handleWindConeixements(w http.ResponseWriter, r *http.Request) 
 		}
 		if err := os.Remove(filepath.Join(s.windSkillsDir(id), nom+".md")); err != nil {
 			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		if err := s.protectShelf(id, nom, true); err != nil {
+			http.Error(w, "cannot forget knowledge", 500)
 			return
 		}
 		writeJSON(w, map[string]any{"ok": true})
