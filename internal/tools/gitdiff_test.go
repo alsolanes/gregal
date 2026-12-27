@@ -119,3 +119,40 @@ func TestGitApplyReverseNoToquElsFinalsDeLinia(t *testing.T) {
 		t.Fatalf("byte a byte havia de tornar a l'original:\n%q", now)
 	}
 }
+
+// Un projecte que és una subcarpeta del repo només ensenya els seus canvis, i
+// descartar-ne un no toca el fitxer del mateix nom que hi ha a l'arrel.
+func TestGitDiffStructuredEnUnaSubcarpeta(t *testing.T) {
+	dir := gitRepo(t)
+	sub := filepath.Join(dir, "projecte nou")
+	write := func(path, text string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(dir, "nota.txt"), "arrel\n")
+	write(filepath.Join(sub, "nota.txt"), "sub\n")
+	for _, args := range [][]string{{"add", "-A"}, {"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "base"}} {
+		if _, err := gitOut(dir, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(dir, "nota.txt"), "arrel canviada\n")
+	write(filepath.Join(sub, "nota.txt"), "sub canviada\n")
+	files, err := GitDiffStructured(sub)
+	if err != nil || len(files) != 1 || files[0].Path != "nota.txt" {
+		t.Fatalf("files = %+v, %v", files, err)
+	}
+	if err := GitApplyReverse(sub, files[0].Hunks[0].Patch); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]string{filepath.Join(dir, "nota.txt"): "arrel canviada", filepath.Join(sub, "nota.txt"): "sub"} {
+		if got, _ := os.ReadFile(path); strings.TrimSpace(string(got)) != want {
+			t.Fatalf("%s = %q, want %q", path, got, want)
+		}
+	}
+}

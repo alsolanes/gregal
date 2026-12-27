@@ -49,15 +49,17 @@ const diffMaxLinesPerHunk = 2000
 // incloent-hi els fitxers nous (untracked) com a altes senceres.
 // Sense repo git retorna una llista buida i error nil: la UI ho ensenya
 // com "sense canvis" en comptes de petar.
+// Si dir és una subcarpeta del repo, només els seus canvis i amb camins
+// relatius a ella, com la portada, el commit i els fitxers nous.
 func GitDiffStructured(dir string) ([]DiffFile, error) {
 	if _, err := gitOut(dir, "rev-parse", "--is-inside-work-tree"); err != nil {
 		return nil, nil
 	}
-	raw, err := gitOut(dir, "diff", "HEAD", "--no-color", "--unified=3")
+	raw, err := gitOut(dir, "diff", "HEAD", "--relative", "--no-color", "--unified=3")
 	if err != nil {
 		// Repo sense HEAD encara (cap commit): staged + working.
-		staged, _ := gitOut(dir, "diff", "--cached", "--no-color", "--unified=3")
-		work, _ := gitOut(dir, "diff", "--no-color", "--unified=3")
+		staged, _ := gitOut(dir, "diff", "--cached", "--relative", "--no-color", "--unified=3")
+		work, _ := gitOut(dir, "diff", "--relative", "--no-color", "--unified=3")
 		raw = staged + work
 	}
 	files := parseUnifiedDiff(raw)
@@ -253,7 +255,12 @@ func GitApplyReverse(dir, patch string) error {
 		// línies del pegat.
 		args = append(args, "-c", "core.autocrlf=false", "-c", "core.eol=lf")
 	}
-	args = append(args, "apply", "-R", "--unidiff-zero", "--whitespace=nowarn", "-")
+	args = append(args, "apply", "-R", "--unidiff-zero", "--whitespace=nowarn")
+	if _, prefix, ok := gitRepoOf(dir); ok && prefix != "" {
+		// git apply llegeix els camins des de l'arrel del repo, no des de dir.
+		args = append(args, "--directory="+prefix)
+	}
+	args = append(args, "-")
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(patch)
