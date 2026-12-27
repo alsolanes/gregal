@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.80 - 2026-12-27 - Vents bé en finestres mitjanes
+
 - **Vents en finestres mitjanes.** En amagar la barra lateral, el botó per tornar-la a obrir quedava fora de la pantalla. Ara es queda al seu lloc. El panell de l'ordinador comença just sota la barra i tapa menys conversa.
 - **Codi, sense interrupcions a mitja feina.** Ja no s'atura cada vint passos perquè un segon model revisi una feina incompleta. Les comprovacions que hagis configurat a `agent.autonomous.verify` es continuen passant, i `review_every` ja no fa res.
 - **Android:** les fites de Codi diuen quina comprovació ha passat i quina ha fallat, i les tasques llargues tenen les mateixes targetes que la resta.
