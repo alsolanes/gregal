@@ -543,6 +543,14 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     var composerFocused by remember { mutableStateOf(false) }
     // La portada (els projectes) per damunt d'una conversa oberta: què hi ha i com s'hi torna.
     var home by rememberSaveable { mutableStateOf(false) }
+    val sessionsForMode by vm.sessions.collectAsState()
+    val persistentKey = "code:" + if (home) "home" else sessionsForMode.firstOrNull { it.current }?.name.orEmpty()
+    fun persistentInput(): Boolean {
+        val text = vm.draft.value
+        return vm.chatPersistence(persistentKey, text, pendingImgs.isNotEmpty()) {
+            if (vm.draft.value == text) setInput("")
+        }
+    }
     LaunchedEffect(codeChat) { home = false }
     val working = sending || st.agentBusy
     val busy = working && !home
@@ -651,6 +659,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     }
                 }
                 modeChips()
+                PersistentHint(vm, persistentKey, lang)
                 val queued by vm.queue.collectAsState()
                 QueuedMessages(queued, lang, canSteer = sending, onSteer = { vm.steerQueued(it) }, onRemove = { vm.removeQueued(it) })
                 if (busy && input.isNotBlank()) {
@@ -673,11 +682,13 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                             busy = busy, canSend = input.isNotBlank(), voice = voiceOk, lang = lang,
                             onSend = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                if (persistentInput()) return@SendStopButton
                                 follow.send()
                                 if (home) vm.newCodeChat { home = false; vm.submit(consumeInput()) } else vm.submit(consumeInput())
                             },
                             onInterrupt = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                if (persistentInput()) return@SendStopButton
                                 follow.send(); vm.submit(consumeInput(), interrupt = true)
                             },
                             onStop = {

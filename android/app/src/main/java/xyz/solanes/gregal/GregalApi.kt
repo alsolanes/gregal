@@ -1385,7 +1385,7 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
                 it.str("kind") !in setOf("memory", "progress", "error") }?.str("id").orEmpty()
         }
         val reply = WindReply(d.reply, reminds, d.parcial, remindAt, actions, jump, id,
-            waiting != null || o["background"] is JsonObject, o.str("session"))
+            waiting != null || o["background"] is JsonObject, o.str("session"), o.str("skillBrief"))
         if (!reply.pending && reply.session.isNotBlank() && id.isNotBlank() && history != null && last?.str("id") == id &&
             last.str("from") == "pet" && last.str("kind") !in setOf("progress", "pending", "memory")) {
             reply.recent = history.takeLast(ChatPageSize)

@@ -511,6 +511,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         }
                     }
                     ProfileNotice(conn, lang) { offer = it; importing = true }
+                    PersistentHint(vm, "home:" + homeWind.id, lang)
                     VentsStartPage(
                         // El quadre de la portada comença una conversa nova: només el bloqueja un torn d'aquest mòbil.
                         lang, userName, winds, threads, askText.value, { askText.value = it }, busy = homeWind.id in localBusy,
@@ -519,7 +520,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         },
                         selectedId = homeWind.id, onSelect = { selectedId = it.id },
                         onSend = { text ->
-                            if (vm.startWindConversation(homeWind.id, text, initialThinking = level) { askText.value = it }) askText.value = ""
+                            if (!vm.chatPersistence("home:" + homeWind.id, text) { if (askText.value.trim() == text.trim()) askText.value = "" } &&
+                                vm.startWindConversation(homeWind.id, text, initialThinking = level) { askText.value = it }) askText.value = ""
                         },
                         onWind = { w, face -> landing = w.id to face; vm.openWindFromHome(w.id) },
                         onThread = { t -> vm.resumeWindThread(t.wind, t.name) },
@@ -568,7 +570,9 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     onSend = { text ->
                         // Al Ventet: respon ell o ho passa a qui toca, i el xat es
                         // queda aquí mateix; res de canviar de finestra.
-                        homeFollow.send(); vm.askCap(text); askText.value = ""
+                        if (!vm.chatPersistence("cap", text) { if (askText.value.trim() == text.trim()) askText.value = "" }) {
+                            homeFollow.send(); vm.askCap(text); askText.value = ""
+                        }
                     },
                     modifier = Modifier.fillMaxSize().padding(pad),
                     chat = if (chatting) ({ VentetThread(vm, lang, winds, homeList, homeFollow, Color(capSt.argb), showEmpty = false) }) else null,
