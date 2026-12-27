@@ -1357,8 +1357,76 @@
   update();
   const foot=el('div','vw-dialog-foot');foot.append(btn(t('Cancel·la','Cancel'),()=>d.close(),'vw-button'),btn(t('Crea el vent','Create wind'),async()=>{if(!name.value.trim()){name.focus();return;}await call('/api/winds?create=1','POST',{name:name.value.trim(),role:role.value.trim(),persona:persona.value.trim(),color:tint.value,style:style(),avatar:avatar?.value});d.close();await load();route('crew');},'vw-primary'));d.append(foot);
  }
+ function librarian(w,profileData,refresh){
+  const d=dialog(t('Bibliotecari','Librarian')+' · '+w.name),tabs=el('div','vw-tabs'),body=el('div','vw-profile-body'),status=el('p','vw-muted');
+  let filter='',section='Notes',busy=false,data={};
+  const names={
+   Notes:t('Coneixement','Knowledge'),Archive:t('Arxivat','Archived'),Activity:t('Activitat','Activity'),
+   stable:t('Consolidat','Established'),temporary:t('Temporal','Temporary'),watch:t('En seguiment','Following'),
+   conflict:t('Cal verificar','Needs verification'),pending:t('Pendent','Pending'),pin:t('Fixa','Pin'),unpin:t('Desfixa','Unpin'),
+   archive:t('Arxiva','Archive'),edit:t('Edita','Edit'),delete:t('Elimina definitivament','Delete permanently'),
+   update:t('Actualitzat','Updated'),expire:t('Caducat','Expired'),obsolete:t('Obsolet','Obsolete'),duplicate:t('Duplicat','Duplicate'),
+   merge:t('Fusionat','Merged'),
+   restore:t('Restaura','Restore'),review:t('Actualitza','Refresh')
+  };
+  const date=v=>new Date(v*1000).toLocaleString();
+  const review=btn(t('Revisa i neteja ara','Review and clean now'),()=>request('review'),'vw-primary');
+  status.setAttribute('role','status');
+  d.append(el('p','vw-muted',t('Les notes fixades es conserven. Pots recuperar les arxivades durant 30 dies.','Pinned notes are protected. Archived notes can be restored for 30 days.')),review,status,tabs,body);
+  async function request(action,id,text){
+   if(busy)return;
+   busy=true;review.disabled=true;body.inert=true;status.textContent=t('Revisant…','Checking…');
+   try{
+    data=await (action?call('/api/winds/shelf','POST',{wind:w.id,action,id,text}):call('/api/winds/shelf?wind='+encodeURIComponent(w.id)));
+    if(action){Object.assign(profileData,await call('/api/winds/profile?wind='+encodeURIComponent(w.id)));refresh();}
+    draw();status.textContent=action?t('Fet','Done'):'';
+   }catch(e){status.textContent=t('No s’ha pogut completar. ','Could not complete. ');status.append(btn(t('Torna a carregar','Reload'),()=>request()));}
+   finally{busy=false;review.disabled=false;body.inert=false;}
+  }
+  function change(action,n){
+   if(action==='edit'){
+    const editor=dialog(names.edit),fieldText=field(editor,names.Notes,n.Text,true);
+    editor.append(btn(t('Desa','Save'),()=>{editor.close();request(action,n.ID,fieldText.value);},'vw-primary'));
+   }else if(action!=='delete'||root.confirm(names.delete+'?'))request(action,n.ID);
+  }
+  function note(n){
+   const archived=section==='Archive',row=el('article','vw-document'),end=archived?n.Until:n.Due;
+   row.append(el('h3','',[n.Card?.Titol,names[n.Kind],n.Pinned?t('Fixat','Pinned'):'',n.ID.slice(0,6)].filter(Boolean).join(' · ')),el('pre','vw-library-text',n.Text));
+   if(n.Checked)row.append(el('p','vw-muted',t('Revisat ','Reviewed ')+date(n.Checked)));
+   if(end)row.append(el('p','vw-muted',(archived||n.Kind==='temporary'?t('Fins al ','Until '):t('Revisió ','Review '))+date(end)));
+   if(n.Reason)row.append(el('p','vw-muted',n.Reason));
+   if(n.Source)row.append(el('p','vw-muted',n.Source));
+   for(const action of archived?['restore','delete']:[n.Pinned?'unpin':'pin','edit',...n.Pinned?[]:['review'],'archive']){
+    row.append(btn(names[action],()=>change(action,n),'vw-button'));
+   }
+   body.append(row);
+  }
+  function draw(){
+   tabs.replaceChildren();body.replaceChildren();
+   for(const key of ['Notes','Archive','Activity']){
+    const b=btn(names[key]+' · '+(data[key]?.length||0),()=>{section=key;filter='';draw();});
+    b.dataset.selected=String(section===key);b.setAttribute('aria-pressed',String(section===key));tabs.append(b);
+   }
+   if(section==='Notes'){
+    const kinds=el('div','vw-tabs');
+    for(const kind of new Set((data.Notes||[]).map(n=>n.Kind))){
+     const pick=btn(names[kind],()=>{filter=filter===kind?'':kind;draw();});
+     pick.dataset.selected=String(filter===kind);pick.setAttribute('aria-pressed',String(filter===kind));kinds.append(pick);
+    }
+    body.append(kinds);
+   }
+   for(const n of data[section]||[]){
+    if(filter&&filter!==n.Kind)continue;
+    if(section==='Activity')body.append(el('p','vw-muted',[date(n.At),names[n.Action]||n.Action,n.ID.slice(0,6)].join(' · ')));
+    else note(n);
+   }
+   if(!data[section]?.length)body.append(el('p','vw-muted',t('Encara no hi ha entrades.','No entries yet.')));
+  }
+  request();
+ }
  async function profile(w){
   const data=await call('/api/winds/profile?wind='+encodeURIComponent(w.id));const d=dialog(w.name);d.classList.add('vw-profile');const who=el('div','vw-profile-head'),whoCopy=el('p','vw-muted',roleName(w)||t('Vent propi','Your own wind'));who.append(clay(w,figure(w)),whoCopy,btn(t('Fitxes consultables','Reference cards'),()=>windCards(w)));d.append(who);
+  d.append(btn(t('Bibliotecari','Librarian'),()=>librarian(w,data,()=>draw('knowledge')),'vw-button'));
   // En mode Lliure cada vent tria el seu pack d'avatar; amb un tema, el nom del tema.
   const look=el('details','vw-wind-look');
   look.append(el('summary','',t('Color i forma','Colour and shape')));

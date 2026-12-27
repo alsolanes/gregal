@@ -81,7 +81,7 @@ func (s *Server) reviewShelf(ctx context.Context, id, key string, now time.Time,
 }
 func (s *Server) reviewBatch(ctx context.Context, id string, items []shelfNote, now time.Time) error {
 	evidence := s.shelfEvidence(ctx, id, items, now)
-	prompt := fmt.Sprintf("%s\nTime %s\nCandidates %s\nSources %s", shelfInstructions, now.Format(time.RFC3339), agendaJSON(items), agendaJSON(evidence))
+	prompt := fmt.Sprintf("%s\nFor two complementary stable bullets about precisely the same subject that belong together, set Same on the second to the first ID. Otherwise leave Same empty except for duplicates.\nTime %s\nCandidates %s\nSources %s", shelfInstructions, now.Format(time.RFC3339), agendaJSON(items), agendaJSON(evidence))
 	raw, err := agendaModel(s, ctx, prompt)
 	if err != nil {
 		return err
@@ -91,10 +91,16 @@ func (s *Server) reviewBatch(ctx context.Context, id string, items []shelfNote, 
 		return errors.New("invalid knowledge review")
 	}
 	applied := 0
+	slices.SortStableFunc(plan, func(a, b shelfVerdict) int { return shelfOrder(a) - shelfOrder(b) })
 	for _, v := range plan {
 		n, e := findShelf(items, v.ID)
 		if e != nil || n.ID == "" {
 			continue
+		}
+		if v.Same != "" && !slices.ContainsFunc(plan, func(p shelfVerdict) bool {
+			return p.ID == v.Same && p.Kind == "stable" && p.Same == "" && p.Confidence >= 90
+		}) {
+			v.Same = ""
 		}
 		if err = s.applyVerdict(id, n, v, evidence, now); err != nil {
 			return err
@@ -156,6 +162,9 @@ func (s *Server) applyVerdict(id string, snapshot shelfNote, v shelfVerdict, src
 	if n.Kind == "obsolete" {
 		return s.changeShelf(id, b, n, "obsolete", "", now)
 	}
+	if n.Kind == "stable" && v.Same != "" && v.Confidence >= 95 {
+		return s.joinShelf(id, b, n, v.Same, now)
+	}
 	if n.Kind == "duplicate" {
 		if other, e := findShelf(b.Notes, v.Same); e == nil && other.ID != n.ID && len(other.Text) >= len(n.Text) {
 			return s.changeShelf(id, b, n, "duplicate", "", now)
@@ -172,6 +181,34 @@ func (s *Server) applyVerdict(id string, snapshot shelfNote, v shelfVerdict, src
 	return s.storeShelf(id, b)
 }
 
+func shelfOrder(v shelfVerdict) int {
+	if v.Same == "" {
+		return 0
+	}
+	return 1
+}
+
+// Consolidation is extractive. The model picks a pair, never the saved wording.
+func (s *Server) joinShelf(id string, b *windShelf, n shelfNote, key string, now time.Time) error {
+	first, err := findShelf(b.Notes, key)
+	if err != nil || first.Pinned || first.Kind != "stable" || first.Checked != now.Unix() || first.ID == n.ID || !plainShelfBullet(first) || !plainShelfBullet(n) {
+		b.Marks[n.ID] = n.shelfMark
+		return s.storeShelf(id, b)
+	}
+	joined := first.Text + " · " + strings.TrimPrefix(n.Text, "- ")
+	if err = s.changeShelf(id, b, first, "update", joined, now); err != nil {
+		return err
+	}
+	after, err := s.readShelf(id, now)
+	if err != nil {
+		return err
+	}
+	after.Marks[respHash(id, "", joined)] = n.shelfMark
+	return s.changeShelf(id, after, n, "merge", "", now)
+}
+func plainShelfBullet(n shelfNote) bool {
+	return n.Card == nil && strings.HasPrefix(n.Text, "- ") && !strings.Contains(n.Text, "\n") && len(n.Text) < 400 && !shortPrediction(n)
+}
 func shelfClass(n shelfNote, v shelfVerdict, now time.Time) (string, int64) {
 	tomorrow := now.Add(24 * time.Hour).Unix()
 	until, err := time.Parse(time.RFC3339, v.Until)

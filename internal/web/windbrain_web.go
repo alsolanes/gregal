@@ -3,8 +3,10 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"gregal/internal/agent"
 	"gregal/internal/companion"
@@ -28,6 +30,42 @@ func (s *Server) windBrain(windID string) string {
 	return companion.LoadWindBrain(s.windStateDir(), windID)
 }
 
+// Keep raw Markdown available to the editor. A conversation between two
+// scheduler ticks must never see a forecast after its deadline.
+func (s *Server) currentBrain(id string) string {
+	raw := s.windBrain(id)
+	if raw == "" || !validWindSkillName(id) {
+		return ""
+	}
+	marks := s.shelfMarks(id)
+	now := time.Now().Unix()
+	lines := shelfLines(raw)
+	var kept []string
+	for _, line := range lines {
+		m := marks[respHash(id, "", line)]
+		if m.usable(now) && (m.Pinned || !shortPrediction(shelfNote{Text: line}) || m.Kind == "temporary") {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, "\n")
+}
+func (s *Server) shelfMarks(id string) map[string]shelfMark {
+	var d struct{ Marks map[string]shelfMark }
+	if data, err := os.ReadFile(s.shelfPath(id)); err == nil {
+		_ = json.Unmarshal(data, &d)
+	}
+	return d.Marks
+}
+func (m shelfMark) usable(now int64) bool {
+	if m.Pinned {
+		return true
+	}
+	if m.Kind == "temporary" || m.Kind == "watch" {
+		return m.Due > now
+	}
+	return m.Kind != "conflict"
+}
+
 const (
 	windKnowledgeSkill  = "knowledge"
 	windKnowledgeInline = 2000
@@ -37,7 +75,7 @@ const (
 // diu que hi és: el vent l'obre amb l'eina `skill` quan li cal, en comptes de
 // rellegir desenes de fets que no tenen res a veure amb el missatge.
 func (s *Server) windKnowledgeBrief(windID string) string {
-	brain := strings.TrimSpace(s.windBrain(windID))
+	brain := strings.TrimSpace(s.currentBrain(windID))
 	if len(brain) <= windKnowledgeInline {
 		return companion.WindBrainSystem(brain)
 	}
@@ -50,7 +88,7 @@ func (s *Server) windKnowledgeTool(ctx context.Context, name, args string) (stri
 	if name != "skill" || json.Unmarshal([]byte(args), &a) != nil || a.Action == "save" || a.Name != windKnowledgeSkill {
 		return "", false
 	}
-	brain := s.windBrain(s.windOfTurn(ctx))
+	brain := s.currentBrain(s.windOfTurn(ctx))
 	return brain, brain != ""
 }
 

@@ -128,7 +128,7 @@ func (s *Server) crewPropose(ctx context.Context, task string, ca bool, winds []
 		if w.Specialty != "" {
 			fmt.Fprintf(&roster, " · specialty %s", w.Specialty)
 		}
-		if brain := strings.TrimSpace(s.windBrain(w.ID)); brain != "" {
+		if brain := strings.TrimSpace(s.currentBrain(w.ID)); brain != "" {
 			fmt.Fprintf(&roster, " · knows: %s", oneLine(brain, 160))
 		}
 		roster.WriteString("\n")

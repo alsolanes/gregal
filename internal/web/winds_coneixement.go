@@ -51,10 +51,15 @@ func (s *Server) windSkills(windID string) []skills.Skill {
 // s'anuncien al model.
 func (s *Server) windSkillsSystem(windID string) string {
 	own := s.windSkills(windID)
+	marks := s.shelfMarks(windID)
 	// Les que el vent es va desar per esquivar el prefix de les apps ja no
 	// valen: Gregal el posa i el treu sol (agent.AppPrefixWorkaround).
 	kept := own[:0:0]
 	for _, sk := range own {
+		key := respHash(windID, respHash(sk.Nom, sk.Titol, sk.Descripcio), sk.Cos)
+		if !marks[key].usable(time.Now().Unix()) {
+			continue
+		}
 		if sk.Nom != windLessonsSkill && !agent.AppPrefixWorkaround(sk.Nom+" "+sk.Descripcio) {
 			kept = append(kept, sk)
 		}
