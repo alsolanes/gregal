@@ -278,20 +278,6 @@ $('moreMenu').addEventListener('click', e => {
   if (e.target.closest('.ghost')) setMore(false);
 });
 mobile.addEventListener?.('change', e => { setSide(!e.matches); if(!e.matches) setSideCompact(sideCompacta()); });
-const SUGG = ['sugg.explora', 'sugg.bug', 'sugg.tests', 'sugg.millora'];
-SUGG.forEach(clau => {
-  const b = document.createElement('button'); b.className = 'hero-card';
-  // Amb data-i18n, no amb gregalT: aquestes targetes es construeixen en
-  // carregar la pàgina, abans que sapiguem l'idioma, i cridant gregalT aquí
-  // sortirien buides i ja no canviarien mai més. Així les omple aplica() i
-  // les torna a omplir cada cop que es canvia de llengua.
-  b.innerHTML = '<b data-i18n="' + clau + '.t"></b><small data-i18n="' + clau + '.d"></small>';
-  // El prompt també segueix la llengua: és el que hauria escrit l'usuari,
-  // i enviar-lo en català des d'una interfície en anglès fa que l'agent
-  // respongui en català a algú que no l'ha triat.
-  b.onclick = () => { input.value = gregalT(clau + '.p'); sendByMode(); };
-  $('chips').appendChild(b);
-});
 // Dades de demo: connecta la base de dades de demostració (si cal) i
 // demana el dashboard de vendes. També la fa servir el buit de Plots.
 window.gregalDemoDashboard = async () => {
@@ -305,12 +291,6 @@ window.gregalDemoDashboard = async () => {
   input.value = gregalT('sugg.demo.p');
   sendByMode();
 };
-{
-  const b = document.createElement('button'); b.className = 'hero-card'; b.style.gridColumn = '1 / -1';
-  b.innerHTML = '<b data-i18n="sugg.demo.t"></b><small data-i18n="sugg.demo.d"></small>';
-  b.onclick = () => { b.disabled = true; window.gregalDemoDashboard().finally(() => { b.disabled = false; }); };
-  $('chips').appendChild(b);
-}
 // md renderitza el markdown del model amb /app/md.js (títols, llistes,
 // cites, taules, enllaços, èmfasi, codi). El d'abans només feia codi,
 // negreta i salts de línia i les respostes sortien amb els "##" en cru. Si

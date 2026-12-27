@@ -143,8 +143,6 @@
       box.dataset.rendered = html;
     }
     box.hidden = !html;
-    const chips = $('chips');
-    if (chips) chips.hidden = !!$('homeActions');
   }
 
   async function refresh(force) {

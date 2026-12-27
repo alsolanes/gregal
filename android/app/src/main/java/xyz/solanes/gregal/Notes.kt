@@ -822,7 +822,7 @@ private fun NoteView(vm: GregalViewModel, lang: String, d: NoteDetail, onEdit: (
         onDismissRequest = { confirmDelete = false },
         title = { Text(tr(lang, "notes.deleteTitle")) },
         text = { Text(n.title, maxLines = 3, overflow = TextOverflow.Ellipsis) },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteNote(n.id) }) { Text(tr(lang, "notes.delete")) } },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteNote(n.id) }) { Text(tr(lang, "notes.delete"), color = Red) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr(lang, "act.cancel")) } },
     )
     proposal?.let { text ->

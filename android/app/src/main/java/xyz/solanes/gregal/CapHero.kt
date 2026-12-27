@@ -132,7 +132,7 @@ fun VentetProfile(vm: GregalViewModel, lang: String, onClose: () -> Unit) {
             title = { Text(tr(lang, "app.cap.rename")) },
             text = { OutlinedTextField(name, { name = it.take(24) }, singleLine = true) },
             confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { vm.renameCap(name); renaming = false }) { Text(tr(lang, "app.cap.renameOk"), color = Sea) } },
-            dismissButton = { TextButton(onClick = { renaming = false }) { Text("✕", color = Muted) } },
+            dismissButton = { TextButton(onClick = { renaming = false }) { Text(tr(lang, "act.cancel"), color = Muted) } },
         )
     }
     when (game) {

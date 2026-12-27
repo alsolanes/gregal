@@ -364,15 +364,6 @@
   #heroMore .home-pill { border:1px solid var(--line); border-radius:999px; background:transparent; color:var(--muted); font-size:var(--t1); transition:background-color .12s, color .12s; }
   #heroMore .home-pill:hover { background:var(--hover); color:var(--ink); }
 }
-/* Els suggeriments de la portada, com a pastilles sota el compositor
-   (refine.css i mode-simple.css els amaguen amb !important). */
-:root.mode-dev body:not(.shell-winds):not(#codi#codi) #heroMore #chips:not([hidden]) { display:flex !important; flex-wrap:wrap; justify-content:center; gap:8px; margin:18px auto 0; }
-:root.mode-dev body:not(.shell-winds):not(#codi#codi) #heroMore #chips .hero-card { display:inline-flex; align-items:center; min-height:34px; height:34px; padding:0 15px;
-  border:1px solid var(--line-hi); border-radius:999px; background:transparent; color:var(--text); transform:none; transition:background-color .12s, border-color .12s; }
-:root.mode-dev body:not(.shell-winds):not(#codi#codi) #heroMore #chips .hero-card:hover { background:var(--hover); border-color:var(--edge); }
-:root.mode-dev body:not(.shell-winds):not(#codi#codi) #heroMore #chips .hero-card b { font-weight:400; font-size:var(--t2); }
-:root.mode-dev body:not(.shell-winds):not(#codi#codi) #heroMore #chips .hero-card :is(small, .ico) { display:none; }
-:root.mode-dev body:not(.shell-winds):not(#codi#codi) #heroMore #chips .hero-card:nth-child(n+5) { display:none; }
 
 @keyframes codi-brill { from { background-position:100% 0; } to { background-position:0 0; } }
 @keyframes codi-entra { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }

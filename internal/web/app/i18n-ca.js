@@ -953,8 +953,6 @@ export const CA = {
   'retro.failed': 'No s’ha pogut completar: ',
   'retro.agents': 'Participants',
   'retro.mentions': 'Agents',
-  'sugg.demo.t': 'Prova les dades de demo',
-  'sugg.demo.d': 'Construeix un dashboard de vendes',
   'sugg.demo.p': 'Fes servir la base de dades de demo (eines list_tables, describe_table i query) per construir un dashboard de vendes de Northwind Outfitters. Consulta les dades reals i respon amb un gràfic gregal-plot per mètrica: 1) ingressos mensuals dels últims 24 mesos (line; comandes completed, agrupades per month(order_date)); 2) ingressos per categoria de producte (bar; products.category, de més a menys); 3) ingressos per regió (bar; regions.name); 4) tiquets de suport per prioritat (bar; support_tickets agrupats per priority). Afegeix una frase de conclusió sota cada gràfic. Recorda’m que els puc desar en un dashboard anomenat «Demo sales» amb el botó «Afegir al dashboard»; no diguis que ja estan desats.',
   'gh.lead': 'Consulta issues, pull requests, diffs i comprovacions. Cal tenir la CLI <code>gh</code> amb la sessió iniciada.',
   'fitxers.buit': 'Tria un fitxer de l’arbre.',

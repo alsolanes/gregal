@@ -830,7 +830,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     wikiFromChat = null
                 }) { Text(tr(lang, "app.wiki.summarize"), color = Sea) }
             },
-            dismissButton = { TextButton(enabled = !wikiBusy, onClick = { wikiFromChat = null }) { Text("✕", color = Muted) } },
+            dismissButton = { TextButton(enabled = !wikiBusy, onClick = { wikiFromChat = null }) { Text(tr(lang, "act.cancel"), color = Muted) } },
         )
     }
     profile?.let { w -> WindProfileDialog(vm, lang, w) { profile = null } }

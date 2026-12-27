@@ -710,14 +710,6 @@ a.saved-title:hover { text-decoration:underline; }
 #hero h1 { color:var(--ink); font-size:clamp(28px,4vw,42px); font-weight:510;
   letter-spacing:-.04em; line-height:1.08; }
 #hero p { margin-top:12px; max-width:570px; color:var(--muted); font-size:var(--t4); line-height:1.55; }
-#chips { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:26px; }
-.hero-card { min-height:70px; display:grid; grid-template-columns:27px 1fr; column-gap:9px;
-  padding:11px 12px; text-align:left; color:var(--text); background:var(--raised);
-  border:1px solid var(--line); border-radius:var(--r-sm); cursor:pointer; }
-.hero-card:hover { background:var(--hover); border-color:var(--line-hi); }
-.hero-card .ico { grid-row:1/3; color:var(--accent-hi); font:var(--t3) var(--mono); padding-top:1px; }
-.hero-card b { color:var(--ink); font-size:var(--t3); font-weight:510; }
-.hero-card small { color:var(--faint); font-size:var(--t1); line-height:1.35; }
 
 /* Conversa */
 #main { flex:1; min-height:0; display:none; overflow-y:auto; padding:var(--pad) var(--pad) calc(var(--pad) + 8px);
@@ -873,7 +865,7 @@ body:not(.working) .spin { animation:none; }
 .ask-form input { padding:8px 10px; border-radius:var(--r-lg); border:1px solid var(--line-hi); background:transparent; color:inherit; font:inherit; }
 .ask-actions { display:flex; justify-content:flex-end; gap:8px; }
 .ask-text { margin:0; font-size:var(--t2); line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
-.ask-actions button.danger[type=submit] { background:var(--red); border-color:var(--red); color:#fff; }
+.ask-actions button.danger[type=submit] { background:var(--red); border-color:var(--red); color:var(--bg); }
 .ask-actions button[type=submit] { background:var(--accent); border-color:var(--accent); color:var(--on-accent, #fff); }
 .collective-toast { position:fixed; left:50%; top:72px; transform:translateX(-50%); background:var(--panel); border:1px solid var(--line-hi); padding:10px 16px; border-radius:var(--r-lg); z-index:9999; max-width:min(560px, 90vw); box-shadow:0 8px 28px rgba(0,0,0,.28); font-size:var(--t2); }
 .pf-check { position:relative; flex:0 0 auto; width:40px; height:22px; cursor:pointer; }
@@ -1222,7 +1214,7 @@ html.booting *, html.booting *::before, html.booting *::after { transition:none!
 /* En una arrencada en fred el primer pintat pot arribar abans que
    shell-layout.js munti la barra: millor que aparegui ja feta que no
    veure-la recol·locar-se. */
-html.booting:not(.shell-ready) #side, html.booting:not(.shell-ready) #navRail { visibility:hidden; }
+html.booting:not(.shell-ready) :is(#side, #navRail, #top, #workbench) { visibility:hidden; }
 ::-webkit-scrollbar { width:9px; height:9px; }
 ::-webkit-scrollbar-track { background:transparent; }
 ::-webkit-scrollbar-thumb { background:var(--surface-hi); border:2px solid transparent; background-clip:padding-box; border-radius:var(--r-sm); }
@@ -1244,7 +1236,6 @@ html.booting:not(.shell-ready) #side, html.booting:not(.shell-ready) #navRail { 
   .page-grid { grid-template-columns:1fr; }
   #hero { padding:24px 15px; align-items:flex-start; }
   .hero-inner { margin-top:10vh; }
-  #chips { grid-template-columns:1fr; margin-top:20px; }
   #main { padding:18px 12px 24px; }
   .msg.u .msg-inner { max-width:92%; }
   #composer { padding:7px 9px 10px; }
@@ -1489,19 +1480,8 @@ h1, h2, h3, h4 { font-family:var(--font-heading, inherit); }
 .hero-inner { width:min(var(--lectura),100%); position:relative; }
 #hero h1 { margin:0 0 10px; font-size:clamp(30px,3vw,44px); font-weight:600; letter-spacing:-.035em; }
 #hero p { margin-top:0; max-width:620px; font-size:var(--t3); line-height:1.55; }
-#chips { gap:7px; margin-top:22px; }
-.hero-card { min-height:58px; padding:10px 38px 10px 13px; background:transparent; border-radius:var(--r-sm);
-  display:flex; flex-direction:column; justify-content:center; gap:2px; position:relative;
-  transition:border-color .16s ease, background .16s ease; }
-.hero-card:hover { background:var(--surface-hi); border-color:var(--accent); }
-.hero-card::after { content:'→'; position:absolute; right:13px; top:50%; transform:translateY(-50%);
-  color:var(--faint); font-size:var(--t4); transition:color .16s ease, transform .16s ease; }
-.hero-card:hover::after { color:var(--accent); transform:translate(3px,-50%); }
-.hero-card b { font-size:var(--t3); font-weight:600; }
-.hero-card small { display:none; }
 @media (max-width:760px) {
   #hero { padding:24px 20px 0; }
-  #chips { grid-template-columns:1fr; }
 }
 /* Composer: el mateix ample que la lectura, illa flotant i baròmetre de mode. */
 #composer { padding:8px 20px 24px; }
@@ -1705,7 +1685,7 @@ body.sense-inspector #inspector { display:none; }
           <div id="heroFolder" class="hero-folder" hidden></div>
           <div class="workspace-sky" aria-hidden="true"></div>
           <div id="homeGreeting" hidden></div>
-          <h1 id="heroTitle">What do you want to do?</h1>
+          <h1 id="heroTitle"></h1>
           <div id="workspaceMeta" hidden></div>
           <p data-i18n="hero.lead">Ask for a change or choose a starting point. Gregal will inspect the project and verify the result.</p>
         </div>
@@ -1721,7 +1701,6 @@ body.sense-inspector #inspector { display:none; }
             <button type="button" data-draft="home.testDraft" data-i18n="home.test">Run tests</button>
             <button type="button" data-draft="home.mapDraft" data-i18n="home.map">Explore project</button>
           </div>
-          <div id="chips"></div>
           <div id="workspaceFiles" hidden></div>
         </div>
       </section>

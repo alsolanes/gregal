@@ -7,8 +7,6 @@
 #side .side-spaces>summary {font-weight:500}
 html.mode-dev body:not(.shell-winds) #hero #heroTitle {font-family:inherit;font-weight:580; letter-spacing:-.045em; font-size:clamp(28px,3vw,40px)}
 html.mode-dev body:not(.shell-winds) #hero #heroTitle::before {display:none}
-html.mode-dev body:not(.shell-winds) #heroMore #chips .hero-card {border-radius:11px;transition:background .16s ease}
-html.mode-dev body:not(.shell-winds) #heroMore #chips .hero-card:hover {background:var(--hover-alt)}
 body .space-trigger svg {display:block}
 body #spaceMenu .rail-btn[aria-current=page] svg {color:var(--accent-hi)}
 body #spaceMenu .rail-btn[aria-current=page] {background:color-mix(in srgb,var(--accent) 10%,transparent)}

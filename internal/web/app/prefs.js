@@ -361,7 +361,7 @@ export const prefs = {
       if (!keys.classList.contains('on')) { this.tornaDreceres = null; return; }
       if (!keys.contains(document.activeElement)) {
         this.tornaDreceres = this.tornaDreceres || document.activeElement;
-        const b = $('keysClose'); if (b) b.focus();
+        const b = $('keysClose'); if (b) b.focus({ preventScroll: true });
       }
     }).observe(keys, { attributes: true, attributeFilter: ['class'] });
     onboarding.init();
@@ -412,7 +412,7 @@ export const prefs = {
     pintaDreceres();
     this.tornaDreceres = document.activeElement;
     m.classList.add('on');
-    const b = $('keysClose'); if (b) b.focus();
+    const b = $('keysClose'); if (b) b.focus({ preventScroll: true });
   },
   tancaDreceres() {
     const m = $('keysModal');

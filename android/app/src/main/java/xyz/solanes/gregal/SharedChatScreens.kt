@@ -148,7 +148,7 @@ internal fun SharedChatCreator(vm: GregalViewModel, lang: String, winds: List<Wi
                     PickRow(w.name, w.id in pickedWinds, Color(w.argb)) { if (w.id in pickedWinds) pickedWinds.remove(w.id) else pickedWinds.add(w.id) }
                 }
                 Text(tr(lang, "app.shared.privacy"), color = Muted, fontSize = GregalSize.caption, modifier = Modifier.padding(top = 8.dp))
-                if (error.isNotBlank() && people?.isNotEmpty() == true) Text(error, color = Color(0xFFB3261E), fontSize = GregalSize.small)
+                if (error.isNotBlank() && people?.isNotEmpty() == true) Text(error, color = Red, fontSize = GregalSize.small)
             }
         },
         confirmButton = {
@@ -267,7 +267,7 @@ private fun SharedChatInfoDialog(vm: GregalViewModel, lang: String, chat: Shared
                 }
                 Text(tr(lang, "app.shared.winds"), fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(top = 6.dp))
                 Text(chat.winds.joinToString(", ") { it.name }, color = Ink, fontSize = GregalSize.body)
-                if (confirm) Text(tr(lang, if (chat.mine) "app.shared.deleteConfirm" else "app.shared.leaveConfirm"), color = Color(0xFFB3261E), fontSize = GregalSize.small)
+                if (confirm) Text(tr(lang, if (chat.mine) "app.shared.deleteConfirm" else "app.shared.leaveConfirm"), color = Red, fontSize = GregalSize.small)
             }
         },
         confirmButton = {
@@ -277,7 +277,7 @@ private fun SharedChatInfoDialog(vm: GregalViewModel, lang: String, chat: Shared
                     try { SharedChatsStore.leave(vm.conn.value.api(), chat.id); onClose(); onLeft() }
                     catch (e: Exception) { vm.notify(tr(lang, "app.shared.error", e.message.orEmpty().take(120))) }
                 }
-            }) { Text(tr(lang, if (chat.mine) "app.shared.delete" else "app.shared.leave"), color = Color(0xFFB3261E)) }
+            }) { Text(tr(lang, if (chat.mine) "app.shared.delete" else "app.shared.leave"), color = Red) }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(tr(lang, "app.library.close"), color = Muted) } },
     )

@@ -255,7 +255,7 @@ fun WindAutomationRow(lang: String, a: WindAutomation, showWind: Boolean, winds:
             onDismissRequest = { confirmDelete = false },
             title = { Text(tr(lang, "act.deleteTitle")) },
             text = { Text(a.title, maxLines = 4, overflow = TextOverflow.Ellipsis) },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; onAction(a, "delete") }) { Text(tr(lang, "act.delete")) } },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onAction(a, "delete") }) { Text(tr(lang, "act.delete"), color = Red) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr(lang, "act.cancel")) } },
         )
     }

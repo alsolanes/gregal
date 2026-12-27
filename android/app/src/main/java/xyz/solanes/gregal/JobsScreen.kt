@@ -37,6 +37,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -204,14 +205,16 @@ fun JobCard(j: JobItem, vm: GregalViewModel, onEdit: (JobItem) -> Unit, lang: St
                         Text(tr(lang, "app.jobs.runNow"))
                     }
                     var menu by remember { mutableStateOf(false) }
+                    var deleting by remember { mutableStateOf(false) }
+                    if (deleting) ConfirmDelete(lang, stripMdForTitle(j.name.ifEmpty { tr(lang, "app.jobs.unnamed") }), { deleting = false }) { vm.deleteJob(j.id) }
                     Box {
                         IconButton(onClick = { menu = true }) {
                             Icon(Icons.Rounded.MoreVert, tr(lang, "app.jobs.more"), tint = Muted)
                         }
                         GregalMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             GregalMenuItem(tr(lang, "app.jobs.edit"), { menu = false; onEdit(j) }, icon = Icons.Rounded.Edit)
-                            // Esborrar una feina és definitiu: en vermell, que no es toqui per error.
-                            GregalMenuItem(tr(lang, "btn.delete"), { menu = false; vm.deleteJob(j.id) },
+                            // Esborrar una feina és definitiu: en vermell, i es pregunta.
+                            GregalMenuItem(tr(lang, "btn.delete"), { menu = false; deleting = true },
                                 icon = Icons.Rounded.Delete, tone = MenuTone.Danger)
                         }
                     }
@@ -298,11 +301,7 @@ fun JobEditor(base: JobItem, onDismiss: () -> Unit, onSave: (JobItem) -> Unit, l
                         "interval" to tr(lang, "app.jobs.interval"),
                         "manual" to tr(lang, "app.jobs.manual"),
                     ).forEach { (k, label) ->
-                        OutlinedButton(
-                            onClick = { kind = k },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
-                        ) { Text(label, color = if (kind == k) Sea else Muted, fontSize = GregalSize.caption, maxLines = 1, softWrap = false) }
+                        FilterChip(selected = kind == k, onClick = { kind = k }, label = { Text(label, maxLines = 1) })
                     }
                 }
                 if (kind == "daily") {
@@ -342,7 +341,7 @@ fun JobEditor(base: JobItem, onDismiss: () -> Unit, onSave: (JobItem) -> Unit, l
                 },
             ) { Text(tr(lang, "btn.save")) }
         },
-        dismissButton = { OutlinedButton(onClick = onDismiss) { Text(tr(lang, "btn.close")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(lang, "act.cancel")) } },
     )
 }
 

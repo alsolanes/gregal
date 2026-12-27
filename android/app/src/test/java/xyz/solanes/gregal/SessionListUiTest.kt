@@ -42,7 +42,7 @@ class SessionListUiTest {
         ui.onNodeWithContentDescription(tr(lang, "app.goals.more")).performClick()
         ui.onNodeWithText(tr(lang, "app.sess.delete")).performClick()
         ui.onNodeWithText("review-demo").assertIsDisplayed()
-        ui.onNodeWithText(tr(lang, "btn.close")).performClick()
+        ui.onNodeWithText(tr(lang, "act.cancel")).performClick()
         ui.onNodeWithText("Revisió visual de Gregal").assertIsDisplayed()
     }
 }

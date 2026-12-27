@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v2.1.74 - 2026-12-27 - Esborrar sempre pregunta, i portades que apareixen fetes
+
+- **Esborrar sempre pregunta abans.** Al mòbil, xats, maletes, fluxos i feines programades; a l'escriptori, els encàrrecs dels vents i els fluxos desats. El botó és vermell a tot arreu.
+- **Diàlegs del mòbil més clars:** els textos ja no surten tallats, els camps ocupen tot l'ample, les opcions diuen què trien i «Cancel·la» s'escriu amb lletres en lloc d'una creu.
+- **A l'escriptori, les dreceres de teclat s'obren per la primera,** no a mitja llista.
+- **Els vents no fan una llista de passos per a feines petites.** Decideixen ells quan cal; a les llargues la continuen fent servir.
+- **En obrir els Vents al navegador ja no es veu un instant la portada de Codi,** en anglès. La de Codi tampoc no ensenya textos de farciment mentre carrega.
+- **Detalls de l'escriptori:** el botó vermell d'esborrar es llegeix bé amb el tema fosc, i a les portades la salutació no queda tallada ni el dibuix trepitja el text.
+
 ## v2.1.73 - 2026-12-27 - Respostes més àgils i cua dels models locals
 
 - **Cua dels models locals.** El xat mostra la posició a la cua quan el servidor ho admet. Gregal adapta els subagents a la capacitat disponible i dona prioritat a les peticions interactives.
