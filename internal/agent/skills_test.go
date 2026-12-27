@@ -38,6 +38,9 @@ func TestEinaSkill(t *testing.T) {
 		t.Fatalf("la integrada de sessions ha de sortir: %v %q", err, out)
 	}
 
+	if result, _, err := ExecIn("", dir, "skill", `{"action":"search","name":"deploy"}`); err != nil || !strings.Contains(result, "desplegament") {
+		t.Fatal(result, err)
+	}
 	_, _, err = ExecIn("", dir, "skill", `{"nom":"desplegamnt"}`)
 	if err == nil || !strings.Contains(err.Error(), "desplegament") {
 		t.Fatalf("un nom que no hi és ha de dir quines hi ha: %v", err)

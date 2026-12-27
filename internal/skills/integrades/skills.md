@@ -4,8 +4,10 @@ description: How skills work and how to write a new one for a project or for you
 ---
 
 A skill is a document that enters your context only when you ask for it.
-Your prompt holds the index (name and one line); the body arrives when
-you call the `skill` tool with the name.
+The index is bounded. Search by keywords with skill(action="search",
+name="keywords"), then open a match with skill(name="skill-name").
+Gregal may also provide a relevant product guide with the current question.
+For profile imports see gregal-importacio.
 
 Use skills for knowledge too long to carry all the time and too specific
 to deduce: how this project is deployed, the team's conventions, how to

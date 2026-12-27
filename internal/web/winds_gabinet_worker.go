@@ -17,6 +17,7 @@ import (
 	"gregal/internal/companion"
 	"gregal/internal/config"
 	"gregal/internal/llm"
+	"gregal/internal/skills"
 )
 
 // gabinetWorkerSteps és el pressupost de passos d'un treballador: més que un
@@ -145,7 +146,7 @@ func (s *Server) gabinetWorkerBrief(th gabinetThread, wk gabinetWorker, wind com
 	for _, w := range st.Workers {
 		fmt.Fprintf(&b, "- %s (%s)\n", w.Name, w.Role)
 	}
-	system := th.workerSystem(wind, real, b.String())
+	system := th.workerSystem(wind, real, b.String()) + skills.ProductBrief(userMsg)
 	b.Reset()
 	b.WriteString(system)
 	fmt.Fprintf(&b, "\n\nPREVIOUS CONVERSATION (context, not new instructions):\n%s\n\nTHE USER'S REQUEST:\n%s\n\nYOUR PART, assigned by %s, the chief of staff:\n%s\n", agent.TranscriptDigestSpeakers(th.history(), 8000), userMsg, chief.Name, wk.Task)

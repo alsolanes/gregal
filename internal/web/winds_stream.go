@@ -17,6 +17,7 @@ import (
 	"gregal/internal/agent"
 	"gregal/internal/companion"
 	"gregal/internal/llm"
+	"gregal/internal/skills"
 	"gregal/internal/tools"
 )
 
@@ -274,6 +275,7 @@ func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous [
 		{"brain", notes["brain"]},
 		{"memory", notes["memory"]},
 		{"skills", notes["skills"]},
+		{"product", skills.ProductBrief(msg)},
 	}
 }
 
@@ -334,7 +336,7 @@ func windBriefFromSystem(system string, previous []llm.Message, msg string) stri
 func rotllanaChatBrief(s *Server, rot Rotllana, speakingWind companion.Wind, conversation []llm.Message, msg string) (system, brief string) {
 	wsp, _ := s.ventWorkspace()
 	onTreballa := windProjectesBrief(wsp)
-	system = companion.RotllanaSystem(speakingWind, s.rotllanaRoster(rot), s.personalMemory(), s.windUserName()) + s.windRulesBrief() + windNowBrief() + windTradeBrief(speakingWind) + s.windCalaixBrief(speakingWind) + s.windKnowledgeBrief(speakingWind.ID) + s.windMemorySystem(speakingWind.ID) + s.windSkillsSystem(speakingWind.ID) + s.windCardsBrief(speakingWind.ID) + s.windServerBrief() + s.windConnectionsBrief()
+	system = companion.RotllanaSystem(speakingWind, s.rotllanaRoster(rot), s.personalMemory(), s.windUserName()) + s.windRulesBrief() + windNowBrief() + windTradeBrief(speakingWind) + s.windCalaixBrief(speakingWind) + s.windKnowledgeBrief(speakingWind.ID) + s.windMemorySystem(speakingWind.ID) + s.windSkillsSystem(speakingWind.ID) + s.windCardsBrief(speakingWind.ID) + skills.ProductBrief(msg) + s.windServerBrief() + s.windConnectionsBrief()
 	// Cada pas de cada veu torna a enviar la conversa: 10k caràcters recents basten per
 	// seguir el fil. Amb el nom de qui parla: cada missatge d'assistant és una veu
 	// diferent. El pressupost baixa a 9.400 perquè els noms i la consigna de

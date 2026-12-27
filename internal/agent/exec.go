@@ -644,6 +644,9 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 			return "", nil, err
 		}
+		if strings.EqualFold(strings.TrimSpace(a.Action), "search") {
+			return SearchSkills(dir, firstOf(a.Name, a.Nom), SkillsDirsOf(ctx)...), nil, nil
+		}
 		if strings.EqualFold(strings.TrimSpace(a.Action), "save") {
 			out, err := DesaSkill(SkillsDirsOf(ctx), firstOf(a.Name, a.Nom), a.Description, a.Body)
 			return out, nil, err
