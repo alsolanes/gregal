@@ -147,6 +147,9 @@ func TestGitDiffStructuredEnUnaSubcarpeta(t *testing.T) {
 	if err != nil || len(files) != 1 || files[0].Path != "nota.txt" {
 		t.Fatalf("files = %+v, %v", files, err)
 	}
+	if d := GitDiff(sub, "."); !strings.Contains(d, "sub canviada") || strings.Contains(d, "arrel canviada") {
+		t.Fatalf("diff for the commit message = %s", d)
+	}
 	if err := GitApplyReverse(sub, files[0].Hunks[0].Patch); err != nil {
 		t.Fatal(err)
 	}
