@@ -444,6 +444,7 @@ func streamErr(baseURL string, ev *streamEvent) error {
 	msg := string(raw)
 	var obj struct {
 		Message string `json:"message"`
+		Type    string `json:"type"`
 	}
 	var s string
 	if json.Unmarshal(raw, &obj) == nil && obj.Message != "" {
@@ -451,7 +452,13 @@ func streamErr(baseURL string, ev *streamEvent) error {
 	} else if json.Unmarshal(raw, &s) == nil && s != "" {
 		msg = s
 	}
-	return fmt.Errorf("provider %s: stream error: %s", baseURL, truncate(msg, 500))
+	err := fmt.Errorf("provider %s: stream error: %s", baseURL, truncate(msg, 500))
+	// The server broke, not the request (a local model restarting): ask again,
+	// as with Anthropic's api_error and the Responses server_error.
+	if obj.Type == "server_error" {
+		return errors.Join(err, &StreamInterruptedError{})
+	}
+	return err
 }
 
 // ssePayload torna el contingut d'una línia "data:" (amb o sense l'espai

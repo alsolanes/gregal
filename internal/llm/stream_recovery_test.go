@@ -34,6 +34,30 @@ func TestBufferedStreamRecoversInterruptedToolCall(t *testing.T) {
 	}
 }
 
+// A local model that restarts says so inside the stream: the step is asked
+// again (it used to end the turn), and a server that stays broken still gives up.
+func TestServerErrorInsideTheStreamIsAskedAgain(t *testing.T) {
+	for _, broken := range []int32{1, 9} {
+		var attempts atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = fmt.Fprint(w, `data: {"choices":[{"delta":{"content":"hello"}}]}`+"\n\n")
+			if attempts.Add(1) <= broken {
+				_, _ = fmt.Fprint(w, `data: {"error":{"message":"engine stopped","type":"server_error"}}`+"\n\n")
+			}
+			_, _ = fmt.Fprint(w, "data: [DONE]\n\n")
+		}))
+		out, _, err := New().ChatStreamWithTools(WithRecoverTruncation(context.Background()), srv.URL, "", "m", nil, 0, 512, nil, nil, nil)
+		srv.Close()
+		if broken == 1 && (err != nil || out != "hello" || attempts.Load() != 2) {
+			t.Fatalf("out=%q attempts=%d err=%v", out, attempts.Load(), err)
+		}
+		if broken == 9 && (attempts.Load() != 3 || err == nil || !strings.Contains(err.Error(), "engine stopped")) {
+			t.Fatalf("attempts=%d err=%v", attempts.Load(), err)
+		}
+	}
+}
+
 func TestInterruptedStreamRecoveryIsBounded(t *testing.T) {
 	var attempts atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

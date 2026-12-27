@@ -195,7 +195,7 @@ func List(dir string) ([]State, error) {
 			continue
 		}
 		var st State
-		if json.Unmarshal(raw, &st) == nil {
+		if json.Unmarshal(raw, &st) == nil && st.ID != "" { // manteniment.json viu a la mateixa carpeta
 			st.Log = nil
 			out = append(out, st)
 		}

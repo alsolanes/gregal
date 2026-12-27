@@ -98,12 +98,12 @@ internal fun ModelSearch(lang: String, query: String, change: (String) -> Unit,
                     FilterChip(selected = active.isNotEmpty(), onClick = { expanded = true },
                         modifier = Modifier.testTag("model-provider"),
                         label = { Text(active.ifBlank { if (lang == "en") "Providers" else "Proveïdors" } + " ▾") })
-                    DropdownMenu(expanded, { expanded = false }) {
-                        DropdownMenuItem(text = { Text(if (lang == "en") "All providers" else "Tots els proveïdors") },
-                            onClick = { provider = ""; expanded = false })
+                    GregalMenu(expanded, { expanded = false }) {
+                        GregalMenuItem(if (lang == "en") "All providers" else "Tots els proveïdors",
+                            { provider = ""; expanded = false }, checked = active.isEmpty())
                         groups.forEach { (name, choices) ->
-                            DropdownMenuItem(text = { Text(name) }, trailingIcon = { Text(choices.size.toString()) },
-                                onClick = { provider = name; expanded = false })
+                            GregalMenuItem(name, { provider = name; expanded = false },
+                                value = choices.size.toString(), checked = name == active)
                         }
                     }
                 }

@@ -1,5 +1,7 @@
 package xyz.solanes.gregal
 
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -212,10 +214,10 @@ fun ComposerPlusMenu(
             { onMode(planFirstTarget(st.mode)); onClose() },
             checked = uiModeOf(st.mode) == "plan", icon = Icons.Rounded.Checklist, help = tr(lang, "app.mode.planFirstHelp"))
         GregalMenuItem(tr(lang, "app.mode.goal"), { onMode("goal"); onClose() },
-            checked = st.mode == "goal", help = tr(lang, "app.mode.goalHelp"))
+            checked = st.mode == "goal", icon = Icons.Rounded.Flag, help = tr(lang, "app.mode.goalHelp"))
         GregalMenuItem(tr(lang, "app.mode.debug"), { onMode("debug"); onClose() },
-            checked = st.mode == "debug", help = tr(lang, "app.mode.debugHelp"))
-        if (st.mode in setOf("goal", "debug")) GregalMenuItem(tr(lang, "app.mode.exit"), { onMode("act"); onClose() })
+            checked = st.mode == "debug", icon = Icons.Rounded.BugReport, help = tr(lang, "app.mode.debugHelp"))
+        if (st.mode in setOf("goal", "debug")) GregalMenuItem(tr(lang, "app.mode.exit"), { onMode("act"); onClose() }, icon = Icons.Rounded.Close)
     }
 }
 

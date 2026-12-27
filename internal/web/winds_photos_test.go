@@ -44,10 +44,6 @@ func TestPhotoRelevanceSourcesAndAbstention(t *testing.T) {
 			t.Fatal(raw)
 		}
 	}
-	reply := "Dissabte.\n\n![Camp](image: Camp Nou Barcelona)"
-	if editorialImages("Quan juga el Barça?", reply) != "Dissabte." || editorialImages("Quan juga el Barça? Ensenya fotos", reply) != reply {
-		t.Fatal("schedule photos")
-	}
 }
 
 type photoTestTransport struct{ data []byte }

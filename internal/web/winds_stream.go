@@ -838,7 +838,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	// A handoff is an acknowledgement. Do not mount a half-finished
 	// page (or its permission-bearing link) twice while checks continue.
 	if !drafting && !handoff {
-		reply = s.windSubjectPhoto(msg, s.windCardImages(editorialImages(msg, reply)))
+		reply = s.windCardImages(reply)
 		reply += s.windDocLinks(turnStart, reply)
 		reply = s.windWebReply(turnStart, reply, res.hist)
 	}
@@ -1329,7 +1329,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 				continue
 			}
 			parcial = parcial || r0.res.parcial
-			reply := s.windCardImages(editorialImages(msg, r0.text))
+			reply := s.windCardImages(r0.text)
 			reply += s.windDocLinks(r0.at, reply)
 			voiceID := newMessageID()
 			conversation = append(conversation, llm.Message{Role: "assistant", Content: reply, SpeakerID: sp.ID, SpeakerName: sp.Name, Ts: time.Now().Unix(), ID: voiceID, Kind: "debate"})
@@ -1374,7 +1374,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 				}
 				unfold()
 			} else {
-				summary = s.windCardImages(editorialImages(msg, summary))
+				summary = s.windCardImages(summary)
 				summaryID = newMessageID()
 				final := append(conversation, llm.Message{Role: "assistant", Content: summary, SpeakerID: speakingWind.ID, SpeakerName: speakingWind.Name, Ts: time.Now().Unix(), ID: summaryID})
 				if err := saveRotllanaHistory(s, rot.ID, final); err != nil {
@@ -1497,7 +1497,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 		if reply == "" {
 			continue
 		}
-		reply = s.windCardImages(editorialImages(msg, reply))
+		reply = s.windCardImages(reply)
 		reply += s.windDocLinks(tVeu, reply)
 		reply = s.windWebReply(tVeu, reply, res.hist)
 		conversation = append(conversation, windSteerTaken(rotSteerKey)...)

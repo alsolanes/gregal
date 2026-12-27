@@ -1353,9 +1353,9 @@ button.tiny.ok { color:var(--green); }
   border-bottom:1px solid var(--line); background:var(--panel); }
 .flow-barra input[type=text], .flow-barra #flowNom, .flow-barra #flowDesc {
   padding:7px 10px; border:1px solid var(--line-hi); border-radius:var(--r-sm); background:var(--surface); color:var(--ink); }
-.flow-barra #flowNom { flex:0 0 180px; }
+.flow-barra #flowNom { flex:1 0 180px; }
 .flow-estat:empty { display:none; }
-.flow-barra #flowDesc { flex:1 0 calc(100% - 200px); min-width:0; }
+.flow-barra #flowDesc { flex:1 0 max(100% - 200px, 180px); min-width:0; }
 .flow-barra button { padding:7px 13px; border:1px solid var(--line-hi); border-radius:var(--r-sm);
   background:var(--surface); cursor:pointer; font-size:var(--t3); }
 .flow-barra button:hover:not(:disabled) { background:var(--surface-hi); }

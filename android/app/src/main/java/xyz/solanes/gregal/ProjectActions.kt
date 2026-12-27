@@ -1,5 +1,11 @@
 package xyz.solanes.gregal
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -144,6 +150,7 @@ internal fun ProjectThreads(vm: GregalViewModel, project: ProjectRef, lang: Stri
     val conn by vm.conn.collectAsState()
     val threads by vm.windThreads.collectAsState()
     val sessions by vm.sessions.collectAsState()
+    val winds by vm.winds.collectAsState()
     val linked = remember(project, threads) { threads.filter(project::matches) }
     val code = remember(project, sessions) { projectChats(project, sessions) }
     var open by remember(conn, project.key) { mutableStateOf(false) }
@@ -182,6 +189,7 @@ internal fun ProjectThreads(vm: GregalViewModel, project: ProjectRef, lang: Stri
             } finally { saving = false }
         }
     }
+    fun windName(id: String) = winds.firstOrNull { it.id == id }?.name ?: id
     AlertDialog(onDismissRequest = { open = false }, title = { Text(project.name) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -192,24 +200,36 @@ internal fun ProjectThreads(vm: GregalViewModel, project: ProjectRef, lang: Stri
                     item { Text(if (en) "Linked chats" else "Xats vinculats", fontWeight = FontWeight.Bold) }
                     if (total == 0) item { Text(if (en) "No chats linked yet" else "Encara no hi ha xats vinculats", style = GregalType.caption) }
                     items(code.filter { matchesProjectQuery(search, it.title) }) { row ->
-                        Text("Codi · ${row.title}", Modifier.fillMaxWidth().clickable { open = false; vm.resumeSession(row.name) }.padding(vertical = 14.dp))
+                        ProjectChatRow(row.title, tr(lang, "vnts.code"), Icons.Rounded.Terminal) { open = false; vm.resumeSession(row.name) }
                     }
                     items(linked.filter { matchesProjectQuery(search, it.title, it.wind) }) { thread ->
-                        Row {
-                            Text(thread.title.ifBlank { thread.name }, Modifier.weight(1f).clickable {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ProjectChatRow(thread.title.ifBlank { thread.name }, windName(thread.wind), Icons.AutoMirrored.Rounded.Chat, Modifier.weight(1f)) {
                                 open = false; vm.resumeWindThread(thread.wind, thread.name)
-                            }.padding(vertical = 12.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            }
                             TextButton(enabled = !saving, onClick = { link(thread, "") }) { Text(if (en) "Unlink" else "Desvincula") }
                         }
                     }
                     item { Text(if (en) "Link an existing chat" else "Vincula un xat existent", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp)) }
                     items(threads.filter { it.project.isBlank() && matchesProjectQuery(search, it.title, it.wind) }) { thread ->
-                        Text("+ ${thread.title.ifBlank { thread.name }} · ${thread.wind}", Modifier.fillMaxWidth()
-                            .clickable(enabled = !saving) { link(thread, project.key) }.padding(vertical = 14.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        ProjectChatRow(thread.title.ifBlank { thread.name }, windName(thread.wind), Icons.Rounded.Add, enabled = !saving) { link(thread, project.key) }
                     }
                 }
             }
         }, confirmButton = { TextButton(onClick = { open = false }) { Text(if (en) "Close" else "Tanca") } })
+}
+
+/** Un xat del projecte: de què va a dalt i amb qui a sota. */
+@Composable
+private fun ProjectChatRow(title: String, who: String, icon: ImageVector, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    Row(modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(icon, null, tint = Muted, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ink, fontSize = GregalSize.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(who, color = Muted, fontSize = GregalSize.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
 
 internal fun draftBody(name: String, dir: String) = JSONObject().put("name", name.trim().lowercase())
