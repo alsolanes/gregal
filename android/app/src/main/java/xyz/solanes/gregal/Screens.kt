@@ -1642,7 +1642,7 @@ fun SessionsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     text = { Text(nom, color = Muted, fontSize = GregalSize.body) },
                     confirmButton = {
                         TextButton(onClick = { vm.deleteSession(nom); confirma = null }) {
-                            Text(tr(lang, "app.sess.delete"), color = Sea)
+                            Text(tr(lang, "app.sess.delete"), color = Red)
                         }
                     },
                     dismissButton = {

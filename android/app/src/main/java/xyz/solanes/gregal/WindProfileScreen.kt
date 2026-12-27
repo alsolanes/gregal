@@ -207,7 +207,7 @@ internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Wind, p
                                 TextButton(onClick = { confirmForget = true }, enabled = profile.knowledge.isNotBlank() && !saving) { Text(tr(lang, "app.vents.forgetKnowledge")) }
                             }
                         }
-                        if (saveError) Text(tr(lang, "app.vents.saveError"), color = MaterialTheme.colorScheme.error)
+                        if (saveError) Text(tr(lang, "app.vents.saveError"), color = Red)
                         HorizontalDivider(color = Muted.copy(alpha = .15f))
                         Text(tr(lang, "app.vents.personalMemory"), color = Ink, fontWeight = FontWeight.SemiBold)
                         Text(tr(lang, "app.vents.personalMemoryHelp"), color = Muted, fontSize = GregalSize.small)
@@ -245,7 +245,7 @@ internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Wind, p
         confirmButton = { TextButton(onClick = {
             confirmForget = false; saving = true; saveError = false
             onSaveKnowledge("") { success -> saving = false; saveError = !success }
-        }) { Text(tr(lang, "app.vents.forgetKnowledge")) } },
+        }) { Text(tr(lang, "app.vents.forgetKnowledge"), color = Red) } },
         dismissButton = { TextButton(onClick = { confirmForget = false }) { Text(tr(lang, "app.company.windCancel")) } })
     if (createRoutine) NovaRutinaDialog(vm, lang, preselectedWind = wind.id, onDismiss = { createRoutine = false })
 }
@@ -429,7 +429,7 @@ private fun VentSkillsSection(vm: GregalViewModel, lang: String, wind: Wind) {
             title = { Text(tr(lang, "app.vents.skillDelete")) },
             text = { Text(tr(lang, "app.vents.skillConfirmDelete", c.nom)) },
             confirmButton = { TextButton(onClick = { vm.deleteConeixement(wind.id, c.nom); confirmDel = null }) {
-                Text(tr(lang, "app.vents.chatDelete"), color = MaterialTheme.colorScheme.error) } },
+                Text(tr(lang, "app.vents.chatDelete"), color = Red) } },
             dismissButton = { TextButton(onClick = { confirmDel = null }) { Text(tr(lang, "app.vents.chatCancel")) } })
     }
 }
@@ -464,7 +464,7 @@ private fun ConeixementEditor(vm: GregalViewModel, lang: String, wind: Wind, exi
                     OutlinedTextField(cos, { cos = it }, label = { Text(tr(lang, "app.vents.skillBody")) }, minLines = 5, modifier = Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                         if (existing != null) TextButton(onClick = onDelete) {
-                            Text(tr(lang, "app.vents.chatDelete"), color = MaterialTheme.colorScheme.error)
+                            Text(tr(lang, "app.vents.chatDelete"), color = Red)
                         }
                         TextButton(onClick = onClose) { Text(tr(lang, "app.vents.chatCancel")) }
                         Button(onClick = {
@@ -489,7 +489,7 @@ private fun WindCardsSection(vm: GregalViewModel, lang: String, wind: Wind) {
     LaunchedEffect(wind.id) { try { load() } catch (e: Exception) { error = e.message.orEmpty() } }
     Text(if (ca) "Fitxes consultables" else "Reference cards", fontWeight = FontWeight.SemiBold, color = Ink)
     Text(if (ca) "Informació per consultar i actualitzar." else "Information to check and refresh.", color = Muted)
-    if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+    if (error.isNotBlank()) Text(error, color = Red)
     cards.forEach { card ->
         Surface(shape = RoundedCornerShape(14.dp), color = Color(wind.argb).copy(alpha = .08f), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

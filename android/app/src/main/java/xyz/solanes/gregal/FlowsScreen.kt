@@ -174,7 +174,7 @@ fun FlowsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     text = { Text(nom, color = Muted, fontSize = GregalSize.body) },
                     confirmButton = {
                         TextButton(onClick = { vm.deleteFlow(nom); confirma = null }) {
-                            Text(tr(lang, "btn.delete"), color = Sea)
+                            Text(tr(lang, "btn.delete"), color = Red)
                         }
                     },
                     dismissButton = {

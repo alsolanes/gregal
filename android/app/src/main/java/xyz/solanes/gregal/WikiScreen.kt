@@ -59,7 +59,7 @@ internal fun WikiDialog(vm: GregalViewModel, lang: String, onDismiss: () -> Unit
                     err != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(32.dp)) {
                             Text("📚", fontSize = 40.sp)
-                            Text(tr(lang, "app.wiki.loadFail"), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                            Text(tr(lang, "app.wiki.loadFail"), color = Red, fontWeight = FontWeight.SemiBold)
                             Text(err ?: "", color = Muted, fontSize = GregalSize.small)
                             OutlinedButton(onClick = { vm.loadWiki() }) { Text(tr(lang, "app.jobs.retry")) }
                         }
@@ -117,7 +117,7 @@ internal fun WikiDialog(vm: GregalViewModel, lang: String, onDismiss: () -> Unit
                         // La lectura ha fallat: es diu com i es pot tornar a provar,
                         // en lloc d'un spinner que no acaba mai.
                         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Text(tr(lang, "app.wiki.loadFail"), color = MaterialTheme.colorScheme.error, fontSize = GregalSize.body)
+                            Text(tr(lang, "app.wiki.loadFail"), color = Red, fontSize = GregalSize.body)
                             OutlinedButton(onClick = { retry++ }, modifier = Modifier.padding(top = 10.dp)) {
                                 Text(tr(lang, "app.chat.retry"))
                             }
@@ -141,10 +141,10 @@ internal fun WikiDialog(vm: GregalViewModel, lang: String, onDismiss: () -> Unit
             text = { Text(p.titol.ifBlank { p.nom }) },
             confirmButton = {
                 TextButton(onClick = { vm.deleteWikiPage(p.nom); confirmDelete = null; open = null }) {
-                    Text(tr(lang, "app.wiki.delete"), color = MaterialTheme.colorScheme.error)
+                    Text(tr(lang, "app.wiki.delete"), color = Red)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("✕", color = Muted) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr(lang, "act.cancel"), color = Muted) } },
         )
     }
 }
