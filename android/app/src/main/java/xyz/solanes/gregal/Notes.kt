@@ -1,5 +1,6 @@
 package xyz.solanes.gregal
 
+import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -688,7 +689,7 @@ private fun NotesList(vm: GregalViewModel, lang: String, page: NotesPage?, onMen
             }
             val shown = if (pinnedOnly) p.notes.filter { it.pinned } else p.notes
             if (shown.isEmpty()) item(key = "empty") {
-                Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium) {
+                Surface(color = Superficie, border = BorderStroke(1.dp, Line), shape = MaterialTheme.shapes.medium) {
                     Text(emptyText(lang, if (p.total == 0) "notes.empty" else "notes.noneHere"), color = Tinta, fontSize = GregalSize.body, lineHeight = 20.sp,
                         modifier = Modifier.padding(16.dp))
                 }
@@ -737,7 +738,7 @@ fun agendaDay(lang: String, due: String): String = runCatching {
 
 @Composable
 private fun NoteRow(lang: String, n: Note, onOpen: () -> Unit) {
-    Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
+    Surface(color = Superficie, border = BorderStroke(1.dp, Line), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(listOfNotNull(if (n.pinned) "📌" else null, n.title.ifBlank { tr(lang, "notes.untitled") },
                 if (n.private) "🙈" else null, if (n.locked) "🔒" else null).joinToString(" "),

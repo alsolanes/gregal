@@ -1,5 +1,6 @@
 package xyz.solanes.gregal
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -197,7 +198,7 @@ private inline fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedCo
 
 @Composable
 private fun AutomatitzacioRow(lang: String, a: Automatitzacio, key: String) {
-    Surface(color = Ink.copy(alpha = 0.03f), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+    Surface(color = Superficie, border = BorderStroke(1.dp, Line), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(a.titol, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body,

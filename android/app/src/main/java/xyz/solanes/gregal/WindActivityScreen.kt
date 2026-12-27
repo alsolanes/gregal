@@ -1,5 +1,6 @@
 package xyz.solanes.gregal
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -78,7 +79,7 @@ fun windActivityTime(at: String, zone: ZoneId = ZoneId.systemDefault()): String 
 @Composable
 fun WindActivityRow(lang: String, item: WindActivityItem, wind: Wind?, onOpen: (WindActivityItem) -> Unit) {
     val accent = Color(wind?.argb ?: 0xFFFF9F00)
-    Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium,
+    Surface(color = Superficie, border = BorderStroke(1.dp, Line), shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().clickable { onOpen(item) }) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.testTag("activity-face")) { WindFace(size = 36, accent = accent, style = wind?.faceStyle ?: WindStyle()) }
