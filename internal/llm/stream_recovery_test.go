@@ -41,11 +41,11 @@ func TestServerErrorInsideTheStreamIsAskedAgain(t *testing.T) {
 		var attempts atomic.Int32
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/event-stream")
-			fmt.Fprint(w, `data: {"choices":[{"delta":{"content":"hello"}}]}`+"\n\n")
+			_, _ = fmt.Fprint(w, `data: {"choices":[{"delta":{"content":"hello"}}]}`+"\n\n")
 			if attempts.Add(1) <= broken {
-				fmt.Fprint(w, `data: {"error":{"message":"engine stopped","type":"server_error"}}`+"\n\n")
+				_, _ = fmt.Fprint(w, `data: {"error":{"message":"engine stopped","type":"server_error"}}`+"\n\n")
 			}
-			fmt.Fprint(w, "data: [DONE]\n\n")
+			_, _ = fmt.Fprint(w, "data: [DONE]\n\n")
 		}))
 		out, _, err := New().ChatStreamWithTools(WithRecoverTruncation(context.Background()), srv.URL, "", "m", nil, 0, 512, nil, nil, nil)
 		srv.Close()

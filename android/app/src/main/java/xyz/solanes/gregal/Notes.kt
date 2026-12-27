@@ -934,26 +934,19 @@ private fun ProjectFilterChip(vm: GregalViewModel, lang: String, page: NotesPage
     Box {
         FilterChip(q.project.isNotBlank(), { open = true }, { Text(label, fontSize = GregalSize.small, maxLines = 1) },
             trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, tr(lang, "notes.project"), Modifier.size(18.dp)) })
-        DropdownMenu(open, { open = false }) {
+        GregalMenu(open, { open = false }) {
             // El projecte triat porta el ✓: el filtre no es llegeix només pel xip.
-            DropdownMenuItem(text = { Text(tr(lang, "notes.project.all")) }, onClick = { pick("") },
-                trailingIcon = { if (q.project.isEmpty()) Icon(Icons.Rounded.Check, null, tint = Sea) })
-            DropdownMenuItem(text = { CountLabel(tr(lang, "notes.project.none"), page.total - counts.values.sum()) }, onClick = { pick("-") },
-                trailingIcon = { if (q.project == "-") Icon(Icons.Rounded.Check, null, tint = Sea) })
+            GregalMenuItem(tr(lang, "notes.project.all"), { pick("") }, checked = q.project.isEmpty())
+            GregalMenuItem(tr(lang, "notes.project.none"), { pick("-") },
+                value = countText(page.total - counts.values.sum()), checked = q.project == "-")
             if (choices.isNotEmpty()) MenuDivider()
-            for ((path, name) in choices) DropdownMenuItem(text = { CountLabel(name, counts[path] ?: 0) }, onClick = { pick(path) },
-                trailingIcon = { if (path == q.project) Icon(Icons.Rounded.Check, null, tint = Sea) })
+            for ((path, name) in choices) GregalMenuItem(name, { pick(path) },
+                value = countText(counts[path] ?: 0), checked = path == q.project)
         }
     }
 }
 
-@Composable
-private fun CountLabel(name: String, count: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        if (count > 0) Text("  $count", color = Muted, fontSize = GregalSize.caption)
-    }
-}
+private fun countText(count: Int): String? = if (count > 0) count.toString() else null
 
 /** El projecte de la nota a l'editor ("" = cap). */
 @Composable
@@ -968,20 +961,10 @@ private fun ProjectPicker(vm: GregalViewModel, lang: String, value: String, onPi
             trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null) })
         // El camp és només de lectura: tota la caixa obre el menú.
         Box(Modifier.matchParentSize().clickable { open = true })
-        DropdownMenu(open, { open = false }) {
-            DropdownMenuItem(text = { Text(tr(lang, "notes.project.none")) }, onClick = { open = false; onPick("") },
-                trailingIcon = { if (value.isBlank()) Icon(Icons.Rounded.Check, null, tint = Sea) })
+        GregalMenu(open, { open = false }) {
+            GregalMenuItem(tr(lang, "notes.project.none"), { open = false; onPick("") }, checked = value.isBlank())
             if (choices.isNotEmpty()) MenuDivider()
-            for ((path, name) in choices) DropdownMenuItem(
-                text = {
-                    Column {
-                        Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(path, color = Muted, fontSize = GregalSize.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                },
-                trailingIcon = { if (path == value) Icon(Icons.Rounded.Check, null, tint = Sea) },
-                onClick = { open = false; onPick(path) },
-            )
+            for ((path, name) in choices) GregalMenuItem(name, { open = false; onPick(path) }, help = path, checked = path == value)
         }
     }
 }

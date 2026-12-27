@@ -17,8 +17,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -169,12 +167,10 @@ fun ProviderSetup(
                         }
                         Icon(Icons.Rounded.ExpandMore, null, tint = Muted)
                     }
-                    DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                    GregalMenu(expanded, { expanded = false }) {
                         choices.forEach { c ->
-                            DropdownMenuItem(text = { Text(c.label) },
-                                // El proveïdor que ja hi és (o el triat) porta el ✓.
-                                trailingIcon = { if (c.name == chosen) Icon(Icons.Rounded.Check, null, tint = Sea) },
-                                onClick = { chosen = c.name; key = ""; expanded = false })
+                            // El proveïdor que ja hi és (o el triat) porta el ✓.
+                            GregalMenuItem(c.label, { chosen = c.name; key = ""; expanded = false }, checked = c.name == chosen)
                         }
                     }
                 }
