@@ -190,6 +190,7 @@ internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Wind, p
                     "memory" -> if (profile != null) {
                         Text(tr(lang, "app.vents.topicMemory"), color = Ink, fontWeight = FontWeight.SemiBold)
                         Text(tr(lang, "app.vents.topicMemoryHelp"), color = Muted, fontSize = GregalSize.small)
+                        if (!editing) ShelfPanel(vm, lang, wind.id)
                         if (editing) {
                             OutlinedTextField(draft, { draft = it }, enabled = !saving, minLines = 5,
                                 label = { Text(tr(lang, "app.vents.topicMemory")) }, modifier = Modifier.fillMaxWidth())
