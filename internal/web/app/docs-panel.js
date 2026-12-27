@@ -478,7 +478,7 @@ function themeRow(t) {
     del.className = 'theme-del';
     del.textContent = del.title = tx('Esborra el tema importat', 'Remove the imported theme');
     del.onclick = async () => {
-      if (!await (globalThis.gregalConfirm||confirm)(tx('Esborrar el tema «' + t.label + '»? Els documents que el fan servir tornaran al per defecte.', 'Remove the theme “' + t.label + '”? Documents using it go back to the default.'))) return;
+      if (!await (globalThis.gregalConfirm||confirm)(tx('Esborrar el tema «' + t.label + '»? Els documents que el fan servir tornaran al per defecte.', 'Remove the theme “' + t.label + '”? Documents using it go back to the default.'), { danger: true })) return;
       const r = await G().api('/api/doc-themes/' + encodeURIComponent(t.name), { method: 'DELETE' });
       if (!r.ok) { G().sys((await r.json().catch(() => ({}))).error || r.statusText); return; }
       await loadThemes();

@@ -2,7 +2,6 @@
 .image-studio .is-model{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;line-height:1.45;margin:0 4px 12px;overflow-wrap:anywhere}
 .image-studio .is-model select{max-width:100%}
 .image-studio .is-model [data-activate]{background:var(--ink);color:var(--bg)}
-.image-studio::backdrop{background:#070b13a6;backdrop-filter:blur(7px)}
 .image-studio header,.image-studio .is-actions,.image-studio footer>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .image-studio header{margin:0 0 12px 4px;font-size:17px}
 .image-studio header small{font-size:10px;letter-spacing:1.5px;opacity:.7}

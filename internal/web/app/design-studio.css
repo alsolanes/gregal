@@ -258,7 +258,6 @@ dialog.design-copy[open]{display:grid}
 .ds-cutout .dc-foot{flex-wrap:wrap}
 .ds-cutout .dc-foot>div{flex:1 1 270px}
 .ds-cutout input{display:block;width:100%;margin:8px 0;accent-color:var(--accent-hi)}
-.design-copy::backdrop{background:#010a166e;backdrop-filter:blur(4px)}
 .design-copy .dc-top,.design-copy .dc-foot,.design-copy .dc-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .design-copy .dc-top{padding:10px 15px 10px 22px;font-size:var(--t4);letter-spacing:-.03em;border-bottom:1px solid var(--line)}
 .design-copy .dc-grid{display:grid;grid-template-columns:1fr 1fr;min-width:0;min-height:0}
@@ -426,7 +425,6 @@ dialog.ds-crop{
   border:1px solid var(--dpc-line);border-radius:18px;box-shadow:0 20px 70px #080f2455
 }
 dialog.ds-crop[open]{display:grid}
-.ds-crop::backdrop{background:#12192799;backdrop-filter:blur(4px)}
 .ds-crop *{box-sizing:border-box}
 .ds-crop header,.ds-crop footer,.ds-crop section{display:flex;gap:8px;align-items:center;margin:0;padding:0;background:none;color:inherit;position:static}
 .ds-crop header,.ds-crop footer{padding:12px 19px;justify-content:space-between}

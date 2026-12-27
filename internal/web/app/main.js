@@ -181,7 +181,7 @@ async function loadJobsPage() {
       catch (e) { showJobNotice(gregalT('jobs.runFailed') + (e.message || e)); }
     });
     box.querySelectorAll('[data-job-delete]').forEach(b => b.onclick = async () => {
-      if (!await (globalThis.gregalConfirm||confirm)(gregalT('jobs.confirmDelete'))) return;
+      if (!await (globalThis.gregalConfirm||confirm)(gregalT('jobs.confirmDelete'), { danger: true })) return;
       try { await jobAction('/api/jobs/delete', {id:b.dataset.jobDelete}); await loadJobsPage(); }
       catch (e) { showJobNotice(gregalT('jobs.deleteFailed') + (e.message || e)); }
     });
@@ -1651,6 +1651,10 @@ document.addEventListener('click', e => {
   const m = $('permMenu');
   if (m && !m.hidden && !e.target.closest('#permMenu') && !e.target.closest('#permBtn')) togglePermMenu(false);
 });
+document.addEventListener('keydown', e => {
+  const m = $('permMenu');
+  if (e.key === 'Escape' && m && !m.hidden) { e.preventDefault(); e.stopPropagation(); togglePermMenu(false); $('permBtn').focus(); }
+}, true);
 async function setPermMode(next, confirmed = false) {
   // Els noms dels menús antics (preferències desades, integradors).
   next = ({manual:'edits', accept:'edits', review:'edits', auto:'full'})[next] || next;
@@ -3234,7 +3238,7 @@ async function toggleProv(force) {
       save.onclick=async()=>{save.disabled=true;const msg=await pact('key',{name:p.name,key:ki.value.trim()});if(msg.startsWith('error:')){feedback.dataset.state='bad';feedback.textContent=msg;save.disabled=false;return;}sys(msg);ed.remove();toggleProv(true);refresh();};
       row.after(ed); ki.focus();
     };
-    const rb=document.createElement('button');rb.textContent=en?'Delete':'Esborra';rb.className='danger';rb.onclick=async()=>{if(await (globalThis.gregalConfirm||confirm)((en?'Delete ':'Esborrar ')+p.name+'?')){sys(await pact('rm',{name:p.name}));toggleProv(true);}};
+    const rb=document.createElement('button');rb.textContent=en?'Delete':'Esborra';rb.className='danger';rb.onclick=async()=>{if(await (globalThis.gregalConfirm||confirm)((en?'Delete ':'Esborrar ')+p.name+'?', {danger:true})){sys(await pact('rm',{name:p.name}));toggleProv(true);}};
     const badge=document.createElement('span');badge.className='prov-badge';badge.setAttribute('aria-hidden','true');
     badge.textContent=p.name.slice(0,1).toUpperCase();
     badge.style.setProperty('--tone',[...p.name].reduce((n,c)=>(n*31+c.charCodeAt(0))%360,7));

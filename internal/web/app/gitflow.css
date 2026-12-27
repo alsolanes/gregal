@@ -2,7 +2,6 @@
 .gitflow-dialog { box-sizing:border-box; width:min(720px,94vw); max-height:88vh; overflow:auto; position:fixed; inset:0; margin:auto;
   background:var(--bg,#202126); color:var(--text,#eee); border:1px solid var(--line-hi,#7776); border-radius:var(--r-lg); padding:20px 22px;
   box-shadow:0 24px 64px var(--ombra,#0008); }
-.gitflow-dialog::backdrop { background:color-mix(in srgb, var(--bg,#000) 55%, transparent); }
 .gitflow-dialog h2 { margin:0 0 6px; font-size:var(--t4); }
 .gitflow-hint { margin:0 0 14px; opacity:.75; font-size:var(--t2); }
 .gitflow-body { display:flex; flex-direction:column; gap:12px; }

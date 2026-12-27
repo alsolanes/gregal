@@ -936,7 +936,7 @@ export const prefs = {
           });
           const remove = boto('', async () => {
             if (!await (globalThis.gregalConfirm||confirm)(L('Esborrar el compte «' + account.name + '»? Se’n tancaran les sessions i les seves dades s’apartaran (no s’esborren del disc).',
-              'Delete the account "' + account.name + '"? Its sessions will be closed and its data set aside (not erased from disk).'))) return;
+              'Delete the account "' + account.name + '"? Its sessions will be closed and its data set aside (not erased from disk).'), { danger: true })) return;
             remove.disabled = true;
             try {
               const r = await window.api('/api/server/accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete', name: account.name }) });

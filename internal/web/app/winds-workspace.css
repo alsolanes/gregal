@@ -160,7 +160,6 @@ p.vw-empty { margin:16px 0; line-height:1.6; }
 .vw-error,.vw-describe-error { color:var(--red); font-size:var(--t2); overflow-wrap:anywhere; }
 /* Diàlegs: la finestra de les modals de Codi (#prefsModal): radi, capçalera, botó de tancar i teló. */
 .vw-dialog { margin:auto; border:1px solid var(--line-hi); background:var(--surface); color:var(--text); padding:20px; border-radius:var(--r-lg); width:min(600px,calc(100vw - 32px)); max-height:85dvh; overflow:auto; box-shadow:var(--lift), 0 30px 80px -24px var(--ombra); font-size:var(--t2); }
-.vw-dialog::backdrop { background:color-mix(in srgb, var(--bg) 55%, rgba(0,0,0,.5)); backdrop-filter:blur(2px); }
 .vw-dialog > header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:-8px -6px 12px 0; }
 .vw-dialog h2 { font-weight:590; font-size:var(--t4); line-height:1.3; font-family:inherit; letter-spacing:0; color:var(--ink); margin:0; overflow-wrap:anywhere; }
 .vw-close { display:grid; place-items:center; flex:none; width:32px; height:32px; padding:0; border:0; border-radius:var(--r-sm,8px); background:transparent; color:var(--muted); }
@@ -575,7 +574,6 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
    que només es carrega quan s'obre): targetes de ràdio, botó principal de veritat i el mateix teló.
    Les regles base són a index.html; aquest full es carrega després i les afina. ---- */
 .collective-dialog { border:1px solid var(--line-hi); border-radius:var(--r-lg,22px); background:var(--surface); color:var(--text); max-width:460px; box-shadow:var(--lift), 0 30px 80px -20px var(--ombra); }
-.collective-dialog::backdrop { background:color-mix(in srgb, var(--bg) 60%, transparent); backdrop-filter:blur(3px); }
 .collective-form { gap:8px; padding:24px 24px 20px; }
 .collective-form h2 { font-size:var(--t5); font-weight:650; line-height:1.3; letter-spacing:-.01em; color:var(--ink); }
 .collective-help { margin:0 0 8px; opacity:1; color:var(--muted); font-size:var(--t2); line-height:1.5; }

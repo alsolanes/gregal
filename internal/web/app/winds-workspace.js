@@ -1575,7 +1575,7 @@ async function openWikiPage(p){
   const meta=wikiMeta(full);if(meta)d.append(el('p','vw-muted',meta));
   const body=el('div','vw-result-text');
   if(root.gregalMD)body.innerHTML=root.gregalMD.render(full.cos||'');else body.textContent=full.cos||'';
-  d.append(body,btn(t('Esborra la pàgina','Delete page'),async()=>{if(!await (globalThis.gregalConfirm||confirm)(t('Esborrar aquesta pàgina de la wiki?','Delete this wiki page?')))return;await call('/api/winds/wiki/'+encodeURIComponent(p.nom),'DELETE');d.close();route('wiki');},'vw-archive'));
+  d.append(body,btn(t('Esborra la pàgina','Delete page'),async()=>{if(!await (globalThis.gregalConfirm||confirm)(t('Esborrar aquesta pàgina de la wiki?','Delete this wiki page?'), {danger:true}))return;await call('/api/winds/wiki/'+encodeURIComponent(p.nom),'DELETE');d.close();route('wiki');},'vw-archive'));
 }
 // Resumeix la conversa oberta en una pàgina; si ja en tenia, el servidor l'actualitza.
 async function summarizeToWiki(){
@@ -1590,7 +1590,7 @@ async function showRoutines(container){container.replaceChildren(el('h2','vw-sub
  // Cada feina diu qui hi ha treballat, quan, en quin projecte i què ha deixat.
  // Una feina que ja no treballa es pot treure del tauler (DELETE /api/winds/tasks).
  function taskGone(task){return !!task?.id&&!task.live&&['done','completed','failed','cancelled','interrupted'].includes(task.status);}
- async function removeTask(task,after){if(!await (globalThis.gregalConfirm||confirm)(t('Treure «','Remove “')+(task.task||t('aquesta feina','this task'))+t('» del tauler? Se n’esborra l’historial; els fitxers que ha fet es queden on són.','” from the board? Its history is deleted; the files it made stay where they are.')))return;try{await call('/api/winds/tasks?id='+encodeURIComponent(task.id),'DELETE');state.tasks=state.tasks.filter(x=>x.id!==task.id);if(after)after();else render();}catch(e){fail(e);}}
+ async function removeTask(task,after){if(!await (globalThis.gregalConfirm||confirm)(t('Treure «','Remove “')+(task.task||t('aquesta feina','this task'))+t('» del tauler? Se n’esborra l’historial; els fitxers que ha fet es queden on són.','” from the board? Its history is deleted; the files it made stay where they are.'), {danger:true,ok:t('Treu','Remove')}))return;try{await call('/api/winds/tasks?id='+encodeURIComponent(task.id),'DELETE');state.tasks=state.tasks.filter(x=>x.id!==task.id);if(after)after();else render();}catch(e){fail(e);}}
  // Un encàrrec («enc-…», el porta un vent en segon pla) s'obre al xat del vent, on «Més opcions / Encàrrecs» mostra el resultat i «Reprèn».
  function taskIsPaused(task){
   return task.state==='blocked'||task.state==='waiting'||(!task.state&&task.status==='failed'&&String(task.id||'').startsWith('enc-')&&['stuck','budget'].includes(task.error));

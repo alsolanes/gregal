@@ -7,7 +7,7 @@
 .vw-top .qn-launch-vw + * { margin-left:4px; }
 
 .qn-backdrop { position:fixed; inset:0; z-index:70; display:grid; place-items:center; padding:3vh 3vw;
-  background:color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter:blur(3px); animation:qn-fade .14s ease-out; }
+  animation:qn-fade .14s ease-out; }
 .qn-backdrop[hidden] { display:none; }
 @keyframes qn-fade { from { opacity:0; } to { opacity:1; } }
 @keyframes qn-rise { from { transform:translateY(8px) scale(.99); opacity:.6; } to { transform:none; opacity:1; } }

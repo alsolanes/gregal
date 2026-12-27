@@ -111,7 +111,7 @@
     G().refresh();
   }
   async function discard(box, id) {
-    if (!await (globalThis.gregalConfirm||confirm)(T('bestof.confirmDiscard', 'Remove all the attempt worktrees and their changes?'))) return;
+    if (!await (globalThis.gregalConfirm||confirm)(T('bestof.confirmDiscard', 'Remove all the attempt worktrees and their changes?'), { danger: true })) return;
     const r = await G().api('/api/bestof?id=' + encodeURIComponent(id), { method: 'DELETE' });
     if (!r.ok) { G().sys(T('bestof.error', 'Try N ways failed: ') + await r.text()); return; }
     box.querySelector('.body').innerHTML = '<span class="faint">' + esc(T('bestof.discarded', 'Attempts discarded.')) + '</span>';

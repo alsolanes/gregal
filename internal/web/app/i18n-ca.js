@@ -1257,6 +1257,7 @@ export const CA = {
   'bestof.discarded': 'Intents descartats.',
   'bestof.empty': 'Escriu primer la tasca al camp i després tria Prova N maneres.',
   'ask.ok': "D'acord",
+  'ask.delete': 'Esborra',
   'ask.cancel': 'Cancel·la',
   'bestof.askN': 'Quants intents? (2-4)',
   'bestof.badN': 'Tria entre 2 i 4 intents.',

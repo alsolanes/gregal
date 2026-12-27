@@ -595,7 +595,7 @@ export const changes = {
     kill.textContent = T('changes.discardFile');
     kill.onclick = async e => {
       e.preventDefault(); e.stopPropagation();
-      if (!await (globalThis.gregalConfirm||confirm)(T('changes.confirmDiscard') + f.path + '?')) return;
+      if (!await (globalThis.gregalConfirm||confirm)(T('changes.confirmDiscard') + f.path + '?', { danger: true, ok: T('changes.discardFile') })) return;
       await this.discard({ path: f.path });
     };
     head.appendChild(kill);

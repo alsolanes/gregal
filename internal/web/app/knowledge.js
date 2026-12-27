@@ -435,7 +435,7 @@
       case 'reindex': case 'reindex-full':
         return act(async () => { await call('/api/knowledge/' + c.id + '/reindex', 'POST', { force: b.dataset.kb === 'reindex-full' }); await load(); });
       case 'delete':
-        if (!await (globalThis.gregalConfirm||confirm)(fmt(T('kb.confirmDelete', 'Delete "{name}"?'), { name: c.name }))) return;
+        if (!await (globalThis.gregalConfirm||confirm)(fmt(T('kb.confirmDelete', 'Delete "{name}"?'), { name: c.name }), { danger: true })) return;
         return act(async () => { await call('/api/knowledge/' + c.id, 'DELETE'); state.sel = null; state.detail = null; await load(); });
       case 'source-remove':
         return act(async () => { await call('/api/knowledge/' + c.id + '/sources', 'DELETE', { id: b.dataset.id }); await load(); });

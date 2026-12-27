@@ -1269,6 +1269,7 @@ export const EN = {
   'bestof.discarded': 'Attempts discarded.',
   'bestof.empty': 'Write the task in the field first, then choose Try N ways.',
   'ask.ok': 'OK',
+  'ask.delete': 'Delete',
   'ask.cancel': 'Cancel',
   'bestof.askN': 'How many attempts? (2-4)',
   'bestof.badN': 'Choose between 2 and 4 attempts.',

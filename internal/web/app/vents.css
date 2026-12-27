@@ -211,6 +211,8 @@ html body.shell-winds :is(.vw-page-tab,.vw-tabs button):hover { color:var(--ink)
 /* L'acció principal d'una pàgina, en tinta com «Permet». */
 html body.shell-winds :is(button,a).vw-primary { background:var(--accent); color:var(--on-accent); border-radius:999px; padding:6px 18px; }
 html body.shell-winds :is(button,a).vw-primary:not(:disabled):hover { background:var(--accent-hi); }
+/* In a dialog it sits next to square buttons: same shape. */
+html body.shell-winds .vw-dialog :is(button,a).vw-primary { border-radius:var(--r-sm); }
 html body .vw-embed .auto-head { display:none; }
 html body.shell-winds .vw-subtitle { color:var(--ink); font-size:15px; font-weight:600; margin:28px 0 12px; }
 html body.shell-winds .vw-crew-more { display:flex; gap:8px; margin:-6px 0 4px; }

@@ -112,7 +112,6 @@ body #mpick .mp-tab-page {min-height:256px;gap:4px}
 #prov .prov-result[data-state=bad] {color:var(--danger, #ef8484)}
 
 dialog#prov[open] {display:block;position:fixed;inset:0;margin:auto;max-height:calc(100dvh - 40px);border-radius:20px;overscroll-behavior:contain}
-dialog#prov::backdrop {background:rgb(10 13 18 / .44);backdrop-filter:blur(4px)}
 #prov .prov-badge {display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px;background:hsl(var(--tone) 55% 60% / .18);font-size:16px;font-weight:650}
 #prov .prov-add summary {cursor:pointer;padding:14px 0;color:var(--accent-hi);font-weight:550}
 #prov .prov-add + .prov-advanced {margin-top:0}

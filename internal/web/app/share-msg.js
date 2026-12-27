@@ -123,7 +123,13 @@
 
   const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>';
   let open = null;
-  function close() { if (open) { open.remove(); open = null; } document.removeEventListener("pointerdown", outside, true); }
+  function close() { if (open) { open.remove(); open = null; } document.removeEventListener("pointerdown", outside, true); document.removeEventListener("keydown", escape, true); }
+  function escape(e) {
+    if (e.key !== "Escape" || !open) return;
+    e.preventDefault(); e.stopPropagation();
+    const from = open.anchor;
+    close(); from.focus();
+  }
   function outside(e) { if (open && !open.contains(e.target) && !e.target.closest(".gshare-btn")) close(); }
 
   // button(getText, meta): el botó «Comparteix» d'un missatge. meta.from = nom del vent.
@@ -249,9 +255,11 @@
     box.append(status);
     document.body.append(box);
     const a = anchor.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
-    box.style.left = Math.max(8, Math.min(innerWidth - w - 8, a.right - w)) + "px";
+    // Grows towards the middle of the page: never over the sidebar.
+    box.style.left = Math.max(8, Math.min(innerWidth - w - 8, a.left > innerWidth / 2 ? a.right - w : a.left)) + "px";
     box.style.top = (a.bottom + h + 8 > innerHeight ? Math.max(8, a.top - h - 6) : a.bottom + 6) + "px";
     open = box;
+    document.addEventListener("keydown", escape, true);
     setTimeout(() => document.addEventListener("pointerdown", outside, true));
   }
 
