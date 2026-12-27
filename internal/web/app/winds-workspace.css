@@ -325,6 +325,17 @@ label.vw-pick-card > span:last-child { min-width:0; overflow:hidden; text-overfl
 .vw-wiki-row strong { font-size:var(--t3); font-weight:550; color:var(--ink); }
 .vw-wiki-row span { font-size:var(--t2); color:var(--muted); }
 .vw-wiki-row small { font-size:var(--t1); color:var(--faint); }
+/* Bibliotecari i skills: textos i botons en línia, amb aire. */
+.vw-librarian button:is(.vw-button,.vw-primary) { margin:10px 6px 0 0; }
+.vw-librarian p { margin:6px 0 0; }
+.vw-librarian h3 { margin:20px 0 0; font-size:var(--t3); font-weight:600; color:var(--ink); }
+.vw-librarian .vw-document h3 { margin-top:0; }
+.vw-librarian :is(.vw-profile-body > .vw-document:first-child, .vw-tabs + .vw-document) { border-top:0; padding-top:0; }
+.vw-librarian .vw-document .vw-document { margin-top:14px; padding-bottom:0; }
+.vw-librarian .vw-library-text { margin:8px 0 0; }
+.vw-librarian .vw-field { margin-bottom:6px; }
+/* Un diàleg obert des d'un altre no torna a enfosquir ni a desenfocar el fons. */
+.vw-dialog[open] ~ .vw-dialog[open]::backdrop { background:rgb(10 18 26 / .3); backdrop-filter:none; }
 .vw-dialog.vw-wiki-dialog { width:min(860px,calc(100vw - 32px)); }
 .vw-wiki-lede { font-size:var(--t3); color:var(--text); margin:0 0 6px; }
 .vw-wiki-dialog .plot-card { margin:16px 0; }
