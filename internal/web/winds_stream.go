@@ -866,7 +866,8 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	history = append(history, windSteerTaken(steerKey)...)
 	history = append(history, consults.taken()...)
 	replyID := newMessageID()
-	history = append(history, llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix(), ID: replyID, Kind: kind, Shots: s.turnShotsFor(turnShots), Work: turnWork.message()})
+	work := turnWork.message()
+	history = append(history, llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix(), ID: replyID, Kind: kind, Shots: s.turnShotsFor(turnShots), Work: work})
 	history, err = s.commitWindTurn(wind, hist, read, len(base), history)
 	if err != nil {
 		if enc != nil {
@@ -937,6 +938,11 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		done["outcome"] = "needs_user"
 	case res.parcial:
 		done["outcome"] = "partial"
+	}
+	if done["outcome"] == "done" && !drafting && !req.Autonomous && !isContinue {
+		if brief := s.skillOffer(msg, written, work, res.hist); brief != "" {
+			done["skillBrief"] = brief
+		}
 	}
 	done["messageId"] = replyID
 	done["session"] = hist.name
