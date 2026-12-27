@@ -435,7 +435,27 @@ func desaSortida(dir, prefix, s string) string {
 	return dirSortides + "/" + nom
 }
 
-// netejaSortides esborra les de més d'un dia i deixa com a molt les 100
+// KeepBefore saves the file as it is now, before an edit, where read can find
+// it later. A file with keys is never copied: the copy would not be guarded.
+func KeepBefore(dir, path string) string {
+	if path == "" || dir == "" || EsFitxerEnv(path) || ClasseSecret(path, dir) != SecretCap {
+		return ""
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(dir, path)
+	}
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > MaxCaptureBytes {
+		return ""
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	return desaSortida(dir, "before-"+filepath.Base(path), string(raw))
+}
+
+// netejaSortides esborra les de més d'una setmana i deixa com a molt les 100
 // més noves.
 func netejaSortides(base string) {
 	ents, err := os.ReadDir(base)
@@ -455,7 +475,7 @@ func netejaSortides(base string) {
 		if err != nil {
 			continue
 		}
-		if time.Since(info.ModTime()) > 24*time.Hour {
+		if time.Since(info.ModTime()) > 7*24*time.Hour {
 			_ = os.Remove(filepath.Join(base, e.Name()))
 			continue
 		}

@@ -96,6 +96,8 @@ type WorkStep struct {
 	Args   string `json:"args,omitempty"`
 	Result string `json:"result,omitempty"`
 	Failed bool   `json:"failed,omitempty"`
+	// Before is a copy of the file from before the turn first changed it.
+	Before string `json:"before,omitempty"`
 }
 
 // MessageShot és una captura d'un torn: l'identificador (servit a

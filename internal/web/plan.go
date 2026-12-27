@@ -271,7 +271,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		Finestra: agent.PromptBudget(agent.Window(s.cfg, role), role.MaxTokens),
 		Step:     model.step,
 		Finalize: model.finalize,
-		RunTool:  tracer.wrapRunTool(work.wrap(runner.run)),
+		RunTool:  tracer.wrapRunTool(work.wrap(scope.workspace, runner.run)),
 		Decide: func(name, args string) (string, string) {
 			return permissions.decide(ctx, name, args)
 		},
