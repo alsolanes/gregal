@@ -223,10 +223,9 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		Revisor: agent.NewReviewer(s.client, cfg, s.autoReviewNow),
 		// La primera publicació pública d'una web pregunta sempre, com als vents.
 		PortaDura: s.codiPortaDura,
-		// Apostes laterals (agent.bets: side) i crític del contracte autònom.
-		Aposta:     agent.ApostaLateral(s.client, cfg, workspace),
-		CriticaPla: agent.CriticaPlaHook(s.client, cfg, workspace),
-		Decisio:    agent.DecisioHook(s.client, cfg, workspace),
+		// Apostes laterals (agent.bets: side).
+		Aposta:  agent.ApostaLateral(s.client, cfg, workspace),
+		Decisio: agent.DecisioHook(s.client, cfg, workspace),
 		// La checklist és de la sessió (execTool intercepta todowrite), no
 		// la global del procés: amb dues pestanyes es trepitjaven.
 		Todos: func() []tools.TodoItem {

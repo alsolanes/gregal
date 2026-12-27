@@ -1,5 +1,6 @@
 package xyz.solanes.gregal
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -210,7 +211,7 @@ fun WindAutomationRow(lang: String, a: WindAutomation, showWind: Boolean, winds:
     var open by remember(a.id) { mutableStateOf(false) }
     var confirmDelete by remember(a.id) { mutableStateOf(false) }
     val accent = runCatching { Color(android.graphics.Color.parseColor(a.windColor)) }.getOrDefault(Color(0xFFFF9F00))
-    Surface(color = Ink.copy(alpha = if (a.enabled) 0.04f else 0.02f), shape = MaterialTheme.shapes.medium,
+    Surface(color = if (a.enabled) Superficie else Color.Transparent, border = BorderStroke(1.dp, Line), shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().clickable { open = !open }) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -285,7 +286,7 @@ fun WindAutomationList(vm: GregalViewModel, lang: String, wind: String = "") {
             return@Column
         }
         if (got.items.isEmpty()) {
-            Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium) {
+            Surface(color = Superficie, border = BorderStroke(1.dp, Line), shape = MaterialTheme.shapes.medium) {
                 Text(tr(lang, if (wind.isBlank()) "act.emptyAll" else "act.emptyWind"), color = Tinta, fontSize = GregalSize.body, lineHeight = 20.sp,
                     modifier = Modifier.padding(16.dp))
             }
@@ -329,7 +330,7 @@ fun WindSavedGallery(vm: GregalViewModel, lang: String, wind: String = "", onOpe
         // Les fonts citades són moltes: no tapen la feina feta si no les demanes.
         val made = got.filter { it.kind != "link" }
         if (got.isEmpty()) {
-            Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium) {
+            Surface(color = Superficie, border = BorderStroke(1.dp, Line), shape = MaterialTheme.shapes.medium) {
                 Text(emptyText(lang, if (wind.isBlank()) "saved.emptyAll" else "saved.emptyWind"), color = Tinta, fontSize = GregalSize.body, lineHeight = 20.sp,
                     modifier = Modifier.padding(16.dp))
             }
@@ -368,7 +369,7 @@ fun WindSavedGallery(vm: GregalViewModel, lang: String, wind: String = "", onOpe
 private fun SavedRow(lang: String, s: WindSaved, showWind: Boolean, onOpen: () -> Unit) {
     val dark = LocalPal.current.dark
     val chart = remember(s.spec) { if (s.kind == "chart") parseChartSpec(s.spec) else null }
-    Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium,
+    Surface(color = Superficie, border = BorderStroke(1.dp, Line), shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().then(if (s.kind != "chart") Modifier.clickable(onClick = onOpen) else Modifier)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -472,7 +473,7 @@ internal fun SavedNotes(lang: String, page: NotesPage?, query: String, kind: Str
         if (shown.isEmpty()) Text(emptyText(lang, if (query.isBlank() && kind.isBlank()) "saved.notes.empty" else "saved.noneHere"),
             color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp)
         for (n in shown) key(n.id) {
-            Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium,
+            Surface(color = Superficie, border = BorderStroke(1.dp, Line), shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth().clickable { onOpen(n) }.testTag("saved-note")) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text((if (n.pinned) "📌 " else "") + n.title.ifBlank { n.excerpt.ifBlank { tr(lang, "notes.untitled") } },

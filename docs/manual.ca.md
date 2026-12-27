@@ -1173,11 +1173,10 @@ contra la tasca i el mapa del projecte i en llista els passos que falten, els
 arriscats i les suposicions no comprovades. La targeta del pla mostra
 **Crític: N objeccions** (desplegable); executar el pla passa les objeccions a
 l'agent, i en mode autònom l'agent revisa el pla una vegada amb elles abans
-d'executar-lo. Les tirades autònomes també passen pel crític la primera
-llista de fites. `plan.critic: off` l'apaga.
+d'executar-lo. `plan.critic: off` l'apaga.
 
-**Decisió de disseny.** Una tasca autònoma en un projecte nou (cinc fitxers o
-menys) comença amb una crida abans d'escriure codi: el rol `think` (o el
+**Decisió de disseny.** Una tasca autònoma en un projecte nou (sense cap
+fitxer encara, tret de documents `.md`) comença amb una crida abans d'escriure codi: el rol `think` (o el
 reviewer, si no n'hi ha) numera els requisits de la tasca, compara dues o
 tres opcions contra tots, en tria una i diu quin és el requisit més arriscat,
 que cal provar primer. La decisió es mostra al començament de la tirada i

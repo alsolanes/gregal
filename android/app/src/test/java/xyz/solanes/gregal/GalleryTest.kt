@@ -103,9 +103,9 @@ class GalleryTest {
         System.getenv("GREGAL_GALLERY_DIALOGS")?.let { only ->
             val seen = mutableSetOf<String>()
             fun windows() = android.view.inspector.WindowInspector.getGlobalWindowViews().size
-            fun press(page: String, s: Screen, before: () -> Unit = {}) {
+            fun press(page: String, s: Screen, other: (@Composable () -> Unit)? = null, before: () -> Unit = {}) {
                 if (only != "1" && page !in only.split(',')) return
-                shoot("sota-$page", s, before = before)
+                shoot("sota-$page", s, other, before)
                 val base = windows()
                 fun buttons() = ui.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { n ->
                     (n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }).joinToString(" ").take(40)
@@ -116,7 +116,7 @@ class GalleryTest {
                     ui.onAllNodes(hasClickAction())[at2].performSemanticsAction(SemanticsActions.OnClick)
                     repeat(6) { Thread.sleep(50); shadowOf(Looper.getMainLooper()).idle(); ui.mainClock.advanceTimeBy(150) }
                     if (windows() > base) shoot("$page-" + label.replace(Regex("[^\\p{L}0-9]+"), "-"), now.value, instead.value)
-                    shoot("sota-$page", Screen.Settings); shoot("sota-$page", s, before = before)
+                    shoot("sota-$page", Screen.Settings); shoot("sota-$page", s, other, before)
                 }
             }
             shoot("Esborra", Screen.Notes, { ConfirmDelete(lang, "Sopar de dissabte", {}) {} })
@@ -125,7 +125,8 @@ class GalleryTest {
             press("Vents-xat", Screen.Company) { vm.openTab(NavDest.Chats); vm.openVentsChat("wind:mestral") }
             shoot("sota-Nota", Screen.Notes) // les notes han d'haver carregat per obrir-ne una
             press("Nota", Screen.Notes) { vm.notes.value?.notes?.firstOrNull()?.let { vm.openNote(it.id) } }
-            for (s in listOf(Screen.Automatitzacions, Screen.Desat, Screen.Activitat, Screen.Webs, Screen.Docs, Screen.Backlog, Screen.Jobs, Screen.Flows, Screen.Feina)) press(s.name, s)
+            press("Persistent", Screen.Feina, { PersistentScreen(vm.conn.value, lang) {} })
+            for (s in listOf(Screen.Automatitzacions, Screen.Desat, Screen.Activitat, Screen.Webs, Screen.Docs, Screen.Backlog, Screen.Jobs, Screen.Flows, Screen.Feina, Screen.Notes, Screen.Carpeta)) press(s.name, s)
             for (p in PrefsPage.entries) if (p != PrefsPage.Index) press("Prefs-$p", Screen.Prefs) { vm.openPreferences(p) }
             return
         }

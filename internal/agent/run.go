@@ -520,7 +520,6 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 		Ctx:              ctx,
 		Workspace:        dir,
 		Aposta:           ApostaLateral(client, cfg, dir),
-		CriticaPla:       CriticaPlaHook(client, cfg, dir),
 		Decisio:          DecisioHook(client, cfg, dir),
 	})
 

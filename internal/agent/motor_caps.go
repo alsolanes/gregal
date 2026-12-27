@@ -6,11 +6,9 @@ package agent
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"gregal/internal/llm"
-	"gregal/internal/tools"
 )
 
 // capsTorn és l'estat del torn per a aquestes peces.
@@ -19,8 +17,6 @@ type capsTorn struct {
 	debugRetries int
 	// apostes: id de la crida → predicció (i d'on ha sortit).
 	apostes map[string]apostaPendent
-	// criticaFeta: el contracte autònom ja ha passat pel crític.
-	criticaFeta bool
 }
 
 type apostaPendent struct {
@@ -125,44 +121,4 @@ func (t *Torn) resolAposta(r Execucio) (Event, bool) {
 	a := Aposta{Session: t.o.Sessio, Project: t.dirTorn(), Command: retallaText(ap.cmd, 300), P: ap.p, Passed: passed, Source: ap.source}
 	_ = RegistraAposta(a)
 	return Event{Tipus: EvNota, Text: BetChip(a) + " · " + retallaText(ap.cmd, 80), Eina: "bash", ID: r.Call.ID, Aposta: &a}, true
-}
-
-// criticaContracte passa pel crític el primer contracte de fites del mode
-// autònom (el primer todowrite amb dues fites o més) i, si hi ha
-// problemes, demana al model que revisi el pla una vegada.
-func (t *Torn) criticaContracte(res []Execucio) []Event {
-	if !t.autonom() || t.caps.criticaFeta || t.o.CriticaPla == nil {
-		return nil
-	}
-	hiHa := false
-	for _, r := range res {
-		if r.Call.Function.Name == "todowrite" && !strings.HasPrefix(r.Sortida, "ERROR:") {
-			hiHa = true
-		}
-	}
-	if !hiHa {
-		return nil
-	}
-	llista := t.todoLlista()
-	if len(llista) < 2 {
-		return nil
-	}
-	t.caps.criticaFeta = true
-	c, err := t.o.CriticaPla(t.ctxTorn(), t.o.Tasca, renderTodosPla(llista))
-	if err != nil {
-		return []Event{nota("plan critic: " + err.Error())}
-	}
-	if len(c.Issues) == 0 {
-		return []Event{nota("plan critic: no concerns")}
-	}
-	t.guies = append(t.guies, GuiaCriticaContracte(c))
-	return []Event{avis(fmt.Sprintf("plan critic: %d concerns\n%s", len(c.Issues), RenderCritique(c)))}
-}
-
-func renderTodosPla(items []tools.TodoItem) string {
-	var b strings.Builder
-	for i, it := range items {
-		fmt.Fprintf(&b, "%d. %s\n", i+1, it.Title)
-	}
-	return b.String()
 }
