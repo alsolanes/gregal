@@ -40,6 +40,8 @@
   // darrere passava a ser un atribut nou (onerror=…), que executava codi a la
   // pàgina. Cap passada no ha de tornar a mirar mai una etiqueta ja feta.
   function inline(t) {
+    // Already escaped. Plain lines need neither link parsing nor a stash.
+    if (!/[\\`\[*_~<]|https?:\/\/|www\./i.test(t)) return t;
     const stash = [];
     const keep = (html) => { stash.push(html); return "<<H" + (stash.length - 1) + ">>"; };
     // Un marcador dins d'un atribut (codi dins de l'alt) hi queda com a text.
@@ -48,34 +50,36 @@
     t = t.replace(/`([^`\n]+)`/g, (m, c) => keep("<code>" + c + "</code>"));
     // «\*» és un asterisc literal (com al markdown de debò): es guarda i no fa cursiva.
     t = t.replace(/\\([\\*_`[\]()#+.!|~-])/g, (m, c) => keep(c));
-    // ![alt](image: consulta) — la foto que el servidor encara ha de buscar
-    // (winds_card_images.go): mentre arriba la resposta, no es veu.
-    t = t.replace(/!\[[^\]\n]*\]\(\s*image:[^)\n]*(?:\)|$)/g, "");
-    // ![alt](http://…) — imatge; abans que l'enllaç perquè el prefix ! el distingeix.
-    t = t.replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g, (m, alt, src) => keep('<img class="md-img" src="' + plain(src) + '" alt="' + plain(alt) + '" loading="lazy" referrerpolicy="no-referrer"' + PHOTO_GUARD + '>'));
-    // ![alt](/api/winds/image?id=…) — una imatge que ha fet un vent: l'API vol
-    // la clau, així que l'app la baixa i hi posa el src (attach.js).
-    t = t.replace(/!\[([^\]\n]*)\]\((\/api\/winds\/image\?id=[a-f0-9]{24}\.(?:jpg|png|webp))\)/g, (m, alt, src) => keep('<img class="md-img gregal-img" data-gregal-img="' + src + '" alt="' + plain(alt) + '" loading="lazy">'));
-    // ![foto](gregal-image:ID) — una foto que has enviat des del mòbil: es baixa d'/api/office/download
-    // com les dels vents (attach.js). La @ruta que porta al darrere és per al vent: no es veu.
-    // Abans el web en deixava només el text «!foto».
-    t = t.replace(/!\[([^\]\n]*)\]\(gregal-image:([A-Za-z0-9_-]{4,80})\)(?:[ \t]*@\S+)?/g, (m, alt, id) => keep('<img class="md-img gregal-img" data-gregal-img="/api/office/download?id=' + id + '" alt="' + plain(alt) + '" loading="lazy">'));
-    // [text](/api/winds/doc?…) — un document que ha fet un vent (o un adjunt
-    // editat, o el Word que torna l'eina doc): l'app el baixa amb la seva
-    // autenticació (attach.js). El text de l'enllaç es queda fora del
-    // marcador: pot portar negreta o cursiva.
-    t = t.replace(/\[([^\]\n]+)\]\((\/api\/(?:winds\/doc|office\/download)\?[^\s)"<]+|\/api\/docs\/[A-Za-z0-9_-]+\/export\?[^\s)"<]+)\)/g, (m, text, href) => keep('<a href="' + plain(href) + '" class="gregal-doc" data-gregal-doc="1">') + text + keep("</a>"));
-    // [text](http://…) — només http/https; la resta es deixa com a text.
-    t = t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, text, href) => keep('<a href="' + plain(href) + '" target="_blank" rel="noopener noreferrer">') + text + keep("</a>"));
-    // [text](gregal://…) o qualsevol altre esquema: un enllaç que el model
-    // s'ha inventat. Queda el text, sense el markdown cru ni un enllaç viu.
-    t = t.replace(/\[([^\]\n]+)\]\([a-z][a-z0-9+.-]*:[^\s)]*\)/gi, "$1");
+    if (t.includes("[")) {
+      // ![alt](image: consulta) — la foto que el servidor encara ha de buscar
+      // (winds_card_images.go): mentre arriba la resposta, no es veu.
+      t = t.replace(/!\[[^\]\n]*\]\(\s*image:[^)\n]*(?:\)|$)/g, "");
+      // ![alt](http://…) — imatge; abans que l'enllaç perquè el prefix ! el distingeix.
+      t = t.replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+)\)/g, (m, alt, src) => keep('<img class="md-img" src="' + plain(src) + '" alt="' + plain(alt) + '" loading="lazy" referrerpolicy="no-referrer"' + PHOTO_GUARD + '>'));
+      // ![alt](/api/winds/image?id=…) — una imatge que ha fet un vent: l'API vol
+      // la clau, així que l'app la baixa i hi posa el src (attach.js).
+      t = t.replace(/!\[([^\]\n]*)\]\((\/api\/winds\/image\?id=[a-f0-9]{24}\.(?:jpg|png|webp))\)/g, (m, alt, src) => keep('<img class="md-img gregal-img" data-gregal-img="' + src + '" alt="' + plain(alt) + '" loading="lazy">'));
+      // ![foto](gregal-image:ID) — una foto que has enviat des del mòbil: es baixa d'/api/office/download
+      // com les dels vents (attach.js). La @ruta que porta al darrere és per al vent: no es veu.
+      // Abans el web en deixava només el text «!foto».
+      t = t.replace(/!\[([^\]\n]*)\]\(gregal-image:([A-Za-z0-9_-]{4,80})\)(?:[ \t]*@\S+)?/g, (m, alt, id) => keep('<img class="md-img gregal-img" data-gregal-img="/api/office/download?id=' + id + '" alt="' + plain(alt) + '" loading="lazy">'));
+      // [text](/api/winds/doc?…) — un document que ha fet un vent (o un adjunt
+      // editat, o el Word que torna l'eina doc): l'app el baixa amb la seva
+      // autenticació (attach.js). El text de l'enllaç es queda fora del
+      // marcador: pot portar negreta o cursiva.
+      t = t.replace(/\[([^\]\n]+)\]\((\/api\/(?:winds\/doc|office\/download)\?[^\s)"<]+|\/api\/docs\/[A-Za-z0-9_-]+\/export\?[^\s)"<]+)\)/g, (m, text, href) => keep('<a href="' + plain(href) + '" class="gregal-doc" data-gregal-doc="1">') + text + keep("</a>"));
+      // [text](http://…) — només http/https; la resta es deixa com a text.
+      t = t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, text, href) => keep('<a href="' + plain(href) + '" target="_blank" rel="noopener noreferrer">') + text + keep("</a>"));
+      // [text](gregal://…) o qualsevol altre esquema: un enllaç que el model
+      // s'ha inventat. Queda el text, sense el markdown cru ni un enllaç viu.
+      t = t.replace(/\[([^\]\n]+)\]\([a-z][a-z0-9+.-]*:[^\s)]*\)/gi, "$1");
+    }
     // URL sola, també www.…: «web:https://…», ««https://…»», «<https://…>»
     // i «**https://…**» també són enllaços. El punt, la coma o el parèntesi
     // del final de la frase no hi entren (abans «https://x.com,» enllaçava
     // amb la coma). No després d'una lletra, «/», «=» o «@» (dins d'una altra
     // adreça), ni d'un «>» (el text d'un enllaç ja fet).
-    t = t.replace(/(^|[^\w/=@>.&-]|&lt;|&quot;|&#39;)((?:https?:\/\/|www\.)[^\s<]+)/gi, (m, pre, raw) => {
+    if (/https?:\/\/|www\./i.test(t)) t = t.replace(/(^|[^\w/=@>.&-]|&lt;|&quot;|&#39;)((?:https?:\/\/|www\.)[^\s<]+)/gi, (m, pre, raw) => {
       const cut = raw.search(/&(?:lt|gt|quot|#39);/);
       let url = cut >= 0 ? raw.slice(0, cut) : raw;
       for (;;) {
@@ -88,13 +92,13 @@
       const href = /^www\./i.test(url) ? "https://" + url : url;
       return pre + keep('<a href="' + attr(href) + '" target="_blank" rel="noopener noreferrer">' + url + "</a>") + raw.slice(url.length);
     });
-    t = t.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
-    t = t.replace(/__([^_\n]+)__/g, "<b>$1</b>");
+    if (t.includes("**")) t = t.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
+    if (t.includes("__")) t = t.replace(/__([^_\n]+)__/g, "<b>$1</b>");
     // L'asterisc obre cursiva només si l'enganxa text a banda i banda:
     // "2 * 3 * 4" és multiplicació, no èmfasi.
     t = t.replace(/(^|[^*\w])\*(\S(?:[^*\n]*\S)?)\*(?!\w)/g, "$1<i>$2</i>");
     t = t.replace(/(^|[^_\w])_(\S(?:[^_\n]*\S)?)_(?!\w)/g, "$1<i>$2</i>");
-    t = t.replace(/~~([^~\n]+)~~/g, "<s>$1</s>");
+    if (t.includes("~~")) t = t.replace(/~~([^~\n]+)~~/g, "<s>$1</s>");
     // Els marcadors tornen al final, quan ja no queda cap passada.
     for (let n = 0; n <= stash.length && /<<H\d+>>/.test(t); n++) {
       t = t.replace(/<<H(\d+)>>/g, (m, i) => stash[+i] || "");
@@ -770,21 +774,27 @@
   // els blocs acabats s'escriuen un sol cop i només es refà el que creix, que
   // viu en un contenidor propi (.md-live) perquè el que altres scripts
   // afegeixen al costat d'un bloc acabat (la targeta d'un gràfic) no es toqui.
-  const livePainted = new WeakMap(); // body → { cut, tail }
+  const livePainted = new WeakMap(); // body → { prefix, source, tail }
   function paintLive(body, text) {
     let s = livePainted.get(body);
-    if (!s) {
+    if (!s || (body.contains && !body.contains(s.tail)) || !text.startsWith(s.prefix)) {
       body.innerHTML = "";
       body.insertAdjacentHTML("beforeend", '<div class="md-live"></div>');
-      s = { cut: 0, tail: body.lastChild };
+      s = { prefix: "", source: null, tail: body.lastChild };
       livePainted.set(body, s);
     }
-    const cut = liveCut(text);
-    if (cut > s.cut) {
-      s.tail.insertAdjacentHTML("beforebegin", render(text.slice(s.cut, cut)));
-      s.cut = cut;
+    const open = text.slice(s.prefix.length);
+    if (open === s.source) return;
+    const cut = liveCut(open);
+    if (cut) {
+      s.tail.insertAdjacentHTML("beforebegin", render(open.slice(0, cut)));
+      s.prefix = text.slice(0, s.prefix.length + cut);
     }
-    s.tail.innerHTML = render(text.slice(cut));
+    const tail = open.slice(cut);
+    if (s.source !== tail) {
+      s.tail.innerHTML = render(tail);
+      s.source = tail;
+    }
   }
 
   const api = { render, inline, esc, stamp, scaleQty, liveCut, paintLive, highlight };

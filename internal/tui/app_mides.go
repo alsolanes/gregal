@@ -149,34 +149,8 @@ func (m *Model) retallaSiCal() {
 // embolcallar totes a cada refresc, i amb una conversa llarga cada
 // fotograma del streaming en refeia milers.
 func (m Model) visual() string {
-	if m.vp.Width <= 0 {
-		return strings.Join(m.lines, "\n")
-	}
-	memo := m.wrapMemo
-	if memo != nil && memo.ample != m.vp.Width {
-		memo.src, memo.out = nil, nil
-	}
-	out := make([]string, len(m.lines))
-	for i, l := range m.lines {
-		if memo != nil && i < len(memo.src) && memo.src[i] == l {
-			out[i] = memo.out[i]
-			continue
-		}
-		out[i] = embolcallaFila(l, m.vp.Width)
-	}
-	if memo != nil {
-		memo.ample = m.vp.Width
-		memo.src = append(memo.src[:0], m.lines...)
-		memo.out = append(memo.out[:0], out...)
-	}
-	return strings.Join(out, "\n")
-}
-
-// wrapMemo recorda l'embolcall de cada línia per a una amplada.
-type wrapMemo struct {
-	ample int
-	src   []string
-	out   []string
+	var memo wrapMemo
+	return strings.Join(memo.update(m.lines, m.vp.Width), "\n")
 }
 
 // embolcallaFila embolcalla una línia de la conversa a l'amplada. Una fila
@@ -223,7 +197,10 @@ func (m *Model) refresh() {
 		// sortida nova. Només seguim automàticament quan ja era al final.
 		follow := m.vp.AtBottom()
 		offset := m.vp.YOffset
-		m.vp.SetContent(m.visual())
+		if m.wrapMemo == nil {
+			m.wrapMemo = &wrapMemo{}
+		}
+		m.vp.rows = m.wrapMemo.update(m.lines, m.vp.Width)
 		if follow {
 			m.vp.GotoBottom()
 		} else {

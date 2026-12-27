@@ -114,7 +114,7 @@ func withWindInflight(key conversationHistoryKey, messages []llm.Message) ([]llm
 		return messages, false
 	}
 	for i := len(messages) - 1; i >= 0; i-- {
-		m := messages[i]
+		m := &messages[i]
 		if m.Role == "user" && m.Content == in.msg.Content && m.Ts == in.msg.Ts {
 			// El missatge ja és al fil (es desa en començar el torn): només
 			// hi falta el que s'ha escrit mentre treballa i encara no hi és.
@@ -140,8 +140,12 @@ func withWindInflight(key conversationHistoryKey, messages []llm.Message) ([]llm
 	if key.kind == "wind" {
 		messages = trimFailedRetry(messages, in.msg.Content)
 	}
-	out := append(append([]llm.Message(nil), messages...), in.msg)
-	return append(out, windSteerPeek(in.steer)...), true
+	steer := windSteerPeek(in.steer)
+	out := make([]llm.Message, len(messages)+1+len(steer))
+	copy(out, messages)
+	out[len(messages)] = in.msg
+	copy(out[len(messages)+1:], steer)
+	return out, true
 }
 
 // windInflightTurn és el torn en marxa d'un fil, tal com el veu la llista de converses.

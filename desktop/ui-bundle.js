@@ -25,6 +25,7 @@ const TYPES = {
 // prepare exporta la web del backend a <dir>/<version> la primera vegada (a una carpeta temporal i
 // després la reanomena, perquè una exportació a mitges no compti) i esborra les d'altres versions.
 // Torna la carpeta, o null si no hi ha backend o l'exportació falla: llavors l'app fa com abans.
+let exportGeneration = 0;
 async function prepare({ binary, dir, version, run = execFileP }) {
   if (!binary || !dir || !version) return null;
   const target = path.join(dir, version);
@@ -45,6 +46,7 @@ async function prepare({ binary, dir, version, run = execFileP }) {
     fs.writeFileSync(path.join(tmp, marker), stamp);
     fs.rmSync(target, { recursive: true, force: true });
     fs.renameSync(tmp, target);
+    exportGeneration++;
   } catch (e) {
     fs.rmSync(tmp, { recursive: true, force: true });
     return null;
@@ -62,7 +64,7 @@ function execFileP(file, args) {
 }
 
 // localFile: el fitxer de la web exportada per a aquesta ruta, o null (llavors va al servidor).
-function localFile(root, pathname) {
+function assetPath(root, pathname) {
   if (!root) return null;
   let p;
   try { p = decodeURIComponent(pathname); } catch (e) { return null; }
@@ -71,6 +73,12 @@ function localFile(root, pathname) {
   if (!p.startsWith("/app/")) return null;
   const file = path.resolve(root, "." + p);
   if (!file.startsWith(path.resolve(root, "app") + path.sep)) return null;
+  return file;
+}
+
+function localFile(root, pathname) {
+  const file = assetPath(root, pathname);
+  if (!file) return null;
   try { return fs.statSync(file).isFile() ? file : null; } catch (e) { return null; }
 }
 
@@ -83,23 +91,49 @@ function readProtocol(root) {
 // torna la carpeta o null quan no s'ha de fer servir (servidor local, protocol diferent…); base() és
 // l'adreça del servidor. La resta de peticions surten tal qual.
 function install(ses, { root, base }) {
-  // La web exportada no canvia mentre l'app és oberta (una altra versió és una altra carpeta): cada
-  // fitxer es llegeix un sol cop. Abans es llegia del disc, síncron al procés principal, a cada
-  // petició: unes 240 cada vegada que es canviava de Codi a Vents.
+  // Only immutable assets extracted from our backend. Never cache API data,
+  // session responses or HTML. A same-version re-export also invalidates it.
   const cache = new Map();
-  const read = file => {
-    let body = cache.get(file);
-    if (!body) { body = fs.readFileSync(file); cache.set(file, body); }
-    return body;
-  };
+  let generation, lastDir, size = 0;
+  const limit = 8 * 1024 * 1024;
+  async function asset(dir, file) {
+    if (generation !== exportGeneration || dir !== lastDir) {
+      cache.clear();
+      generation = exportGeneration;
+      lastDir = dir;
+      size = 0;
+    }
+    if (cache.has(file)) return cache.get(file);
+    const current = generation;
+    const bytes = await fs.promises.readFile(file);
+    if (current === generation && generation === exportGeneration && lastDir === dir &&
+        bytes.length <= limit && !file.endsWith(".html") && !cache.has(file)) {
+      while (cache.size >= 512 || size + bytes.length > limit) {
+        const oldest = cache.keys().next().value;
+        size -= cache.get(oldest).length;
+        cache.delete(oldest);
+      }
+      cache.set(file, bytes);
+      size += bytes.length;
+    }
+    return bytes;
+  }
   const handler = async req => {
     const dir = root();
     if (dir && (req.method === "GET" || req.method === "HEAD")) {
       let u, b;
       try { u = new URL(req.url); b = new URL(base()); } catch (e) { u = null; }
-      const file = u && u.origin === b.origin ? localFile(dir, u.pathname) : null;
+      const file = u && u.origin === b.origin ? assetPath(dir, u.pathname) : null;
       if (file) {
-        const body = req.method === "HEAD" ? null : read(file);
+        let body = null;
+        try {
+          if (req.method === "HEAD") {
+            if (!(await fs.promises.stat(file)).isFile()) return ses.fetch(req, { bypassCustomProtocolHandlers: true });
+          } else body = await asset(dir, file);
+        } catch (err) {
+          if (!["ENOENT", "EISDIR", "ENOTDIR"].includes(err.code)) throw err;
+          return ses.fetch(req, { bypassCustomProtocolHandlers: true });
+        }
         return new Response(body, { headers: { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" } });
       }
     }

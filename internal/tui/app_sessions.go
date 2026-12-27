@@ -314,7 +314,7 @@ func (m *Model) clicSessio(x, y int) bool {
 	}
 	// Files VISUALS (partides pels \n interns): l'índex del viewport no
 	// és l'índex de m.lines (un missatge en té moltes).
-	visuals := strings.Split(m.visual(), "\n")
+	visuals := m.vp.rows
 	idx := m.vp.YOffset + rel
 	if idx < 0 || idx >= len(visuals) {
 		return false

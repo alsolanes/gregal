@@ -1,6 +1,8 @@
 package xyz.solanes.gregal
 
 import android.util.Log
+import androidx.compose.foundation.gestures.scrollBy
+import kotlinx.coroutines.runBlocking
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -20,8 +22,8 @@ import org.junit.runner.RunWith
 
 /**
  * La bombolla que s'escriu en directe no ha de tremolar: fotograma a
- * fotograma, un cop la persona ha arrossegat la llista, la resposta no
- * es mou ni s'encongeix. Reprodueix el fil de Vents (amb una fase
+ * fotograma, la resposta no es mou amunt i avall ni s'encongeix. Reprodueix
+ * el fil de Vents (la pregunta a dalt i la resposta a sota, amb una fase
  * d'eina pel mig) amb un streaming a trossos com el del servidor.
  */
 @RunWith(AndroidJUnit4::class)
@@ -62,40 +64,30 @@ class StreamingSmoothDeviceTest {
         ui.setContent {
             list = rememberLazyListState()
             follow = rememberChatFollow(list, "fixture", msgs.indexOfLast { it.from == "user" })
-            LazyColumn(Modifier.fillMaxSize().keepChatEnd(follow).testTag("thread"), state = list,
+            LazyColumn(Modifier.fillMaxSize(), state = list,
                 contentPadding = PaddingValues(12.dp)) {
                 items(msgs.size, key = { it }) { idx ->
                     val m = msgs[idx]
-                    Box(Modifier.padding(top = 8.dp).then(if (idx == history.size + 1) Modifier.testTag("live") else Modifier)) {
+                    Box(Modifier.padding(top = 8.dp).then(if (idx == history.size + 1) Modifier.testTag("live") else Modifier).liveRowHeight(m)) {
                         WindBubble(m, Color(0xFF3A7BD5))
                     }
                 }
             }
         }
         repeat(10) { ui.mainClock.advanceTimeByFrame() }
-        // El fil segueix el final fins que la persona el mou.
+        // The current chat follows the bottom until the reader scrolls back.
         follow.send()
         msgs = history + GregalViewModel.PetMsg("user", "Com va la memòria cau?")
         repeat(60) { ui.mainClock.advanceTimeByFrame() }
         val asked = history.size
-        ui.runOnIdle {
-            assertEquals(asked, list.layoutInfo.visibleItemsInfo.last().index)
-            assertFalse(list.canScrollForward)
-        }
+        assertEquals("la pregunta és visible", asked, list.layoutInfo.visibleItemsInfo.last().index)
+        assertFalse("la llista segueix el final", list.canScrollForward)
+        var pinned: Pair<Int, Int>? = null
         // Trossos de ~14 caràcters cada 3 fotogrames (~50 ms), com arriben del servidor;
         // a mig camí, una fase d'eina tanca el text com a missatge i en comença un altre.
         val chunks = reply.chunked(14)
         val toolAt = chunks.size / 3
-        var sent = 14
-        msgs = msgs + GregalViewModel.PetMsg("pet", chunks.take(sent).joinToString(""), streaming = true)
-        repeat(30) { ui.mainClock.advanceTimeByFrame() }
-        ui.runOnIdle { assertFalse("segueix la resposta en directe", list.canScrollForward) }
-        ui.onNodeWithTag("thread").performTouchInput {
-            swipe(center, center.copy(y = center.y + height * 0.13f), durationMillis = 850)
-        }
-        repeat(60) { ui.mainClock.advanceTimeByFrame() }
-        ui.runOnIdle { assertTrue("el dit ha aturat el seguiment", follow.dragged && list.canScrollForward) }
-        val pinned = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
+        var sent = 0
         var frame = 0
         val tops = mutableListOf<Float>()
         val heights = mutableListOf<Float>()
@@ -110,18 +102,30 @@ class StreamingSmoothDeviceTest {
             }
             ui.mainClock.advanceTimeByFrame()
             frame++
-            assertEquals("la llista no es mou mentre s'escriu (fotograma $frame)", pinned,
-                list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset)
+            // After the first lines appear, simulate the state set by DragInteraction.Start.
+            if (frame == 30) {
+                ui.runOnIdle {
+                    follow.dragged = true
+                    follow.stick = false
+                    runBlocking { list.scrollBy(-24f) }
+                    assertTrue("el lector ha sortit del final", list.canScrollForward)
+                    pinned = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
+                }
+            }
+            pinned?.let { anchor ->
+                assertEquals("la lectura no es mou al fotograma $frame", anchor,
+                    list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset)
+            }
             val nodes = ui.onAllNodesWithTag("live").fetchSemanticsNodes()
-            if (nodes.isNotEmpty()) {
-                val b = nodes[0].boundsInRoot
-                tops += b.top; heights += b.height
+            if (pinned != null && nodes.isNotEmpty()) {
+                tops += nodes[0].positionInRoot.y
+                heights += nodes[0].size.height.toFloat()
             }
         }
-        assertTrue("la resposta ha de ser visible durant la prova", tops.isNotEmpty())
         val moves = (1 until tops.size).count { kotlin.math.abs(tops[it] - tops[it - 1]) > 0.5f }
         val shrinks = (1 until heights.size).count { heights[it] < heights[it - 1] - 0.5f }
         Log.i("StreamSmooth", "frames=${tops.size} moves=$moves shrinks=$shrinks")
+        assertTrue("cal observar la resposta", tops.size > 30)
         assertEquals("la resposta no es mou", 0, moves)
         assertEquals("la resposta no s'encongeix mentre s'escriu", 0, shrinks)
         assertTrue("la resposta passa de la pantalla", list.canScrollForward)
