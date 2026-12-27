@@ -408,8 +408,8 @@ private fun Modifier.clip12() = this.then(Modifier.clip(RoundedCornerShape(12.dp
 fun ReceivedCard(vm: GregalViewModel, lang: String, s: WindSaved, onRemoved: () -> Unit) {
     var share by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium,
-        border = if (s.unread) BorderStroke(1.dp, Sea.copy(alpha = 0.6f)) else null,
+    Surface(color = Superficie, shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, if (s.unread) Sea.copy(alpha = 0.6f) else Line),
         modifier = Modifier.fillMaxWidth().testTag("saved-received")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

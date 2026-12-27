@@ -33,9 +33,6 @@ type PlanCritique struct {
 	Skipped string `json:"skipped,omitempty"`
 }
 
-// CriticaPlaFunc és el ganxo del motor per al contracte autònom.
-type CriticaPlaFunc func(ctx context.Context, task, plan string) (PlanCritique, error)
-
 // BuildCriticPrompt munta la consigna del crític.
 func BuildCriticPrompt(task, plan, repoMap, lang string) string {
 	var b strings.Builder
@@ -127,19 +124,6 @@ func CriticaPla(ctx context.Context, client *llm.Client, cfg *config.Config, tas
 	return c, nil
 }
 
-// CriticaPlaHook torna el ganxo del motor (nil amb plan.critic: off).
-func CriticaPlaHook(client *llm.Client, cfg *config.Config, dir string) CriticaPlaFunc {
-	if client == nil || cfg == nil || !cfg.PlanCriticOn() {
-		return nil
-	}
-	if _, _, ok := CriticRole(cfg); !ok {
-		return nil
-	}
-	return func(ctx context.Context, task, plan string) (PlanCritique, error) {
-		return CriticaPla(ctx, client, cfg, task, plan, dir)
-	}
-}
-
 // RenderCritique és el text dels problemes per al model o per a la
 // pantalla («- [missing] …»).
 func RenderCritique(c PlanCritique) string {
@@ -148,12 +132,4 @@ func RenderCritique(c PlanCritique) string {
 		fmt.Fprintf(&b, "- [%s] %s\n", i.Kind, i.Text)
 	}
 	return strings.TrimRight(b.String(), "\n")
-}
-
-// GuiaCriticaContracte és la guia del mode autònom quan el crític troba
-// problemes al contracte de fites.
-func GuiaCriticaContracte(c PlanCritique) string {
-	return "PLAN CRITIC: a reviewer checked your milestone plan against the task and the repository and raised these concerns:\n" +
-		RenderCritique(c) +
-		"\nRevise the plan ONCE now: update the checklist with todowrite to address the concerns that are valid (add missing steps, de-risk risky ones, verify assumptions first), then continue executing. Ignore concerns that are wrong, briefly saying why."
 }

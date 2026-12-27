@@ -135,7 +135,7 @@ class VentsWebParityTest {
                     Column(Modifier.background(Color.Black)) {
                         WindAutomationRow("en", routine, showWind = true, winds = listOf(teca), onAction = { _, _ -> })
                         // On the row's own background, so only the face can differ.
-                        Surface(color = Ink.copy(alpha = 0.04f)) {
+                        Surface(color = Superficie) {
                             Column {
                                 Box(Modifier.testTag("own")) { WindFace(size = 36, accent = Color(teca.argb), style = teca.faceStyle) }
                                 Box(Modifier.testTag("cares")) { WindFace(size = 36, accent = Color(teca.argb), style = windStyleOf("pso")) }

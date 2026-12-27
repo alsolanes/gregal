@@ -36,10 +36,6 @@ type Decisio struct {
 // DecisioFunc és el ganxo del motor.
 type DecisioFunc func(ctx context.Context, task string) (Decisio, error)
 
-// decisioMaxFitxers: per sota d'això el projecte és nou i l'stack encara és
-// per triar; en un projecte que ja existeix, l'arquitectura ja hi és.
-const decisioMaxFitxers = 5
-
 // decisioPrompt és la consigna de qui decideix.
 const decisioPrompt = `You are a senior architect. A coding agent is about to start the task below on its own, in a new and almost empty project, and nobody will review its first choices.
 Decide whether the task leaves an important design choice open: the stack, the UI technology, the architecture or a key library.
@@ -98,13 +94,14 @@ func DecisioRole(cfg *config.Config) (config.Provider, config.Role, bool) {
 	return CriticRole(cfg)
 }
 
-// projecteNou diu si a dir hi ha tan pocs fitxers que l'stack encara és per
-// triar. No compta carpetes ocultes ni les de dependències o sortida.
+// projecteNou diu si a dir encara no hi ha cap fitxer, tret de documents
+// (.md): amb codi, per poc que sigui, l'stack ja està triat. No compta
+// carpetes ocultes ni les de dependències o sortida.
 func projecteNou(dir string) bool {
 	if strings.TrimSpace(dir) == "" {
 		return false
 	}
-	n := 0
+	nou := true
 	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			return nil
@@ -116,15 +113,13 @@ func projecteNou(dir string) bool {
 			}
 			return nil
 		}
-		if strings.HasPrefix(nom, ".") {
+		if strings.HasPrefix(nom, ".") || strings.EqualFold(filepath.Ext(nom), ".md") {
 			return nil
 		}
-		if n++; n > decisioMaxFitxers {
-			return filepath.SkipAll
-		}
-		return nil
+		nou = false
+		return filepath.SkipAll
 	})
-	return n <= decisioMaxFitxers
+	return nou
 }
 
 // DecisioHook torna el ganxo del motor: nil amb plan.decision: off, sense

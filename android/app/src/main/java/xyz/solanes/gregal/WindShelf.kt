@@ -1,5 +1,6 @@
 package xyz.solanes.gregal
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -66,7 +67,7 @@ internal fun PieceIcon(kind: String) = Icon(when (kind) {
 fun WindShelfList(lang: String, items: List<WindOutput>, onOpen: (WindOutput) -> Unit, onShare: (WindOutput) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (items.isEmpty()) {
-            Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium) {
+            Surface(color = Superficie, border = BorderStroke(1.dp, Line), shape = MaterialTheme.shapes.medium) {
                 Text(tr(lang, "shelf.empty"), color = Tinta, fontSize = GregalSize.body, lineHeight = 20.sp, modifier = Modifier.padding(16.dp))
             }
             return@Column
@@ -78,7 +79,7 @@ fun WindShelfList(lang: String, items: List<WindOutput>, onOpen: (WindOutput) ->
                 var shown by remember { mutableStateOf(!motion) }
                 LaunchedEffect(Unit) { kotlinx.coroutines.delay(minOf(i, 8) * 40L); shown = true }
                 AnimatedVisibility(shown, enter = fadeIn() + slideInVertically { it / 4 }) {
-                    Surface(color = Ink.copy(alpha = 0.04f), shape = MaterialTheme.shapes.medium,
+                    Surface(color = Superficie, border = BorderStroke(1.dp, Line), shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.fillMaxWidth().clickable { onOpen(o) }) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             PieceIcon(o.kind)

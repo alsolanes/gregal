@@ -1159,12 +1159,11 @@ lower cost.
 against the task and the project map and lists missing steps, risky steps and
 untested assumptions. The plan card shows **Critic: N concerns** (expandable);
 running the plan passes the concerns to the agent, and in autonomous mode the
-agent revises the plan once with them before executing. Autonomous runs also
-send their first milestone checklist through the critic. Set
+agent revises the plan once with them before executing. Set
 `plan.critic: off` to disable it.
 
-**Design decision.** An autonomous task in a new project (five files or
-fewer) starts with one extra call before any code is written: the `think`
+**Design decision.** An autonomous task in a new project (no files yet
+other than `.md` documents) starts with one extra call before any code is written: the `think`
 role (the reviewer role if there is none) numbers the requirements of the
 task, compares two or three options against all of them, picks one and names
 the riskiest requirement to check first. The decision is shown at the start

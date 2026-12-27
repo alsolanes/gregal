@@ -58,11 +58,9 @@ func TestProjecteNou(t *testing.T) {
 	if !projecteNou(dir) {
 		t.Fatal("les carpetes ocultes, de dependències i de sortida no compten")
 	}
-	for i := 0; i < decisioMaxFitxers; i++ {
-		escriu(fmt.Sprintf("src/f%d.rs", i))
-	}
+	escriu("src/main.rs")
 	if projecteNou(dir) {
-		t.Fatal("amb més fitxers que el límit el projecte ja existeix")
+		t.Fatal("amb un sol fitxer de codi el projecte ja existeix")
 	}
 }
 
@@ -144,10 +142,8 @@ func TestDecisioHookNoCrida(t *testing.T) {
 	if d, _ := ganxo(context.Background(), "  "); d.Text != "" {
 		t.Fatalf("sense tasca: %+v", d)
 	}
-	for i := 0; i <= decisioMaxFitxers; i++ {
-		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%d.go", i)), []byte("x"), 0o644); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 	if d, _ := ganxo(context.Background(), "fes un IDE"); d.Text != "" {
 		t.Fatalf("en un projecte que ja existeix no es decideix res: %+v", d)

@@ -141,9 +141,6 @@ func TestCriticaPlaAmbModelFals(t *testing.T) {
 	if c, _ := CriticaPla(context.Background(), llm.New(), cfg, "t", "p", ""); c.Skipped == "" {
 		t.Fatal("sense rol reviewer el crític s'ha de saltar")
 	}
-	if CriticaPlaHook(llm.New(), cfg, "") != nil {
-		t.Fatal("sense rol reviewer no hi ha ganxo")
-	}
 	cfg.Roles["reviewer"] = config.Role{Provider: "t", Model: "rev", MaxTokens: 200}
 	c, err := CriticaPla(context.Background(), llm.New(), cfg, "afegeix X", "1. edita config.go", "")
 	if err != nil || len(c.Issues) != 2 || c.Model != "t/rev" {
@@ -151,10 +148,6 @@ func TestCriticaPlaAmbModelFals(t *testing.T) {
 	}
 	if !strings.Contains(cos, `"rev"`) || !strings.Contains(cos, "afegeix X") {
 		t.Fatalf("ha de cridar el rol reviewer amb la tasca: %s", cos)
-	}
-	cfg.Plan.Critic = "off"
-	if CriticaPlaHook(llm.New(), cfg, "") != nil {
-		t.Fatal("plan.critic: off apaga el ganxo")
 	}
 }
 
