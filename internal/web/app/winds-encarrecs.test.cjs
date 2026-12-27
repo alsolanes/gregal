@@ -29,7 +29,7 @@ class Node {
   text() { return this.textContent + ' ' + this.children.map(c => c.text()).join(' '); }
 }
 
-function load(items) {
+function load(items, answers = []) {
   const calls = [];
   const window = {
     api: async (url, opts = {}) => {
@@ -38,7 +38,7 @@ function load(items) {
     },
   };
   const document = { documentElement: { lang: 'ca' }, createElement: tag => new Node(tag) };
-  vm.runInNewContext(source, { window, document, setTimeout: () => 0, clearTimeout() {}, encodeURIComponent, JSON, Date, Math, String });
+  vm.runInNewContext(source, { window, document, gregalConfirm: async () => answers.shift(), setTimeout: () => 0, clearTimeout() {}, encodeURIComponent, JSON, Date, Math, String });
   return { E: window.gregalEncarrecs, calls };
 }
 
@@ -62,7 +62,7 @@ test('els encàrrecs queden dins un diàleg amb Atura per al que treballa i Repr
     { id: 'enc-1', goal: 'Fes-me un joc', state: 'running', steps: 12, active_s: 600, updated: now },
     { id: 'enc-2', goal: 'Una web de receptes', state: 'blocked', reason: 'budget', resumable: true, steps: 400, active_s: 28800, updated: now },
     { id: 'enc-3', goal: 'Un informe', state: 'done', steps: 3, active_s: 90, updated: now },
-  ]);
+  ], [false, true]);
   const page = Object.assign(new Node('div'), { root: true });
   const messages = new Node('div');
   page.append(messages);
@@ -98,6 +98,10 @@ test('els encàrrecs queden dins un diàleg amb Atura per al que treballa i Repr
   rows[0].all(n => n.tagName === 'button')[0].onclick();
   await tick();
   assert.deepEqual(calls.filter(c => c[1] === 'POST')[1][2], { id: 'enc-1', action: 'stop' });
+  // Treure pregunta: amb un «no» no s'envia res.
+  doneButtons[0].onclick();
+  await tick();
+  assert.equal(calls.filter(c => c[1] === 'POST').length, 2);
   doneButtons[0].onclick();
   await tick();
   assert.deepEqual(calls.find(c => c[1] === 'DELETE')?.slice(0, 2), ['/api/winds/tasks?id=enc-3', 'DELETE']);

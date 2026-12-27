@@ -28,6 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,6 +99,8 @@ internal fun MaletaSheet(vm: GregalViewModel, lang: String, onClose: () -> Unit)
             } else {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp).padding(top = 10.dp)) {
                     items(files, key = { it.id }) { f ->
+                        var deleting by remember { mutableStateOf(false) }
+                        if (deleting) ConfirmDelete(if (en) "en" else "ca", f.name, { deleting = false }) { vm.deleteMaleta(f) }
                         Row(
                             Modifier.fillMaxWidth().clip(GregalShape.md).clickable { vm.openMaletaFile(f) }
                                 .padding(vertical = 10.dp, horizontal = 6.dp),
@@ -109,7 +114,7 @@ internal fun MaletaSheet(vm: GregalViewModel, lang: String, onClose: () -> Unit)
                                     color = Muted, fontSize = GregalSize.caption,
                                 )
                             }
-                            IconButton(onClick = { vm.deleteMaleta(f) }) {
+                            IconButton(onClick = { deleting = true }) {
                                 Icon(Icons.Rounded.Delete, if (en) "Delete" else "Esborra", tint = Muted)
                             }
                         }

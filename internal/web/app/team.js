@@ -572,7 +572,7 @@ function refreshFlowSaved(){
     load.onclick=()=>{flowDraft=flowCopy(all[name]);flowDraft.name=name;$('flowName').value=name;persistDraft();buildFlowEditor();render();};
     const del=document.createElement('button');
     del.type='button';del.className='ghost';del.textContent='×';del.setAttribute('aria-label',`${t('flowDelete')}: ${name}`);
-    del.onclick=()=>{const rest=loadFlows();delete rest[name];persistFlows(rest);refreshFlowSaved();};
+    del.onclick=async()=>{if(!await (globalThis.gregalConfirm||confirm)(`${t('flowDelete')}: ${name}?`,{danger:true}))return;const rest=loadFlows();delete rest[name];persistFlows(rest);refreshFlowSaved();};
     list.append(load,del);
   }
 }

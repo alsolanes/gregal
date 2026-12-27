@@ -205,14 +205,16 @@ fun JobCard(j: JobItem, vm: GregalViewModel, onEdit: (JobItem) -> Unit, lang: St
                         Text(tr(lang, "app.jobs.runNow"))
                     }
                     var menu by remember { mutableStateOf(false) }
+                    var deleting by remember { mutableStateOf(false) }
+                    if (deleting) ConfirmDelete(lang, stripMdForTitle(j.name.ifEmpty { tr(lang, "app.jobs.unnamed") }), { deleting = false }) { vm.deleteJob(j.id) }
                     Box {
                         IconButton(onClick = { menu = true }) {
                             Icon(Icons.Rounded.MoreVert, tr(lang, "app.jobs.more"), tint = Muted)
                         }
                         GregalMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             GregalMenuItem(tr(lang, "app.jobs.edit"), { menu = false; onEdit(j) }, icon = Icons.Rounded.Edit)
-                            // Esborrar una feina és definitiu: en vermell, que no es toqui per error.
-                            GregalMenuItem(tr(lang, "btn.delete"), { menu = false; vm.deleteJob(j.id) },
+                            // Esborrar una feina és definitiu: en vermell, i es pregunta.
+                            GregalMenuItem(tr(lang, "btn.delete"), { menu = false; deleting = true },
                                 icon = Icons.Rounded.Delete, tone = MenuTone.Danger)
                         }
                     }

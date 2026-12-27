@@ -13,12 +13,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -120,3 +122,13 @@ internal fun GregalMenu(expanded: Boolean, onDismissRequest: () -> Unit, content
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp), content = content)
     }
 }
+
+/** Esborrar pregunta sempre: què s'esborra, i el botó vermell. */
+@Composable
+internal fun ConfirmDelete(lang: String, what: String, onDismiss: () -> Unit, action: String = "btn.delete", onDelete: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(tr(lang, action), color = Ink) },
+    text = { Text(what, color = Muted, fontSize = GregalSize.body) },
+    confirmButton = { TextButton(onClick = { onDismiss(); onDelete() }) { Text(tr(lang, action), color = Red) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(tr(lang, "act.cancel")) } },
+)

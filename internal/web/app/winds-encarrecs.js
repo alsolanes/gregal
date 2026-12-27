@@ -96,7 +96,10 @@
       x.type = 'button';
       x.title = t('Treu aquest encàrrec', 'Remove this task');
       x.setAttribute('aria-label', x.title + ': ' + (item.goal || ''));
-      x.onclick = async () => { x.disabled = true; if (!(await r._act(item.id, 'remove'))) x.disabled = false; };
+      x.onclick = async () => {
+        if (!await (globalThis.gregalConfirm||confirm)(t('Treure «', 'Remove “') + (item.goal || '') + t('»? Ja no es podrà reprendre. La conversa i els fitxers es queden on són.', '”? It can no longer be resumed. The conversation and its files stay where they are.'), { danger: true, ok: t('Treu', 'Remove') })) return;
+        x.disabled = true; if (!(await r._act(item.id, 'remove'))) x.disabled = false;
+      };
       kids.push(x);
     }
     r.replaceChildren(...kids);

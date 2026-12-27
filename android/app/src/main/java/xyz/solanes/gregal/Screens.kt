@@ -1636,19 +1636,7 @@ fun SessionsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 }
             }
             confirma?.let { nom ->
-                AlertDialog(
-                    onDismissRequest = { confirma = null },
-                    title = { Text(tr(lang, "app.sess.delete"), color = Ink) },
-                    text = { Text(nom, color = Muted, fontSize = GregalSize.body) },
-                    confirmButton = {
-                        TextButton(onClick = { vm.deleteSession(nom); confirma = null }) {
-                            Text(tr(lang, "app.sess.delete"), color = Red)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { confirma = null }) { Text(tr(lang, "btn.close")) }
-                    },
-                )
+                ConfirmDelete(lang, nom, { confirma = null }, "app.sess.delete") { vm.deleteSession(nom) }
             }
         }
     }
