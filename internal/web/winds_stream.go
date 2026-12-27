@@ -942,7 +942,11 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	if done["outcome"] == "done" && !drafting && !req.Autonomous && !isContinue {
 		if brief := s.skillOffer(msg, written, work, res.hist); brief != "" {
 			done["skillBrief"] = brief
+			s.startSkillDraft(wind.ID, brief)
 		}
+	}
+	if !handoff && !drafting {
+		s.recordSkillUses(wind.ID, turnWork, done["outcome"] == "done", written, res.hist)
 	}
 	done["messageId"] = replyID
 	done["session"] = hist.name

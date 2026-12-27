@@ -4,6 +4,13 @@
 
 - El navegador que engega Gregal es tanca sempre amb ell, també si el procés s’atura de cop. Abans podien quedar desenes de Chromes invisibles ocupant processador i memòria.
 
+## v2.1.80 - 2026-12-27 - Aprenentatge dels vents i detecció automàtica d’Hermes
+
+- «Importa un agent» detecta automàticament els perfils d’Hermes accessibles des del web i Android, inclosos els que només tenen instruccions de personalitat. Pots revisar la selecció abans de crear el vent.
+
+- Al Bibliotecari del web i d’Android pots activar els esborranys automàtics per vent, revisar propostes, valorar cada versió i copiar una skill a un altre vent del compte.
+- La cerca combina text i historial de qualitat amb cerca semàntica opcional. La revisió nocturna resumeix l’activitat i proposa consolidar duplicats o reforçar temes.
+
 ## v2.1.79 - 2026-12-27 - Codi acaba abans
 
 - **Codi acaba abans.** Ja no demana una crítica del seu propi pla abans de començar, i la tria de tecnologia només es fa en projectes que encara no tenen codi. En deu proves amb un model local, el temps mitjà ha baixat de 638 a 431 segons. Quan demanes tu un pla, la crítica es manté.

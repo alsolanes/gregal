@@ -32,11 +32,12 @@ const (
 )
 
 type windWork struct {
-	mu    sync.Mutex
-	start time.Time
-	steps []llm.WorkStep
-	total int
-	kept  map[string]bool // files already copied in this turn
+	mu     sync.Mutex
+	start  time.Time
+	opened []string
+	steps  []llm.WorkStep
+	total  int
+	kept   map[string]bool // files already copied in this turn
 }
 
 func newWindWork() *windWork { return &windWork{start: time.Now()} }
@@ -73,6 +74,9 @@ func (w *windWork) add(name, args, out string, err error, before string) {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if name == "skill" && err == nil && strings.HasPrefix(out, "SKILL ") {
+		w.opened = append(w.opened, respHash(out))
+	}
 	w.total++
 	w.steps = append(w.steps, st)
 	if len(w.steps) > windWorkStepsMax {
