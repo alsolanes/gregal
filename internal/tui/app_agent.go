@@ -171,17 +171,13 @@ func (m Model) sendVerify() (tea.Cmd, context.CancelFunc) {
 	}, cancel
 }
 
-// autonomousCheckpointCmd executa les comprovacions declarades i, cada cert
-// nombre de checkpoints, una revisió curta del diff. El missatge s'afegeix a
+// autonomousCheckpointCmd executa les comprovacions declarades. El missatge s'afegeix a
 // l'historial perquè el mateix agent pugui corregir o replanificar.
 func (m Model) autonomousCheckpointCmd() (tea.Cmd, context.CancelFunc) {
-	hist := append([]llm.Message(nil), m.histAgent()...)
-	cwd, num, torn := m.cwd, m.checkpointNum()+1, m.torn
 	ctx, cancel := context.WithCancel(context.Background())
 	return func() tea.Msg {
 		defer cancel()
-		checks, verdictText := agent.CheckpointAutonom(ctx, m.client, m.cfg, cwd, torn, hist, num)
-		return autonomousCheckpointMsg{checks: checks, verdict: verdictText}
+		return autonomousCheckpointMsg{checks: agent.CheckpointAutonom(ctx, m.cfg, m.cwd)}
 	}, cancel
 }
 

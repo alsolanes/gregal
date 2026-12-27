@@ -581,18 +581,13 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			if rev.Seq > 0 {
 				emit("lane", lanePayload(rev))
 			}
-			nota, veredicte := s.checkpointAutonom(runCtx, torn, emit, workspace)
-			revResult := "ok"
-			if veredicte != "" && !strings.HasPrefix(veredicte, "APROVAT") {
-				revResult = "fail"
-			}
-			if done, ok := s.endLane(generation, rev.Seq, revResult); ok {
+			nota := s.checkpointAutonom(runCtx, torn, emit, workspace)
+			if done, ok := s.endLane(generation, rev.Seq, "ok"); ok {
 				emit("lane", lanePayload(done))
 			}
 			// La línia d'estat del checkpoint ja l'ha emesa checkpointAutonom
-			// (traduïda i només si hi ha res a dir): el motor la repetiria en
-			// català ("autònom · checkpoint N", "✓ APROVAT").
-			pinta(senseAvisosCheckpoint(torn.RepCheckpoint(nota, veredicte), veredicte))
+			// (traduïda i amb el resultat): la del motor la repetiria.
+			torn.RepCheckpoint(nota)
 
 		case agent.OrdreError:
 			// El mateix text a l'esdeveniment i a l'error del torn: la web
@@ -621,77 +616,35 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 	}
 }
 
-// checkpointAutonom corre les comprovacions i la revisió d'un checkpoint
-// del mode autònom (com el bucle antic i el headless) i torna la nota per
-// al model i el veredicte.
-func (s *Server) checkpointAutonom(runCtx context.Context, torn *agent.Torn, emit func(string, any), workspace string) (string, string) {
+// checkpointAutonom corre les comprovacions d'un checkpoint del mode
+// autònom (com el headless), n'emet el resultat i torna la nota per al model.
+func (s *Server) checkpointAutonom(runCtx context.Context, torn *agent.Torn, emit func(string, any), workspace string) string {
 	num := torn.CheckpointNum() + 1
-	checks, veredicte := agent.CheckpointAutonom(runCtx, s.client, s.chosenCfg(), workspace, torn, torn.Hist, num)
-	// checks sempre és una llista (buida si no n'hi ha de configurades): els
-	// clients la recorren i un null els obligava a un cas especial.
+	checks := agent.CheckpointAutonom(runCtx, s.chosenCfg(), workspace)
+	// checks sempre és una llista: els clients la recorren. review queda buit;
+	// els clients encara llegeixen el dels torns antics.
 	if checks == nil {
 		checks = []agent.AutonomousCheck{}
 	}
-	emit("autonomous_checkpoint", map[string]any{"number": num, "checks": checks, "review": veredicte})
-	if msg := s.resumCheckpoint(num, checks, veredicte); msg != "" {
-		emit("status", map[string]string{"message": msg})
-	}
-	return agent.RenderCheckpoint(checks, veredicte), veredicte
+	emit("autonomous_checkpoint", map[string]any{"number": num, "checks": checks, "review": ""})
+	emit("status", map[string]string{"message": s.resumCheckpoint(num, checks)})
+	return agent.RenderCheckpoint(checks)
 }
 
 // resumCheckpoint és la línia d'estat d'un checkpoint autònom, en l'idioma
-// de la sessió. Buida quan no hi ha res a dir (cap comprovació configurada
-// i cap revisió en aquest checkpoint): abans sortia igualment un
-// "autònom · checkpoint 1" que no aportava res.
-func (s *Server) resumCheckpoint(num int, checks []agent.AutonomousCheck, veredicte string) string {
-	var parts []string
-	if len(checks) > 0 {
-		var fallen []string
-		for _, c := range checks {
-			if c.Code != 0 {
-				fallen = append(fallen, c.Command)
-			}
+// de la sessió.
+func (s *Server) resumCheckpoint(num int, checks []agent.AutonomousCheck) string {
+	var fallen []string
+	for _, c := range checks {
+		if c.Code != 0 {
+			fallen = append(fallen, c.Command)
 		}
-		part := fmt.Sprintf(s.tr("%d/%d comprovacions superades", "%d/%d checks passed"), len(checks)-len(fallen), len(checks))
-		if len(fallen) > 0 {
-			part += fmt.Sprintf(s.tr(" (fallen: %s)", " (failing: %s)"), strings.Join(fallen, ", "))
-		}
-		parts = append(parts, part)
 	}
-	switch {
-	case veredicte == "":
-	case strings.HasPrefix(veredicte, "APROVAT"):
-		parts = append(parts, s.tr("revisió aprovada", "review approved"))
-	case strings.HasPrefix(veredicte, "CAL REVISAR:"):
-		resum := retallaRunes(strings.TrimSpace(strings.TrimPrefix(veredicte, "CAL REVISAR:")), 400)
-		parts = append(parts, s.tr("la revisió demana canvis: ", "review asks for changes: ")+resum)
-	case strings.HasPrefix(veredicte, "error: "):
-		resum := retallaRunes(strings.TrimPrefix(veredicte, "error: "), 400)
-		parts = append(parts, s.tr("la revisió ha fallat: ", "review failed: ")+resum)
-	default:
-		parts = append(parts, retallaRunes(veredicte, 400))
+	msg := fmt.Sprintf(s.tr("Checkpoint autònom %d: %d/%d comprovacions superades", "Autonomous checkpoint %d: %d/%d checks passed"), num, len(checks)-len(fallen), len(checks))
+	if len(fallen) > 0 {
+		msg += fmt.Sprintf(s.tr(" (fallen: %s)", " (failing: %s)"), strings.Join(fallen, ", "))
 	}
-	if len(parts) == 0 {
-		return ""
-	}
-	return fmt.Sprintf(s.tr("Checkpoint autònom %d: ", "Autonomous checkpoint %d: "), num) + strings.Join(parts, "; ")
-}
-
-// senseAvisosCheckpoint treu dels events de RepCheckpoint la nota
-// "autònom · checkpoint N" i la del veredicte: la web ja n'ha emès el resum
-// (resumCheckpoint). La resta d'events, si n'hi hagués, passen.
-func senseAvisosCheckpoint(evs []agent.Event, veredicte string) []agent.Event {
-	out := evs[:0:0]
-	for _, e := range evs {
-		if e.Clau == "app.checkpoint" {
-			continue
-		}
-		if veredicte != "" && e.Clau == "" && (e.Text == "✓ "+veredicte || e.Text == "⚠ "+veredicte) {
-			continue
-		}
-		out = append(out, e)
-	}
-	return out
+	return msg
 }
 
 func retallaRunes(s string, n int) string {
