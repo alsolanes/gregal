@@ -73,6 +73,9 @@ func LlegeixSkillFitxer(cwd, nom, fitxer string, extra ...string) (string, []str
 	}
 	if !ok {
 		disponibles := skills.Noms(dirs...)
+		if len(disponibles) > 20 {
+			return "", nil, fmt.Errorf("no hi ha cap skill que es digui %q. Algunes opcions: %s. Use skill(action=search,name=keywords) for more", nom, strings.Join(disponibles[:20], ", "))
+		}
 		if len(disponibles) == 0 {
 			return "", nil, fmt.Errorf("no hi ha cap skill")
 		}
@@ -244,4 +247,8 @@ func destiSkill(extra []string, nom string) (string, error) {
 		path = s.Font
 	}
 	return path, nil
+}
+
+func SearchSkills(cwd, query string, extra ...string) string {
+	return skills.Search(skills.Cataleg(DirsSkillsWith(extra, cwd)...), query)
 }

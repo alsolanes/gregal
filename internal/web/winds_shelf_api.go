@@ -40,6 +40,10 @@ func (s *Server) handleShelf(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if r.Method == http.MethodGet && r.URL.Query().Get("suggestions") == "1" {
+		writeJSON(w, s.skillSuggestions(q.Wind))
+		return
+	}
 	windLibraryMu.Lock()
 	defer windLibraryMu.Unlock()
 	now := time.Now()
