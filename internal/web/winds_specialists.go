@@ -414,7 +414,7 @@ func (s *Server) windDelegate(parent context.Context, wind companion.Wind, task 
 	if res.parcial && esRespostaMecanica(reply) {
 		reply = fraseTornAturat(res.motiu, s.cfg.Lang())
 	}
-	reply = s.windSubjectPhoto(msg, s.windCardImages(reply))
+	reply = s.windCardImages(reply)
 	reply += s.windDocLinks(start, reply)
 	reply = s.windWebReply(start, reply, res.hist)
 	history = append(history,

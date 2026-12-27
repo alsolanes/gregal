@@ -182,6 +182,8 @@ func assertTeamPersisted(t *testing.T, repo string, st *State) {
 	if err != nil || got.Status != StatusDone || len(got.Lots) != 2 {
 		t.Fatalf("load: %v %+v", err, got)
 	}
+	// The weekly upkeep keeps its own file in the same folder: it is not a goal.
+	write(t, repo, ".gregal/equip/manteniment.json", `{"last":1}`)
 	if list, _ := List(repo); len(list) != 1 {
 		t.Fatalf("list = %d", len(list))
 	}
