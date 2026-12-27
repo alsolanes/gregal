@@ -724,6 +724,9 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
                     dropStreamingBubble(windId)
                     _windChat.value = _windChat.value + (windId to ventsRecency.completed(source, "wind", windId,
                         _windChat.value[windId].orEmpty() + PetMsg("pet", r.text, id = r.messageId, kind = if (r.pending) "pending" else "", parcial = r.parcial, ts = System.currentTimeMillis()), System.currentTimeMillis()))
+                    skillOffers.value = if (r.skillBrief.isNotBlank() && r.messageId.isNotBlank() && !maintenance)
+                        skillOffers.value + (windId to (r.messageId to r.skillBrief))
+                    else skillOffers.value - windId
                     answerId = r.messageId
                     partial = r.parcial && !r.pending
                     answered = r.text.isNotBlank() && !r.pending

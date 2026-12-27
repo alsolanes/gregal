@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -125,6 +126,17 @@ class CodiDrawerTest {
     }
 
     // La feina persistent (al servidor, per rondes) té la seva targeta: obre Feina a la pestanya Persistent.
+    @Test fun persistentCommandTogglesOnlyThisConversation() {
+        val vm = vm()
+        var consumed = 0
+        assertTrue(vm.chatPersistence("wind:one", " /persistent ") { consumed++ })
+        assertTrue(vm.persistentChats.value.values.single().enabled)
+        assertFalse(vm.chatPersistence("wind:two", "Hello") { consumed++ })
+        assertTrue(vm.chatPersistence("wind:one", "/persistent") { consumed++ })
+        assertFalse(vm.chatPersistence("wind:one", "Hello") { consumed++ })
+        assertEquals(2, consumed)
+    }
+
     @Test fun thePersistentCardOpensPersistentWorkOnlyWithAServer() {
         val vm = vm()
         drawer(vm, local = false)

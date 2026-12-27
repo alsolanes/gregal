@@ -44,27 +44,15 @@ internal fun NewConversationButton(lang: String, onClick: () -> Unit) {
     }
 }
 
-/**
- * El mode persistent, a la vista: feina llarga que el servidor fa per rondes i
- * revisa fins que està feta, encara que tanquis l'app. Una targeta amb el blau
- * de la marca perquè es distingeixi de les files de navegació.
- */
+/** Same visual weight as other destinations. The chat command toggles the mode. */
 @Composable
 internal fun PersistentCard(lang: String, onClick: () -> Unit) {
-    val shape = GregalShape.large
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 10.dp).clip(shape)
-        .background(Sea.copy(alpha = .10f)).border(1.dp, Sea.copy(alpha = .28f), shape)
-        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp).testTag("drawer-persistent"),
+    Row(Modifier.fillMaxWidth().clip(GregalShape.large)
+        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp).testTag("drawer-persistent"),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(36.dp).clip(CircleShape).background(Sea.copy(alpha = .18f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.AllInclusive, null, tint = Sea, modifier = Modifier.size(20.dp))
-        }
+        Icon(Icons.Rounded.AllInclusive, null, tint = Muted, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(tr(lang, "app.persistent.menu"), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
-            Text(tr(lang, "app.drawer.persistentHelp"), color = Muted, fontSize = GregalSize.caption, lineHeight = 16.sp)
-        }
-        Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = Sea, modifier = Modifier.size(18.dp))
+        Text(if (lang == "en") "Persistent tasks" else "Tasques persistents", color = Ink, fontSize = GregalSize.body)
     }
 }
 

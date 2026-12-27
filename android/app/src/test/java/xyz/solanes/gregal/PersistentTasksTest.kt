@@ -18,6 +18,27 @@ class PersistentTasksTest {
     private val spec = PersistentSpec("Summarise the brief", "draft", 30, 3, listOf("Two lines"))
     private val id = "a".repeat(32)
 
+    @Test fun importingAnAgentSendsOnlyTheSelectedInstructionsAndDoesNotConfirm() {
+        val cards = listOf(ImportCard("research", "notes", "Ada"))
+        val body = agentBatch(cards, " Ada ", emptySet(), false)
+        assertEquals("Ada", body.getString("Create"))
+        assertFalse(body.has("Confirm"))
+        assertEquals("notes", body.getJSONArray("Items").getJSONObject(0).getString("Body"))
+        assertFalse(agentBatch(cards, "", setOf("gregal"), false).has("Create"))
+        assertTrue(agentBatch(cards, "", emptySet(), true).getBoolean("Shared"))
+    }
+
+    @Test fun chatModeUsesServerLimitsAndTheNormalStartProtocol() {
+        val spec = persistentChatSpec(index, "  Revisió ", "draft")
+        assertEquals(90, spec.minutes)
+        assertEquals(20, spec.rounds)
+        val start = persistentRun(index, spec, worker)!!
+        assertEquals("Revisió", start.getJSONObject("spec").getString("task"))
+        assertEquals("", start.getString("workspace"))
+        assertEquals("start", start.getString("action"))
+        assertNull(persistentRun(index.copy(gated = true), spec, worker))
+    }
+
     @Test fun reviewUsesTheChosenWorkerUnlessExplicitlyChanged() {
         val body = persistentRun(index, spec, local, reviewer)!!
         assertEquals("start", body.getString("action"))

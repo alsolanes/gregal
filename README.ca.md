@@ -54,3 +54,7 @@ La [guia del servidor](docs/server.ca.md) explica l’autenticació, l’accés 
 Pots [comunicar un error o proposar una funció](https://github.com/alsolanes/gregal/issues/new/choose), [contribuir al projecte](CONTRIBUTING.md) o [informar en privat d’una vulnerabilitat](SECURITY.md). Per preparar una versió, consulta la [guia de publicació](docs/release.md).
 
 Gregal es distribueix amb [llicència MIT](LICENSE). Les dependències conserven els [avisos de tercers](internal/web/app/vendor/THIRD_PARTY_NOTICES.md), la [llicència de les fonts](internal/web/app/fonts/OFL.txt) i les [llicències dels recursos gràfics](internal/web/app/assets/pixel-office/README.md).
+
+## Coneixement dels vents
+
+[Importar skills, crear un vent des d’un perfil i revisar el coneixement](docs/skills-vents.ca.md)

@@ -98,6 +98,7 @@ internal fun GregalViewModel.resetServerState() {
     notesQuery = NotesQuery()
     _turnActions.value = emptyMap()
     _suggestedNames.value = emptyList()
+    skillOffers.value = emptyMap()
     _windChat.value = emptyMap()
     _windBusy.value = emptySet()
     _windResuming.value = emptySet()

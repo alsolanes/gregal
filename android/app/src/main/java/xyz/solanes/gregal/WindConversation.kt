@@ -198,6 +198,16 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     val openConsults = remember(wind.id, thread) { mutableStateListOf<Int>() }
     val (listState, follow) = rememberWindReading(vm, lang, false, wind.id, thread, msgs, openConsults, ready, wind.id in busy)
     val chatConn by vm.conn.collectAsState()
+    val offers by vm.skillOffers.collectAsState()
+    val offer = offers[wind.id]?.takeIf { it.first == msgs.lastOrNull { m -> m.kind != "memory" }?.id }
+    var editingSkill by remember(chatConn, wind.id, thread, offer) { mutableStateOf(false) }
+    fun dismissSkill() {
+        editingSkill = false
+        if (vm.skillOffers.value[wind.id] == offer) vm.skillOffers.value = vm.skillOffers.value - wind.id
+    }
+    if (editingSkill && offer != null) {
+        SkillEditor(chatConn, lang, wind.id, org.json.JSONObject(), { editingSkill = false }, offer.second) { dismissSkill() }
+    }
     val admin by vm.isAdmin.collectAsState()
     var maintenance by remember(chatConn, wind.id, thread) { mutableStateOf(false) }
     ThreadReadEffect(vm, wind.id, thread, msgs)
@@ -489,6 +499,14 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     }
                 }
             }
+            if (offer != null && !isBusy) item(key = "skill-offer") {
+                Row {
+                    TextButton(onClick = { editingSkill = true }) {
+                        Text(if (lang == "ca") "Converteix-ho en una skill" else "Turn into a skill")
+                    }
+                    TextButton(onClick = { dismissSkill() }) { Text(if (lang == "ca") "Ara no" else "Not now") }
+                }
+            }
             // Fil reobert amb la feina en marxa (sense torn en directe en aquesta app): el mateix «treballant».
             if (!awaitingDecision && here != null && followingTask) item(key = "working") {
                 val t = encarrecTraces[here.id]?.trace
@@ -656,6 +674,8 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                 Text(if (lang == "en") "Redirect this turn now" else "Redirigeix el torn ara")
             }
         }
+        val persistentKey = "wind:" + wind.id + ":" + thread
+        PersistentHint(vm, persistentKey, lang)
         if (starting) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(24.dp), color = Sea)
         } else VentsComposer(lang, field, { field = it }, tr(lang, "app.company.windChatHint", wind.name), canSend,
@@ -673,6 +693,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             onStop = if (isBusy) ({ if (followingTask) stopHere() else vm.cancelWindTurn(wind.id) }) else null,
             onVoiceTalk = voiceConv?.let { c -> { c.before = replyKey; c.toggle() } }) {
             val body = field.text
+            if (vm.chatPersistence(persistentKey, body) { if (field.text == body) field = TextFieldValue("") }) return@VentsComposer
             val target = resolveMention(body, winds)
             if (target != null && target.id != wind.id) {
                 if (busy.contains(target.id)) vm.notify(tr(lang, "app.vents.handoffBusy", target.name))
@@ -710,8 +731,6 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             onWallpaper = { wallpaperOpen = true },
             autonomous = auto,
             onAutonomy = { if (auto) vm.setWindAutonomous(wind.id, false) else askAuto = true },
-            // Les tasques persistents corren al servidor: al mòbil sol no n'hi ha.
-            onPersistent = if (vm.conn.value.local) null else ({ vm.openPersistent(fieldState.value.text) }),
             access = st.access, onPerm = { showPerm = true },
             modifier = Modifier.align(Alignment.TopCenter))
         // Mentre la cara de la portada hi vola, la del xat l'espera amagada al forat i després baixa al seu lloc.
@@ -1114,6 +1133,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             rot.members.size == 1 -> tr(lang, "app.company.windChatHint", faces.firstOrNull()?.name ?: rot.name)
             else -> tr(lang, "app.company.rotllanaHint")
         }
+        PersistentHint(vm, "group:" + rot.id, lang)
         VentsComposer(lang, field, { field = it }, hint, canSend,
             busy = busy.contains(rot.id), accent = rotAccent, st = st,
             onAttachDoc = { pickDocs.launch("*/*") },
@@ -1121,6 +1141,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             onWorkspace = { vm.go(Screen.Carpeta) },
             onStop = if (busy.contains(rot.id)) ({ vm.cancelRotllanaTurn(rot.id) }) else null) {
             val body = field.text
+            if (vm.chatPersistence("group:" + rot.id, body) { if (field.text == body) field = TextFieldValue("") }) return@VentsComposer
             val mentions = mentionedWinds(body, faces)
             val target = if (mentions.isEmpty()) recipient?.takeUnless { waitingAnswer || rotBusy } else mentions.singleOrNull()
             directed = ""

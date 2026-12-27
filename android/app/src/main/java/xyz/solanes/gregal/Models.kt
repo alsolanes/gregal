@@ -328,6 +328,7 @@ data class WindReply(val text: String, val reminds: List<String> = emptyList(), 
     val messageId: String = "",
     val pending: Boolean = false,
     val session: String = "",
+    val skillBrief: String = "",
 ) {
     // Keep at most one page until the caller can store the notification.
     // Do not include the history in toString, equality or copies.
