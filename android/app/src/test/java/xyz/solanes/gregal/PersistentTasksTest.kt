@@ -18,6 +18,14 @@ class PersistentTasksTest {
     private val spec = PersistentSpec("Summarise the brief", "draft", 30, 3, listOf("Two lines"))
     private val id = "a".repeat(32)
 
+    @Test fun detectedAgentCanPreviewPersonalityWithoutSkills() {
+        val batch = agentBatch(emptyList(), "Ada", emptySet(), false, personaOnly = true)
+        assertEquals("Ada", batch.getString("Create"))
+        assertEquals(0, batch.getJSONArray("Items").length())
+        assertFalse(batch.has("Confirm"))
+        assertTrue(runCatching { agentBatch(emptyList(), "Ada", emptySet(), false) }.isFailure)
+    }
+
     @Test fun importingAnAgentSendsOnlyTheSelectedInstructionsAndDoesNotConfirm() {
         val cards = listOf(ImportCard("research", "notes", "Ada"))
         val body = agentBatch(cards, " Ada ", emptySet(), false)
