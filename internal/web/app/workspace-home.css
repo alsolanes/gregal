@@ -334,7 +334,11 @@ body.studio-spaces.shell-winds #windWorkspace .vw-composer .vw-model-name{
 body.studio-spaces.shell-winds #windWorkspace .vw-composer .vw-model-chev{flex:none}
 body.studio-spaces.shell-winds #side #windContextNav .vw-nav{background:transparent}
 body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer{container-type:inline-size}
-@container(max-width:610px){
+/* One row while it fits: the model name gives way first. */
+@container(min-width:541px) and (max-width:700px){
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-tools{flex-wrap:nowrap}
+}
+@container(max-width:540px){
   html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot {
     display:flex;flex-wrap:wrap;justify-content:flex-start;column-gap:4px;row-gap:5px;
   }
