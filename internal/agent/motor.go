@@ -207,6 +207,9 @@ type OpcionsTorn struct {
 	SenseAmpliacions bool
 	// SenseCaptura indica que aquest torn no ofereix cap eina per veure'n el resultat.
 	SenseCaptura bool
+	// NavegadorLocal és la sessió del navegador d'un torn que ningú no mira:
+	// només hi pot obrir i provar pàgines locals.
+	NavegadorLocal string
 	// RespondreAl: si és més gran que zero, en començar el pas següent a
 	// aquest nombre de passos el model rep un sol cop AvisRespondre. És per
 	// a les preguntes que ja porten l'informe de l'explorador (explore.go):

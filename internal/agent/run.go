@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -254,10 +255,11 @@ const headlessNote = "\n\nNon-interactive run: nobody can answer questions or ap
 const NoUIQuestionReply = PreguntaSenseUI
 
 // einesInteractives no tenen sentit sense ningú davant: question no la
-// respon ningú, preview i office_open obren finestres que ningú no mira, i
-// browser condueix un navegador que algú ha de poder vigilar (i les accions
-// que actuen demanen permís).
-var einesInteractives = map[string]bool{"question": true, "preview": true, "dashboard_save": true, "office_open": true, "browser": true,
+// respon ningú, i preview i office_open obren finestres que ningú no mira.
+// browser sí que hi és, però només per a pàgines locals (NavegadorLocal):
+// sense poder clicar ni teclejar, l'agent donava per provat un joc que es
+// clavava al primer cop.
+var einesInteractives = map[string]bool{"question": true, "preview": true, "dashboard_save": true, "office_open": true,
 	// Les executa el servidor web (apps, webs publicades, vents): sense ell no hi són.
 	"app": true, "publish": true, "wind": true, "tunnel": true, "calendar": true, "mail": true, "notes": true, "connector": true}
 
@@ -497,6 +499,11 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 		}
 		specs = filterSpecs(specs, func(name string) bool { return keep[name] })
 	}
+	if o.ToolExecutor != nil {
+		specs = filterSpecs(specs, func(name string) bool { return name != "browser" })
+	}
+	navegador := "run-" + rand.Text()
+	defer tools.CloseBrowserFor(navegador)
 	if o.Persistent {
 		specs = pinnedCheckSpecs(specs, o.pinnedCheck)
 	}
@@ -516,6 +523,7 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 		Revisor:          revisorRun(client, cfg, o.AutoReview),
 		SenseAmpliacions: o.HardStepLimit,
 		SenseCaptura:     !admetCaptura(specs),
+		NavegadorLocal:   navegador,
 		RespondreAl:      respondreAl,
 		Ctx:              ctx,
 		Workspace:        dir,
@@ -690,7 +698,11 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 				if o.ToolExecutor != nil {
 					toolOut, imgs, err = o.ToolExecutor(callCtx, c.Function.Name, c.Function.Arguments)
 				} else {
-					toolOut, imgs, err = ExecCtx(callCtx, "", dir, c.Function.Name, c.Function.Arguments)
+					sessio := ""
+					if c.Function.Name == "browser" {
+						sessio = navegador
+					}
+					toolOut, imgs, err = ExecCtx(callCtx, sessio, dir, c.Function.Name, c.Function.Arguments)
 				}
 				if err != nil {
 					toolOut = ErrorAmbSortida(err, toolOut)
