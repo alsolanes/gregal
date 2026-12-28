@@ -202,13 +202,7 @@ internal fun ShelfBody(current: JSONObject, lang: String, busy: Boolean, request
         }
     }
     if (all.isNotEmpty() && section != "Activity") {
-        OutlinedTextField(query, { query = it.take(128) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            placeholder = { Text(if (ca) "Cerca per nom o tema" else "Search by name or topic") },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
-                Icon(Icons.Rounded.Close, if (ca) "Esborra la cerca" else "Clear search")
-            } })
+        StudioSearch(if (ca) "ca" else "en", query, if (ca) "Cerca per nom o tema" else "Search by name or topic", Modifier) { query = it.take(128) }
     }
     if (section == "Skills" && learning != null && query.isBlank()) {
         LearningControls(learning, current.optBoolean("SemanticAvailable"), ca, busy, request) { improve(it) }

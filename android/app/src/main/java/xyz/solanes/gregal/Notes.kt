@@ -661,9 +661,7 @@ private fun NotesList(vm: GregalViewModel, lang: String, page: NotesPage?, onMen
                 }
             }
             item(key = "search") {
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text(tr(lang, "notes.search")) }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                    shape = MaterialTheme.shapes.medium)
+                StudioSearch(lang, query, tr(lang, "notes.search"), Modifier) { query = it }
             }
             val p = page
             if (p == null) {

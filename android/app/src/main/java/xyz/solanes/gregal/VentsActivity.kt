@@ -462,9 +462,7 @@ internal fun SavedNotes(lang: String, page: NotesPage?, query: String, kind: Str
     onQuery: (String) -> Unit, onKind: (String) -> Unit, onOpen: (Note) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(tr(lang, "saved.notes.title"), color = Muted, style = GregalType.overline)
-        OutlinedTextField(query, onQuery, Modifier.fillMaxWidth().testTag("saved-search"), singleLine = true,
-            placeholder = { Text(tr(lang, "saved.notes.search")) }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            shape = MaterialTheme.shapes.medium)
+        StudioSearch(lang, query, tr(lang, "saved.notes.search"), Modifier.testTag("saved-search"), onQuery)
         if (page == null) { LinearProgressIndicator(Modifier.fillMaxWidth()); return@Column }
         if (page.kinds.size > 1 || kind.isNotBlank()) FilterChips(
             listOf("" to tr(lang, "saved.notes.all")) + page.kinds.map { it.name to savedKindLabel(lang, it.name) + " · " + it.count },

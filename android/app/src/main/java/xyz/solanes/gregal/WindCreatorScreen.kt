@@ -99,7 +99,7 @@ internal fun WindEditor(
     BackHandler { navigateBack() }
     Scaffold(containerColor = Pagina,
         topBar = { TopAppBar(
-            title = { Text(tr(lang, if (edit == null) "app.company.windNewTitle" else "app.company.windEditTitle")) },
+            title = { Text(tr(lang, if (edit == null) "app.company.windNewTitle" else "app.company.windEditTitle"), style = GregalType.title) },
             navigationIcon = { IconButton(onClick = navigateBack, enabled = !saving) { Icon(Icons.Rounded.ArrowBack, tr(lang, "app.vents.back")) } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Pagina)) },
         bottomBar = {
@@ -113,9 +113,8 @@ internal fun WindEditor(
                             if (success) onBack() else error = tr(lang, "app.vents.saveError")
                         }
                     }, enabled = !gallery && name.isNotBlank() && !saving && !suggesting, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                        shape = RoundedCornerShape(28.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Superficie)) {
-                        if (saving) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Superficie); Spacer(Modifier.width(8.dp)) }
+                        shape = RoundedCornerShape(28.dp)) {
+                        if (saving) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = OnSea); Spacer(Modifier.width(8.dp)) }
                         Text(tr(lang, if (saving) "app.vents.saving" else if (edit != null) "app.vents.saveChanges" else "app.company.windSave"))
                     }
                 }

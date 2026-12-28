@@ -92,7 +92,7 @@ internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Wind, p
             }
         },
         topBar = { TopAppBar(
-            title = { Text(tr(lang, "app.vents.profile"), fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold) },
+            title = { Text(tr(lang, "app.vents.profile"), style = GregalType.title) },
             navigationIcon = { IconButton(onClick = onDismiss, enabled = !saving) { Icon(Icons.Rounded.ArrowBack, tr(lang, "app.vents.back")) } },
             actions = {
                 IconButton(onClick = { onDismiss(); vm.openWindActivity(wind.id) }, enabled = !saving) { Icon(Icons.Rounded.History, tr(lang, "winds.activity.title")) }
@@ -238,7 +238,7 @@ internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Wind, p
                         onSearchPlaces = { q -> vm.searchWeatherPlaces(q) })
                     "scheduled" -> {
                         Text(tr(lang, "app.vents.plansHelp"), color = Muted, fontSize = GregalSize.small)
-                        Button(onClick = { createRoutine = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Superficie)) {
+                        Button(onClick = { createRoutine = true }, modifier = Modifier.fillMaxWidth()) {
                             Text(if (lang == "en") "Create routine" else "Crea una rutina")
                         }
                         bgHealthRow(lang, vm)

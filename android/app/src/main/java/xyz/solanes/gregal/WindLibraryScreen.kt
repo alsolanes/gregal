@@ -90,15 +90,14 @@ internal fun WindLibraryDialog(vm: GregalViewModel, lang: String, onDismiss: () 
                     }
                     if (selected == null) {
                         if (records.isNotEmpty()) {
-                            OutlinedTextField(find, {
+                            StudioSearch(lang, find, if (ca) "Cerca per nom o ofici" else "Search by name or role", Modifier) {
                                 if (it.length <= 128) {
                                     find = it
                                     matches = null
                                     scan = null
                                     searchError = false
                                 }
-                            }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-                                placeholder = { Text(if (ca) "Cerca per nom o ofici" else "Search by name or role") })
+                            }
                             if (find.isNotBlank() && records.any { it.compact }) {
                                 when {
                                     searchError -> TextButton(onClick = { searchAttempt++ }) {
