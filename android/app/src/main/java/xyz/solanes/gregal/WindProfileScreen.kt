@@ -373,11 +373,13 @@ private fun expertRow(vm: GregalViewModel?, lang: String, wind: Wind, trade: Win
         }
         return
     }
-    Surface(shape = RoundedCornerShape(14.dp), color = Color(wind.argb).copy(alpha = 0.07f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(wind.argb).copy(alpha = 0.30f)),
+    // A la targeta de l'ofici ja hi ha marc: una segona targeta a dins només hi feia nosa.
+    val framed = trade == null; val pad = if (framed) 12.dp else 0.dp
+    Surface(shape = RoundedCornerShape(14.dp), color = if (framed) Color(wind.argb).copy(alpha = 0.07f) else Color.Transparent,
+        border = if (framed) androidx.compose.foundation.BorderStroke(1.dp, Color(wind.argb).copy(alpha = 0.30f)) else null,
         modifier = Modifier.fillMaxWidth()) {
         if (est != null && est.actiu) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(pad), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     WindFace(size = 44, accent = Color(wind.argb), style = wind.faceStyle,
                         mood = when (est.fase) {
@@ -402,7 +404,7 @@ private fun expertRow(vm: GregalViewModel?, lang: String, wind: Wind, trade: Win
                     color = Color(wind.argb), trackColor = Color(wind.argb).copy(alpha = 0.15f))
             }
         } else if (est != null && est.exit) {
-            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(pad), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 WindFace(size = 44, accent = Color(wind.argb), style = wind.faceStyle, mood = WindMood.DONE)
                 Column(Modifier.weight(1f)) {
                     Text(tr(lang, "app.vents.expertDone"), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = GregalSize.body)
@@ -411,7 +413,7 @@ private fun expertRow(vm: GregalViewModel?, lang: String, wind: Wind, trade: Win
                 TextButton(onClick = { choosing = true }) { Text(tr(lang, "app.vents.expertAgain")) }
             }
         } else {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().padding(pad), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (est?.fase == "error") Text(est.error.ifBlank { if (ca) "No s’ha pogut confirmar l’estudi. Torna-ho a provar." else "Could not confirm study. Please retry." }, color = Red)
                 else Text(tr(lang, "app.vents.expertHelp", wind.role), color = Muted, fontSize = GregalSize.caption)
                 Button(onClick = { choosing = true }, modifier = Modifier.fillMaxWidth().testTag("wind-trade-expert")) {
@@ -611,9 +613,9 @@ private fun TradeWatchRow(vm: GregalViewModel?, lang: String, wind: Wind, w: Win
         val on = state == true || saved
         if (on) Text("✓", color = Ink)
         Text(if (busy) "…" else tr(lang, if (on) "app.trade.on" else "app.trade.activate"),
-            color = if (on) Ink else Superficie, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold,
+            color = Ink, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.clip(GregalShape.pill)
-                .background(if (on) accent.copy(alpha = .14f) else Ink)
+                .background(accent.copy(alpha = if (on) .10f else .28f))
                 .clickable(enabled = !on && !busy) {
                     busy = true
                     val done: (Boolean) -> Unit = { ok -> busy = false; state = ok }

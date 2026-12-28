@@ -100,7 +100,7 @@ internal fun ProjectChatDialog(vm: GregalViewModel, project: ProjectRef, lang: S
     LaunchedEffect(id) { sync(false) }
     var expanded by remember(id) { mutableStateOf(false) }
     var request by remember(project, edit) { mutableStateOf(if (edit) "" else if (en) "Review the project, diagnose any issues and propose next steps." else "Revisa el projecte, diagnostica les incidències i proposa solucions.") }
-    AlertDialog(onDismissRequest = close, title = { Text(project.name) },
+    AlertDialog(onDismissRequest = close, title = { Text((if (edit) (if (en) "Changes to " else "Canvis a ") else (if (en) "Review " else "Revisa ")) + project.name) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(project.source.ifBlank { project.url }, style = GregalType.caption)
@@ -190,7 +190,7 @@ internal fun ProjectThreads(vm: GregalViewModel, project: ProjectRef, lang: Stri
         }
     }
     fun windName(id: String) = winds.firstOrNull { it.id == id }?.name ?: id
-    AlertDialog(onDismissRequest = { open = false }, title = { Text(project.name) },
+    AlertDialog(onDismissRequest = { open = false }, title = { Text((if (en) "Chats about " else "Xats de ") + project.name) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(search, { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,

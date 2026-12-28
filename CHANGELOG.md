@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.85 - 2026-12-28 - Perfils i automatitzacions més nets
+
+- **Android, perfil del vent més net.** L'ofici va en una sola targeta i els botons porten el color del vent; els diàlegs dels projectes diuen què fan.
+- **Escriptori, Automatitzacions més neta.** Els botons segueixen el mateix estil que la resta de Feina i cada rutina mostra només l'acció principal fins que hi passes per sobre.
+- **Escriptori, errors llegibles.** Quan una acció dels vents falla, es veu el motiu i no el text tècnic de la resposta.
+
 ## v2.1.84 - 2026-12-28 - Menús més ordenats al web, a l’escriptori i a Android
 
 - **Web i escriptori.** El selector d’espais mostra una llista amb icones, descripcions i una marca a l’espai actiu. Al menú de conversa de Codi, la vista i l’exportació van abans de les eines avançades i Desfés queda al final. Pots recórrer les opcions amb les fletxes.

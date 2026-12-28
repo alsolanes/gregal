@@ -112,7 +112,8 @@ func TestSkillSuggestionsAreReadOnly(t *testing.T) {
 
 func TestServerProfileOffer(t *testing.T) {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
-	home := t.TempDir()
+	// A name no random hex ID can contain: t.TempDir() ends in "002".
+	home := filepath.Join(t.TempDir(), "private-home")
 	dir := filepath.Join(home, "skills", "example")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		t.Fatal(err)
