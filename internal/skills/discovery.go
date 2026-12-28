@@ -75,8 +75,11 @@ func RankedSearch(cat []Skill, query string, quality, semantic map[string]int, l
 		if !Habilitada(s.Nom) {
 			continue
 		}
-		title, desc, body := words(s.Nom+" "+s.Titol), words(s.Descripcio), words(s.Cos)
+		title, desc, body := words(s.Nom+" "+s.Titol+" "+s.SearchTerms), words(s.Descripcio), words(s.Cos)
 		score := semantic[s.Nom]
+		if words(query) == words(s.Nom) {
+			score += 1000
+		}
 		for _, t := range terms {
 			switch {
 			case strings.Contains(title, t):
@@ -141,6 +144,13 @@ func WindIndex(cat []Skill, own map[string]bool) string {
 		}
 		groups[i] = append(groups[i], s)
 	}
+	reserve := 0
+	for _, s := range groups[0] {
+		reserve += len([]rune(s.Nom)) + 3
+	}
+	if reserve > remaining {
+		reserve = 0
+	}
 	for _, group := range groups {
 		for _, s := range group {
 			line := fmt.Sprintf("- %s: %.100s\n", s.Nom, strings.Join(strings.Fields(s.Descripcio), " "))
@@ -148,7 +158,10 @@ func WindIndex(cat []Skill, own map[string]bool) string {
 				line = fmt.Sprintf("- %s: %s\n", s.Nom, s.Descripcio)
 			}
 			n := len([]rune(line))
-			if n > remaining {
+			if reserve > 0 {
+				reserve -= len([]rune(s.Nom)) + 3
+			}
+			if n > remaining-reserve {
 				line = "- " + s.Nom + "\n"
 				n = len([]rune(line))
 			}

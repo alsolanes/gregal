@@ -42,10 +42,11 @@ func PerDefecte() []string { return append([]string(nil), nomsCurades...) }
 
 // Skill és un document amb nom i una descripció d'una línia.
 type Skill struct {
-	Nom        string
-	Titol      string
-	Descripcio string
-	Cos        string
+	SearchTerms string `json:"-"`
+	Nom         string
+	Titol       string
+	Descripcio  string
+	Cos         string
 	// Font diu d'on surt: "integrada" o la ruta del fitxer.
 	Font string
 	// Dir és la carpeta d'una skill en carpeta (<nom>/SKILL.md, el format de
