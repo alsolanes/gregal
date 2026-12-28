@@ -114,22 +114,30 @@ func indexBudget() int {
 	return budget
 }
 
-func Index(cat []Skill) string {
+func Index(cat []Skill) string { return WindIndex(cat, nil) }
+
+// WindIndex puts a wind's own procedures first, then local and curated
+// skills. Product guides have a separate, query-specific ProductBrief. Adding
+// new guides must not evict working procedures from the shared budget.
+func WindIndex(cat []Skill, own map[string]bool) string {
 	budget := indexBudget()
 	const header = "SKILLS: open with skill(name). Search all enabled skills with skill(action=search,name=keywords) before guessing. Save reusable procedures with skill(action=save).\n"
 	var b strings.Builder
 	remaining := budget - len(header) - 48
 	omitted := 0
-	var groups [3][]Skill
+	var groups [4][]Skill
 	for _, s := range cat {
 		if !Habilitada(s.Nom) {
 			continue
 		}
 		i := 1
-		if strings.HasPrefix(s.Nom, "gregal-") {
+		switch {
+		case own[s.Nom]:
 			i = 0
-		} else if s.Font == "integrada" || EsCurada(s.Nom) {
+		case EsCurada(s.Nom):
 			i = 2
+		case s.Font == "integrada":
+			i = 3
 		}
 		groups[i] = append(groups[i], s)
 	}

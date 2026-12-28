@@ -83,6 +83,22 @@ func TestSenseCapcaleraNoEsUnaSkill(t *testing.T) {
 	}
 }
 
+func TestWindIndexWithManyGuides(t *testing.T) {
+	t.Setenv("GREGAL_SKILL_INDEX_CHARS", "512")
+	cat := ProductGuides()
+	cat = append(cat,
+		Skill{Nom: "statistics", Descripcio: "Stats", Font: "curada"},
+		Skill{Nom: "comptes", Descripcio: "Comptabilitat", Font: "local"},
+		Skill{Nom: "tancar-caixa", Descripcio: "Conciliació", Font: "local"})
+	idx := WindIndex(cat, map[string]bool{"tancar-caixa": true})
+	if !strings.Contains(idx, "\n- tancar-caixa: Conciliació\n- comptes: Comptabilitat\n- statistics: Stats\n") || len([]rune(idx)) > 512 {
+		t.Errorf("missing procedures or exceeded budget: %s", idx)
+	}
+	if !strings.Contains(ProductBrief("Hi ha un Bibliotecari?"), "gregal-bibliotecari:") {
+		t.Error("product knowledge should still be available outside the index")
+	}
+}
+
 func TestCuradesSonOptativesILindexNoInclouElCos(t *testing.T) {
 	original := Habilitades()
 	t.Cleanup(func() { _ = DefineixHabilitades(original) })

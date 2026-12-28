@@ -1811,7 +1811,7 @@ val STR_APP_CA: Map<String, String> = mapOf(
     "app.menu.mode" to "Mode",
     "app.menu.role" to "Rol",
     "app.menu.model" to "Model (%s)",
-    "app.menu.refresh" to "Actualitza",
+    "app.menu.refresh" to "Actualitza",
     "app.menu.keyTitle" to "Clau API · %s",
     "app.menu.keyHelp" to "Enganxa la clau aquí: el servidor l'activa i la pots provar ara mateix.",
     "app.menu.keyMemory" to "La clau només es desa a la memòria del servidor fins que es reiniciï. Per persistir-la, configura ${'$'}{VAR} al fitxer de configuració.",

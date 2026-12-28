@@ -864,7 +864,7 @@ func (s *Server) executeResponsibility(ctx context.Context, job jobs.Job, queued
 	}
 	pending := append([]respChange(nil), r.Pending...)
 	brief := s.respPrepBrief(w, r, pending)
-	pctx := context.WithValue(agent.WithSkillsDirs(ctx, s.windSkillsDir(w.ID)), respPrepKey{}, true)
+	pctx := context.WithValue(agentSkills(ctx, s, w.ID), respPrepKey{}, true)
 	steps := r.Budget.MaxSteps
 	if steps <= 0 {
 		steps = respDefaultWatch.MaxSteps

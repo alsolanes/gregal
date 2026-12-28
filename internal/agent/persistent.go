@@ -78,10 +78,11 @@ type PersistentRound struct {
 }
 
 type PersistentResult struct {
-	Status string `json:"status"`
-	Reason string `json:"reason,omitempty"`
-	Answer string `json:"answer,omitempty"`
-	Next   string `json:"next,omitempty"`
+	Skills []string `json:"skills,omitempty"`
+	Status string   `json:"status"`
+	Reason string   `json:"reason,omitempty"`
+	Answer string   `json:"answer,omitempty"`
+	Next   string   `json:"next,omitempty"`
 	// Improved lists the improvements asked for once every requirement was
 	// met and kept because the result was better. Discarded lists the ones
 	// that did not make a difference. Best is the best draft that met them.
@@ -103,6 +104,7 @@ type PersistentResult struct {
 }
 
 type PersistentOptions struct {
+	DraftWind        DraftWind
 	Dir              string
 	Worker, Reviewer config.Role
 	Seed             PersistentResult
@@ -528,7 +530,7 @@ func (p *persistentRun) work(ctx, roundCtx context.Context, a *persistentAttempt
 	s, o, out := p.spec, p.opts, p.out
 	row := &a.row
 	if s.Scope == "draft" {
-		answer, err := persistentCall(roundCtx, p.client, p.cfg, o.Worker, out, persistentWork+"\nProduce only the finished text. You have no files or tools. Never invent work outside this text.", input, false)
+		answer, err := p.draft(roundCtx, input, a.notes)
 		a.evidence, row.Steps = answer, 1
 		return answer, false, err
 	}
@@ -620,6 +622,9 @@ func (p *persistentRun) acceptWork(ctx context.Context, a *persistentAttempt, an
 	}
 	if errors.Is(err, errPersistentCost) {
 		return out.finish("limit", "cost")
+	}
+	if errors.Is(err, errMissingDraftWind) {
+		return out.finish("blocked", "wind_changed")
 	}
 	if errors.Is(err, errPersistentWindow) {
 		return out.finish("blocked", "context")

@@ -143,6 +143,21 @@ class CodeInboxTest {
         }
     }
 
+    @Test fun anActiveNoticeLeavesCreateTouchable() {
+        server().use { server ->
+            val vm = chats(server)
+            val notice = "S’ha actualitzat la llista"
+            ui.runOnIdle { vm._notice.value = notice }
+            idleUntil { ui.onAllNodesWithText(notice).fetchSemanticsNodes().isNotEmpty() }
+            val add = ui.onNodeWithContentDescription(tr("ca", "app.vents.create"))
+            val bar = ui.onNodeWithTag("inbox-notice").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue("The whole notice must sit above Create", bar.bottom <= add.fetchSemanticsNode().boundsInRoot.top)
+            add.performClick()
+            ui.onNodeWithText(codeNewLabel("ca")).assertIsDisplayed()
+            ui.onNodeWithText("Importa un agent").assertExists()
+        }
+    }
+
     // Programar ja no obre una conversa de Codi: un xat amb un vent i, a sobre, la carpeta.
     @Test fun thePlusMenuCodesWithAWindInAFolder() {
         server().use { server ->

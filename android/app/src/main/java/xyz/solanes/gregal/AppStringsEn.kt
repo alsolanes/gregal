@@ -1803,7 +1803,7 @@ val STR_APP_EN: Map<String, String> = mapOf(
     "app.menu.mode" to "Mode",
     "app.menu.role" to "Role",
     "app.menu.model" to "Model (%s)",
-    "app.menu.refresh" to "Refresh",
+    "app.menu.refresh" to "Refresh",
     "app.menu.keyTitle" to "API key · %s",
     "app.menu.keyHelp" to "Paste the key here; the server activates it and you can test it now.",
     "app.menu.keyMemory" to "The key stays in server memory until restart. To persist it, configure ${'$'}{VAR} in the config file.",

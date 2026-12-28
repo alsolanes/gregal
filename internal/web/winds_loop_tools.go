@@ -40,6 +40,26 @@ func (r *windReplies[T]) take(key string) (T, bool) {
 	return value, ok
 }
 
+func (r *windReplies[T]) clear() {
+	r.mu.Lock()
+	r.values = nil
+	r.mu.Unlock()
+}
+
+// Called between batches. A new request must never inherit an unspent
+// approval for a superseded action, even with identical arguments.
+func (r *windLoopTools) discardBatchReplies() {
+	r.answers.clear()
+	r.handoffs.clear()
+	r.connWaits.clear()
+	r.approvedAccounts.clear()
+	r.approvedSkills.clear()
+	r.browserReviews.clear()
+	if r.sudo != nil {
+		r.sudo.close()
+	}
+}
+
 type windLoopTools struct {
 	server                   *Server
 	workspace                string
@@ -53,6 +73,7 @@ type windLoopTools struct {
 	handoffs                 windReplies[windHandoffOutcome]
 	connWaits                windReplies[connexioWaitOutcome]
 	approvedAccounts         windReplies[string]
+	approvedSkills           windReplies[windSkillProposal]
 	browserReviews           windReplies[tools.BrowserReview]
 	sites                    windSiteChecks
 	siteEdit                 *windSiteEdit
@@ -79,6 +100,14 @@ func (r *windLoopTools) run(ctx context.Context, name, args string) (string, []s
 	ctx, finish := r.events.startTool(ctx, name, args, r.plan)
 	defer finish()
 
+	if agent.IsSkillSave(name, args) {
+		proposal, ok := r.approvedSkills.take(args)
+		if !ok {
+			return "", nil, errSkillApproval
+		}
+		out, err := r.server.applyWindSkill(ctx, r.workspace, proposal)
+		return out, nil, err
+	}
 	switch name {
 	case "question":
 		if r.canAsk {
@@ -164,6 +193,9 @@ func (r *windLoopTools) execute(ctx context.Context, name, args string) (string,
 
 // Keep secret expansion and redaction together. Callers only see masked output.
 func (s *Server) runWindWorkspaceTool(ctx context.Context, cwd, name, args string) (string, []string, error) {
+	if agent.IsSkillSave(name, args) {
+		return "", nil, errSkillApproval
+	}
 	if notes, ok := s.windKnowledgeTool(ctx, name, args); ok {
 		return notes, nil, nil
 	}
@@ -174,6 +206,9 @@ func (s *Server) runWindWorkspaceTool(ctx context.Context, cwd, name, args strin
 	dirs := append([]string{}, agent.SkillsDirsOf(ctx)...)
 	dirs = append(dirs, s.userSkillsDirs()...)
 	if name == "skill" {
+		if id := s.windOfTurn(ctx); id != "" {
+			ctx = agentSkills(ctx, s, id)
+		}
 		if out, ok := s.searchWindSkills(ctx, cwd, args, dirs); ok {
 			return out, nil, nil
 		}

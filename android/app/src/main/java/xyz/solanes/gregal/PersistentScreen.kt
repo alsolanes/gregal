@@ -137,6 +137,8 @@ internal fun persistentModelLabel(m: PersistentModel): String {
 }
 
 internal fun persistentReason(reason: String, en: Boolean): String? = when (reason) {
+    "wind_changed" -> if (en) "The original wind is no longer available. Start a new task with another wind."
+        else "El vent original ja no està disponible. Comença una feina nova amb un altre vent."
     "restart" -> if (en) "The server restarted. The last checkpoint was restored." else "El servidor s’ha reiniciat. S’ha recuperat l’últim punt desat."
     "unchanged" -> if (en) "The last two rounds found the same evidence. Add a hint to continue." else "Les dues últimes rondes han trobat les mateixes proves. Afegeix una pista per continuar."
     "invalid_review" -> if (en) "The review did not supply a valid verdict with evidence." else "La revisió no ha aportat un veredicte vàlid amb proves."
@@ -164,7 +166,8 @@ internal fun persistentUnconfirmed(e: Exception): Boolean {
     return status !in setOf(400, 401, 403, 404, 405, 409)
 }
 
-private fun persistentFailure(e: Exception, en: Boolean, sending: Boolean): String {
+internal fun persistentFailure(e: Exception, en: Boolean, sending: Boolean): String {
+    if (e is ApiException && e.message?.trim() == "HTTP 409: wind_changed") return persistentReason("wind_changed", en)!!
     val code = (e as? ApiException)?.message.orEmpty().substringBefore(':')
     return when (code) {
         "HTTP 404", "HTTP 405" -> if (en) "Task or service unavailable. Check your server version." else "No trobo la tasca o el servei. Comprova la versió del servidor."
@@ -180,11 +183,11 @@ private fun persistentFailure(e: Exception, en: Boolean, sending: Boolean): Stri
 // Scoped to the current connection by FeinaScreen. Only observe while the
 // tab is visible. A new fetch or a command invalidates the previous reader.
 @Composable
-internal fun PersistentScreen(conn: Conn, lang: String, seed: String? = null, onBack: () -> Unit) {
+internal fun PersistentScreen(conn: Conn, lang: String, seed: String? = null, taskId: String = "", onBack: () -> Unit) {
     val en = lang == "en"
     val scope = rememberCoroutineScope()
     var index by remember { mutableStateOf<PersistentIndex?>(null) }
-    var selected by rememberSaveable { mutableStateOf("") }
+    var selected by rememberSaveable(taskId) { mutableStateOf(taskId.takeIf(persistentId::matches).orEmpty()) }
     var detail by remember { mutableStateOf<PersistentDetail?>(null) }
     var form by rememberSaveable(seed) { mutableStateOf(seed != null) }
     var sending by remember { mutableStateOf(false) }
@@ -535,6 +538,9 @@ internal fun PersistentProgress(
                     style = GregalType.heading, modifier = Modifier.testTag("persistent-status"))
             }
             Text(d.spec.task, color = Ink, fontWeight = FontWeight.Medium)
+            if (d.windName.isNotBlank()) Text(visiblePersistentText(d.windName), color = Sea, style = GregalType.bodySmall)
+            if (result.skills.isNotEmpty()) Text((if (en) "Read " else "Ha consultat ") +
+                visiblePersistentText(result.skills.joinToString(" · ")), color = Muted, style = GregalType.bodySmall)
             val round = maxOf(d.round, result.rounds)
             val limit = d.first.coerceAtLeast(1) + d.spec.rounds - 1
             val elapsed = if (active) {

@@ -38,6 +38,8 @@ export function explain(code){
     review:t('No s’ha pogut completar la revisió.','The review could not be completed.'),
     model:t('El model no està disponible per a tasques llargues.','This model is unavailable for long tasks.'),
     local_changed:t('El servidor local ja no ofereix aquest model. Comprova la connexió i torna a triar-lo.','The local model is no longer available. Check the connection and select the model again.'),
+    wind_changed:t('El vent original ja no està disponible. Tria un altre vent per començar una feina nova.','The original wind is no longer available. Choose another wind to start a new task.'),
+    wind_unsupported:t('Actualitza el servidor per fer servir aquest vent en mode persistent. El text es conserva.','Update the server to use this wind in persistent mode. Your text is safe.'),
     model_changed:t('El model ha canviat. Torna a obrir el panell per confirmar el destí.','The model changed. Reopen this panel to confirm the destination.'),
     workspace:t('Obre primer la carpeta d’aquesta tasca a Codi.','First open the task’s folder in Code.'),
     changed:t('La tasca ha canviat en una altra finestra. Actualitza la vista.','The task changed in another window. Refresh the view.'),
@@ -364,9 +366,10 @@ export function taskDetail(d,info,drafts,change,report){
   const title=tag('h2','',spec.task);
   const long=spec.task.length>200;
   if(long){title.classList.add('pr-long');title.tabIndex=0}
-  const owner=[scopeName(spec.scope),basename(d.workspace),d.worker.name];
+  const owner=[scopeName(spec.scope),d.windName,basename(d.workspace),d.worker.name];
   if(d.reviewer.target!==d.worker.target)owner.push(t('Revisa','Reviewer')+' · '+d.reviewer.name);
   box.append(progressLine(d),liveActivity(d),title,tag('p','pr-muted',owner.filter(Boolean).join(' · ')));
+  if(r.skills?.length)box.append(tag('p','pr-muted',t('Ha consultat ','Read ')+r.skills.join(' · ')));
   if(spec.criteria?.length){
     const criteria=tag('ul','pr-checks');
     for(const c of spec.criteria)criteria.append(tag('li','',c));

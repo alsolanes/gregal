@@ -266,7 +266,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		// Un vent que pot fer feina i diu què farà sense fer-ho rep un toc
 		// (agent.GuiaAnunciSenseFer); el mode Pla i els torns de només lectura, no.
 		GuiaAnunci: interactive && !planTurn && !agent.ReadOnlyMode(scope.mode),
-		EnGuia:     func() { events.emit("phase", "thinking") },
+		EnGuia:     func() { events.emit("refocus", "") },
 		// Poda preventiva de sortides velles abans de desbordar la finestra.
 		Finestra: agent.PromptBudget(agent.Window(s.cfg, role), role.MaxTokens),
 		Step:     model.step,
@@ -299,14 +299,12 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		if remaining <= 0 {
 			return exploracio{hist: checkpoint, esgotat: true}, nil
 		}
-		prevLot := loop.Lot
-		loop.Lot = func(h []llm.Message) {
-			if prevLot != nil {
-				prevLot(h)
-			}
-			enc.checkpoint(h)
+		loop.Checkpoint = enc.checkpoint
+		start := windPromptOf(ctx)
+		if len(prev) > 0 {
+			start = prev[0]
 		}
-		loop.DespresLot = enc.checkpoint
+		permissions.interrupted = interruptedWindCalls(start)
 		// Hores de feina: amb finestres d'1M no es podaria mai i cada crida
 		// enviaria centenars de milers de tokens. L'encàrrec poda les sortides
 		// velles per sota d'un sostre fix; l'estat viu al seu registre.
@@ -336,12 +334,14 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	if key, ok := windSteerKeyOf(ctx); ok && interactive && !planTurn {
 		model.steer = windSteerBoxFor(key)
 		runner.steer = model.steer
+		loop.Superseded = model.steer.superseded
 		loop.BeforeStep = func(h []llm.Message) []llm.Message {
 			next := injectaSteer(key, h)
-			if len(next) > len(h) && enc != nil {
-				enc.checkpoint(next)
+			if len(next) == len(h) {
+				return h
 			}
-			return next
+			runner.discardBatchReplies()
+			return permissions.prepareProcedures(ctx, next, work, loop.Finestra, tracer)
 		}
 	}
 	resuming := windResumeOf(ctx) != nil && len(prev) > 0 && len(prev[0]) > 0
@@ -358,10 +358,15 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		out, _, err = loop.Repren(ctx, prev[0])
 	case len(prev) > 0 && len(prev[0]) > 0:
 		out, _, err = loop.Continua(ctx, prev[0])
-	case len(windPromptOf(ctx)) > 0:
-		out, _, err = loop.RunMessages(ctx, windPromptOf(ctx))
 	default:
-		out, _, err = loop.Run(ctx, brief)
+		prompt := windPromptOf(ctx)
+		if len(prompt) == 0 {
+			prompt = []llm.Message{{Role: "user", Content: brief}}
+		}
+		if !planTurn {
+			prompt = permissions.prepareProcedures(ctx, prompt, work, loop.Finestra, tracer)
+		}
+		out, _, err = loop.RunMessages(ctx, prompt)
 	}
 	// Do not depend on a model to relay a skipped action honestly: one short
 	// line with what was not run (not a wall of text that reads as a crash).

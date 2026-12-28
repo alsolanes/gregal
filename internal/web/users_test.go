@@ -178,7 +178,7 @@ func TestLoginHTTP(t *testing.T) {
 		t.Fatalf("login: %d %s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `"user":"userb"`) || !strings.Contains(body, `"token":"`) {
+	if !strings.Contains(body, `"user":"userb"`) || !strings.Contains(body, `"token":"`) || !strings.Contains(body, `"draftScope":"`) {
 		t.Fatalf("resposta de login inesperada: %s", body)
 	}
 

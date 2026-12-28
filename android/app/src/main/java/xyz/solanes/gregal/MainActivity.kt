@@ -315,6 +315,20 @@ class Prefs(val ctx: Context) {
     }
 }
 
+/** Checking a saved account never reveals cached conversations. */
+@Composable
+internal fun RestoringServer(lang: String, switchServer: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center) {
+        WindFlow(Sea, Modifier.fillMaxWidth().height(80.dp), busy = true)
+        Text(LocalContext.current.applicationInfo.nonLocalizedLabel?.toString() ?: "Gregal", style = MaterialTheme.typography.headlineSmall, color = Ink, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Text(tr(lang, "app.work.reconnecting"), color = Muted)
+        Spacer(Modifier.height(16.dp))
+        androidx.compose.material3.TextButton(onClick = switchServer) { Text(tr(lang, "app.server.switch")) }
+    }
+}
+
 /** Mentre es comprova el compte només es pot llegir la còpia d'aquest avís.
  * La conversa normal i les accions esperen la connexió, com sempre. */
 @Composable
@@ -363,18 +377,17 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // Context d'aplicació: el ViewModel sobreviu a l'activitat (girar).
         val prefs = Prefs(applicationContext)
-        creaCanalActualitzacions(this)
         // El permís d'avisos no es demana a l'arrencada (B7): NotifPermission.kt
         // el demana una vegada quan l'usuari fa una cosa que el justifica.
         // Només la primera vegada per a aquest ViewModel: en girar la pantalla
         // l'activitat es recrea però l'estat (connexió, xat) segueix viu.
         // Notificació d'un job tocada: s'obre aquella execució (abans de
         // connectar, perquè la primera pantalla ja sigui la d'activitat).
-        publishQuickNoteShortcut(this, vm.idioma.value)
         if (!vm.startupDone) {
             vm.startupDone = true
             vm.attachPrefs(prefs)
             if (prefs.hasOrigin) vm.startSaved(prefs)
+            vm.prepareLauncher()
         }
         // Després d'attachPrefs: abans d'això l'origen de l'avís no es podia
         // resoldre (sense Prefs) i, amb l'app tancada, tocar-lo no obria res.
@@ -420,7 +433,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            CompositionLocalProvider(LocalOffline provides vm.offline.collectAsState().value, LocalSpeechInput provides rememberSpeechInput(), LocalPal provides pal, LocalWindMotion provides vm.expressiveMotion.collectAsState().value, LocalAvatarTheme provides vm.avatarTheme.collectAsState().value, LocalWindPhotos provides vm.windPhotos.collectAsState().value, androidx.compose.ui.platform.LocalUriHandler provides uris) {
+            CompositionLocalProvider(LocalOffline provides vm.offline.collectAsState().value, LocalSpeechInput provides rememberSpeechInput(), LocalPal provides pal, LocalWindMotion provides (vm.expressiveMotion.collectAsState().value && systemWindMotion()), LocalAvatarTheme provides vm.avatarTheme.collectAsState().value, LocalWindPhotos provides vm.windPhotos.collectAsState().value, androidx.compose.ui.platform.LocalUriHandler provides uris) {
             MaterialTheme(colorScheme = scheme, typography = gregalTypography(), shapes = gregalShapes()) {
                 val screen by vm.screen.collectAsState()
                 val connected by vm.connected.collectAsState()
@@ -444,11 +457,14 @@ class MainActivity : ComponentActivity() {
                 }
                 val pairing by vm.phonePairing.collectAsState()
                 val opening by vm.openingNotice.collectAsState()
+                val restoring by vm.restoringSession.collectAsState()
                 if (pairing != null) {
                     PhonePairingScreen(vm, lang, pairing!!)
                 } else if (!connected && invite == null && opening != null && !conn.local &&
                     opening?.originId == conn.notificationOrigin().id) {
                     ConnectingNotice(opening!!, lang)
+                } else if (!connected && restoring && invite == null) {
+                    RestoringServer(lang, vm::switchServer)
                 } else if (!connected || invite != null) {
                     PairingScreen(vm, prefs, intro = false)
                 } else if (!skipped && ((conn.local && prefs.setupLocalModel) ||

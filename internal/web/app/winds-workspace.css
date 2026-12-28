@@ -48,6 +48,10 @@ body.shell-winds .side-scroll { overflow:auto; }
 .vw-composer textarea { display:block; width:100%; resize:none; background:transparent; border:0; color:var(--ink); outline:0; font:inherit; font-size:15.5px; line-height:1.6; min-height:30px; max-height:180px; padding:0; field-sizing:content; }
 .vw-composer textarea::placeholder { color:var(--faint); }
 .vw-composer textarea:focus,.vw-composer textarea:focus-visible { outline:none!important; border:0!important; box-shadow:none!important; }
+.vw-upload { display:flex; align-items:center; gap:8px; padding:2px 0 8px; color:var(--dim); font-size:var(--t2); }
+.vw-upload span { min-width:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.vw-upload[role=alert] { color:var(--red); }
+.vw-upload button { flex-shrink:0; min-height:36px; border:0; background:none; color:var(--accent); font:inherit; font-weight:600; cursor:pointer; }
 .vw-photos { display:flex; gap:10px; overflow-x:auto; padding:4px 0 10px; }
 .vw-photo { position:relative; flex:none; }
 .vw-photo img { display:block; width:60px; height:60px; object-fit:cover; border-radius:12px; border:1px solid var(--line); }
@@ -60,9 +64,6 @@ body.shell-winds .side-scroll { overflow:auto; }
 /* «Amb qui parles» i el model: les pastilles planes del peu del compositor de Codi (#modePicker i
    #modelPill a refine.css). La fletxa del desplegable és la compartida (--ico-chev, refine.css). */
 .vw-select { position:relative; display:inline-flex; min-width:0; max-width:42%; }
-.vw-composer-foot select { -webkit-appearance:none; appearance:none; field-sizing:content; min-width:0; max-width:100%; min-height:30px; padding:3px 24px 3px 9px; border:0; border-radius:var(--r-sm,8px); background:transparent; color:var(--muted); font:inherit; font-size:var(--t2); font-weight:500; text-overflow:ellipsis; cursor:pointer; }
-.vw-composer-foot select:hover { background:var(--hover); color:var(--ink); }
-.vw-composer-foot select option { background:var(--surface); color:var(--text); }
 /* El mateix botó de model que a Codi: icona, nom en negreta, 32 px i a
    l'esquerra del peu; enviar es queda sol a la dreta (.vw-send ja porta
    margin-left:auto). Abans era un text prim enganxat al botó d'enviar.
@@ -156,6 +157,9 @@ p.vw-empty { margin:16px 0; line-height:1.6; }
 .vw-session-list .vw-session-row { width:100%; text-align:start; justify-content:flex-start; overflow-wrap:anywhere; }
 .vw-session-row[aria-current="true"] { background:var(--accent-soft); color:var(--ink); }
 .vw-thread-empty { min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px 12px; }
+.vw-thread-empty .vw-starter-hint { max-width:32ch; margin-top:20px; text-wrap:balance; }
+.vw-starter-skills { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; max-width:100%; margin-top:14px; }
+.vw-starter-skills .vw-button { border-radius:20px; min-height:40px; padding-inline:16px; max-width:100%; overflow-wrap:anywhere; white-space:normal; }
 .vw-thread-empty h1 { font-size:clamp(22px,3vw,34px); margin:0; }
 .vw-thread-empty p { color:var(--muted); margin:6px 0 0; }
 .vw-error,.vw-describe-error { color:var(--red); font-size:var(--t2); overflow-wrap:anywhere; }
@@ -418,14 +422,11 @@ button.vw-start-face:hover { background:var(--hover); color:var(--ink); }
  .vw-start-faces[data-fade="start"] { mask-image:linear-gradient(to left, black calc(100% - 48px), transparent); }
  .vw-start-faces[data-fade="start end"] { mask-image:linear-gradient(to right, transparent, black 48px, black calc(100% - 48px), transparent); }
 }
-/* Cada cara respira al seu ritme (--vw-breath, desfasat per posició); el vent que respon porta un punt del seu color. */
+/* Només es mou l'indicador d'un vent que està treballant. */
 .vw-busy-dot { position:absolute; left:calc(50% + 11px); top:32px; width:10px; height:10px; border-radius:50%; background:var(--c,var(--accent)); box-shadow:0 0 0 2px var(--bg), 0 0 0 3px var(--line-hi); pointer-events:none; }
 @media(prefers-reduced-motion:no-preference) {
- .vw-start-face > :first-child { transform-origin:50% 100%; animation:vw-face-breathe 3.6s ease-in-out var(--vw-breath,0s) infinite; }
  .vw-busy-dot { animation:vw-busy-pulse 1.4s ease-in-out infinite; }
- ::view-transition-group(vw-face) { animation-duration:.45s; animation-timing-function:cubic-bezier(.2,.8,.2,1); }
 }
-@keyframes vw-face-breathe { 0%,100% { scale:1 1; } 50% { scale:1.03 .97; } }
 @keyframes vw-busy-pulse { 0%,100% { scale:1; } 50% { scale:.75; } }
 /* El Racó dels vents, a la fila d'eines del pati, a la dreta. */
 .vw-pati-raco { display:inline-flex; align-items:center; gap:6px; margin-left:auto; }
@@ -477,6 +478,7 @@ input.vw-ask-free:focus { border-color:color-mix(in srgb, var(--accent) 55%, var
 .vw-ask-preview small { color:var(--muted); font-size:var(--t2); overflow-wrap:anywhere; }
 .vw-ask-preview[data-kind="command"] { padding:0; border:0; }
 .vw-ask-preview code { margin:0; max-height:12em; }
+.vw-ask-preview[data-kind="skill"] small { color:var(--ink); margin-top:6px; white-space:pre-wrap; max-height:min(35dvh,18em); overflow:auto; line-height:1.55; }
 .vw-ask-plan .vw-ask-actions button { min-height:40px; border-radius:var(--r-lg); font-weight:600; }
 /* 130: la targeta és del vent que pregunta: la seva cara, la vora i un tint del seu color, el perquè en una
    línia i Permet del seu color amb la tinta del tema que s'hi llegeix (--vw-allow*, winds-workspace.js). */
@@ -2008,7 +2010,6 @@ html body .vw-thread-solo > .winds-face, html body:is(.shell-winds,.winds-side) 
 /* Una conversa on el vent treballa: tres punts de l'accent on hi havia l'hora i la cara que respira, fins que el torn acaba. */
 .vw-thread-working { flex:none; margin-left:auto; height:auto; padding-right:4px; }
 .vw-thread.is-working > .vw-thread-label { color:var(--text); }
-@media(prefers-reduced-motion:no-preference) { .vw-thread.is-working > .winds-face { transform-origin:50% 100%; animation:vw-face-breathe 1.8s ease-in-out infinite; } }
 /* Barra estreta (finestra de ~900 px, la barra fa 210 px): fora la data, que deixava
    el títol en deu lletres; el títol diu més que «1 de des.». */
 .vw-nav { container:vwnav / inline-size; }
@@ -2040,7 +2041,6 @@ body.desktop:not(.mac) .vw-top { padding-right:148px; }
    especialitat, i els mateixos punts que la conversa al final de la fila. Abans no es veia quin vent treballava,
    i mentre un responia semblava que tots estaven ocupats. */
 html body .vw-nav .vw-nav-channel.is-working > .vw-news-dot { display:none; }
-@media(prefers-reduced-motion:no-preference) { .vw-nav-channel.is-working > .winds-face { transform-origin:50% 100%; animation:vw-face-breathe 1.8s ease-in-out infinite; } }
 /* Els encàrrecs acabats, plegats en una línia: no es mengen el fil. */
 .vw-encarrecs-done > summary { cursor:pointer; list-style:none; display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:var(--t1); padding:4px 10px; border-radius:999px; background:var(--surface); border:1px solid var(--line); }
 .vw-encarrecs-done > summary::-webkit-details-marker { display:none; }
@@ -2121,28 +2121,410 @@ html body .vw-wind-mark[data-mark="working"] { max-width:min(36vw,26ch); overflo
 .vw-forecast-day small {grid-column:3}
 .vw-glance-row:has(.vw-forecast[open]) {align-items:start}
 
+.vw-import,.vw-import-review { overflow-wrap:anywhere; }
+.vw-import-sources .vw-import-source { flex:1 1 200px; min-height:58px; display:flex; text-align:left; justify-content:space-between; align-items:center; gap:8px; }
+.vw-import-source small { flex-shrink:0; }
+.vw-import-sources > details { flex-basis:100%; }
+.vw-import-review details { padding-block:12px; border-bottom:1px solid var(--line); }
+.vw-import-review summary,.vw-import summary { cursor:pointer; font-weight:550; }
+.vw-import-review details p { margin-bottom:0; max-height:28dvh; overflow-y:auto; }
+.vw-import-review footer { justify-content:flex-end; margin-bottom:0; }
 .vw-import-choices { display:flex; flex-wrap:wrap; gap:8px; margin-block:12px; }
 .vw-import-choices button[aria-pressed=true] { border-color:var(--accent); background:var(--accent-soft); color:var(--ink); font-weight:550; }
 .vw-import h3 { margin:20px 0 8px; font-size:var(--t3); font-weight:600; color:var(--ink); }
 .vw-import-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 12px; margin:22px 0 8px; }
-.vw-import-pick { display:flex; flex-wrap:wrap; gap:2px; }
+.vw-import-pick { display:flex; flex-wrap:wrap; align-items:center; gap:2px; }
+.vw-import .vw-import-pick label { min-height:44px; margin:0; cursor:pointer; font-size:var(--t2); }
+.vw-dialog.vw-import .vw-import-pick .vw-import-visible { margin:0 2px 0 0; }
+.vw-import .vw-import-pick label:has(:disabled) { color:var(--muted); cursor:default; }
+.vw-dialog.vw-import .vw-import-pick button:disabled { color:var(--muted); cursor:default; }
+@media (pointer:coarse) {
+ .vw-dialog.vw-import .vw-import-pick button.vw-button { min-height:44px; }
+}
 .vw-dialog.vw-import :is(.vw-import-pick button,.vw-quiet) { min-height:32px; padding:4px 10px; border:0; border-radius:var(--r-sm); background:transparent; color:var(--accent-hi); font-size:var(--t2); }
 .vw-dialog.vw-import :is(.vw-import-pick button,.vw-quiet):hover { background:var(--hover); }
 html body .vw-dialog.vw-import .vw-search { width:100%; max-width:none; margin:0; border:1px solid var(--line-hi); background:var(--bg); }
 .vw-import-choices label { display:inline-flex; align-items:center; gap:6px; margin-right:8px; }
 .vw-import-choices label input[type=checkbox] { margin:0; }
-.vw-import-list { margin:6px 0 0; }
+.vw-import-list { margin:6px 0 0; overflow:auto; border-block:1px solid var(--line); }
 .vw-import .vw-dialog-foot { align-items:center; }
 .vw-import .vw-dialog-foot p { flex:1; margin:0; font-size:var(--t2); }
 .vw-import-row { display:grid; grid-template-columns:20px minmax(0,1fr); gap:10px; padding:12px 0; align-items:start; }
 .vw-import-row + .vw-import-row { border-top:1px solid var(--line); }
 .vw-import-row summary { cursor:pointer; font-weight:550; color:var(--ink); overflow-wrap:anywhere; list-style:none; }
 .vw-import-row summary::-webkit-details-marker { display:none; }
+.vw-import-row summary::before { content:""; float:inline-end; margin:4px 5px 0 10px; width:7px; height:7px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+.vw-import-row details[open] > summary::before { transform:rotate(225deg); margin-top:9px; }
 .vw-import-row small { display:block; font-weight:400; font-size:var(--t2); line-height:1.45; margin-top:2px; }
 .vw-import-row pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
 .vw-import select { width:100%; padding:10px; background:var(--surface); color:inherit; border:1px solid var(--line-hi); border-radius:var(--r-sm); }
-.vw-import input[type=checkbox] { width:16px; height:16px; margin:2px 6px 0 0; }
+.vw-dialog.vw-import input[type=checkbox] { width:20px; min-width:20px; height:20px; margin:2px 6px 0 0; accent-color:var(--accent); }
+.vw-import .vw-import-heading,.vw-import .vw-import-find:not([hidden]),.vw-import .vw-import-destination {
+ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px;
+}
+.vw-import .vw-import-heading { justify-content:space-between; margin-block:8px; }
+.vw-import .vw-import-heading h3 { margin:0; font-size:17px; }
+.vw-import .vw-import-find:not([hidden]) { align-items:flex-end; }
+.vw-import .vw-import-find button { min-height:40px; }
+.vw-import .vw-import-find > label { flex:1 0 min(240px,100%); margin:0; }
+.vw-import .vw-import-destination { align-items:flex-start; }
+.vw-import .vw-import-destination > * { flex:1 0 min(190px,100%); min-width:0; }
+.vw-import .vw-import-destination .vw-field { margin:0 0 8px; }
+.vw-import .vw-import-destination select { min-height:40px; }
+.vw-import .vw-import-destination .vw-import-new:has(textarea) { flex-basis:100%; }
+.vw-import .vw-import-count { font-size:14px; }
+.vw-import .vw-import-count[data-warning="true"] { color:var(--warn,var(--ink)); }
+.vw-import .vw-import-choices > [role=status] { align-self:center; font-size:14px; }
+.vw-import .vw-import-choices > [role=status]:empty { display:none; }
+.vw-import .vw-import-choices button { min-height:40px; }
+@media (min-height:500px) {
+ .vw-import .vw-import-submit {
+  position:sticky; bottom:calc(-1 * var(--shelf-inset)); z-index:1; padding:10px var(--shelf-inset);
+  margin:12px calc(-1 * var(--shelf-inset)) calc(-1 * var(--shelf-inset));
+  border-top:1px solid var(--line); background:var(--surface);
+ }
+ .vw-dialog.vw-import { scroll-padding-block-end:115px; }
+}
+.vw-import .vw-import-submit { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.vw-import .vw-import-submit .vw-primary { min-height:44px; margin-left:auto; order:2; }
+.vw-import .vw-import-submit > :empty { display:none; }
+.vw-import .vw-import-submit > [role=status] { flex:1 0 100%; }
+.vw-import .vw-import-warning { color:var(--warn,var(--ink)); margin:10px 0; }
+.vw-import .vw-import-row[hidden] { display:none; }
+.vw-import .vw-import-row > details { min-width:0; }
+.vw-import .vw-import-row small { line-height:1.55; }
+.vw-import .vw-import-row pre { padding:12px; background:var(--bg); font-family:inherit; line-height:1.55; border-radius:var(--r-sm); }
+.vw-import-list { scrollbar-gutter:stable; max-height:clamp(170px,26dvh,310px); }
+.vw-import .vw-import-choices label { display:flex; gap:4px; align-items:center; min-height:44px; }
+.vw-import .vw-import-sources:not([hidden]) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); }
+.vw-import .vw-import-sources > :is(details,button:last-of-type) { grid-column:1/-1; }
+.vw-import .vw-import-sources > details > summary { line-height:44px; }
+.vw-import .vw-import-choices .vw-import-source { padding:12px 16px; min-height:58px; }
+.vw-import .vw-import-choices .vw-import-source small { color:var(--muted); font-weight:400; }
+.vw-import [role=status] { line-height:1.45; }
+@media (max-width:560px) {
+ .vw-import .vw-import-choices button,.vw-dialog.vw-import button,.vw-dialog.vw-import-review button { min-height:44px; }
+ .vw-import .vw-import-submit .vw-primary { width:100%; }
+ .vw-import .vw-import-choices { gap:6px; }
+ .vw-import .vw-import-pick { gap:0 4px; margin-block:6px; }
+ .vw-dialog.vw-import .vw-import-pick button { padding-inline:5px; }
+ .vw-import .vw-import-choices:not(.vw-import-sources) button { flex:auto; font-size:14px; }
+}
 
-.vw-agent-offer { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px; margin:12px auto; max-width:680px; color:var(--muted); font-size:14px; }
-.vw-agent-offer .vw-button { min-height:32px; padding:4px 9px; font-size:13px; }
+.vw-attention { width:100%; min-width:0; }
+.vw-attention:has(.vw-home-review:empty:only-child), .vw-home-review:empty,
+.vw-home-review:not(:empty) ~ .vw-agent-offer { display:none; }
+.vw-agent-offer,.vw-home-review {
+  display:flex; align-items:center; gap:10px; margin:16px auto 0; max-width:720px;
+  padding:12px 14px; border:1px solid var(--line); background:var(--surface);
+  color:var(--ink); font-size:var(--t2); text-align:left; border-radius:var(--r-lg);
+}
+.vw-home-review > div { display:grid; gap:2px; min-width:0; flex:1; overflow-wrap:anywhere; }
+.vw-home-review > .vw-ic { color:var(--accent-hi); flex:none; }
+.vw-home-review small { color:var(--muted); font-size:var(--t2); }
+.vw-agent-offer { display:grid; grid-template-columns:minmax(0,1fr); gap:0; padding-block:6px 12px; }
+.vw-agent-offer > .vw-ic { display:none; }
+.vw-offer-heading,.vw-offer-actions { display:flex; align-items:center; gap:6px; }
+.vw-offer-heading > strong { flex:1; min-width:0; overflow-wrap:anywhere; }
+.vw-agent-offer small { font-size:var(--t2); color:var(--muted); text-wrap:pretty; overflow-wrap:anywhere; }
+.vw-offer-dismiss { display:grid; place-items:center; width:44px; height:44px; margin-right:-8px; padding:0; border:0; cursor:pointer; color:var(--muted); background:none; border-radius:50%; }
+.vw-offer-dismiss:hover { color:var(--ink); background:var(--line); }
+.vw-offer-next { display:flex; align-items:center; gap:4px; background:none; border:none; font:inherit; font-weight:550; color:var(--accent-hi); min-height:44px; cursor:pointer; }
+.vw-offer-next svg { width:16px; height:16px; }
+.vw-offer-actions { flex-wrap:wrap; margin-top:10px; }
+.vw-member-actions .vw-skill-count[data-pending="true"]::after {
+  content:""; display:inline-block; margin-left:5px; width:6px; height:6px; border-radius:50%; background:var(--accent-hi);
+}
+.vw-agent-offer .vw-button { min-height:40px; padding:4px 9px; font-size:13px; }
+@media (max-width:560px) {
+  .vw-agent-offer .vw-button { flex:1 1 auto; min-height:44px; }
+}
 .vw-profile-preview { white-space:pre-wrap; overflow-wrap:anywhere; max-height:30vh; overflow:auto; }
+
+/* The wind's reference shelf and editor share a header, controls and rhythm. */
+.vw-dialog:is(.vw-librarian,.vw-skill-editor,.vw-import,.vw-import-review) { width:min(716px,calc(100vw - 24px)); padding:24px; }
+@media (min-height:440px) {
+ .vw-dialog:is(.vw-librarian,.vw-skill-editor,.vw-import,.vw-import-review) { --shelf-inset:24px; scroll-padding-block-start:78px; }
+ .vw-dialog:is(.vw-librarian,.vw-skill-editor,.vw-import,.vw-import-review) > header {
+  position:sticky; top:calc(-1 * var(--shelf-inset)); z-index:2;
+  margin:calc(-1 * var(--shelf-inset)) calc(-1 * var(--shelf-inset)) 14px;
+  padding:10px 12px 10px var(--shelf-inset); background:var(--surface);
+  border-bottom:1px solid var(--line);
+ }
+ .vw-dialog:is(.vw-librarian,.vw-skill-editor,.vw-import,.vw-import-review) > header h2 {
+  overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+ }
+}
+.vw-dialog:is(.vw-librarian,.vw-skill-editor,.vw-import,.vw-import-review) h2 { font-size:21px; overflow-wrap:anywhere; }
+.vw-shelf-tools:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:16px 0; }
+.vw-shelf-tools .vw-primary { display:inline-flex; gap:6px; align-items:center; justify-content:center; }
+.vw-shelf-tools button { min-height:38px; }
+.vw-shelf-more { flex:1; min-width:min(128px,100%); }
+.vw-shelf-more summary { padding:8px; color:var(--muted); line-height:22px; }
+.vw-shelf-more[open] { flex-basis:100%; }
+.vw-shelf-more button { margin:2px 6px 6px 0; }
+.vw-librarian input.vw-shelf-search:focus { outline:2px solid var(--accent); outline-offset:1px; }
+.vw-librarian > [role=status]:empty { display:none; }
+.vw-librarian input.vw-shelf-search { padding:8px 12px; color:var(--text); font:inherit; font-size:15px; background:var(--bg); border:1px solid var(--line-hi); border-radius:var(--r-sm); width:100%; max-width:none; min-height:42px; margin:0 0 10px; }
+.vw-librarian .vw-profile-body { padding:0; overflow-wrap:anywhere; }
+.vw-shelf-lookup { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin-bottom:10px; }
+.vw-shelf-lookup input.vw-shelf-search { min-width:min(235px,100%); flex:1; margin:0; }
+.vw-shelf-lookup [role=status]:empty { display:none; }
+.vw-shelf-lookup [role=status] { font-size:var(--t1); }
+.vw-librarian :is(.vw-shelf-find,.vw-shelf-read) { border:0; background:transparent; color:var(--accent); font-weight:600; padding:6px; min-height:44px; border-radius:var(--r-sm); }
+.vw-librarian :is(.vw-shelf-find,.vw-shelf-read):hover { background:color-mix(in srgb,var(--accent) 8%,transparent); }
+.vw-librarian .vw-shelf-excerpt { max-height:8.5em; overflow:hidden; mask-image:linear-gradient(to bottom,black 75%,transparent); }
+.vw-dialog.vw-shelf-reader { width:min(760px,94vw); }
+.vw-shelf-reader .vw-library-text,.vw-document .vw-library-text { max-height:62dvh; overflow:auto; overscroll-behavior:contain; font:inherit; line-height:1.6; margin-bottom:0; }
+.vw-shelf-reader .vw-library-text:focus-visible { outline:2px solid var(--accent); }
+.vw-shelf-reader mark { padding:2px 0; border-radius:3px; background:#ffdf72; color:#352800; }
+.vw-shelf-item,.vw-shelf-learning { border-bottom:1px solid var(--line); }
+.vw-librarian summary { cursor:pointer; }
+.vw-shelf-learning { padding:4px 0; }
+.vw-shelf-item { scroll-margin-block-start:78px; }
+.vw-shelf-learning[open] { padding-bottom:14px; }
+.vw-draft-preview {
+ display:grid; gap:5px; padding:12px 14px; border-radius:var(--r-md,14px);
+ color:var(--ink); background:color-mix(in srgb,var(--accent) 6%,var(--bg));
+ border:1px solid color-mix(in srgb,var(--accent) 24%,var(--bg));
+}
+.vw-draft-preview > div { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.vw-draft-preview > div:first-child { justify-content:space-between; color:var(--accent); font-size:14px; font-weight:600; }
+.vw-draft-preview > :is(strong,.vw-muted) { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.vw-draft-preview > strong { font-size:17px; }
+.vw-draft-preview .vw-draft-actions { margin-top:7px; }
+.vw-librarian .vw-draft-preview button:not(.vw-primary) { color:var(--accent); background:transparent; border-color:transparent; }
+.vw-librarian .vw-draft-preview button:not(.vw-primary):hover { background:color-mix(in srgb,var(--accent) 10%,transparent); }
+.vw-shelf-learning > summary { line-height:40px; font-weight:550; color:var(--accent); }
+.vw-shelf-item > summary { display:flex; align-items:center; gap:14px; padding:16px 4px; list-style:none; }
+.vw-shelf-item > summary::-webkit-details-marker { display:none; }
+.vw-shelf-item > summary::after { content:''; width:7px; height:7px; flex:none; margin-right:4px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+.vw-shelf-item[open] > summary::after { transform:rotate(225deg); }
+.vw-shelf-item > summary:hover strong { color:var(--accent); }
+.vw-shelf-meta { flex:1; display:grid; gap:4px; min-width:0; line-height:1.45; }
+.vw-shelf-meta strong { color:var(--ink); font-size:16px; font-weight:600; }
+.vw-shelf-meta .vw-muted { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.vw-shelf-item[open] .vw-shelf-meta .vw-muted { display:block; }
+.vw-shelf-state { font-size:13px; color:var(--muted); }
+.vw-shelf-entry { padding:0 4px 14px; }
+.vw-shelf-entry pre { font-family:inherit; font-size:14px; line-height:1.6; max-height:40dvh; overflow:auto; }
+.vw-shelf-entry details { margin:12px 0; }
+.vw-librarian :is(.vw-shelf-entry,.vw-shelf-learning) :is(button,select) { margin:6px 6px 0 0; max-width:100%; }
+.vw-shelf-event { display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; margin:0; padding:14px 0; border-bottom:1px solid var(--line); }
+.vw-skill-owner { color:var(--accent); font-weight:550; }
+.vw-skill-result textarea { min-height:clamp(150px,28dvh,360px); }
+.vw-shelf-entry .vw-shelf-buttons { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:14px; }
+.vw-librarian .vw-shelf-buttons > button,.vw-shelf-entry details.vw-shelf-manage { margin:0; }
+.vw-librarian .vw-shelf-buttons :is(button,summary) { min-height:42px; }
+.vw-shelf-manage > summary { display:flex; align-items:center; gap:7px; padding:0 12px; color:var(--muted); list-style:none; }
+.vw-shelf-manage > summary::-webkit-details-marker { display:none; }
+.vw-shelf-manage > summary::after { content:''; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+.vw-shelf-manage[open] { flex-basis:100%; }
+.vw-shelf-manage[open] > summary { width:fit-content; }
+.vw-shelf-manage[open] > summary::after { transform:rotate(-135deg); }
+.vw-skill-result > .vw-error:empty { display:none; }
+.vw-librarian .vw-shelf-entry button.vw-skill-cue {
+ display:flex; align-items:center; justify-content:space-between; gap:8px 18px; width:100%;
+ min-height:44px; padding:9px 12px; margin:4px 0 12px; border-radius:12px;
+ border:1px solid var(--line); background:transparent; color:var(--ink); text-align:left; font-size:14px; cursor:pointer;
+}
+.vw-skill-cue > span:last-child { min-width:0; color:var(--accent); overflow-wrap:anywhere; text-align:right; font-weight:550; }
+.vw-librarian .vw-shelf-entry button.vw-skill-cue:hover { border-color:var(--accent); }
+.vw-dialog.vw-cue-editor { width:min(440px,calc(100vw - 24px)); }
+.vw-cue-editor .vw-muted { margin:8px 0 12px; line-height:1.55; overflow-wrap:anywhere; }
+.vw-cue-editor .vw-error:empty { display:none; }
+.vw-cue-editor .vw-field { margin-bottom:0; }
+.vw-cue-editor .vw-shelf-tools { margin:16px 0 0; justify-content:flex-end; }
+@media (max-width:480px) {
+ .vw-librarian .vw-shelf-entry button.vw-skill-cue { flex-wrap:wrap; }
+ .vw-skill-cue > span:last-child { text-align:left; }
+}
+.vw-skill-editor :is(input,textarea) { scroll-margin-block:14px 80px; }
+.vw-skill-editor .vw-skill-result > footer {
+ position:sticky; bottom:-1px; margin:0; padding-block:14px 2px; border-top:1px solid var(--line); background:var(--surface);
+}
+.vw-skill-editor .vw-skill-result textarea { margin-bottom:8px; }
+.vw-entry-editor .vw-skill-result textarea { height:clamp(150px,40dvh,520px); line-height:1.55; }
+.vw-entry-editor .vw-skill-result footer { justify-content:flex-end; }
+.vw-entry-editor .vw-error:empty { display:none; }
+.vw-shelf-reader h2,.vw-entry-editor .vw-skill-owner { overflow-wrap:anywhere; }
+.vw-dialog.vw-draft-confirm { width:min(440px,calc(100vw - 24px)); }
+.vw-dialog.vw-draft-confirm .vw-shelf-tools { margin-bottom:0; justify-content:flex-end; }
+.vw-dialog:is(.vw-skill-editor,.vw-draft-confirm) button { min-height:44px; }
+.vw-dialog:is(.vw-skill-editor,.vw-draft-confirm,.vw-librarian,.vw-import,.vw-import-review) .vw-close { min-width:44px; min-height:44px; }
+
+@media (max-width:620px) {
+ .vw-dialog:is(.vw-librarian,.vw-skill-editor,.vw-import,.vw-import-review) { --shelf-inset:16px; padding:16px; max-height:92dvh; }
+ .vw-librarian .vw-tabs { flex-wrap:nowrap; overflow-x:auto; }
+ html body.shell-winds .vw-librarian .vw-tabs button { padding:0 5px; }
+ .vw-shelf-tools button,.vw-librarian :is(button,summary) { min-height:42px; }
+ .vw-shelf-tools { gap:6px; }
+ .vw-shelf-learning > summary { line-height:42px; }
+ .vw-shelf-item > summary { gap:8px; }
+ .vw-shelf-state { max-width:28%; text-align:right; }
+}
+
+/* Keep the footer stable across the home, thread and side-by-side layouts. */
+.vw-composer { container: wind-composer / inline-size; }
+.vw-composer .vw-composer-tools { flex-wrap:nowrap; }
+.vw-wind-mark .vw-state-brief { display:none; }
+#windWorkspace .vw-ask-plan .vw-ask-why { white-space:normal; overflow-wrap:anywhere; }
+@media (max-width:470px) {
+ #windWorkspace .vw-owner-who:has(.vw-wind-mark:is([data-mark="waiting"],[data-mark="background"])) {
+  display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto auto;
+  align-items:center; row-gap:0; text-align:left; line-height:1.28;
+ }
+ #windWorkspace .vw-owner-who .vw-owner-slot { grid-row:1/3; }
+ #windWorkspace .vw-top .vw-owner-who .vw-wind-mark:is([data-mark="waiting"],[data-mark="background"]) {
+  display:block; font-size:12px; line-height:15px; padding:0; background:none; border:none;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;
+ }
+ .vw-wind-mark .vw-state-full { display:none; }
+ .vw-wind-mark .vw-state-brief { display:inline; }
+}
+#windWorkspace .vw-redirect:not([hidden]) {
+ display:inline-flex; align-items:center; justify-content:center; flex:none; min-height:40px;
+ padding:6px 12px; border:0; border-radius:999px; background:var(--accent-soft); color:var(--accent-hi);
+ font:inherit; font-size:var(--t2); font-weight:600; cursor:pointer;
+}
+#windWorkspace .vw-redirect:hover { color:var(--ink); }
+@container wind-composer (max-width:400px) {
+ #windWorkspace .vw-composer-foot:has(.vw-redirect:not([hidden])) button.vw-model { display:none; }
+ #windWorkspace .vw-redirect:not([hidden]) { min-height:44px; padding-inline:8px; }
+}
+@container wind-composer (max-width:318px) {
+ #windWorkspace .vw-composer-foot:has(.vw-redirect:not([hidden])) button.vw-voice-mic { display:none; }
+}
+.vw-composer .vw-composer-menu { display:none; }
+#windWorkspace .vw-composer-menu .vw-more-btn { display:grid; place-items:center; background:transparent; color:var(--muted); border:0; border-radius:50%; cursor:pointer; }
+#windWorkspace .vw-composer-menu .vw-more-btn:is(:hover,[aria-expanded="true"]) { background:var(--hover); color:var(--ink); }
+.vw-composer-menu .vw-more-list {
+  width:min(278px,calc(100vw - 16px)); min-width:0; max-height:50dvh;
+  overflow:auto; overscroll-behavior:contain; box-shadow:0 10px 32px rgb(0 0 0 / .12);
+}
+.vw-composer-menu .vw-more-list[data-above="true"] { bottom:calc(100% + 6px); top:auto; transform-origin:90% 100%; }
+.vw-composer-menu .vw-more-item { min-height:46px; flex:none; padding:9px 12px; font-size:var(--t3); overflow-wrap:anywhere; }
+.vw-composer-menu .vw-more-item[aria-checked="true"] { background:var(--accent-soft); color:var(--ink); }
+.vw-composer-menu .vw-more-item[aria-checked="true"]::after { content:'✓'; margin-left:auto; }
+@container wind-composer (max-width:560px) {
+  #windWorkspace .vw-composer-foot { flex-wrap:nowrap; gap:3px; align-items:center; }
+  #windWorkspace .vw-composer-tools { gap:3px; align-items:center; }
+  #windWorkspace .vw-composer-tools :is(.vw-image-studio,.vw-voice-talk,.vw-tempesta-toggle,.vw-gabinet-toggle),
+  #windWorkspace .vw-composer-tools .vw-select:not([hidden]) ~ .vw-model { display:none; }
+  #windWorkspace .vw-composer .vw-composer-menu { display:block; margin:0; }
+  #windWorkspace .vw-composer-foot .vw-select { flex:0 1 auto; max-width:50%; margin-right:auto; }
+  #windWorkspace .vw-composer-foot .vw-select .vw-recipient { min-height:44px; }
+  #windWorkspace .vw-composer-foot button.vw-model { flex:0 1 auto; max-width:50%; min-height:44px; align-content:center; margin-right:auto; flex-wrap:nowrap; }
+  #windWorkspace .vw-composer-foot .vw-model-name { flex:1 1 auto; overflow:hidden; text-overflow:ellipsis; }
+  html body.shell-winds #windWorkspace .vw-composer .vw-composer-foot :is(.vw-attach,.vw-voice-mic,.vw-more-btn,.vw-send) {
+    flex:none; padding:0; min-width:44px; min-height:44px; height:44px; width:44px;
+  }
+  #windWorkspace .vw-composer-tools:has(:is(.vw-tempesta-toggle,.vw-voice-talk)[aria-pressed="true"]) .vw-more-btn {
+    background:var(--accent-soft); color:var(--accent-hi);
+  }
+}
+@container wind-composer (max-width:305px) {
+  #windWorkspace .vw-composer-foot .vw-model:not([hidden]):has(.ui-icon) .vw-model-name { display:none; }
+  #windWorkspace .vw-composer-foot .vw-model:not([hidden]) { justify-content:center; min-width:48px; }
+}
+@container wind-composer (max-width:265px) {
+  #windWorkspace .vw-composer .vw-composer-tools { gap:0; }
+  #windWorkspace .vw-composer-foot button.vw-model { padding-inline:5px; gap:3px; }
+}
+
+/* La biblioteca d'identitats conserva els detalls i les accions dins de cada fitxa. */
+.vw-library-heading {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center}
+.vw-library-heading > h1 {margin:0}
+.vw-library-heading > p {grid-column:1/-1;grid-row:2}
+.vw-library-heading > button {grid-column:2;grid-row:1;min-height:40px}
+.vw-library-card .vw-library-body input.vw-search {background:var(--bg);border:1px solid var(--line-hi)}
+.vw-library-card .vw-library-body input.vw-search:focus {border-color:var(--accent)}
+.vw-library-bar,.vw-library-find,.vw-library-facts {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.vw-library-bar {justify-content:space-between;margin-bottom:16px}
+.vw-library-bar .vw-tabs,.vw-library-find .vw-search {margin:0}
+.vw-library-bar .vw-tabs button {min-height:38px}
+.vw-library-find {margin:0 0 12px}
+.vw-library-find .vw-search {flex:1 1 200px;min-width:0;max-width:none;min-height:42px}
+.vw-library-find + p:empty {display:none}
+.vw-library-list {container-type:inline-size}
+.vw-library-list .vw-library-row,.vw-library-skills .vw-library-skill {width:100%;text-align:left;background:transparent;color:var(--text);border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 8px;display:flex;gap:14px;align-items:center;overflow-wrap:anywhere}
+.vw-library-list .vw-library-row:hover,.vw-library-skills .vw-library-skill:hover {background:var(--hover);border-radius:var(--r-md)}
+.vw-library-row > :first-child,.vw-library-facts > :first-child {flex:none}
+.vw-library-row > span:nth-child(2) {flex:1;min-width:0;display:grid;gap:4px}
+.vw-library-row strong,.vw-library-skill strong {font-weight:600;font-size:var(--t3);color:var(--ink)}
+.vw-library-row .vw-muted,.vw-library-skill .vw-muted,.vw-library-facts .vw-muted {font-size:var(--t2);line-height:1.55}
+.vw-library-go {font-size:22px;color:var(--muted)}
+.vw-library-card .vw-library-facts {margin-bottom:20px;flex-wrap:nowrap}
+.vw-library-card .vw-library-block {border-top:1px solid var(--line)}
+.vw-library-block summary {cursor:pointer;padding:14px 2px;color:var(--ink);font-weight:550}
+.vw-library-block .vw-library-text {font:inherit;margin:0 0 12px;max-height:40dvh;overflow:auto;line-height:1.6}
+.vw-library-body h3 {font-size:var(--t3);font-weight:600;color:var(--ink);border-top:1px solid var(--line);padding-top:18px;margin:0 0 8px}
+.vw-library-body .vw-search {box-sizing:border-box;width:100%;min-height:42px;max-width:none;margin:6px 0}
+.vw-library-skills .vw-library-skill {display:grid;gap:4px}
+.vw-library-skill .vw-muted {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vw-library-skills > .vw-button {display:block;margin:10px auto}
+.vw-library-card .vw-dialog-foot {flex-wrap:wrap}
+.vw-library-card .vw-dialog-foot button {min-height:42px}
+@media (max-width:540px){
+ .vw-top.vw-top-library .vw-crumb ~ span,.vw-top.vw-top-library > span:has(+ .vw-separator + .vw-crumb),.vw-top.vw-top-library > .vw-separator:has(+ .vw-crumb) {display:none}
+ .vw-top.vw-top-library .vw-crumb {display:grid;place-items:center;min-height:40px;width:40px;margin-inline-end:auto;flex-shrink:0}
+ .vw-top.vw-top-library .vw-crumb span {display:none}
+ .vw-library-bar .vw-tabs {width:100%}
+ .vw-library-bar .vw-tabs button {flex:1;padding-inline:8px;min-height:40px}
+ .vw-library-list .vw-library-row {gap:10px;padding-inline:2px}
+ .vw-library-card .vw-dialog-foot {padding-inline:12px;gap:6px}
+ .vw-library-card .vw-dialog-foot button {flex:1;padding-inline:8px}
+}
+
+.vw-library-transfer .vw-library-source {font-size:var(--t3);font-weight:600;overflow-wrap:anywhere}
+.vw-library-transfer .vw-muted {margin:8px 0 16px}
+.vw-library-transfer select {min-height:44px;width:100%;margin-bottom:8px}
+.vw-library-transfer label.vw-check {min-height:44px;cursor:pointer}
+.vw-library-transfer .vw-dialog-foot button {min-height:42px}
+
+@media (min-width:541px){
+ .vw-top.vw-top-library .vw-crumb svg {display:none}
+}
+
+/* One entry point for private, group and coordinated conversations. */
+.vw-select .vw-recipient {
+ display:inline-flex; align-items:center; gap:9px; font:inherit; font-size:var(--t2);
+ font-weight:550; color:var(--ink); cursor:pointer; padding:6px 12px;
+ border:0; border-radius:12px; min-height:36px; background:var(--hover); min-width:0; max-width:100%;
+}
+.vw-recipient span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.vw-recipient::after { content:""; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:translateY(-2px) rotate(45deg); opacity:.7; flex:none; }
+.vw-select .vw-recipient:hover { background:var(--accent-soft); }
+.vw-recipient-dialog.vw-dialog[open] { display:flex; flex-direction:column; width:min(440px,94vw); max-height:min(80dvh,650px); overflow:hidden; }
+.vw-recipient-dialog > :is(header,.vw-search) { flex:none }
+.vw-dialog.vw-recipient-dialog .vw-search { width:100%; min-height:44px; margin-bottom:8px; border:1px solid var(--line); background:var(--hover); }
+.vw-recipient-list { overflow:auto; min-height:0; overscroll-behavior:contain; padding:4px; margin:0 -4px; }
+.vw-recipient-list > .vw-recipient-row {
+ display:grid; grid-template-columns:36px minmax(0,1fr) 20px; align-items:center; gap:12px; width:100%;
+ background:none; color:var(--ink); border:0; border-radius:14px; padding:12px; text-align:left; font:inherit; cursor:pointer;
+}
+.vw-recipient-row strong,.vw-recipient-row small { display:block; line-height:1.35; overflow-wrap:anywhere; }
+.vw-recipient-row strong { font-size:var(--t3); font-weight:600; }
+.vw-recipient-row small { font-size:var(--t2); color:var(--muted); margin-top:2px; }
+.vw-recipient-row .vw-ic { color:var(--accent-hi); }
+.vw-recipient-art { border-radius:50%; width:36px; height:36px; display:grid; place-items:center; }
+.vw-recipient-art > :not(.vw-ic) { width:36px; height:36px; }
+.vw-recipient-art:has(> .vw-ic) { background:var(--hover); }
+.vw-recipient-list > .vw-recipient-row:hover { background:var(--hover); }
+.vw-recipient-list > .vw-recipient-row[aria-pressed=true] { background:var(--accent-soft); }
+:is(.vw-recipient,.vw-recipient-row):focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+@media (pointer:coarse) { .vw-select .vw-recipient { min-height:44px; } }
+@container wind-composer (max-width:305px) {
+  #windWorkspace .vw-select .vw-recipient { padding-inline:6px; gap:4px; font-size:var(--t1); }
+}
+@media (max-width:380px) {
+ .vw-recipient-list > .vw-recipient-row { padding:10px 8px; gap:8px; grid-template-columns:36px minmax(0,1fr) 16px; }
+}
+
+.vw-library-receipt:not([hidden]) {
+ display:flex; flex-wrap:wrap; align-items:center; gap:12px; border-radius:16px;
+ padding:14px 16px; margin:4px 0 18px; background:var(--accent-soft); color:var(--ink);
+}
+.vw-library-receipt > span:not(.winds-face) { flex:1 1 11rem; min-width:0; overflow-wrap:anywhere; }
+.vw-library-receipt > span > strong,.vw-library-receipt > span > .vw-muted { display:block; line-height:1.55; }
+.vw-library-receipt > .vw-button { min-height:44px; margin-left:auto; }

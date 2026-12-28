@@ -140,7 +140,9 @@ class VentsStartPageTest {
         ui.onNodeWithText("Tot en ordre.").assertExists()
         // Les notícies són a Xats: la portada no repeteix la llista.
         ui.onNodeWithText(team.first().preview).assertDoesNotExist()
-        ui.onNodeWithTag("start-continue").performClick()
+        ui.onNodeWithTag("start-action-tomorrow").assertExists()
+        ui.onNodeWithTag("start-action-organize").assertDoesNotExist()
+        ui.onNodeWithTag("start-continue").assertIsDisplayed().performClick()
         assertEquals("wind:xaloc", opened?.key)
         ui.mainClock.autoAdvance = true
         ui.onNodeWithTag("start-options").performClick()

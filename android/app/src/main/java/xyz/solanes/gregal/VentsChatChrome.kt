@@ -36,6 +36,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.AltRoute
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -298,6 +302,18 @@ internal fun ChatActionsItems(
 
 /** Alçada de la capçalera flotant del xat: el fil hi deixa aquest marge a dalt. */
 internal val ChatHeaderInset = 62.dp
+
+/** Measure only the portion covering the messages. With an IME or large type, the whole
+ * stack can scroll, including the first line of a long approval and its decision buttons. */
+@Composable
+internal fun BoxScope.WindChatDock(
+    header: androidx.compose.ui.unit.Dp, onHeight: (Int) -> Unit, content: @Composable ColumnScope.() -> Unit,
+) {
+    val scroll = rememberScrollState()
+    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+        .padding(top = maxOf(header, ChatHeaderInset)).onSizeChanged { onHeight(it.height) }
+        .verticalScroll(scroll, reverseScrolling = true).testTag("wind-chat-dock"), content = content)
+}
 
 internal fun Modifier.fadeUnderChatHeader(): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
@@ -631,6 +647,8 @@ internal fun VentsComposer(
     onThink: ((String) -> Unit)? = null,
     onEditThinking: (() -> Unit)? = null,
     editorFocus: FocusRequester? = null,
+    sendLabel: String? = null,
+    onRedirect: (() -> Unit)? = null,
     onSend: () -> Unit,
 ) {
     val hasTools = onAttachDoc != null || onAttachImage != null || onWorkspace != null || onVoiceTalk != null || onTempesta != null
@@ -670,8 +688,9 @@ internal fun VentsComposer(
         if (workCount > 0 && onWork != null) WorkStrip(lang, workCount, onWork)
         ImageRefStrip(field.text, { t -> onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length))) })
         // El mode encès, a la vista i es treu d'un toc: al «+» no es veuria.
-        val showModel = onModel != null && modelLabel.isNotBlank() && (focused || field.text.isNotBlank() || modelPicked || think != "default")
-        val editing = !ImageRefs.visibleEmpty(field.text) || showModel
+        val redirect = onRedirect?.takeIf { busy && canSend && field.text.isNotBlank() }
+        val showModel = redirect == null && onModel != null && modelLabel.isNotBlank() && (focused || field.text.isNotBlank() || modelPicked || think != "default")
+        val editing = !ImageRefs.visibleEmpty(field.text) || showModel || redirect != null
         if (tempesta && onTempesta != null) Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.testTag("tempesta-chip")) {
@@ -744,6 +763,8 @@ internal fun VentsComposer(
                             if (onAttachDoc != null) GregalMenuItem(tr(lang, "app.composer.attachDoc"), { showPlus = false; onAttachDoc() },
                                 icon = Icons.Rounded.Description)
                             if (onWorkspace != null || onVoiceTalk != null || onTempesta != null) MenuDivider()
+                            if (redirect != null && onModel != null && modelLabel.isNotBlank())
+                                GregalMenuItem(modelLabel, { showPlus = false; onModel() }, icon = Icons.Rounded.ExpandMore)
                             if (onWorkspace != null) GregalMenuItem(tr(lang, "app.carpeta.title"), { showPlus = false; onWorkspace() },
                                 icon = Icons.Rounded.FolderOpen,
                                 // El projecte i la branca on treballarà, com a segona línia.
@@ -759,7 +780,26 @@ internal fun VentsComposer(
                         }
                     }
                 }
-                if (!showModel) Spacer(Modifier.weight(1f))
+                if (redirect != null) {
+                    BoxWithConstraints(Modifier.weight(1f).height(48.dp), contentAlignment = Alignment.CenterStart) {
+                        val label = if (lang == "en") "Redirect now" else "Redirigeix ara"
+                        val width = maxWidth.value / androidx.compose.ui.platform.LocalDensity.current.fontScale
+                        val tint = windNameColor(ringColor, Ink)
+                        TextButton(onClick = {
+                            redirect()
+                            keyboard?.hide()
+                            focusManager.clearFocus()
+                        }, colors = ButtonDefaults.textButtonColors(contentColor = tint,
+                            containerColor = androidx.compose.ui.graphics.lerp(SuperficieAlta, ringColor, .10f)),
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            modifier = Modifier.heightIn(min = 40.dp).testTag("wind-redirect")
+                                .semantics { contentDescription = label }) {
+                            if (width < 108) Icon(Icons.Rounded.AltRoute, null, modifier = Modifier.size(20.dp))
+                            else Text(if (width > 128) label else if (lang == "en") "Redirect" else "Redirigeix",
+                                fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                } else if (!showModel) Spacer(Modifier.weight(1f))
                 if (showModel && onModel != null) {
                     val tint = if (modelPicked) windNameColor(ringColor, Ink) else Ink
                     Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
@@ -833,7 +873,7 @@ internal fun VentsComposer(
                                     modifier = Modifier.testTag("vents-send").minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape)
                                         .background(if (canSend) SendBg else Ink.copy(alpha = .12f))) {
                                     // La fletxa de la maqueta i de la portada, no un avió de paper girat.
-                                    Icon(Icons.Rounded.ArrowUpward, tr(lang, "app.vents.send"), tint = if (canSend) SendFg else Muted,
+                                    Icon(Icons.Rounded.ArrowUpward, sendLabel ?: tr(lang, "app.vents.send"), tint = if (canSend) SendFg else Muted,
                                         modifier = Modifier.size(21.dp))
                                 }
                             }

@@ -41,6 +41,17 @@ import org.json.JSONObject
  */
 data class ApresGroup(val wind: String, val name: String, val notes: List<String>)
 
+private val noFact = setOf("", "none", "null", "nil", "n/a", "no durable facts", "no durable facts about the user",
+    "nothing to remember", "cap fet durador", "res a recordar")
+private val bareNumbers = Regex("""\[[\d,\s]*\]""")
+private val spaceRun = Regex("""\s+""")
+
+/** Previously cached notices, including an old server's "- None", are not facts about someone. */
+internal fun visibleWindFacts(lines: List<String>): List<String> = lines.filterNot { line ->
+    val marker = line.trim { it.isWhitespace() || it in "-*•_`'\"«»“”‘’.,:;!?…()[]{}<>~" }
+    bareNumbers.matches(line.trim()) || marker.lowercase().replace(spaceRun, " ") in noFact
+}
+
 fun GregalApi.getApres(): List<ApresGroup> {
     val o = get("/api/winds/apres")
     fun list(a: JSONArray?) = a?.let { arr -> (0 until arr.length()).map { arr.optString(it).trim() }.filter { it.isNotEmpty() } }.orEmpty()
@@ -49,11 +60,18 @@ fun GregalApi.getApres(): List<ApresGroup> {
     val winds = o.optJSONArray("winds") ?: JSONArray()
     for (i in 0 until winds.length()) {
         val w = winds.optJSONObject(i) ?: continue
-        val notes = list(w.optJSONArray("notes"))
+        val notes = visibleWindFacts(list(w.optJSONArray("notes")))
         if (notes.isNotEmpty()) out += ApresGroup(w.optString("id"), w.optString("name"), notes)
     }
     return out
 }
+
+internal suspend fun Conn.forgetWindFacts(wind: String, facts: List<String>): Boolean =
+    withContext(Dispatchers.IO) {
+        try { api().forgetApres(wind, facts) }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { false }
+    }
 
 fun GregalApi.forgetApres(wind: String, facts: List<String>): Boolean =
     post("/api/winds/apres", JSONObject().put("wind", wind).put("all", JSONArray(facts))).optBoolean("ok", false)
@@ -72,6 +90,8 @@ internal fun apresCopy(lang: String, key: String, name: String = ""): String {
         "remember" -> if (en) "Memory updated" else "Memòria actualitzada"
         "forget" -> if (en) "Forget it" else "Oblida-ho"
         "forgotten" -> if (en) "Forgotten." else "Oblidat."
+        "forgetFailed" -> if (en) "Could not confirm removal. Check the memory and try again."
+            else "No s’ha pogut confirmar que s’hagi esborrat. Revisa la memòria i torna-ho a provar."
         "error" -> if (en) "Could not load it." else "No s'ha pogut carregar."
         else -> key
     }
@@ -84,7 +104,12 @@ internal fun apresCopy(lang: String, key: String, name: String = ""): String {
  * amb la llista i el botó sempre a la vista.
  */
 @Composable
-internal fun MemoryNotice(lang: String, facts: List<String>, onForget: () -> Unit) {
+internal fun MemoryNotice(lang: String, raw: List<String>, onForget: suspend (List<String>) -> Boolean) {
+    val facts = remember(raw) { visibleWindFacts(raw) }
+    if (facts.isEmpty()) return
+    val scope = rememberCoroutineScope()
+    var saving by remember(facts) { mutableStateOf(false) }
+    var failed by remember(facts) { mutableStateOf(false) }
     var forgot by remember(facts) { mutableStateOf(false) }
     var open by remember(facts) { mutableStateOf(false) }
     val shape = GregalShape.small
@@ -96,7 +121,7 @@ internal fun MemoryNotice(lang: String, facts: List<String>, onForget: () -> Uni
             .animateContentSize().testTag("memory-notice"),
     ) {
         Row(
-            Modifier.heightIn(min = 32.dp).clickable(enabled = !forgot, role = Role.Button,
+            Modifier.heightIn(min = 32.dp).clickable(enabled = !forgot && !saving, role = Role.Button,
                 onClickLabel = if (open) (if (lang == "en") "Hide" else "Amaga") else (if (lang == "en") "Show" else "Mostra")) { open = !open }
                 .padding(horizontal = 10.dp, vertical = 4.dp).testTag("memory-toggle"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -114,7 +139,17 @@ internal fun MemoryNotice(lang: String, facts: List<String>, onForget: () -> Uni
             if (forgot) Text(apresCopy(lang, "forgotten"), color = Muted, style = GregalType.bodySmall, modifier = Modifier.padding(bottom = 10.dp))
             else {
                 facts.forEach { Text(it, color = Tinta, style = GregalType.bodySmall, modifier = Modifier.padding(vertical = 2.dp)) }
-                TextButton(onClick = { forgot = true; open = false; onForget() }, modifier = Modifier.testTag("memory-forget"),
+                if (failed) Text(apresCopy(lang, "forgetFailed"), color = MaterialTheme.colorScheme.error, style = GregalType.bodySmall)
+                TextButton(enabled = !saving, onClick = {
+                    saving = true
+                    failed = false
+                    scope.launch {
+                        forgot = onForget(facts)
+                        failed = !forgot
+                        open = !forgot
+                        saving = false
+                    }
+                }, modifier = Modifier.testTag("memory-forget"),
                     contentPadding = PaddingValues(horizontal = 0.dp)) {
                     Text(apresCopy(lang, "forget"), color = Sea, fontSize = GregalSize.small)
                 }
@@ -125,7 +160,9 @@ internal fun MemoryNotice(lang: String, facts: List<String>, onForget: () -> Uni
 
 @Composable
 internal fun ApresDialog(conn: Conn, lang: String, onDismiss: () -> Unit) {
-    var groups by remember { mutableStateOf<List<ApresGroup>?>(null) }
+    var groups by remember(conn) { mutableStateOf<List<ApresGroup>?>(null) }
+    var pending by remember(conn) { mutableStateOf(false) }
+    var failed by remember(conn) { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(conn) {
@@ -143,11 +180,20 @@ internal fun ApresDialog(conn: Conn, lang: String, onDismiss: () -> Unit) {
                 }
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(apresCopy(lang, "help"), color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                    if (failed) Text(apresCopy(lang, "forgetFailed"), color = MaterialTheme.colorScheme.error, style = GregalType.bodySmall)
                     val g = groups
                     when {
-                        g != null -> ApresContent(lang, g) { wind, fact ->
-                            groups = g.map { if (it.wind == wind) it.copy(notes = it.notes - fact) else it }.filter { it.notes.isNotEmpty() }
-                            scope.launch { runCatching { withContext(Dispatchers.IO) { conn.api().forgetApres(wind, listOf(fact)) } } }
+                        g != null -> ApresContent(lang, g, enabled = !pending) { wind, fact ->
+                            if (!pending) {
+                                pending = true
+                                failed = false
+                                scope.launch {
+                                    if (conn.forgetWindFacts(wind, listOf(fact))) {
+                                        groups = g.map { if (it.wind == wind) it.copy(notes = it.notes - fact) else it }.filter { it.notes.isNotEmpty() }
+                                    } else failed = true
+                                    pending = false
+                                }
+                            }
                         }
                         error -> Text(apresCopy(lang, "error"), color = Muted, fontSize = GregalSize.body)
                         else -> CircularProgressIndicator(Modifier.size(24.dp))
@@ -160,7 +206,7 @@ internal fun ApresDialog(conn: Conn, lang: String, onDismiss: () -> Unit) {
 
 /** Els grups (personal i per vent), amb ✕ per oblidar. Pura (ApresTest). */
 @Composable
-internal fun ApresContent(lang: String, groups: List<ApresGroup>, onForget: (wind: String, fact: String) -> Unit) {
+internal fun ApresContent(lang: String, groups: List<ApresGroup>, enabled: Boolean = true, onForget: (wind: String, fact: String) -> Unit) {
     if (groups.isEmpty()) { Text(apresCopy(lang, "empty"), color = Muted, fontSize = GregalSize.body); return }
     for (g in groups) {
         Column(
@@ -174,7 +220,7 @@ internal fun ApresContent(lang: String, groups: List<ApresGroup>, onForget: (win
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(n, color = Ink, fontSize = GregalSize.body, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
                     Box(Modifier.size(48.dp).semantics { role = Role.Button; contentDescription = apresCopy(lang, "forget") + ": " + n }
-                        .clickable { onForget(g.wind, n) }.testTag("apres-x-${g.wind}-$i"), contentAlignment = Alignment.Center) {
+                        .clickable(enabled = enabled) { onForget(g.wind, n) }.testTag("apres-x-${g.wind}-$i"), contentAlignment = Alignment.Center) {
                         Text("✕", color = Muted, fontSize = GregalSize.body)
                     }
                 }

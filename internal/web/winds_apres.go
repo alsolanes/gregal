@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,23 +30,18 @@ const memoryKind = "memory"
 func (s *Server) startWindMemoryLearnInThread(w companion.Wind, question, answer string, hist *windHistoryEntry) {
 	revision := companion.WindMemoryRevision(s.windStateDir(), w.ID)
 	goBackground(func() {
-		before := map[string]bool{}
-		for _, n := range companion.WindMemoryNotes(s.windStateDir(), w.ID) {
-			before[n] = true
-		}
-		s.windMemoryLearnRevision(w, question, answer, revision)
-		var learned []string
-		for _, n := range companion.WindMemoryNotes(s.windStateDir(), w.ID) {
-			if !before[n] {
-				learned = append(learned, n)
-			}
-		}
+		learned := s.windMemoryLearnRevision(w, question, answer, revision)
 		if len(learned) == 0 || hist == nil {
 			return
 		}
 		turn := windDirectTurn(s, w.ID)
 		turn.Lock()
 		defer turn.Unlock()
+		current := companion.WindMemoryNotes(s.windStateDir(), w.ID)
+		learned = slices.DeleteFunc(learned, func(n string) bool { return !slices.Contains(current, n) })
+		if len(learned) == 0 {
+			return
+		}
 		_ = s.appendWindThread(w, hist, llm.Message{Role: "assistant", Kind: memoryKind, Content: strings.Join(learned, "\n"),
 			SpeakerID: w.ID, SpeakerName: w.Name, Ts: time.Now().Unix()})
 	})

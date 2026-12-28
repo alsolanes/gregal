@@ -3,6 +3,7 @@ package agent
 import (
 	"crypto/sha256"
 	"encoding/binary"
+	"encoding/json"
 	"io"
 	"strings"
 
@@ -56,16 +57,24 @@ func (s *stepSequence) observe(n int, at func(int) (llm.ToolCall, string, bool))
 		}
 		poll = poll || name == "bash_output"
 		add(name)
-		if name == "bash" {
-			// A model may change the description of the same command.
-			args = DoomSig(name, args)
-		}
-		add(strings.TrimSpace(args))
+		add(cycleArguments(name, args))
 		add(out)
 	}
 	var sum [sha256.Size]byte
 	h.Sum(sum[:0])
 	return s.record(sum, n > 1 || poll)
+}
+
+func cycleArguments(name, args string) string {
+	if name == "bash" {
+		// A model may change the description of the same command.
+		args = DoomSig(name, args)
+	} else if fields := loopFields(args); fields != nil {
+		// Ordering and whitespace between JSON fields are immaterial.
+		ordered, _ := json.Marshal(fields)
+		args = string(ordered)
+	}
+	return strings.TrimSpace(args)
 }
 
 func (s *stepSequence) record(sum [sha256.Size]byte, checkSingle bool) (guide string, stuck bool) {

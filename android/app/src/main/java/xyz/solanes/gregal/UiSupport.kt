@@ -43,7 +43,12 @@ import java.io.InputStream
  */
 @Composable
 fun NoticeHost(vm: GregalViewModel) {
-    val snack = remember { SnackbarHostState() }
+    SnackbarHost(rememberNoticeHostState(vm))
+}
+
+@Composable
+internal fun rememberNoticeHostState(vm: GregalViewModel): SnackbarHostState {
+    val snack = remember(vm) { SnackbarHostState() }
     LaunchedEffect(vm) {
         vm.notice.collect { t ->
             if (t.isEmpty()) return@collect
@@ -52,7 +57,7 @@ fun NoticeHost(vm: GregalViewModel) {
             launch { snack.showSnackbar(t, withDismissAction = true) }
         }
     }
-    SnackbarHost(snack)
+    return snack
 }
 
 /** Botó d'actualitzar de la barra de dalt; mentre carrega, un indicador petit. */

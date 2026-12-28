@@ -65,21 +65,22 @@ func (m *windLoopModel) step(ctx context.Context, history []llm.Message) (string
 // Evidence applies to one proposed answer. Retries reuse it because no
 // new tool results can arrive until we return control to the agent loop.
 type windEvidence struct {
-	inbox, noAction bool
+	inbox, noAction, pendingTests bool
 }
 
 func (m *windLoopModel) evidence(ctx context.Context, history []llm.Message) windEvidence {
 	h := agent.StepEvidence(ctx, history)
 	m.siteEdit.observe(h)
 	e := windEvidence{
-		inbox:    inboxUnchecked(h) && m.server.inboxConnected(),
-		noAction: m.work && !windActionEvidence(h),
+		inbox:        inboxUnchecked(h) && m.server.inboxConnected(),
+		noAction:     m.work && !windActionEvidence(h),
+		pendingTests: m.work && outstandingWindTests(agent.ToolOutcomes(h)),
 	}
 	return e
 }
 
 func (e windEvidence) hold() bool {
-	return e.inbox || e.noAction
+	return e.inbox || e.noAction || e.pendingTests
 }
 
 func (e windEvidence) check(server *Server, text string) (note, fallback string) {
@@ -87,7 +88,7 @@ func (e windEvidence) check(server *Server, text string) (note, fallback string)
 	case e.inbox && inboxInvented(text):
 		note = inboxCheckNote
 		fallback = server.tr("No he pogut comprovar el correu o el calendari.", "I could not check the inbox or calendar.")
-	case e.noAction && windClaimsWork(text):
+	case e.noAction && !e.pendingTests && windClaimsWork(text):
 		note = "[TASK MODE] No successful action is recorded. Check the actual state. Do only authorized work. Never repeat side effects. If blocked, explain why."
 		fallback = server.windMissingAction()
 	}
@@ -114,7 +115,11 @@ func (m *windLoopModel) answer(ctx context.Context, history []llm.Message, final
 			if fallback != "" {
 				text = fallback
 			}
-			m.events.emit("token", text)
+			// A failed check may still trigger a repair leg. Never stream a
+			// speculative completion before that decision is made.
+			if !e.pendingTests {
+				m.events.emit("token", text)
+			}
 			break
 		}
 		m.retried = true

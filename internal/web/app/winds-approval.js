@@ -21,6 +21,13 @@
     }
     const what = String(a.what || '').trim();
     const full = String(a.detail || what);
+    if (a.kind === 'skill_save') {
+      return {
+        q: t('Vols desar aquesta skill?', 'Save this skill?'),
+        sub: '',
+        preview: { kind: 'skill', main: what, sub: full, brief: what },
+      };
+    }
     const external = a.name === 'connector' || a.name === 'gh_pr_create' || String(a.name || '').startsWith('mcp_');
     const edit = !external && /^(write|edit|patch)\s+(.+)$/.exec(what);
     if (edit) {

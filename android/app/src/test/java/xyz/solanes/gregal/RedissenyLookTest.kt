@@ -266,7 +266,7 @@ class RedissenyLookTest {
                             Spacer(Modifier.height(GregalChat.gapBetween))
                             WindBubble(GregalViewModel.PetMsg("pet", "Aquesta setmana n'hi ha tres de destacats:\n\n- **Un model obert** de 70B amb llicència permissiva.\n- **Una versió petita** pensada per al mòbil.\n- **Una actualització** amb context més llarg.\n\nSi vols, te'n faig una comparativa."),
                                 Color(0xFFE0A26B), tail = true, showMeta = true)
-                            MemoryNotice("ca", listOf("Li interessen els models oberts", "Prefereix respostes curtes")) {}
+                            MemoryNotice("ca", listOf("Li interessen els models oberts", "Prefereix respostes curtes")) { true }
                         }
                         VentsComposer("ca", TextFieldValue(""), {}, "Escriu a Llam…", canSend = false, accent = Color(0xFFE0A26B)) {}
                     }

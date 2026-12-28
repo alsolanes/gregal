@@ -437,12 +437,15 @@ private fun GregalViewModel.cancelTurn(kind: String, id: String) {
 
 // Steer: missatge lliurat al torn que treballa (POST /api/winds/steer).
 // La bombolla surt al xat com a missatge d'usuari normal; si el torn
-// ja s'ha acabat al servidor (409), es reenvia com a missatge nou.
+// ja s'ha acabat al servidor (409), només els afegits s'envien com a
+// missatges nous. Les rectificacions tornen a l'esborrany del fil.
 internal fun GregalViewModel.sendSteer(id: String, msg: String, rotllana: Boolean, queuedTs: Long = 0L, interrupt: Boolean = false) {
     val source = _conn.value
     val epoch = companionEpoch
     val store = if (rotllana) _rotllanaChat else _windChat
     val thread = if (rotllana) "" else shownWindThread(id)
+    val drafts = windDrafts
+    val redirect = if (interrupt && !rotllana) drafts.beginRedirect(id, thread, msg) ?: return else null
     val item = PetMsg("user", msg, kind = "steer_sending", ts = if (queuedTs > 0) queuedTs else System.currentTimeMillis())
     store.update { chats -> chats + (id to chats[id].orEmpty().beforeLiveAnswer(item)) }
     viewModelScope.launch {
@@ -458,7 +461,16 @@ internal fun GregalViewModel.sendSteer(id: String, msg: String, rotllana: Boolea
             // A lost response could follow an already executed instruction.
             null
         }
-        if (!isCompanionOrigin(source, epoch) || (!rotllana && shownWindThread(id) != thread)) return@launch
+        if (!isCompanionOrigin(source, epoch) || windDrafts !== drafts) return@launch
+        if (redirect != null) drafts.finishRedirect(redirect, rejected = delivered == false)
+        if (!rotllana && shownWindThread(id) != thread) return@launch
+        if (redirect != null && delivered == false) {
+            store.update { chats ->
+                val old = chats[id] ?: return@update chats
+                chats + (id to old.filterNot { it === item })
+            }
+            return@launch
+        }
         val kind = when (delivered) {
             true -> "steer"
             false -> "steer_waiting"

@@ -56,14 +56,16 @@ class Canvas extends Node {
 // `real` runs the real winds.js too, so its face() hands faces to the player as the app does.
 function load({ files = null, reduced = false, winds = {}, real = false } = {}) {
   let now = 0;
-  const frames = [], fetched = [], events = {};
+  const frames = new Map(), timers = new Map(), fetched = [], events = {}, motion = [];
+  let serial = 0, count = 0, mutated;
+  const preference = { get matches() { return reduced; }, addEventListener(k, fn) { if (k === 'change') motion.push(fn); } };
   const doc = {
     hidden: false,
     createElement: tag => tag === 'canvas' ? new Canvas(doc) : new Node(tag, doc),
     createElementNS: (_, tag) => new Node(tag, doc),
     addEventListener(k, f) { (events[k] ||= []).push(f); },
   };
-  doc.root = new Node('root', doc);
+  doc.documentElement = doc.root = new Node('root', doc);
   let observer;
   class IntersectionObserver { constructor(f) { observer = this; this.f = f; this.targets = []; } observe(t) { this.targets.push(t); } unobserve(t) { this.targets = this.targets.filter(x => x !== t); } }
   // Every sheet exists unless the test lists the ones that do. A sheet's
@@ -75,7 +77,9 @@ function load({ files = null, reduced = false, winds = {}, real = false } = {}) 
       setImmediate(() => {
         if (files && !files.includes(name)) return this.onerror(new Error('404'));
         const mood = name.split('/')[1].split('.')[0], width = manifest.moods[mood].frames * SIZE;
-        this.pixels = new Uint8ClampedArray(width * SIZE * 4).fill(200);
+        // The fake canvas records frame coordinates separately. One row
+        // covers all colour assertions without tinting millions of fake pixels.
+        this.pixels = new Uint8ClampedArray(width * 4).fill(200);
         if (name.endsWith('.mask.webp')) { this.pixels.fill(0); this.pixels[3] = 255; }
         if (name.endsWith('.cap.webp')) { this.pixels.fill(0); this.pixels[7] = 255; }
         this.sheet = name;
@@ -87,8 +91,12 @@ function load({ files = null, reduced = false, winds = {}, real = false } = {}) 
   const window = {
     document: doc, Image, IntersectionObserver, Path2D: class { constructor(d) { this.d = d; } },
     performance: { now: () => now },
-    requestAnimationFrame: f => frames.push(f),
-    matchMedia: () => ({ matches: reduced }),
+    requestAnimationFrame(f) { frames.set(++serial, f); return serial; },
+    cancelAnimationFrame(id) { frames.delete(id); },
+    setTimeout(f, ms) { timers.set(++serial, {f, due:now+ms}); return serial; },
+    clearTimeout(id) { timers.delete(id); },
+    MutationObserver: class { constructor(f) { mutated = f; } observe() {} },
+    matchMedia: () => preference,
     fetch: async url => { fetched.push(url); return { ok: true, json: async () => manifest }; },
     gregalWinds: {
       hasNews: id => (winds.news || []).includes(id),
@@ -102,7 +110,14 @@ function load({ files = null, reduced = false, winds = {}, real = false } = {}) 
   return {
     chars: window.gregalCharacters, doc, fetched, moods, events, face: (...args) => window.gregalWinds.face(...args), kitIcon: kit => window.gregalWinds.kitIcon(kit),
     // One animation frame `ms` later.
-    frame(ms = 16) { now += ms; for (const f of frames.splice(0)) f(now); },
+    frame(ms = 16) {
+      now += ms;
+      for (const [id, timer] of [...timers]) if (timer.due <= now) { timers.delete(id); timer.f(); }
+      for (const [id, fn] of [...frames]) { frames.delete(id); count++; fn(now); }
+    },
+    frames: () => frames.size, timers: () => timers.size, frameCount: () => count,
+    reduce(value) { reduced=value; for (const f of motion) f(preference); },
+    prune() { mutated?.([{removedNodes:[{nodeType:1}]}]); },
     see(target, visible) { observer.f([{ target, isIntersecting: visible }]); },
     watched: target => observer.targets.includes(target),
   };
@@ -258,3 +273,80 @@ test('a custom Pelut silhouette is never replaced with the round animation', asy
   assert.equal(box.children[0], svg);
   assert.equal(env.fetched.length, 0);
 });
+
+test('idle playback follows sprite cadence, terminal moods and pointer holds stop frame requests',async()=>{
+ const env=load(), pair=svgFace(env)
+ env.chars.play(pair.svg,wind)
+ await settle()
+ const canvas=pair.box.children[0]
+ env.frame()
+ assert.equal(env.frames(),0,'wait for a new sprite rather than polling every display refresh')
+ assert.equal(env.timers(),1)
+ for(let i=0;i<60;i++)env.frame(1000/60)
+ assert.ok(env.frameCount()<=15,'12 fps with at most two refreshes around the initial draw')
+ env.events.pointermove[0]({clientX:0,clientY:120})
+ env.frame()
+ await settle()
+ env.frame()
+ assert.equal(lastDraw(canvas).sheet,'curl/look.webp')
+ assert.equal(env.frames(),0)
+ env.frame(2010)
+ assert.equal(lastDraw(canvas).sheet,'curl/idle.webp')
+ env.chars.mood(canvas,'done')
+ await settle()
+ env.frame(3000)
+ assert.equal(lastDraw(canvas).sx,(manifest.moods.done.frames-1)*SIZE)
+ assert.equal(env.frames()+env.timers(),0,'no work after the confetti lands')
+})
+
+test('reduced motion is live and a detached hidden player releases its observer',async()=>{
+ const env=load(), pair=svgFace(env,'reading')
+ env.chars.play(pair.svg,wind)
+ await settle()
+ const c=pair.box.children[0]
+ env.frame(260)
+ env.reduce(true)
+ assert.equal(lastDraw(c).sx,manifest.moods.reading.still*SIZE)
+ assert.equal(env.frames()+env.timers(),0)
+ env.reduce(false)
+ env.frame(370)
+ assert.notEqual(lastDraw(c).sx,manifest.moods.reading.still*SIZE)
+ env.see(c,false)
+ assert.equal(env.frames()+env.timers(),0)
+ pair.box.remove()
+ env.prune()
+ assert.equal(env.watched(c),false)
+})
+
+test('transient image failure can recover and a late failure cannot replace a newer mood',async()=>{
+ const files=[], env=load({files})
+ const first=svgFace(env)
+ env.chars.play(first.svg,wind); await settle()
+ assert.equal(first.box.children[0].tag,'svg')
+ files.push('curl/idle.webp','curl/idle.mask.webp')
+ const next=svgFace(env)
+ env.chars.play(next.svg,wind); await settle()
+ assert.equal(next.box.children[0].tag,'canvas')
+ const c=next.box.children[0]
+ env.chars.mood(c,'reading')
+ env.chars.mood(c,'idle')
+ await settle()
+ assert.equal(next.box.children[0].tag,'canvas')
+})
+
+test('the last face map cannot resurrect an evicted full-colour sheet',async()=>{
+ const env=load()
+ for(let n=0;n<8;n++){
+  const p=svgFace(env)
+  env.chars.play(p.svg,{...wind,id:'id'+n,color:'#12000'+n})
+  await settle()
+  p.box.remove()
+  env.frame()
+ }
+ const loads=()=>env.fetched.filter(u=>u.endsWith('curl/idle.webp')).length
+ assert.equal(loads(),8)
+ const again=svgFace(env)
+ env.chars.play(again.svg,{...wind,id:'id0',color:'#120000'})
+ await settle()
+ assert.equal(loads(),9,'oldest full sheet must leave the 32 MiB cache')
+})

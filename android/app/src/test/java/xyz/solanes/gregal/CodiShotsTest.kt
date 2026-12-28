@@ -153,12 +153,20 @@ class CodiShotsTest {
 
     @Composable
     private fun importAgent() = Column(Modifier.padding(vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        ProfileNoticeCard(AgentOffer("a", "1", "Hermes · casa", 4), "ca", {}) {}
+        val profiles = androidx.compose.runtime.remember {
+            ProfileOffers().apply {
+                load(org.json.JSONArray("""[
+                    {"ID":"a","Revision":"1","Label":"Hermes · casa","Count":4},
+                    {"ID":"b","Revision":"2","Label":"Hermes · feina","Count":2}
+                ]"""))
+            }
+        }
+        ProfileNotice(Conn("localhost", "1", ""), "ca", profiles, emptyList()) {}
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ImportNote("Agents detectats. Tria quin vols importar.")
             ImportGroup { ImportSource("Hermes · casa") {}; ImportSource("Hermes · feina") {} }
             ImportGroup {
-                ImportCheck("Totes", false, {}, help = "1 de 2")
+                ImportSelection("ca", listOf(0, 1), setOf(0), emptySet()) {}
                 ImportCheck("publica-web", true, {}, help = "web", open = {})
                 ImportCheck("copia", false, {}, open = {})
             }

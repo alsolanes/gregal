@@ -150,11 +150,14 @@ html.mode-dev body.studio-spaces #heroMore .home-pills{justify-content:flex-star
 /* Winds keeps the assistant, its role picker and the real conversation
    composer in the foreground. The home shelf disappears inside a thread. */
 html body.studio-spaces.shell-winds #windWorkspace .vw-content.vw-home {
-  background:var(--bg);padding:clamp(22px,6.6vh,90px) max(28px,calc((100% - var(--desk-wide))/2)) 32px;
-  min-height:0;overscroll-behavior:contain;
+  background:var(--bg);padding:clamp(12px,3.8vh,52px) max(28px,calc((100% - var(--desk-wide))/2)) 32px;
+  min-height:0;overscroll-behavior:contain;container:wind-home / inline-size;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;
+  align-content:start;align-items:start;grid-auto-rows:max-content;
 }
+#windWorkspace .vw-content.vw-home > *{grid-column:1/-1;min-width:0}
 html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-welcome{
-  position:relative;display:flex;flex-direction:column;align-items:center;margin:0 auto 23px;
+  position:relative;display:flex;flex-direction:column;align-items:center;margin:0 auto 18px;
   padding:0;width:100%;isolation:isolate;text-align:center;gap:0;max-width:none;
 }
 /* Reserve the portrait's place while the team loads or when the account
@@ -167,18 +170,21 @@ html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-welcome:not(:has
     transparent 68% 72%,#ee7147 72% 79%,transparent 79% 83%,#dc5c43 83% 89%,transparent 89% 93%,#d44e3e 93%);
 }
 html body.studio-spaces.shell-winds #windWorkspace .vw-home .desk-breeze{
-  position:absolute;z-index:-1;left:-4%;width:108%;pointer-events:none;top:51px;transform:translateY(-46%);
+  position:absolute;z-index:-1;left:-4%;width:108%;pointer-events:none;top:46px;transform:translateY(-46%);
 }
 html body.studio-spaces.shell-winds .desk-breeze svg{display:block;width:100%;height:auto}
 html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-welcome h1{
   font-family:inherit;font-weight:610;letter-spacing:-.052em;line-height:1.13;
-  color:var(--ink);font-size:clamp(36px,3.8vw,52px);margin:7px auto 10px;
+  color:var(--ink);font-size:clamp(34px,3.4vw,44px);margin:6px auto 7px;
 }
 html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-welcome p{
   margin:0;color:var(--desk-text);font-size:var(--t3);line-height:1.5;text-wrap:pretty;
 }
-html body.studio-spaces.shell-winds #windWorkspace .vw-portrait{margin:0 auto;width:106px;height:104px}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-portrait{margin:0 auto;width:96px;height:96px;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--vw-host,var(--accent-hi)) 18%,transparent),transparent);
+}
 html body.studio-spaces.shell-winds #windWorkspace .vw-portrait::before{display:none}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-portrait:not(.vw-portrait-group) .winds-face{width:96px;height:96px}
 html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer{
   width:100%;max-width:var(--desk-wide);box-sizing:border-box;
   background:var(--composer,var(--surface));border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);
@@ -196,6 +202,60 @@ html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-prompts {margin:
 html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-prompt {
   font:inherit;font-weight:480;font-size:var(--t2);color:var(--desk-text);
   height:auto;min-height:36px;border-radius:12px;line-height:1.2;white-space:normal;
+}
+/* Two calm destinations below the composer, stacked with the same reading order in a narrow pane. */
+#windWorkspace .vw-home .vw-start-winds,#windWorkspace .vw-home .vw-start-recent{
+  align-items:stretch;margin:20px 0 0;padding-top:8px;gap:3px;border-top:1px solid var(--desk-edge)
+}
+#windWorkspace .vw-home .vw-start-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:42px}
+#windWorkspace .vw-start-heading h2{color:var(--ink);line-height:1.25;font-family:inherit;font-size:var(--t3);font-weight:600;letter-spacing:-.02em;margin:0}
+#windWorkspace .vw-home .vw-start-heading button.vw-start-all{
+  color:var(--accent);border-radius:var(--r-sm);min-height:44px;font-size:var(--t2);
+  margin-right:-6px;padding:4px 7px;white-space:normal;line-height:1.3;text-align:right
+}
+#windWorkspace .vw-start-all[aria-expanded]::after{content:none}
+#windWorkspace .vw-home .vw-start-faces{flex-wrap:nowrap;overflow-x:auto;gap:4px;justify-content:safe center;padding-block:4px}
+#windWorkspace .vw-home button.vw-start-face{font-weight:500;min-width:58px;max-width:96px;flex:0 1 74px}
+#windWorkspace .vw-home .vw-start-face .winds-face{width:53px;height:53px}
+#windWorkspace .vw-home .vw-start-row{min-width:0;padding:4px;gap:10px}
+#windWorkspace .vw-home .vw-start-row[hidden]{display:none}
+#windWorkspace .vw-home .vw-start-row-copy{flex:1;align-items:stretch;flex-direction:column;gap:2px;line-height:1.35}
+#windWorkspace .vw-home .vw-start-row-copy strong{font-size:15px;font-weight:560}
+#windWorkspace .vw-home .vw-start-row-copy small{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+#windWorkspace .vw-home .vw-attention > :not(:empty){max-width:none;padding:10px 12px;gap:12px}
+#windWorkspace .vw-home .vw-attention > .vw-agent-offer:not(:empty){gap:0;padding:4px 12px 12px}
+#windWorkspace .vw-home :is(.vw-home-review,.vw-agent-offer) > .vw-ic{
+  width:38px;height:38px;box-sizing:border-box;padding:9px;border-radius:12px;background:var(--accent-soft);color:var(--accent)
+}
+@container wind-home (min-width:660px) {
+  #windWorkspace .vw-home .vw-attention > .vw-agent-offer:not(:empty){
+    grid-template-columns:38px minmax(0,1fr) fit-content(38%) auto 44px;
+    align-items:center;gap:3px 10px;padding:12px;
+  }
+  .vw-agent-offer > .vw-ic{display:grid;place-items:center;grid-column:1;grid-row:1/3}
+  .vw-offer-heading{display:contents}
+  .vw-offer-heading strong{grid-column:2;grid-row:1;align-self:end}
+  .vw-agent-offer > [role=status]{grid-column:2;grid-row:2;align-self:start;line-height:1.35}
+  .vw-offer-actions{grid-column:3;grid-row:1/3;margin:0;justify-content:flex-end}
+  .vw-offer-next{grid-column:4;grid-row:1/3}
+  .vw-offer-dismiss{grid-column:5;grid-row:1/3}
+}
+#windWorkspace .vw-home .vw-home-review button{min-height:44px;color:var(--accent);font-weight:560}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home button.vw-portrait-group{display:flex;justify-content:center;align-items:center;width:154px}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home button.vw-portrait-group .winds-face{width:64px;height:64px;flex:none;margin-inline:-9px}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home button.vw-portrait-group .winds-face:first-child{order:1;z-index:1;width:84px;height:84px}
+html body.studio-spaces.shell-winds #windWorkspace .vw-home button.vw-portrait-group .winds-face:nth-child(3){order:2}
+@container wind-home (min-width:680px){
+  #windWorkspace .vw-home:has(.vw-start-recent) .vw-start-winds{grid-column:1}
+  #windWorkspace .vw-home:has(.vw-start-face + .vw-start-face) .vw-start-recent{grid-column:2}
+}
+@media (prefers-reduced-motion:no-preference){
+  #windWorkspace .vw-home .desk-breeze svg{animation:desk-wind-in .55s cubic-bezier(.16,.76,.32,1) both}
+  #windWorkspace .vw-home .vw-portrait[data-changed]{animation:desk-wind-switch .29s cubic-bezier(.23,.94,.33,1.18)}
+  #windWorkspace .vw-home .vw-start-face .winds-face{transition:translate .18s ease-out}
+  #windWorkspace .vw-home .vw-start-face:is(:hover,:focus-visible) .winds-face{translate:0 -3px}
+  @keyframes desk-wind-in {from{opacity:0;transform:translateY(7px) scaleX(.94)}}
+  @keyframes desk-wind-switch {from{opacity:.4;transform:translateY(5px) scale(.93)}}
 }
 .desk-shelf{
   display:grid;grid-template-columns:1.16fr 1fr;gap:16px;
@@ -322,10 +382,9 @@ html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-prompt {
 }
 @media print{.workspace-sky,.desk-shelf,.desk-breeze{display:none!important}}
 
-/* Keep the picker name readable in the assistant with a long model ID.
-   Reflow the pickers together above the six compact controls. */
+/* Let the model name shrink before it can push the send action away. */
 body.studio-spaces.shell-winds #windWorkspace .vw-composer .vw-model{
-  display:inline-flex;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0;
+  flex-wrap:nowrap;align-items:center;gap:6px;min-width:0;
 }
 body.studio-spaces.shell-winds #windWorkspace .vw-composer .vw-model[hidden]{display:none}
 body.studio-spaces.shell-winds #windWorkspace .vw-composer .vw-model-name{
@@ -333,27 +392,13 @@ body.studio-spaces.shell-winds #windWorkspace .vw-composer .vw-model-name{
 }
 body.studio-spaces.shell-winds #windWorkspace .vw-composer .vw-model-chev{flex:none}
 body.studio-spaces.shell-winds #side #windContextNav .vw-nav{background:transparent}
-body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer{container-type:inline-size}
-/* One row while it fits: the model name gives way first. */
-@container(min-width:541px) and (max-width:700px){
-  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-tools{flex-wrap:nowrap}
-}
-@container(max-width:540px){
-  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot {
-    display:flex;flex-wrap:wrap;justify-content:flex-start;column-gap:4px;row-gap:5px;
-  }
-  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot .vw-select:not([hidden]){
-    order:-2;flex:0 1 auto;max-width:38%;margin:0;
-  }
-  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot .vw-select select{min-height:34px}
-  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot .vw-model:not([hidden]){
-    order:-1;flex:0 1 auto;max-width:none;padding-inline:7px;
-  }
-  /* Who and which model on the first line; the compact controls start the next one. */
-  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-tools::before{content:'';flex:0 0 100%;height:0}
-  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot .vw-gabinet-toggle{font-size:var(--t1);padding:0 8px}
-  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot .vw-attach{padding:0;width:31px;height:34px}
-}
-@container(max-width:320px){
-  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-composer-foot .vw-gabinet-toggle{font-size:0;gap:0;min-width:32px}
+/* Compact message actions are shared with the thread view in winds-workspace.css. */
+@media(max-height:680px){
+  html body.studio-spaces.shell-winds #windWorkspace .vw-content.vw-home{padding-top:10px}
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-portrait{height:64px}
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-portrait:not(.vw-portrait-group) .winds-face{width:64px;height:64px}
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home button.vw-portrait-group .winds-face:first-child{width:70px;height:70px}
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .desk-breeze{top:33px;max-width:100%;left:0;opacity:.72}
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-welcome h1{font-size:32px;margin:2px auto}
+  html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-welcome{margin-bottom:12px}
 }

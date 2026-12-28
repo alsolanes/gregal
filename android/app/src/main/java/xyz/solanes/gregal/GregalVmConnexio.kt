@@ -45,8 +45,11 @@ internal fun GregalViewModel.isCompanionOrigin(source: Conn, epoch: Long) =
 internal fun GregalViewModel.resetServerState() {
     areaHistory.clear()
     companionEpoch++
+    persistentChats.value = emptyMap()
+    persistentSeedUsed()
     connectionAttempt?.cancel()
     connectionAttempt = null
+    restoringSession.value = false
     openingNotice.value = null
     MessageFocus.request.value = null
     decisions = WindDecisionGate()
@@ -63,6 +66,7 @@ internal fun GregalViewModel.resetServerState() {
     deletingWindSessions.clear()
     selectedWindThreads.clear()
     windNewPending.clear()
+    windDrafts.files.clear()
     windDrafts = ThreadDrafts()
     _windThreads.value = emptyList()
     _webs.value = WebsState()
@@ -261,6 +265,16 @@ fun GregalViewModel.connectRemote(host: String, port: String, token: String) {
     connect { go(Screen.Company) }
 }
 
+/** Binder calls to the notification service and launcher need neither
+ * the Activity nor the UI thread. Run once with the saved app language. */
+internal fun GregalViewModel.prepareLauncher() {
+    val lang = idioma.value
+    viewModelScope.launch(Dispatchers.IO) {
+        try { creaCanalActualitzacions(appContext) } catch (_: SecurityException) { }
+        publishQuickNoteShortcut(appContext, lang)
+    }
+}
+
 /** Reprèn la connexió desada en obrir l'app. */
 fun GregalViewModel.startSaved(p: Prefs) {
     when {
@@ -268,8 +282,9 @@ fun GregalViewModel.startSaved(p: Prefs) {
         // Sense token (has sortit o la sessió ha caducat) toca entrar de nou.
         p.host.isNotBlank() && p.token.isNotBlank() -> {
             setConn(Conn(p.host, p.port, p.token, p.usuari))
-            WindWatch.schedule(appContext)
+            restoringSession.value = true
             connect(retries = 8) { go(landing()) }
+            viewModelScope.launch(Dispatchers.IO) { WindWatch.schedule(appContext) }
         }
     }
 }

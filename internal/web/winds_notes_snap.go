@@ -46,7 +46,7 @@ func (s *Server) frozenWindNotes(windID, conv string, fresh map[string]string) m
 	key := s.windStateDir() + "|" + windID
 	windNotesMu.Lock()
 	defer windNotesMu.Unlock()
-	if snap, ok := windNotesSnaps[key]; ok && snap.conv == conv && time.Since(snap.at) < windNotesMaxAge && notesOnlyGrew(snap.blocks, fresh) {
+	if snap, ok := windNotesSnaps[key]; ok && snap.conv == conv && time.Since(snap.at) < windNotesMaxAge && snap.blocks["skills"] == fresh["skills"] && notesOnlyGrew(snap.blocks, fresh) {
 		return snap.blocks
 	}
 	windNotesSnaps[key] = windNotesSnap{conv: conv, at: time.Now(), blocks: fresh}

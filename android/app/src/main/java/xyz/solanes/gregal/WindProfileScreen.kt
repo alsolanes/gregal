@@ -31,7 +31,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun WindProfileDialog(vm: GregalViewModel, lang: String, wind: Wind, onDismiss: () -> Unit) {
+internal fun WindProfileDialog(vm: GregalViewModel, lang: String, wind: Wind, openSkills: Boolean = false, onDismiss: () -> Unit) {
     val profile by vm.windProfile.collectAsState()
     val busy by vm.windProfileBusy.collectAsState()
     val error by vm.windProfileError.collectAsState()
@@ -41,6 +41,7 @@ internal fun WindProfileDialog(vm: GregalViewModel, lang: String, wind: Wind, on
     val current = profile?.takeIf { it.wind.id == wind.id }
     GregalDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         WindProfileContent(vm, lang, current?.wind ?: wind, current, busy, error, chats[wind.id].orEmpty(), rutines.orEmpty(),
+            openSkills = openSkills,
             onDismiss = onDismiss,
             onRetry = { vm.loadWindProfile(wind.id) },
             onEdit = { onDismiss(); vm.showWindCreator(true, current?.wind ?: wind) },
@@ -53,8 +54,8 @@ internal fun WindProfileDialog(vm: GregalViewModel, lang: String, wind: Wind, on
 @Composable
 internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Wind, profile: WindProfile?, busy: Boolean, error: String?,
     messages: List<GregalViewModel.PetMsg>, routines: List<GregalApi.WindRutina>, onDismiss: () -> Unit, onRetry: () -> Unit, onEdit: () -> Unit,
-    onSaveKnowledge: (String, (Boolean) -> Unit) -> Unit, onChat: () -> Unit = {}) {
-    var tab by remember(wind.id) { mutableStateOf(0) }
+    onSaveKnowledge: (String, (Boolean) -> Unit) -> Unit, onChat: () -> Unit = {}, openSkills: Boolean = false) {
+    var tab by remember(wind.id, openSkills) { mutableIntStateOf(if (openSkills) 1 else 0) }
     // Les instruccions (el prompt) i les xifres de l'ofici no són el personatge:
     // queden plegades a «Instruccions i ofici», no a la cara de la fitxa.
     var behind by remember(wind.id) { mutableStateOf(false) }
@@ -74,7 +75,8 @@ internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Wind, p
     LaunchedEffect(wind.id, isWeather) { if (isWeather) vm.loadWeather(wind.id) }
     // Primer el que sap de tu; el caràcter és a «Instruccions i ofici». Amb
     // tres pestanyes caben totes; amb el calaix, la fila llisca.
-    val tabs = listOf("memory", "scheduled", "saved") + if (profile?.trade != null || !shelves.isNullOrEmpty()) listOf("calaix") else emptyList()
+    val tabs = listOf("memory", "skills", "scheduled", "saved") + if (profile?.trade != null || !shelves.isNullOrEmpty()) listOf("calaix") else emptyList()
+    LaunchedEffect(tabs.size) { if (tab > tabs.lastIndex) tab = 0 }
     Scaffold(containerColor = Pagina, modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
         bottomBar = {
             Surface(color = Superficie) {
@@ -101,6 +103,18 @@ internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Wind, p
         // es queden fixes, la informació del vent no té lloc. Ara el hero
         // llisca i les pestanyes es queden enganxades a dalt.
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+            if (tabs.getOrNull(tab) == "skills") {
+                item(key = "skill-owner") {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        WindHalo(accent, wind.faceStyle, size = 44, online = false)
+                        Column {
+                            Text(wind.name, color = Ink, style = GregalType.heading)
+                            Text(if (lang == "ca") "Biblioteca del vent" else "Wind library", color = Muted)
+                        }
+                    }
+                }
+            } else {
             item(key = "hero") {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -154,9 +168,10 @@ internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Wind, p
                     }
                 }
             }
+            }
             stickyHeader(key = "tabs") {
             // Amb calaix, quatre pestanyes no hi caben senceres: es poden fer lliscar.
-            if (tabs.size > 3) ScrollableTabRow(selectedTabIndex = tab, containerColor = Pagina, contentColor = Ink, edgePadding = 8.dp,
+            ScrollableTabRow(selectedTabIndex = tab.coerceAtMost(tabs.lastIndex), containerColor = Pagina, contentColor = Ink, edgePadding = 8.dp,
                 indicator = { positions ->
                     positions.getOrNull(tab)?.let { pos ->
                         with(TabRowDefaults) {
@@ -165,20 +180,8 @@ internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Wind, p
                     }
                 }) {
                 tabs.forEachIndexed { index, key ->
-                    Tab(selected = tab == index, onClick = { tab = index }, text = { Text(tr(lang, "app.vents.$key"), maxLines = 1) },
+                    Tab(selected = tab == index, onClick = { tab = index }, text = { Text(if (key == "skills") "Skills" else tr(lang, "app.vents.$key"), maxLines = 1) },
                         modifier = Modifier.testTag("profile-tab-$key"))
-                }
-            } else
-            TabRow(selectedTabIndex = tab, containerColor = Pagina, contentColor = Ink,
-                indicator = { positions ->
-                    positions.getOrNull(tab)?.let { pos ->
-                        with(TabRowDefaults) {
-                            SecondaryIndicator(Modifier.tabIndicatorOffset(pos), height = 3.dp, color = accent)
-                        }
-                    }
-                }) {
-                tabs.forEachIndexed { index, key ->
-                    Tab(selected = tab == index, onClick = { tab = index }, text = { Text(tr(lang, "app.vents.$key"), maxLines = 1) })
                 }
             }
             }
@@ -187,10 +190,17 @@ internal fun WindProfileContent(vm: GregalViewModel, lang: String, wind: Wind, p
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (error != null) ErrorBoard(tr(lang, "app.ui.errorTitle"), error, lang, onRetry)
                 when (tabs.getOrNull(tab)) {
+                    "skills" -> ShelfPanel(vm, lang, wind.id) { name ->
+                        if (vm.startingThread(wind.id)) {
+                            vm.notify(vm.appText("app.vents.busyOtherThread"))
+                        } else {
+                            vm.windDrafts.prepareSkill(wind.id, vm.shownWindThread(wind.id), name)
+                            onChat()
+                        }
+                    }
                     "memory" -> if (profile != null) {
                         Text(tr(lang, "app.vents.topicMemory"), color = Ink, fontWeight = FontWeight.SemiBold)
                         Text(tr(lang, "app.vents.topicMemoryHelp"), color = Muted, fontSize = GregalSize.small)
-                        if (!editing) ShelfPanel(vm, lang, wind.id)
                         if (editing) {
                             OutlinedTextField(draft, { draft = it }, enabled = !saving, minLines = 5,
                                 label = { Text(tr(lang, "app.vents.topicMemory")) }, modifier = Modifier.fillMaxWidth())

@@ -132,6 +132,42 @@ class CodiDrawerTest {
     }
 
     // La feina persistent (al servidor, per rondes) té la seva targeta: obre Feina a la pestanya Persistent.
+    @Test fun windChatBindsTheDraftOnceAndTheReceiptOpensThatTask() {
+        val id = "a".repeat(32)
+        val model = """{"name":"Local model","target":"it","allowed":true}"""
+        val index = """{"windDrafts":true,"models":{"draft":$model},"maxMinutes":90,"maxRounds":12}"""
+        val result = """{"id":"$id","wind":"ada","windName":"Ada","spec":{"scope":"draft","task":"Prova","minutes":30,"rounds":4},"worker":$model,"reviewer":$model,"result":{"status":"queued"}}"""
+        GregalTestServer { req, _ -> if (req.startsWith("POST")) result else index }.use { server ->
+            val vm = vm()
+            val key = "wind:ada:1"
+            vm.setConn(server.conn())
+            var cleared = 0
+            ui.setContent { MaterialTheme { PersistentHint(vm, key, "ca") } }
+            ui.runOnIdle {
+                vm.chatPersistence(key, "/persistent") {}
+                vm.chatPersistence(key, "Prova", wind = "ada") { cleared++ }
+                vm.chatPersistence(key, "Prova", wind = "ada") { cleared++ }
+            }
+            ui.waitUntil(8000) {
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+                vm.persistentChats.value.values.none { it.sending }
+            }
+            assertEquals("state " + vm.notice.value + ", requests " + server.requests.map { it.first },
+                id, vm.persistentChats.value.values.single().task)
+            assertEquals(1, cleared)
+            val sent = server.requests.single { it.first.startsWith("POST /api/persistent") }
+            assertEquals("ada", org.json.JSONObject(sent.second).getString("wind"))
+            ui.onNodeWithText("Persistent · Veure la feina").performClick()
+            ui.runOnIdle {
+                assertEquals(Screen.Feina, vm.screen.value)
+                assertEquals(id, vm.persistentTaskId)
+                vm.resetServerState()
+                assertEquals("", vm.persistentTaskId)
+                assertTrue(vm.persistentChats.value.isEmpty())
+            }
+        }
+    }
+
     @Test fun persistentCommandTogglesOnlyThisConversation() {
         val vm = vm()
         var consumed = 0

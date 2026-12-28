@@ -1,6 +1,12 @@
 package xyz.solanes.gregal
 
 import android.app.Application
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
@@ -93,6 +99,43 @@ class WindAsksTest {
         ui.setContent { CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
             MaterialTheme(colorScheme = LightPal.scheme()) { WindAskCards(vm, lang, androidx.compose.ui.graphics.Color(0xFF29BCA3), busy = false, wind = zefir) }
         } }
+    }
+
+    @Test fun typingAtLargeScaleLeavesTheWholeSkillAndBothDecisionsReachableBelowTheHeader() {
+        val vm = offlineVm()
+        val ask = GregalApi.WindAsk("wa-long", "approve", name = "skill", kind = "skill_save",
+            what = "Desa la skill «resum» · Zèfir", detail = (1..30).joinToString("\n") { "$it. Revisa el pas $it." })
+        vm.handleWindAskEvent(GregalApi.WindStreamEvent.Ask(ask))
+        var sent = 0
+        var redirects = 0
+        var height = 0
+        ui.setContent {
+            val density = Density(LocalDensity.current.density, 1.4f)
+            CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false, LocalDensity provides density) {
+                MaterialTheme(colorScheme = LightPal.scheme()) {
+                    Box(Modifier.width(320.dp).height(430.dp)) {
+                        WindChatDock(76.dp, { height = it }) {
+                            WindAskCards(vm, "ca", androidx.compose.ui.graphics.Color(0xFF29BCA3), busy = false, wind = zefir)
+                            VentsComposer("ca", TextFieldValue("No desis res. Ajuda’m a tancar la caixa."), {}, "",
+                                canSend = true, busy = true, modelLabel = "prova", onModel = {}, onAttachImage = {},
+                                onRedirect = { redirects++ }) { sent++ }
+                        }
+                    }
+                }
+            }
+        }
+        ui.onNodeWithTag("wind-redirect").assertIsDisplayed()
+        val max = with(ui.density) { (430.dp - 76.dp).roundToPx() }
+        assertTrue("header clearance: $height of $max", height in 1..max+1)
+        ui.onNodeWithTag("ask-preview-skill").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("ask-allow").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("ask-decline").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("wind-redirect").performScrollTo().performClick()
+        assertEquals(1, redirects)
+        assertEquals(0, sent)
+        ui.onNodeWithTag("vents-send").performScrollTo().performClick()
+        assertEquals(1, sent)
+        assertEquals(1, redirects)
     }
 
     @Test fun aDocumentApprovalShowsTheFileAndWhereItIs() {

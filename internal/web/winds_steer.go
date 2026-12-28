@@ -28,6 +28,7 @@ type windSteerBox struct {
 	thread string
 	closed bool
 	inbox  []string
+	task   *windEncarrec // background turns keep corrections in the task's checkpoint
 	// taken: els que el model ja ha llegit i encara no s'han desat al fil
 	// (windSteerTaken). Sense això, en acabar el torn desapareixien.
 	taken []llm.Message
@@ -49,7 +50,11 @@ func windSteerBegin(key turnKey) func() []string {
 }
 
 func windSteerBeginFor(key turnKey, thread string) func() []string {
-	b := &windSteerBox{thread: thread}
+	return windSteerBeginTask(key, thread, nil)
+}
+
+func windSteerBeginTask(key turnKey, thread string, task *windEncarrec) func() []string {
+	b := &windSteerBox{thread: thread, task: task}
 	windSteerRegistry.Lock()
 	windSteerRegistry.boxes[key] = b
 	windSteerRegistry.Unlock()
@@ -84,12 +89,37 @@ func windSteerPost(key turnKey, thread, text string, interrupt bool) bool {
 	if b == nil {
 		return false
 	}
+	if b.task == nil {
+		return b.post(thread, text, interrupt)
+	}
+	s := b.task.s
+	turn := windDirectTurn(s, key.id)
+	turn.Lock()
+	defer turn.Unlock()
+	if !b.post(thread, text, interrupt) {
+		return false
+	}
+	// Background requests don't have a foreground stream to append the
+	// user's message. Keep the durable task and the visible chat in sync.
+	if w, ok := s.winds.ByID(key.id); ok {
+		s.appendWindUserMessages(w, windHistoryFor(s, b.thread), []string{text})
+	}
+	return true
+}
+
+func (b *windSteerBox) post(thread, text string, interrupt bool) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.closed || thread != "" && b.thread != thread {
 		return false
 	}
-	b.inbox = append(b.inbox, text)
+	if b.task != nil {
+		if err := b.task.addPending(text); err != nil {
+			return false
+		}
+	} else {
+		b.inbox = append(b.inbox, text)
+	}
 	if interrupt {
 		b.abort = true
 		for _, stop := range b.stops {
@@ -99,7 +129,16 @@ func windSteerPost(key turnKey, thread, text string, interrupt bool) bool {
 	return true
 }
 
-// Register only a proposal or a passive wait. The correction stays in the
+func (b *windSteerBox) superseded() bool {
+	if b == nil {
+		return false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.abort
+}
+
+// Register only a proposal, a permission check or a passive wait. The correction stays in the
 // inbox until the loop can apply it at the next safe step.
 func (b *windSteerBox) interruptible(parent context.Context) (context.Context, func() bool) {
 	if b == nil {
@@ -123,7 +162,7 @@ func (b *windSteerBox) interruptible(parent context.Context) (context.Context, f
 		defer b.mu.Unlock()
 		cancel()
 		delete(b.stops, ctx)
-		return b.abort && len(b.inbox) != 0 && parent.Err() == nil
+		return b.abort && (b.task != nil || len(b.inbox) != 0) && parent.Err() == nil
 	}
 }
 
@@ -138,6 +177,9 @@ func windSteerDrain(key turnKey) []string {
 	out := b.inbox
 	b.inbox = nil
 	b.abort = false
+	if b.task != nil {
+		return b.task.pendingAtStep()
+	}
 	for _, m := range out {
 		b.taken = append(b.taken, llm.Message{Role: "user", Content: m, Ts: time.Now().Unix()})
 	}

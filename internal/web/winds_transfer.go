@@ -560,7 +560,7 @@ func (s *Server) importTransfer(id string, b transferBundle) (transferResult, er
 		result.Counts.Winds++
 		result.Counts.MemoryBytes += len(companion.LoadWindMemory(s.windStateDir(), p.ID))
 		result.Counts.KnowledgeBytes += len(s.windBrain(p.ID))
-		result.Counts.Skills += len(s.windSkills(p.ID))
+		result.Counts.Skills += len(s.windHeaders(p.ID))
 	}
 	if b.Kind == "rot" {
 		if _, ok := s.rotllanaByID(result.ID); !ok {

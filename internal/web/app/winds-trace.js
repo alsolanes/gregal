@@ -61,7 +61,7 @@
   }
 
   // En acabar: res no queda «en marxa».
-  function finish(s) { for (const x of s?.items || []) if (x.state === 'running') x.state = x.kind === 'tool' ? 'ok' : 'done'; }
+  function finish(s) { for (const x of s?.items || []) if (x.state === 'running') x.state = x.kind === 'tool' ? (x.tool === 'skill' ? 'failed' : 'ok') : 'done'; }
   const running = s => { const x = s?.items[s.items.length - 1]; return x && x.state === 'running' ? x : null; };
   // Un pas és una crida a una eina, com a la feina desada d'una resposta acabada
   // (fromWork): el que pensa entre crida i crida no compta, i els comptes coincideixen.
@@ -73,6 +73,7 @@
     let a = null;
     try { a = JSON.parse(args || ''); } catch (_) { return ''; }
     if (!a || typeof a !== 'object') return '';
+    if (tool === 'skill') return String(a.action || '').trim().toLowerCase() === 'search' ? '' : oneLine(a.name || a.nom);
     for (const k of ['command', 'cmd', 'path', 'file_path', 'file', 'pattern', 'query', 'q', 'url', 'name', 'action'])
       if (typeof a[k] === 'string' && a[k].trim()) return oneLine(a[k]);
     return '';
@@ -162,10 +163,24 @@
     return box;
   }
   const workedLabel = (lang, ms) => (ms || 0) < 1000 ? tr(lang, 'Ha treballat', 'Worked') : tr(lang, 'Ha treballat ', 'Worked for ') + elapsed(ms);
+  // Failed reads, searches, attached files and saves are not evidence that
+  // a procedure was consulted. Work summaries never include its contents.
+  function openedSkills(work) {
+    const names = new Set();
+    for (const step of work?.steps || []) {
+      if (step.tool !== 'skill' || step.failed) continue;
+      try {
+        const a = JSON.parse(step.args), name = a.name || a.nom;
+        if (typeof name === 'string' && name.trim() && !a.file && !['search','save'].includes(String(a.action || '').trim().toLowerCase()))
+          names.add(oneLine(name, 44));
+      } catch { /* Older clients may have truncated the preview. */ }
+    }
+    return [...names];
+  }
   function paintHead(box) {
     const lang = langNow(), sum = box.firstChild, n = box._steps || 0;
     if (sum.firstChild.className === 'vw-trace-label')
-      sum.firstChild.textContent = box._worked !== undefined ? workedLabel(lang, box._worked)
+      sum.firstChild.textContent = box._worked !== undefined ? (box._procedures || workedLabel(lang, box._worked))
         : box.open ? tr(lang, 'Amaga què fa', 'Hide what it’s doing') : tr(lang, 'Mostra què fa', 'Show what it’s doing');
     // Si n'hi havia més dels que es desen, el compte diu el total.
     sum.lastChild.textContent = stepsLabel(lang, Math.max(n, box._total || 0));
@@ -181,6 +196,11 @@
   // El bloc plegat d'una resposta: els passos es pinten només quan s'obre.
   function workBlock(work) {
     const box = block({ worked: work?.ms || 0, total: work?.total || 0 });
+    const names = openedSkills(work);
+    if (names.length) {
+      box._procedures = tr(langNow(), 'Ha consultat ', 'Read ') + names[0] + (names.length>1 ? ' +'+(names.length-1) : '');
+      box.className += ' vw-has-procedure';
+    }
     box._steps = (work?.steps || []).length;
     paintHead(box);
     box.addEventListener?.('toggle', () => { if (box.open && !box._painted) { box._painted = true; paint(box, fromWork(work)); } });
@@ -218,6 +238,20 @@
     code.textContent = target(x.tool, x.args);
     st.textContent = x.state === 'failed' ? tr(lang, 'ha fallat', 'failed') : '';
     body.replaceChildren();
+    if (x.tool === 'skill') {
+      let fields;
+      try { fields = JSON.parse(x.args); } catch { fields = null; }
+      const action = String(fields?.action || '').trim().toLowerCase(), running = x.state === 'running';
+      const labels = action === 'save' ? ['Desant la skill','Saving skill','Ha desat la skill','Saved skill']
+        : action === 'search' ? ['Cercant skills','Searching skills','Ha cercat skills','Searched skills']
+        : fields?.file ? ['Llegint un adjunt','Reading an attachment','Ha llegit un adjunt','Read an attachment']
+        : ['Consultant instruccions','Reading instructions','Ha consultat','Read'];
+      what.textContent = x.state === 'failed' ? 'Skill'
+        : running ? tr(lang, labels[0], labels[1]) : tr(lang, labels[2], labels[3]);
+      // Older servers could include the whole body in arguments or results.
+      body.append(el('small', '', tr(lang, 'El contingut de la skill és privat.', 'Skill contents are private.')));
+      return;
+    }
     if (x.args) section(body, tr(lang, 'Arguments', 'Arguments'), argsText(x.args));
     if (x.state !== 'running') section(body, tr(lang, 'Resultat', 'Result'), x.result || tr(lang, 'Sense sortida', 'No output'));
     else body.append(el('small', 'vw-trace-wait', tr(lang, 'En marxa…', 'Running…')));
@@ -240,5 +274,5 @@
     if (follow && list.scrollHeight) list.scrollTop = list.scrollHeight;
   }
 
-  root.gregalWindTrace = { create, reset, apply, finish, running, steps, target, family, verb, nowLabel, elapsed, taskNow, stepsLabel, argsText, block, paint, fromWork, workBlock, workedLabel };
+  root.gregalWindTrace = { create, reset, apply, finish, running, steps, target, family, verb, nowLabel, elapsed, taskNow, stepsLabel, argsText, block, paint, fromWork, workBlock, workedLabel, openedSkills };
 })(typeof window !== 'undefined' ? window : globalThis);

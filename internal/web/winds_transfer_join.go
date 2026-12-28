@@ -97,7 +97,7 @@ func (s *Server) joinTransfer(id, into string, b transferBundle) (transferResult
 		}
 	}
 	have := map[string]bool{}
-	for _, sk := range s.windSkills(into) {
+	for _, sk := range s.windHeaders(into) {
 		have[strings.ToLower(sk.Nom)] = true
 	}
 	for _, sk := range w.Skills {

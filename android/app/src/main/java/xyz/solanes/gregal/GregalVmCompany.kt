@@ -424,12 +424,10 @@ internal fun GregalViewModel.endWindReply(id: String, complete: Boolean) {
 }
 
 /** «Oblida-ho» de l'avís «Memòria actualitzada» (POST /api/winds/apres). */
-fun GregalViewModel.forgetLearned(windId: String, facts: List<String>) {
-    val c = _conn.value
-    viewModelScope.launch {
-        val ok = withContext(Dispatchers.IO) { runCatching { c.api().forgetApres(windId, facts) }.getOrDefault(false) }
-        if (!ok) notify(appText("act.failed"))
-    }
+suspend fun GregalViewModel.forgetLearned(windId: String, facts: List<String>): Boolean {
+    val source = _conn.value
+    val epoch = companionEpoch
+    return source.forgetWindFacts(windId, facts) && isCompanionOrigin(source, epoch)
 }
 
 /**

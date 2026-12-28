@@ -651,7 +651,7 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 			out, err := DesaSkill(SkillsDirsOf(ctx), firstOf(a.Name, a.Nom), a.Description, a.Body)
 			return out, nil, err
 		}
-		return LlegeixSkillFitxer(dir, firstOf(a.Name, a.Nom), a.File, SkillsDirsOf(ctx)...)
+		return readSkillFile(ctx, dir, firstOf(a.Name, a.Nom), a.File, SkillsDirsOf(ctx)...)
 	case "knowledge_search":
 		out, err := knowledge.SearchTool(ctx, knowledge.Where{Project: procDirOr(dir), Session: session}, argsJSON)
 		return out, nil, err
