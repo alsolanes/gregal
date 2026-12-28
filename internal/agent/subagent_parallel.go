@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strings"
 	"sync/atomic"
+	"unicode"
 
 	"gregal/internal/config"
 	"gregal/internal/llm"
@@ -294,7 +295,7 @@ func pathFocuses(t string) []string {
 	seen := map[string]bool{}
 	for _, p := range focusPath.FindAllString(focusURL.ReplaceAllString(t, " "), -1) {
 		p = strings.Trim(p, "./")
-		if p == "" || seen[p] {
+		if strings.IndexFunc(p, unicode.IsLetter) < 0 || seen[p] {
 			continue
 		}
 		seen[p] = true

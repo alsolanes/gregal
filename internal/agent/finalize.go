@@ -241,7 +241,7 @@ const (
 
 // PreguntaAmpliacio demana CONTINUE <n> o FINAL (%d = topall del tros).
 // ParseAmpliacio accepta també CONTINUA (el prompt d'abans).
-const PreguntaAmpliacio = "You have used up the current chunk of steps. Look at the state (checklist and latest results). If the task is not finished and you are making progress, reply EXACTLY \"CONTINUE <n>\" with n between 1 and %d (the extra steps you need). Reply EXACTLY \"FINAL\" only if the task is done or you are stuck repeating the same thing without progress; in your next reply you will write the final summary without tools."
+const PreguntaAmpliacio = "Review the checklist, researcher brief and confirmed results. If done or stuck, reply only FINAL. Otherwise give one short user-facing sentence stating the new evidence and the remaining gap, without sensitive data. On a separate last line write CONTINUE <n> with n between 1 and %d. A new search alone is not progress."
 
 // PreguntaAmbEstat és la pregunta amb el checklist actual adjunt (si n'hi
 // ha): el model decideix amb dades, no a cegues.

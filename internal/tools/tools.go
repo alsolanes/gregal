@@ -401,7 +401,7 @@ func grepCarpeta(dir, path string, d fs.DirEntry) error {
 	}
 	// Una carpeta de núvol només es recorre si la cerca és a dins:
 	// obrir-ne els fitxers els baixa (walkguard.go).
-	if path != dir && (isCloudDir(base) || isWorktreesDir(path)) {
+	if path != dir && (isCloudDir(base) || isWorktreesDir(path) || nestedCheckout(path)) {
 		return filepath.SkipDir
 	}
 	return nil
@@ -651,7 +651,7 @@ func Glob(pattern, dir string, max int) (string, error) {
 				if full != dir && CarpetaDependencies(d.Name()) {
 					return filepath.SkipDir
 				}
-				if full != dir && (isCloudDir(d.Name()) || isWorktreesDir(full)) {
+				if full != dir && (isCloudDir(d.Name()) || isWorktreesDir(full) || nestedCheckout(full)) {
 					return filepath.SkipDir
 				}
 				return nil
@@ -1313,4 +1313,11 @@ func ShellStages(cmd string) []string {
 // compten `2>&1` ni `>/dev/null`).
 func HasFileRedirect(cmd string) bool {
 	return strings.ContainsAny(senseRedirSegura(cmd), "<>")
+}
+
+// A nested checkout may have a .git file (worktree) or directory.
+// An explicit search rooted there still works.
+func nestedCheckout(path string) bool {
+	_, err := os.Lstat(filepath.Join(path, ".git"))
+	return err == nil
 }
