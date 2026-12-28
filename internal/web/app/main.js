@@ -261,11 +261,22 @@ function setMore(open) {
   $('moreBtn').setAttribute('aria-expanded', String(open));
   if (open) {
     const r = $('moreBtn').getBoundingClientRect();
+    m.style.maxHeight = Math.max(80, innerHeight - r.bottom - 14) + 'px';
     m.style.top = (r.bottom + 6) + 'px';
     m.style.right = Math.max(8, innerWidth - r.right) + 'px';
   }
 }
-$('moreBtn').onclick = e => { e.stopPropagation(); setMore($('moreMenu').hidden); };
+$('moreBtn').onclick = e => { e.stopPropagation(); setMore($('moreMenu').hidden);
+  if (!e.detail && !$('moreMenu').hidden) moreItems()[0]?.focus();
+};
+function moreItems() {
+  return [...$('moreMenu').querySelectorAll('button:enabled')].filter(b => b.getClientRects().length);
+}
+$('moreMenu').addEventListener('keydown', e => {
+  const items = moreItems(), n = items.length, i = items.indexOf(e.target);
+  const next = {ArrowDown:(i+1)%n, ArrowUp:(i+n-1)%n, Home:0, End:n-1}[e.key];
+  if (typeof next === 'number' && n) { e.preventDefault(); e.stopPropagation(); items[next].focus(); }
+});
 document.addEventListener('click', e => {
   if (!$('moreMenu').hidden && !$('moreWrap').contains(e.target)) setMore(false);
 });

@@ -269,14 +269,14 @@ internal fun ChatActionsItems(
         modifier = Modifier.testTag("chat-menu-persistent"))
     val perm = onPerm != null && access != null
     if (onAutonomy != null || perm) MenuDivider()
-    if (onAutonomy != null) GregalMenuItem(tr(lang, "app.autonomous.menu"), { close(); onAutonomy() }, icon = Icons.Rounded.Bolt,
-        help = if (en) "In all chats with this Wind" else "A tots els xats amb aquest vent",
-        toggle = autonomous, tone = if (autonomous) MenuTone.Warning else MenuTone.Normal,
-        modifier = Modifier.testTag("chat-menu-autonomous"))
     if (onPerm != null && access != null) GregalMenuItem(tr(lang, "app.perm.menu"), { close(); onPerm() },
         icon = if (access == "full") Icons.Rounded.LockOpen else Icons.Rounded.Lock,
         value = tr(lang, "app.perm." + access + "Short"),
         modifier = Modifier.testTag("chat-menu-perm"))
+    if (onAutonomy != null) GregalMenuItem(tr(lang, "app.autonomous.menu"), { close(); onAutonomy() }, icon = Icons.Rounded.Bolt,
+        help = if (en) "In all chats with this Wind" else "A tots els xats amb aquest vent",
+        toggle = autonomous, tone = if (autonomous) MenuTone.Warning else MenuTone.Normal,
+        modifier = Modifier.testTag("chat-menu-autonomous"))
     if (onWiki == null && onComputer == null && onWallpaper == null && onTransfer == null && onMaintenance == null) return
     MenuDivider()
     var more by remember { mutableStateOf(false) }
