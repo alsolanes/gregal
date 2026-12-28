@@ -235,10 +235,10 @@ func TestMotorPressupostDemanaAmpliacio(t *testing.T) {
 	tn.Seguent() // pas 1
 	tn.RepPas("", []llm.ToolCall{cridaProva("1", "read", `{"path":"x.go"}`)}, nil)
 	p := tn.Seguent()
-	tn.RepExecucions([]Execucio{{Call: p.Calls[0], Sortida: "ok"}})
+	tn.RepExecucions([]Execucio{{Call: p.Calls[0], Sortida: "ERROR: no hi és"}})
 	p = tn.Seguent()
 	if p.Ordre != OrdreAmplia {
-		t.Fatalf("esgotat el pressupost, ha de preguntar si continuar: %v", p.Ordre)
+		t.Fatalf("esgotat el pressupost sense resultats, ha de preguntar si continuar: %v", p.Ordre)
 	}
 	tn.RepAmpliacio("CONTINUA 5", nil)
 	if tn.Limit() != 6 {
@@ -420,6 +420,25 @@ func TestAmpliacioContinuaSiLaChecklistEsAMitges(t *testing.T) {
 	torn.RepAmpliacio("potser", nil)
 	if !torn.sintesiDemanada {
 		t.Fatal("sense checklist pendent i sense CONTINUA, síntesi")
+	}
+}
+
+// En interactiu, amb resultats nous tampoc no es pregunta, i un «CONTINUE 1»
+// deixa marge per acabar.
+func TestInteractiuAmpliaAmbAvencos(t *testing.T) {
+	tools.TodoClear()
+	tn := tornProva(ModeCode, 1)
+	tn.Seguent()
+	c := cridaProva("r1", "read", `{"path":"a.go"}`)
+	tn.RepPas("", []llm.ToolCall{c}, nil)
+	finsAExecuta(t, tn, []Execucio{{Call: c, Sortida: "x"}})
+	if p := tn.Seguent(); p.Ordre != OrdrePasModel || p.Limit != 1+ChunkAmpliacio {
+		t.Fatalf("esperava un pas més, no l'ordre %d (límit %d)", p.Ordre, p.Limit)
+	}
+	abans := tn.Limit()
+	tn.RepAmpliacio("CONTINUE 1", nil)
+	if tn.Limit() != abans+minAmpliacio {
+		t.Fatalf("límit %d, volia %d", tn.Limit(), abans+minAmpliacio)
 	}
 }
 

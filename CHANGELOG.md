@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Codi, feines llargues sense interrupcions.** Quan treballa sol, Codi continua fins que acaba i ja no s'atura cada pocs passos a decidir si segueix. Una feina enllestida tampoc no surt com si s'hagués quedat sense passos.
+- **Codi, feines llargues sense interrupcions.** Mentre hi hagi avenços, Codi continua fins que acaba i ja no s'atura cada pocs passos a decidir si segueix. Tampoc no deixa la feina a mitges per falta de marge ni dona per esgotada una feina enllestida.
 - **Codi, cerques llargues quan calen.** El límit de 15 segons es pot ampliar si la cerca demana més temps.
 - **Els servidors de prova es mantenen oberts.** Si Codi demana una captura i no apareix cap finestra, el programa que ha engegat continua en marxa.
 - **Els clics arriben al botó.** A les pàgines amb desplaçament suau, l'agent podia clicar abans d'arribar-hi i pensar-se que el formulari no funcionava.

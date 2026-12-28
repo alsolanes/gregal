@@ -50,7 +50,7 @@ func TestAgentSintetitzaRespostaDesprésDelLimitDines(t *testing.T) {
 	if !strings.Contains(body, `"reply":"Resum final verificat."`) {
 		t.Fatalf("done sense resposta final:\n%s", body)
 	}
-	if got := calls.Load(); got != 4 {
-		t.Fatalf("calls=%d, esperava 2 passos d'eines + 1 pregunta d'ampliació (FINAL) + 1 síntesi", got)
+	if got := calls.Load(); got != 5 {
+		t.Fatalf("calls=%d, esperava 4 passos d'eines (l'ampliació no es pregunta) + 1 síntesi", got)
 	}
 }

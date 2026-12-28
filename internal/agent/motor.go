@@ -588,14 +588,15 @@ func (t *Torn) Seguent() Pas {
 	if t.sintesiDemanada {
 		return t.pas(Pas{Ordre: OrdreSintesi, Hist: append(t.histAmbSys(), llm.Message{Role: "user", Content: t.finalPrompt()})})
 	}
-	// En autònom no es pregunta: el model ja tanca quan respon sense eines,
-	// i cada pregunta era una crida de més que, en dir FINAL, feia passar
-	// per esgotada una feina acabada. Els topalls són els de potAmpliar.
-	if t.passos >= t.Limit() && t.autonom() && t.potAmpliar() {
+	// Amb avenços no es pregunta: el model ja tanca quan respon sense eines.
+	// Cada pregunta era una crida de més que tallava feina a mitges
+	// («CONTINUE 1» i s'ha acabat) o feia passar per esgotada una d'acabada.
+	// Els topalls són els de potAmpliar.
+	if t.passos >= t.Limit() && t.avenca() && t.potAmpliar() {
 		t.amplia(ChunkAmpliacio)
 	}
-	// Pressupost exhaurit: primer es pregunta al model si val la pena
-	// continuar; si no, síntesi final. Mai un torn buit. Quan el torn
+	// Pressupost exhaurit sense resultats nous: es pregunta al model si val
+	// la pena continuar; si no, síntesi final. Mai un torn buit. Quan el torn
 	// s'ha fet llarg (ampliacions gastades o ratxa de vermelles), la
 	// síntesi demana l'estat real del verd i del vermell: és el
 	// checkpoint amb l'usuari que abans ningú feia mai.
@@ -779,17 +780,22 @@ func (t *Torn) potAmpliar() bool {
 	if t.ratxa.BloquejaAmpliacio(t.autonom()) {
 		return false
 	}
-	if !t.autonom() {
-		done, _ := t.todoEstat()
-		if done <= t.evidence.done && !t.evidence.canExtend(t.ampliacions) {
-			return false
-		}
-	}
 	if t.ampliacions > 0 && t.execs <= t.execsSnap {
 		return false
 	}
 	return true
 }
+
+// avenca diu si el tros que s'acaba ha donat prou per obrir-ne un altre sense
+// preguntar. Una exploració que només llegeix sí que ho ha de justificar.
+func (t *Torn) avenca() bool {
+	done, _ := t.todoEstat()
+	return t.autonom() || done > t.evidence.done || t.evidence.canExtend(t.ampliacions)
+}
+
+// minAmpliacio és el marge mínim d'un tros: amb «CONTINUE 1» el model feia la
+// crida i el torn es tancava abans de poder respondre.
+const minAmpliacio = 5
 
 // amplia obre un tros més de n passos.
 func (t *Torn) amplia(n int) {
@@ -1644,6 +1650,7 @@ func (t *Torn) RepCompactacio(room RoomResult) []Event {
 func (t *Torn) RepAmpliacio(resp string, err error) []Event {
 	if err == nil {
 		if n, ok := ParseAmpliacio(resp); ok {
+			n = max(n, minAmpliacio)
 			t.amplia(n)
 			evs := []Event{notaClau("app.ampliaSegueix", n, t.Limit())}
 			if summary, decision, ok := strings.Cut(strings.TrimSpace(resp), "\n"); ok && strings.HasPrefix(strings.ToUpper(strings.TrimSpace(decision)), "CONTINU") {

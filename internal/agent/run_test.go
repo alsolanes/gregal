@@ -315,16 +315,11 @@ func TestParseAmpliacio(t *testing.T) {
 	}
 }
 
-// Esgotat el pressupost, el model decideix: CONTINUA amplia, FINAL tanca.
-// Servidor d'estat: amb tools → 2 reads i després writes reals (fan
-// créixer els execs: sense execs noves la 2a ampliació es denega); sense
-// tools → 1a CONTINUA, 2a FINAL, 3a síntesi.
+// Esgotat el pressupost sense resultats, el model decideix si continua; amb
+// resultats, el tros següent s'obre sense preguntar-ho.
 func TestRunNonInteractiveAmpliacio(t *testing.T) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "d.txt")
-	if err := os.WriteFile(f, []byte("DADES"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	wf := filepath.Join(dir, "w.txt")
 	inner, _ := json.Marshal(map[string]string{"path": f})
 	argsField, _ := json.Marshal(string(inner))
@@ -347,21 +342,18 @@ func TestRunNonInteractiveAmpliacio(t *testing.T) {
 		}
 		if !strings.Contains(body.String(), `"tools"`) {
 			senseEines++
-			switch senseEines {
-			case 1:
-				fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"CONTINUA 2"},"finish_reason":"stop"}]}`)
-			case 2:
-				fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"FINAL"},"finish_reason":"stop"}]}`)
-			default:
-				fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"fet i prou"},"finish_reason":"stop"}]}`)
-			}
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"CONTINUA 2"},"finish_reason":"stop"}]}`)
 			return
 		}
-		// Lectures i, per avançar el journal (progrés mesurable), una
-		// escriptura de debò: sense avenços la 2a ampliació es denega.
+		// Dues lectures d'un fitxer que no hi és (cap avenç: es pregunta) i
+		// després escriptures de debò (avenç: el tros s'obre sol).
 		eines++
 		if eines <= 2 {
 			fmt.Fprintf(w, `{"choices":[{"message":{"role":"assistant","content":"","tool_calls":[{"id":"c1","type":"function","function":{"name":"read","arguments":%s}}]},"finish_reason":"tool_calls"}]}`, argsField)
+			return
+		}
+		if eines > 9 {
+			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"fet i prou"},"finish_reason":"stop"}]}`)
 			return
 		}
 		innerW, _ := json.Marshal(map[string]string{"path": wf, "content": fmt.Sprintf("v%d", eines)})
@@ -373,16 +365,16 @@ func TestRunNonInteractiveAmpliacio(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 2 passos + 2 d'ampliació; la 2a pregunta diu FINAL → síntesi.
-	if res.Steps != 4 || res.Answer != "fet i prou" {
-		t.Fatalf("res=%+v", res)
+	// 2 passos, una pregunta, 7 escriptures (passen del límit de 7) i la resposta.
+	if res.Steps != 10 || res.Answer != "fet i prou" || senseEines != 1 || res.Exhausted {
+		t.Fatalf("preguntes=%d res=%+v", senseEines, res)
 	}
-	if len(res.Tools) != 4 {
+	if len(res.Tools) != 9 {
 		t.Fatalf("tools=%v", res.Tools)
 	}
 	if raw, err := os.ReadFile(wf); err != nil {
 		t.Fatalf("l'escriptura havia de passar: %v", err)
-	} else if string(raw) != "v4" {
+	} else if string(raw) != "v9" {
 		t.Fatalf("contingut=%q", raw)
 	}
 }

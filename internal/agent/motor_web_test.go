@@ -31,12 +31,13 @@ func TestMotorTodosDelClient(t *testing.T) {
 		t.Fatal("no pot tancar amb la checklist del client a mitges")
 	}
 	// I la pregunta d'ampliació porta la checklist del client.
+	propia = []tools.TodoItem{{Title: "a", Status: "pending"}, {Title: "b", Status: "pending"}}
 	tn2 := tornProva(ModeCode, 1)
 	tn2.o.Todos = func() []tools.TodoItem { return propia }
 	tn2.Seguent()
 	tn2.RepPas("", []llm.ToolCall{cridaProva("1", "read", `{"path":"x.go"}`)}, nil)
 	p := tn2.Seguent()
-	tn2.RepExecucions([]Execucio{{Call: p.Calls[0], Sortida: "ok"}})
+	tn2.RepExecucions([]Execucio{{Call: p.Calls[0], Sortida: "ERROR: no hi és"}})
 	if p := tn2.Seguent(); p.Ordre != OrdreAmplia || !strings.Contains(histUltim(p), "b") {
 		t.Fatalf("la pregunta d'ampliació ha de dur la checklist del client: %v\n%s", p.Ordre, histUltim(p))
 	}
