@@ -9,7 +9,7 @@ const web = path.resolve(__dirname, '../internal/web/app');
 
 test('Cala is local and identical in Electron and the backend', () => {
   const localCSS = read(__dirname, 'cala.css').toString();
-  const shell = read(web, 'instrument.css').toString();
+  const shell = read(web, 'cala.css').toString();
   assert.ok(files.includes('cala.css'));
   assert.ok(shell.includes(localCSS.trim().replaceAll('url("cala-', 'url("/app/fonts/cala-')));
   for (const weight of [400, 500, 600, 700]) {

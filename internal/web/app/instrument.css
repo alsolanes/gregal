@@ -128,35 +128,18 @@
   kbd { border:1px solid var(--line-hi); border-radius:4px; background:transparent; padding:0 4px; font-size:11px; color:var(--faint); }
 }
 
-@font-face {
-  font-family:"Gregal Sans Cala"; font-style:normal; font-display:swap; font-weight:100 449;
-  src:url("/app/fonts/cala-400.woff2") format("woff2");
-}
-@font-face {
-  font-family:"Gregal Sans Cala"; font-style:normal; font-display:swap; font-weight:450 549;
-  src:url("/app/fonts/cala-500.woff2") format("woff2");
-}
-@font-face {
-  font-family:"Gregal Sans Cala"; font-style:normal; font-display:swap; font-weight:550 649;
-  src:url("/app/fonts/cala-600.woff2") format("woff2");
-}
-@font-face {
-  font-family:"Gregal Sans Cala"; font-style:normal; font-display:swap; font-weight:650 900;
-  src:url("/app/fonts/cala-700.woff2") format("woff2");
-}
-
 /* Les preferències de lletra i els temes de marca tenen prioritat. */
-:where(html:has(> body.desktop)) {
+:where(html) {
   --font:"Gregal Sans Cala","IBM Plex Sans","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
 }
-body.desktop {
+body {
   --instr-text:var(--font);
   font-family:var(--font);
 }
-body.desktop .ds-hero h1 {
+body .ds-hero h1 {
   font-family:var(--font-heading,var(--font)) !important;
   font-weight:600 !important;
 }
-body.desktop dialog:is(.nw,.nw-edit) { --serif:var(--font); }
-body.desktop dialog.nw .nw-logo,
-body.desktop dialog.nw .nw-logo:hover:not(:disabled) { letter-spacing:-.032em; }
+body dialog:is(.nw,.nw-edit) { --serif:var(--font); }
+body dialog.nw .nw-logo,
+body dialog.nw .nw-logo:hover:not(:disabled) { letter-spacing:-.032em; }

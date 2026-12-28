@@ -571,13 +571,13 @@ internal fun AgileNote(vm: GregalViewModel, lang: String, start: NoteInput, page
                     .padding(horizontal = 20.dp, vertical = 8.dp).testTag("agile-note"),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     androidx.compose.foundation.text.BasicTextField(title, { title = it }, Modifier.fillMaxWidth().testTag("agile-title"),
-                        singleLine = true, textStyle = LocalTextStyle.current.copy(color = Ink, fontSize = GregalSize.display, fontFamily = FontFamily.Serif, lineHeight = 30.sp),
+                        singleLine = true, textStyle = LocalTextStyle.current.copy(color = Ink, fontSize = GregalSize.display, fontFamily = Cala, lineHeight = 30.sp),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(Sea),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
                         keyboardActions = KeyboardActions(onNext = { runCatching { focus.requestFocus() } }),
                         decorationBox = { inner ->
                             Box {
-                                if (title.isEmpty()) Text(tr(lang, "notes.fieldTitle"), color = Faint, fontSize = GregalSize.display, fontFamily = FontFamily.Serif)
+                                if (title.isEmpty()) Text(tr(lang, "notes.fieldTitle"), color = Faint, fontSize = GregalSize.display, fontFamily = Cala)
                                 inner()
                             }
                         })
@@ -780,7 +780,7 @@ private fun NoteView(vm: GregalViewModel, lang: String, d: NoteDetail, onEdit: (
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (aiBusy) NoteAIWorking(lang)
-            Text(n.title.ifBlank { tr(lang, "notes.untitled") }, color = Ink, fontSize = GregalSize.display, fontFamily = FontFamily.Serif, lineHeight = 30.sp)
+            Text(n.title.ifBlank { tr(lang, "notes.untitled") }, color = Ink, fontSize = GregalSize.display, fontFamily = Cala, lineHeight = 30.sp)
             val meta = listOfNotNull(
                 noteMeta(lang, n).ifBlank { null },
                 if (n.by.isNotBlank() && n.by != n.editedBy) tr(lang, "notes.createdBy", n.by) else null,

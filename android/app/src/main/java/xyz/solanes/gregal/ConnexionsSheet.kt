@@ -387,7 +387,7 @@ internal fun ConnexioCatalog(lang: String, directory: List<ConnexioService>, onA
             Icon(Icons.Rounded.Search, null, tint = Muted, modifier = Modifier.size(20.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (query.isEmpty()) Text(connexioCopy(lang, "search"), color = Muted, fontSize = GregalSize.body)
-                BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = Ink, fontSize = GregalSize.body),
+                BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(fontFamily = Cala, color = Ink, fontSize = GregalSize.body),
                     cursorBrush = SolidColor(Ink), modifier = Modifier.fillMaxWidth().testTag("connexio-search")
                         .semantics { contentDescription = connexioCopy(lang, "search") })
             }

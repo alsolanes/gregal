@@ -191,11 +191,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
     parser.add_argument('--desktop', action='store_true', help="Actualitza també les fonts de l’aplicació")
+    parser.add_argument('--android', action='store_true', help="Actualitza els TTF de Compose")
     args = parser.parse_args()
     args.folder.mkdir(exist_ok=True, parents=True)
     for weight, (style, _) in WEIGHTS.items():
         font = build(weight)
         font.save(args.folder / f'GregalSans-Cala-{style}.ttf')
+        if args.android:
+            font.save(ROOT / 'android/app/src/main/res/font' / f'cala_{weight}.ttf')
         font.flavor = 'woff2'
         web = args.folder / f'cala-{weight}.woff2'
         font.save(web)

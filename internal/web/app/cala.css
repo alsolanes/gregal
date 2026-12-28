@@ -1,0 +1,16 @@
+@font-face {
+  font-family:"Gregal Sans Cala"; font-style:normal; font-display:swap; font-weight:100 449;
+  src:url("/app/fonts/cala-400.woff2") format("woff2");
+}
+@font-face {
+  font-family:"Gregal Sans Cala"; font-style:normal; font-display:swap; font-weight:450 549;
+  src:url("/app/fonts/cala-500.woff2") format("woff2");
+}
+@font-face {
+  font-family:"Gregal Sans Cala"; font-style:normal; font-display:swap; font-weight:550 649;
+  src:url("/app/fonts/cala-600.woff2") format("woff2");
+}
+@font-face {
+  font-family:"Gregal Sans Cala"; font-style:normal; font-display:swap; font-weight:650 900;
+  src:url("/app/fonts/cala-700.woff2") format("woff2");
+}
