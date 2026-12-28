@@ -49,7 +49,7 @@ func lot(t *testing.T, tn *Torn, calls []llm.ToolCall, outs ...string) {
 
 func teGuia(h []llm.Message, guia string) bool {
 	for _, m := range h {
-		if m.Role == "user" && m.Content == guia {
+		if m.Role == "user" && strings.HasPrefix(m.Content, guia) {
 			return true
 		}
 	}

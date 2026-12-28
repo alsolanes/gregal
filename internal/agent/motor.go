@@ -1109,14 +1109,14 @@ func (t *Torn) repFinal(content string) []Event {
 	// anuncia què farà i s'atura. Es guia i continua, amb topall.
 	if fets, total := t.todoEstat(); total > 0 && fets < total && t.todosRetries < 2 {
 		t.todosRetries++
-		t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaTodosPendents})
+		t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaTodosPendents + respostaSencera})
 		return append(evs, notaClau("app.todosPendents", fets, total))
 	}
 	// Tasca de reparació amb l'última eina en vermell: sense això el
 	// model afirma èxit igualment (mesurat en local).
 	if TascaDeReparacio(t.o.Tasca) && SemblaFracas(t.ultSortida) && t.verifRetries < 2 {
 		t.verifRetries++
-		t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaVerificacioFallida})
+		t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaVerificacioFallida + respostaSencera})
 		return append(evs, notaClau("app.verifReintent"))
 	}
 	// Comprovació vermella, fitxers canviats després i «fet» sense tornar a
@@ -1124,7 +1124,7 @@ func (t *Torn) repFinal(content string) []Event {
 	// ho veia.
 	if t.canviSenseComprovar && t.verifRetries < 2 {
 		t.verifRetries++
-		t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaCanviSenseComprovar})
+		t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaCanviSenseComprovar + respostaSencera})
 		return append(evs, notaClau("app.verifReintent"))
 	}
 	// Anunci sense acció: diu què farà i tanca sense haver canviat res.

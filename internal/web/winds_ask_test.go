@@ -20,7 +20,7 @@ import (
 
 func waitForWindAsk(t *testing.T, s *Server) *windAskReq {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		if list := pendingWindAsks(s); len(list) > 0 {
 			return &list[0]

@@ -41,7 +41,10 @@
 .publications-pane .pf-sec:first-child { margin-top:0; }
 #publicacionsPage .page-inner { max-width:980px; }
 #memoriaPage .page-inner { max-width:900px; }
-#memoriaPage .mem-notes { max-height:none; font-size:var(--t3); }
+#memoriaPage .mem-notes { max-height:none; margin:12px 0; font-size:var(--t3); color:var(--ink); }
+#memoriaPage .mem-notes li { padding:10px 0; line-height:1.5; overflow-wrap:anywhere; }
+#memoriaPage .mem-notes li:last-child { border-bottom:0; }
+#memoriaPage .mem-section .faint { color:var(--muted); font-size:var(--t2); }
 
 /* Índex dels grups */
 .pf-nav { display:flex; flex-direction:column; gap:2px; padding:12px 8px; overflow:auto;

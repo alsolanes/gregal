@@ -125,22 +125,14 @@ const (
 // eines que la UI no pinta: la checklist té panell propi.
 var einesAmagades = map[string]bool{"todowrite": true, "todoread": true}
 
-// prefixosInterns són missatges d'usuari que no va escriure la persona: avisos
-// que el bucle injecta al model, resums de compactació i checkpoints.
+// prefixosInterns són missatges d'usuari que no va escriure la persona:
+// resums de compactació i context. Els del motor els sap agent.EsGuiaInterna.
 var prefixosInterns = []string{
-	agent.GuiaEinaText,
-	agent.GuiaTodosPendents,
-	agent.GuiaVerificacioFallida,
-	agent.GuiaFracasRepetit,
-	agent.DoomGuide,
-	agent.PrefixErrorServidor,
 	agent.FinalPrompt,
-	"A stop hook asked you to keep working",
 	"[Summary of the work done so far in this turn",
 	"[Task in progress",
 	"[Summary of the earlier conversation]",
 	"Summary of the context of earlier tasks:",
-	"AUTONOMOUS CHECKPOINT:",
 }
 
 // marquesContext són els blocs que s'enganxen al final del missatge de la
@@ -163,6 +155,9 @@ func CleanUser(s string) string {
 		}
 	}
 	t := strings.TrimSpace(s)
+	if agent.EsGuiaInterna(t) {
+		return ""
+	}
 	for _, p := range prefixosInterns {
 		if p != "" && strings.HasPrefix(t, strings.TrimSpace(p)) {
 			return ""

@@ -1362,7 +1362,7 @@
   const foot=el('div','vw-dialog-foot');foot.append(btn(t('Cancel·la','Cancel'),()=>d.close(),'vw-button'),btn(t('Crea el vent','Create wind'),async()=>{if(!name.value.trim()){name.focus();return;}await call('/api/winds?create=1','POST',{name:name.value.trim(),role:role.value.trim(),persona:persona.value.trim(),color:tint.value,style:style(),avatar:avatar?.value});d.close();await load();route('crew');},'vw-primary'));d.append(foot);
  }
  function openSkillEditor(w,seed,n,onSaved,prepared=null){
-   const editor=dialog(n?t('Millora la skill','Improve skill'):t('Crea una skill','Create skill'));
+   const editor=dialog(n?t('Millora la skill','Improve skill'):t('Crea una skill','Create skill'));editor.classList.add('vw-librarian');
    const brief=field(editor,t('Què vols que aprengui o canviï?','What should it learn or change?'),seed,true);
    const note=el('p','vw-muted'),result=el('div');
    const generate=btn(t('Genera un esborrany','Draft with AI'),async()=>{
@@ -1372,7 +1372,7 @@
      const draft=await call('/api/winds/skill-draft','POST',{Wind:w.id,Brief:brief.value,ID:n?.ID||''});
      present(draft);
     }catch(e){note.textContent=e.message;}finally{generate.disabled=false;}
-   });
+   },'vw-primary');
    function present(draft){
      const name=field(result,t('Nom','Name'),draft.Name),desc=field(result,t('Quan cal fer-la servir','When to use it'),draft.Description);
      name.disabled=desc.disabled=!!n;
@@ -1399,7 +1399,7 @@
    editor.append(el('p','vw-muted',t('El model rebrà la petició i, si escau, la skill actual.','The model receives your request and the current skill if editing.')),generate,note,result);
   }
  function librarian(w,profileData,refresh){
-  const d=dialog(t('Bibliotecari','Librarian')+' · '+w.name),tabs=el('div','vw-tabs'),body=el('div','vw-profile-body'),status=el('p','vw-muted');
+  const d=dialog(t('Bibliotecari','Librarian')+' · '+w.name),tabs=el('div','vw-tabs'),body=el('div','vw-profile-body'),status=el('p','vw-muted');d.classList.add('vw-librarian');
   let filter='',section='Notes',busy=false,data={};
   const names={
    'skill-use':t('Skill consultada','Skill opened'),'skill-draft':t('Esborrany preparat','Draft prepared'),
@@ -1414,12 +1414,12 @@
    merge:t('Fusionat','Merged'),
    restore:t('Restaura','Restore'),review:t('Actualitza','Refresh')
   };
-  const date=v=>new Date(v*1000).toLocaleString();
+  const date=v=>new Date(v*1000).toLocaleString(),day=v=>new Date(v*1000).toLocaleDateString();
   const review=btn(t('Revisa i neteja ara','Review and clean now'),()=>request('review'),'vw-primary');
   status.setAttribute('role','status');
   d.append(el('p','vw-muted',t('Les notes fixades es conserven. Pots recuperar les arxivades durant 30 dies.','Pinned notes are protected. Archived notes can be restored for 30 days.')),review,btn(t('Suggeriments de skills','Skill suggestions'),async()=>{
    const data=await call('/api/winds/shelf?suggestions=1&wind='+encodeURIComponent(w.id));
-   const report=dialog(t('Suggeriments de skills','Skill suggestions'));
+   const report=dialog(t('Suggeriments de skills','Skill suggestions'));report.classList.add('vw-librarian');
    report.append(el('p','vw-muted',t('Revisió local de les skills i de fins a 80 peticions del fil actual. Cap canvi automàtic.','Local review of skills and up to 80 requests in this thread. No automatic changes.')));
    for(const [key,title] of [['Duplicates',t('Skills per consolidar','Skills to consolidate')],['Repeated',t('Peticions repetides que podrien ser skills','Repeated requests that could become skills')],['Gaps',t('Preguntes de Gregal sense fitxa específica','Gregal questions without a matching guide')]]){
     report.append(el('h3','',title));
@@ -1449,11 +1449,10 @@
   }
   function note(n){
    const archived=section==='Archive',row=el('article','vw-document'),end=archived?n.Until:n.Due;
-   row.append(el('h3','',[n.Card?.Titol,names[n.Kind],n.Pinned?t('Fixat','Pinned'):'',n.ID.slice(0,6)].filter(Boolean).join(' · ')),el('pre','vw-library-text',n.Text));
-   if(n.Checked)row.append(el('p','vw-muted',t('Revisat ','Reviewed ')+date(n.Checked)));
-   if(end)row.append(el('p','vw-muted',(archived||n.Kind==='temporary'?t('Fins al ','Until '):t('Revisió ','Review '))+date(end)));
+   row.append(el('h3','',[n.Card?.Titol,names[n.Kind],n.Pinned?t('Fixat','Pinned'):''].filter(Boolean).join(' · ')),el('pre','vw-library-text',n.Text));
+   const about=[n.Checked&&t('Revisat ','Reviewed ')+day(n.Checked),end&&(archived||n.Kind==='temporary'?t('Fins al ','Until '):t('Propera revisió ','Next review '))+day(end),n.Source].filter(Boolean).join(' · ');
+   if(about)row.append(el('p','vw-muted',about));
    if(n.Reason)row.append(el('p','vw-muted',n.Reason));
-   if(n.Source)row.append(el('p','vw-muted',n.Source));
    if(n.Card&&data.Learning)qualityControls(row,n,archived);
    if(n.Card&&!archived&&!n.Pinned)row.append(btn(t('Millora la skill','Improve skill'),()=>draftSkill('',n)));
    for(const action of archived?['restore','delete']:[n.Pinned?'unpin':'pin','edit',...n.Pinned?[]:['review'],'archive']){
@@ -1463,7 +1462,7 @@
   }
   function learningControls(){
    const l=data.Learning,drafts=l.Drafts||[],box=el('details','vw-document');
-   box.append(el('summary','',t('Aprenentatge','Learning')+' · '+drafts.length+' '+t('esborranys','drafts')));
+   box.append(el('summary','',t('Aprenentatge','Learning')+' · '+drafts.length+' '+(drafts.length===1?t('esborrany','draft'):t('esborranys','drafts'))));
    const option=(label,kind,on,info)=>{
     box.append(el('p','vw-muted',info),btn((on?t('Desactiva ','Disable '):t('Activa ','Enable '))+label,()=>request('skill-'+kind+(on?'-off':'-on'))));
    };
@@ -1524,8 +1523,7 @@
   request();
  }
  async function profile(w){
-  const data=await call('/api/winds/profile?wind='+encodeURIComponent(w.id));const d=dialog(w.name);d.classList.add('vw-profile');const who=el('div','vw-profile-head'),whoCopy=el('p','vw-muted',roleName(w)||t('Vent propi','Your own wind'));who.append(clay(w,figure(w)),whoCopy,btn(t('Fitxes consultables','Reference cards'),()=>windCards(w)));d.append(who);
-  d.append(btn(t('Bibliotecari','Librarian'),()=>librarian(w,data,()=>draw('knowledge')),'vw-button'));
+  const data=await call('/api/winds/profile?wind='+encodeURIComponent(w.id));const d=dialog(w.name);d.classList.add('vw-profile');const who=el('div','vw-profile-head'),whoCopy=el('p','vw-muted',roleName(w)||t('Vent propi','Your own wind'));who.append(clay(w,figure(w)),whoCopy,btn(t('Fitxes consultables','Reference cards'),()=>windCards(w)),btn(t('Bibliotecari','Librarian'),()=>librarian(w,data,()=>draw('knowledge')),'vw-button'));d.append(who);
   // En mode Lliure cada vent tria el seu pack d'avatar; amb un tema, el nom del tema.
   const look=el('details','vw-wind-look');
   look.append(el('summary','',t('Color i forma','Colour and shape')));
