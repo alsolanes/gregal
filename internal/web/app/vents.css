@@ -135,7 +135,7 @@ html body.shell-winds .vw-avui-ask-go:hover { background:var(--hover-alt); }
 html body:is(.shell-winds,.winds-side) #side .vw-nav :is(.vw-nav-item.vw-nav-icon,.vw-nav-item.vw-project,.vw-nav-item.vw-thread) { height:34px; min-height:34px; border-radius:10px; }
 html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-thread { font-size:14px!important; color:var(--text); }
 html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-nav-item.vw-nav-icon { font-size:14px; color:var(--text); }
-html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-new { height:38px; min-height:38px; border-radius:10px; font-size:14px; }
+html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-new { height:38px; min-height:38px; padding:0 10px; gap:10px; border-radius:10px; font-size:14px; }
 html body:is(.shell-winds,.winds-side) #side .vw-nav .vw-section-label { padding:18px 10px 6px; }
 
 /* Capçalera del fil: el nom i, si cal, l'estat. El càrrec («El teu assistent») sobrava. */
@@ -215,7 +215,7 @@ html body.shell-winds .vw-dialog :is(button,a).vw-primary { border-radius:var(--
 html body .vw-embed .auto-head { display:none; }
 html body.shell-winds .vw-subtitle { color:var(--ink); font-size:15px; font-weight:600; margin:28px 0 12px; }
 html body.shell-winds .vw-crew-more { display:flex; gap:8px; margin:24px 0 4px; padding-top:18px; border-top:1px solid var(--line); }
-html body.shell-winds .vw-crew-go { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 12px; border:1px solid var(--line); border-radius:var(--r-sm); background:transparent; color:var(--muted); font-size:14px; }
+html body.shell-winds .vw-crew-go { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 16px; border:1px solid var(--line); border-radius:999px; background:transparent; color:var(--muted); font-size:14px; }
 html body.shell-winds .vw-crew-go:hover { color:var(--ink); background:var(--hover); }
 
 /* Team directory. Creation actions always stay together above the roster. */
@@ -239,12 +239,12 @@ html body.shell-winds .vw-team-head .vw-team-library:hover { background:var(--ac
 .vw-crew-grid .vw-directory-search { grid-column:1/-1; margin:0; max-width:100%; min-height:44px; }
 .vw-crew-actions { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0; }
 html body.shell-winds .vw-crew-actions .vw-subtitle { margin:0 auto 0 0; font-size:17px; }
-html body.shell-winds .vw-crew-actions .vw-add { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:0 14px; min-height:44px; margin:0; border-radius:var(--r-sm); }
+html body.shell-winds .vw-crew-actions .vw-add { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:0 18px; min-height:44px; margin:0; border-radius:999px; }
 html body.shell-winds .vw-crew-grid .vw-member { display:grid; grid-template-columns:64px minmax(0,1fr); align-items:center; gap:14px; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); cursor:pointer; }
 html body.shell-winds .vw-crew-grid .vw-member:is(:hover,:focus-within) { border-color:var(--line-hi); }
 html body.shell-winds .vw-crew-grid .vw-member > .winds-face { width:64px; height:64px; margin:0; }
 html body.shell-winds .vw-crew-grid .vw-member h2 { font-size:17px; font-weight:600; margin:0 0 3px; overflow-wrap:anywhere; }
-html body.shell-winds .vw-member .vw-tag { padding:0; border:0; background:none; color:var(--muted); font-size:14px; font-weight:400; white-space:normal; overflow-wrap:anywhere; }
+html body.shell-winds .vw-member .vw-tag { height:auto; padding:0; border:0; background:none; color:var(--muted); font-size:14px; font-weight:400; white-space:normal; overflow-wrap:anywhere; }
 html body.shell-winds .vw-member .vw-tag :is(.vw-ic,svg) { display:none; }
 .vw-member-actions { grid-column:1/-1; display:flex; align-self:end; align-items:center; gap:4px; padding-top:10px; border-top:1px solid var(--line); }
 html body.shell-winds .vw-member-actions button { min-width:0; min-height:44px; border-color:transparent; background:transparent; padding:0 10px; color:var(--muted); }
