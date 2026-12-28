@@ -374,7 +374,7 @@ html body #side .conv-search::before { content:''; position:absolute; left:22px;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4 4'/%3E%3C/svg%3E") center/15px no-repeat;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4 4'/%3E%3C/svg%3E") center/15px no-repeat; pointer-events:none; }
 html body #side #convSearch { padding-left:42px; }
-html body #side #newchat.side-quick-btn { border-color:transparent; background:transparent; font-weight:550; }
+html body #side #newchat.side-quick-btn { border-color:transparent; background:transparent; font-weight:550; padding:0 8px; }
 html body #side #newchat.side-quick-btn:hover { background:var(--surface); border-color:transparent; }
 html body #side #newchat > span:first-child { color:var(--accent-hi); }
 html body #side #convSearch { background:var(--hover); border-color:transparent; }

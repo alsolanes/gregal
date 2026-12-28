@@ -270,6 +270,35 @@ func ReviewBrowser(scope string, args map[string]any, autonomous bool) BrowserRe
 	return reviewBrowserAt(browserSiteScope{session: scope, chrome: chrome}, b, current, a, autonomous)
 }
 
+// LocalBrowserOnly says why a run nobody watches may not make this call (""
+// = it may): it only gets the pages of this computer, in Gregal's own browser.
+func LocalBrowserOnly(scope string, args map[string]any) string {
+	r := ReviewBrowser(scope, args, true)
+	if r.site.chrome {
+		return "browser: nobody is watching this run, so the user's own Chrome is off limits"
+	}
+	steps := []map[string]any{args}
+	if strings.EqualFold(browserArgs(args).str("action"), "batch") {
+		steps = batchSteps(args)
+	}
+	hosts := strings.Split(r.hosts, "\x00")
+	for _, s := range steps {
+		a := browserArgs(s)
+		switch strings.ToLower(a.str("action")) {
+		case "handoff":
+			return "browser: nobody is here to take over; say in your answer what the user has to do"
+		case "open", "goto", "navigate", "tab_new":
+			hosts = append(hosts, firstNonEmpty(browserDestination(a), "?"))
+		}
+	}
+	for _, h := range hosts {
+		if h != "" && !loopbackHost(h) {
+			return "browser: in this run it only opens local pages (http://localhost:PORT); for other sites use web_fetch or web_search"
+		}
+	}
+	return ""
+}
+
 func reviewBrowserAt(site browserSiteScope, b *Browser, current string, args browserArgs, autonomous bool) BrowserReview {
 	r := BrowserReview{site: site, hosts: strings.Join(callHosts(current, args), "\x00"), autonomous: autonomous}
 	r.Decision, r.Reason, r.Force, r.grant = checkBrowserAction(site, b, current, args, autonomous)

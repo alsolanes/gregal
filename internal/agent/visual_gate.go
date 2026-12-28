@@ -68,7 +68,7 @@ func GuiaVisual(fitxers []string) string {
 		fitxers = append(fitxers[:5:5], "…")
 	}
 	llista, _ := json.Marshal(fitxers)
-	return "You changed files that people see (" + string(llista) + ") but never looked at the result. Before finishing, look at it: " +
+	return "You changed files that people see (" + string(llista) + ") and have not looked at the result since. Before finishing, look at it: " +
 		"for a web page, one call does it: screenshot with target page and path (the .html file) or url (a dev server you started with bash_background); " +
 		"for a desktop window, a terminal running a TUI or the Android emulator, screenshot with that target (bash_background with capture starts an app and captures it). " +
 		"Check what you changed is there and nothing else broke, fix what is off and look again. Do not build your own capture scripts. " +
@@ -102,6 +102,6 @@ func (t *Torn) visualGate() []Event {
 		return nil
 	}
 	t.visualDemanat = true
-	t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaVisual(fitxers)})
+	t.demanaSeguir(GuiaVisual(fitxers))
 	return []Event{notaClau("app.visualPendent", len(fitxers))}
 }

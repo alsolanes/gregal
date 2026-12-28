@@ -26,8 +26,13 @@ func TestLaPortaVisualDemanaMirarUnaVegada(t *testing.T) {
 	if torn.Acabat() {
 		t.Fatalf("havia de demanar una captura abans de tancar: %+v", evs)
 	}
-	if last := torn.Hist[len(torn.Hist)-1]; last.Role != "user" || !strings.Contains(last.Content, "refine.css") {
+	last := torn.Hist[len(torn.Hist)-1]
+	if last.Role != "user" || !strings.Contains(last.Content, "refine.css") {
 		t.Fatalf("falta la guia visual: %+v", last)
+	}
+	// La resposta nova substitueix l'anterior, i l'avís no és de l'usuari.
+	if !EsGuiaInterna(last.Content) || !strings.Contains(last.Content, respostaSencera) {
+		t.Fatalf("avís sense marcar o sense demanar la resposta sencera: %q", last.Content)
 	}
 	torn.RepPas("Fet, sense pantalla per mirar-ho.", nil, nil)
 	if !torn.Acabat() {
