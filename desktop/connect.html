@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'none'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Gregal</title>
+<link rel="stylesheet" href="cala.css">
 <!-- Finestra «Connexió» (connect-window.js): Aquest ordinador o un servidor.
      Els colors del tema arriben com a loading.html i error.html (bg, bar,
      ink, accent, scheme, lang). Tot el que toca el servidor passa pel
@@ -33,9 +34,9 @@
   :root[data-scheme="light"] { color-scheme:light; --surface:color-mix(in srgb, #FFFFFF 75%, var(--bg)); --surface-hi:#FFFFFF; --ok:#1F9D63; --warn:#B8741A; --bad:#D24343; }
   * { box-sizing:border-box; }
   html, body { margin:0; min-height:100%; background:var(--bg); color:var(--ink); }
-  body { font:14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing:antialiased; }
+  body { font:14px/1.5 "Gregal Sans Cala", system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing:antialiased; }
   .bar { position:fixed; inset:0 0 auto 0; height:40px; -webkit-app-region:drag; z-index:2; background:var(--bg); }
-  .close { position:absolute; top:4px; right:6px; width:34px; height:32px; -webkit-app-region:no-drag; border:0; border-radius:8px; background:transparent; color:var(--muted); font:20px/1 system-ui, sans-serif; cursor:pointer; }
+  .close { position:absolute; top:4px; right:6px; width:34px; height:32px; -webkit-app-region:no-drag; border:0; border-radius:8px; background:transparent; color:var(--muted); font:20px/1 "Gregal Sans Cala", system-ui, sans-serif; cursor:pointer; }
   .close:hover { background:var(--surface-hi); color:var(--ink); }
   .close:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
   main { width:min(480px, calc(100vw - 40px)); margin:0 auto; padding:58px 0 32px; }

@@ -89,6 +89,13 @@ opacity. On the accent, text is `nightClar` (white).
 
 ## Lletra i forma
 
+The desktop uses **Gregal Sans Cala** at 400, 500, 600 and 700 for interface text.
+Codi and Vents use 600 for home headings. Local Electron windows bundle the
+same files in desktop/. Font preferences and server branding take priority.
+See [Gregal Sans Cala](../tools/gregal-sans/README.md) for the font sources.
+
+Web defaults
+
 - **IBM Plex Sans** for the interface and reading (14 px UI), weights 400,
   500 and 600: an engineering face, sober and legible. Headings are Plex at
   600, no forced capitals; section labels are small and quiet (`faint`,
@@ -286,7 +293,8 @@ s'ha penjat.
 
 - Terminal i codi: monoespaiada del sistema (`ui-monospace, SFMono-Regular,
   Menlo, Consolas, "Liberation Mono"`).
-- UI de web i escriptori: IBM Plex Sans i Plex Mono, servides pel mateix
+- A l’escriptori fem servir Gregal Sans Cala. Al web, IBM Plex Sans. Les fonts
+  i la lletra monoespaiada se serveixen des del mateix
   Gregal (no cal xarxa). Mòbil: sans del sistema. El TUI fa servir la
   lletra del terminal.
 - Títols en negreta i sense majúscules forçades llevat de les insígnies i les

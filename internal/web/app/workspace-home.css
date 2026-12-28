@@ -402,3 +402,8 @@ body.studio-spaces.shell-winds #side #windContextNav .vw-nav{background:transpar
   html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-welcome h1{font-size:32px;margin:2px auto}
   html body.studio-spaces.shell-winds #windWorkspace .vw-home .vw-welcome{margin-bottom:12px}
 }
+
+html.mode-dev body.desktop.studio-spaces #hero #heroTitle,
+html body.desktop.studio-spaces.shell-winds #windWorkspace .vw-home .vw-welcome h1 {
+  font-family:var(--font-heading,var(--font));font-weight:600;letter-spacing:-.026em;
+}

@@ -265,3 +265,11 @@ func TestWindAndroidCreateMenuDiscovery(t *testing.T) {
 		t.Fatal("missing wind guide: menus")
 	}
 }
+
+func TestCalaDiscovery(t *testing.T) {
+	for _, q := range []string{"Quina tipografia fa servir l’escriptori de Gregal?", "Which font does the Gregal desktop app use?"} {
+		if !strings.Contains(ProductBrief(q), "gregal-tipografia:") {
+			t.Error(q)
+		}
+	}
+}

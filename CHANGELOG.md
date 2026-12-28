@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.89 - 2026-12-28 - Gregal Sans Cala a l’escriptori
+
+- **Gregal Sans Cala a l’escriptori.** Codi, Vents, els menús i les finestres auxiliars estrenen una lletra pròpia amb quatre pesos i accents ajustats per a la lectura en pantalla. El codi conserva la lletra monoespaiada i es respecten les preferències de tipografia.
+
 ## v2.1.88 - 2026-12-28 - Android i escriptori més coherents
 
 - **Android, cerca igual a tot arreu.** Desat, Notes, Converses, la biblioteca i les skills fan servir el mateix camp de cerca que Xats.
