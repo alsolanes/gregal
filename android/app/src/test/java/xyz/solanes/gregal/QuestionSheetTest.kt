@@ -41,7 +41,7 @@ class QuestionSheetTest {
     private fun show(dark: Boolean, onAnswer: (String) -> Unit) = ui.setContent {
         val pal = if (dark) DarkPal else LightPal
         CompositionLocalProvider(LocalPal provides pal) {
-            MaterialTheme(colorScheme = pal.scheme()) {
+            MaterialTheme(typography = gregalTypography(), colorScheme = pal.scheme()) {
                 Box(Modifier.background(SuperficieOpaca).padding(top = 20.dp).fillMaxWidth().testTag("shot")) {
                     QuestionBody("ca", q, onAnswer)
                 }

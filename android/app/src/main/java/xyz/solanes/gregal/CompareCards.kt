@@ -121,8 +121,8 @@ internal fun CompareCard(spec: CompareSpec, link: Color, lang: String) {
     CardActions(spec.actions, link)
 }
 
-private val nameStyle = TextStyle(fontSize = GregalSize.body, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
-private val valueStyle = TextStyle(fontSize = GregalSize.body, lineHeight = 19.sp)
+private val nameStyle = TextStyle(fontFamily = Cala, fontSize = GregalSize.body, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+private val valueStyle = TextStyle(fontFamily = Cala, fontSize = GregalSize.body, lineHeight = 19.sp)
 private val itemShape = RoundedCornerShape(16.dp)
 
 /** Fitxes en fila que s'aturen a l'inici de cada una; la següent treu el cap. */

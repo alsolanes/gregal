@@ -218,24 +218,24 @@ fun GregalPalette.scheme(): ColorScheme {
 /** Estils de text de Gregal, de més gran a més petit. */
 object GregalType {
     /** La salutació de la portada (inici dels Vents i xat buit). */
-    val hero = TextStyle(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.9).sp)
+    val hero = TextStyle(fontFamily = Cala, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.9).sp)
     /** Títols de pantalla i de full. */
-    val title = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp)
+    val title = TextStyle(fontFamily = Cala, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp)
     /** El títol d'una targeta o d'una fila destacada. */
-    val heading = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+    val heading = TextStyle(fontFamily = Cala, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
     /** Text de lectura: missatges i descripcions. */
-    val body = TextStyle(fontSize = 15.sp, lineHeight = 21.sp)
+    val body = TextStyle(fontFamily = Cala, fontSize = 15.sp, lineHeight = 21.sp)
     /** La segona línia d'una fila, ajudes sota un camp. */
-    val bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 18.sp)
+    val bodySmall = TextStyle(fontFamily = Cala, fontSize = 13.sp, lineHeight = 18.sp)
     /** Hores, peus i etiquetes petites. */
-    val caption = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
+    val caption = TextStyle(fontFamily = Cala, fontSize = 12.sp, lineHeight = 16.sp)
     /** Capçaleres de secció: petites i grises, en minúscula de frase (sense majúscules ni espaiat). */
-    val overline = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+    val overline = TextStyle(fontFamily = Cala, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
     /** El cos dels missatges del fil (bombolles de l'assistent i teves). */
     /** 15/23: a 16/26 les respostes ocupaven massa pantalla al mòbil. */
-    val chatBody = TextStyle(fontSize = 16.sp, lineHeight = 24.sp)
+    val chatBody = TextStyle(fontFamily = Cala, fontSize = 16.sp, lineHeight = 24.sp)
     /** Hores, rebuts i separadors del fil. */
-    val chatMeta = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
+    val chatMeta = TextStyle(fontFamily = Cala, fontSize = 12.sp, lineHeight = 16.sp)
 }
 
 /**

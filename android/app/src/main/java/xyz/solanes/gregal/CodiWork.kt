@@ -74,7 +74,7 @@ import kotlinx.coroutines.delay
  */
 
 private val CodiMono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp)
-private val CodiRow = TextStyle(fontSize = 14.sp, lineHeight = 20.sp)
+private val CodiRow = TextStyle(fontFamily = Cala, fontSize = 14.sp, lineHeight = 20.sp)
 
 /** Un filet vertical a l'esquerra (el cos obert, el raonament). */
 private fun Modifier.leftRule(color: Color): Modifier = drawBehind {

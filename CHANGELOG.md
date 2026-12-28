@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.90 - 2026-12-28 - Gregal Sans Cala al web i a Android
+
+- **Gregal Sans Cala al web i a Android.** Els menús, les converses i els formularis fan servir els mateixos quatre pesos que a l’escriptori. El codi i les fórmules mantenen la lletra monoespaiada.
+
 ## v2.1.89 - 2026-12-28 - Gregal Sans Cala a l’escriptori
 
 - **Gregal Sans Cala a l’escriptori.** Codi, Vents, els menús i les finestres auxiliars estrenen una lletra pròpia amb quatre pesos i accents ajustats per a la lectura en pantalla. El codi conserva la lletra monoespaiada i es respecten les preferències de tipografia.

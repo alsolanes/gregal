@@ -68,7 +68,7 @@ func phoneHeaders(w http.ResponseWriter) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
 }
 
 func (p *phonePairing) panel(local, path string) http.Handler {
@@ -83,7 +83,7 @@ func (p *phonePairing) panel(local, path string) http.Handler {
 			switch action {
 			case "":
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
-				_, _ = w.Write([]byte(phonePanelHTML))
+				_, _ = w.Write(calaPage(phonePanelHTML))
 			case "logo.svg":
 				w.Header().Set("Content-Type", "image/svg+xml")
 				_, _ = w.Write(phoneLogo)
@@ -194,7 +194,7 @@ func (p *phonePairing) landing(w http.ResponseWriter, r *http.Request) {
 	}
 	phoneHeaders(w)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write([]byte(phoneLandingHTML))
+	_, _ = w.Write(calaPage(phoneLandingHTML))
 }
 
 //go:embed phone_landing.html
