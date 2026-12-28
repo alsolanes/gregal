@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.83 - 2026-12-28 - Codi crea apps que funcionen de seguida i pantalles més polides
+
 - **Codi fa apps que funcionen de seguida.** En començar un projecte nou ja no tria serveis que demanen un compte o una clau que ningú li ha donat, tret que li ho demanis.
 - **Escriptori, «Importa un agent» refet.** Primer tries per a qui és i després les skills, en una sola llista i amb el botó sempre a la vista.
 - **Escriptori, detalls polits.** El quadre d'escriure queda endreçat amb el panell obert, la graella de l'equip no deixa caselles soltes i la configuració d'habilitats té el botó d'importar al seu lloc.
