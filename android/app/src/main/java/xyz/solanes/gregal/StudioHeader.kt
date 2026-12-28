@@ -46,8 +46,8 @@ internal fun StudioHeader(title: String, lang: String, onMenu: (() -> Unit)?, ac
 }
 
 @Composable
-internal fun StudioSearch(lang: String, query: String, hint: String? = null, update: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)
+internal fun StudioSearch(lang: String, query: String, hint: String? = null, modifier: Modifier = Modifier.padding(horizontal = 18.dp), update: (String) -> Unit) {
+    Row(modifier.fillMaxWidth().padding(vertical = 4.dp)
         .background(Ink.copy(alpha = .065f), RoundedCornerShape(16.dp)).heightIn(min = 46.dp).padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icon(Icons.Rounded.Search, null, tint = Muted)

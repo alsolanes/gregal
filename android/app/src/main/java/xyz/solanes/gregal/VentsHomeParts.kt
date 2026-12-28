@@ -260,6 +260,6 @@ internal fun WindRolePill(lang: String, wind: Wind, modifier: Modifier = Modifie
     ) {
         windKitIcon(wind.faceStyle.kit)?.let { Icon(it, null, tint = tint, modifier = Modifier.size(12.dp).testTag("role-pill-icon")) }
         Text(label, color = if (plain) Muted else tint, fontSize = if (plain) 15.sp else GregalSize.label, lineHeight = if (plain) 19.sp else 14.sp, fontWeight = if (plain) FontWeight.Normal else FontWeight.Medium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
+            maxLines = if (plain) 2 else 1, overflow = TextOverflow.Ellipsis)
     }
 }
