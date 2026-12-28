@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.88 - 2026-12-28 - Android i escriptori més coherents
+
+- **Android, cerca igual a tot arreu.** Desat, Notes, Converses, la biblioteca i les skills fan servir el mateix camp de cerca que Xats.
+- **Android, l'equip es llegeix sencer.** L'ofici de cada vent ja no queda tallat a la llista, i els títols i botons de crear, editar i perfil segueixen l'estil de la resta de l'app.
+- **Escriptori, equip i importació més endreçats.** Els botons d'Equip, Biblioteca i importació tenen la mateixa forma, i la targeta d'importar un agent ocupa tota l'amplada.
+
 ## v2.1.87 - 2026-12-28 - Codi prova el que fa i les webs porten fotos
 
 - **Codi prova el que fa.** Quan treballa sol, Codi obre al navegador les pàgines locals que crea, hi clica i hi escriu, i pot mantenir una tecla premuda per provar un joc. Només pot obrir pàgines del mateix ordinador i no toca el teu Chrome.
