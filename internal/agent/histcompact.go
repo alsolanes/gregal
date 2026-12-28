@@ -280,6 +280,7 @@ func tascaDinsResum(c string) (tasca string, ok bool) {
 // guiesInternes són els missatges d'usuari que escriu el motor, no la
 // persona, reconeguts pel principi (uns quants porten dades al final).
 var guiesInternes = []string{
+	avisAutomatic,
 	GuiaTodosPendents, GuiaEinaText, GuiaVerificacioFallida, DoomGuide, GuiaFracasRepetit, AvisRespondre,
 	GuiaCanviSenseComprovar, GuiaAnunciSenseFer, guideEmptyReply, guideFailedBatches, GuiaEdicioFallida, GuiaLotRepetit, GuiaCicleRepetit,
 	PrefixErrorServidor, "La crida al model ha fallat", prefixCridaTallada,

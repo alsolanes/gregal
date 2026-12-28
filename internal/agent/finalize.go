@@ -303,9 +303,13 @@ func ultimaParaula(s, mot string) int {
 	return -1
 }
 
+// avisAutomatic obre els avisos que fan continuar un torn ja respost: EsGuiaInterna
+// els reconeix i el model sap que no són de l'usuari.
+const avisAutomatic = "[Automatic reminder from the app, not written by the user.] "
+
 // respostaSencera s'afegeix en enviar les guies que fan continuar un torn ja respost: sense
 // això, la resposta final només parlava de l'últim pas (vist el 2026-12-28).
-const respostaSencera = " The user reads only your last message: when you finish, give the complete answer about the whole request, not just this last part."
+const respostaSencera = " The user reads only your last message: when you finish, give the complete answer about the whole request, not just this last part. Write it in the language of the user's request, like the answer you just gave."
 
 // GuiaTodosPendents és el que rep el model quan tanca el torn amb passos
 // pendents al checklist: anuncia què farà i s'atura sense cridar res. No

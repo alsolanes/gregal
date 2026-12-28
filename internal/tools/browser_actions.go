@@ -493,21 +493,85 @@ func (b *Browser) checkPersonalControl(element string) error {
 	return nil
 }
 
+// maxHold limita quanta estona es pot mantenir premuda una tecla.
+const maxHold = 10 * time.Second
+
+// pressFor prem una tecla. Amb segons la manté premuda i n'adjunta una captura
+// feta abans de deixar-la anar: és quan es veu què fa (un joc, un teclat).
+func (b *Browser) pressFor(key string, seconds float64, changes func(string) (string, []string, error)) (string, []string, error) {
+	if seconds <= 0 {
+		if err := b.pressCombo(key); err != nil {
+			return "", nil, err
+		}
+		return changes("pressed " + key)
+	}
+	hold := min(time.Duration(seconds*float64(time.Second)), maxHold)
+	var img string
+	err := b.holdCombo(key, func() {
+		time.Sleep(hold)
+		img, _, _ = b.ScreenshotRegion(nil)
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	msg := fmt.Sprintf("held %s for %.1f s", key, hold.Seconds())
+	if img == "" {
+		return changes(msg)
+	}
+	out, imgs, err := changes(msg + "; the attached screenshot was taken while it was still down")
+	return out, append(imgs, img), err
+}
+
 // pressCombo prem una tecla o combinació: «Enter», «Control+a», «Shift+Tab»,
 // «Meta+Enter», «F5», «x».
-func (b *Browser) pressCombo(combo string) error {
-	parts := strings.Split(combo, "+")
-	if strings.HasSuffix(combo, "++") || combo == "+" {
-		parts = append(strings.Split(strings.TrimSuffix(combo, "++"), "+"), "+")
+func (b *Browser) pressCombo(combo string) error { return b.holdCombo(combo, nil) }
+
+// holdCombo prem la tecla i crida mentre, si n'hi ha, abans de deixar-la anar.
+func (b *Browser) holdCombo(combo string, mentre func()) error {
+	mods, key, err := splitCombo(combo)
+	if err != nil {
+		return err
 	}
-	mods := 0
-	key := parts[len(parts)-1]
 	switch strings.ToLower(key) {
 	case "enter", "return", "numpadenter", "space", " ":
 		if err := b.checkPersonalControl("document.activeElement"); err != nil {
 			return err
 		}
 	}
+	code, vk, text, err := keyCode(key)
+	if err != nil {
+		return err
+	}
+	if key == "Space" {
+		key = " " // és el que llegeixen les pàgines a event.key
+	}
+	if mods&(2|4) != 0 {
+		text = "" // amb Control/Meta és una drecera, no text
+	}
+	down := map[string]any{"type": "keyDown", "key": key, "code": code, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk, "modifiers": mods}
+	if text != "" {
+		down["text"] = text
+		down["unmodifiedText"] = text
+	}
+	if _, err := b.call("Input.dispatchKeyEvent", down); err != nil {
+		return err
+	}
+	if mentre != nil {
+		mentre()
+	}
+	_, err = b.call("Input.dispatchKeyEvent", map[string]any{"type": "keyUp", "key": key, "code": code, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk, "modifiers": mods})
+	time.Sleep(250 * time.Millisecond)
+	_ = b.esperaCarrega()
+	return err
+}
+
+// splitCombo separa els modificadors (en els bits de CDP) de la tecla.
+func splitCombo(combo string) (mods int, key string, err error) {
+	parts := strings.Split(combo, "+")
+	if strings.HasSuffix(combo, "++") || combo == "+" {
+		parts = append(strings.Split(strings.TrimSuffix(combo, "++"), "+"), "+")
+	}
+	key = parts[len(parts)-1]
 	for _, m := range parts[:len(parts)-1] {
 		switch strings.ToLower(m) {
 		case "alt", "option":
@@ -519,10 +583,14 @@ func (b *Browser) pressCombo(combo string) error {
 		case "shift":
 			mods |= 8
 		default:
-			return fmt.Errorf("browser: modificador %q desconegut (Alt, Control, Meta, Shift)", m)
+			return 0, "", fmt.Errorf("browser: modificador %q desconegut (Alt, Control, Meta, Shift)", m)
 		}
 	}
-	code, vk, text := "", 0, ""
+	return mods, key, nil
+}
+
+// keyCode diu el codi, el codi virtual i el text d'una tecla.
+func keyCode(key string) (code string, vk int, text string, err error) {
 	if k, ok := keyNames[key]; ok {
 		code, vk, text = k.code, k.vk, k.text
 	} else if n, err := strconv.Atoi(strings.TrimPrefix(key, "F")); err == nil && strings.HasPrefix(key, "F") && n >= 1 && n <= 12 {
@@ -537,23 +605,9 @@ func (b *Browser) pressCombo(combo string) error {
 			code, vk = "Digit"+up, int(up[0])
 		}
 	} else {
-		return fmt.Errorf("browser: tecla %q no suportada (Enter, Tab, Escape, Backspace, Delete, Arrow*, Page*, Home, End, F1-F12, una lletra; amb Control+/Shift+/Alt+/Meta+)", key)
+		return "", 0, "", fmt.Errorf("browser: tecla %q no suportada (Enter, Tab, Escape, Backspace, Delete, Arrow*, Page*, Home, End, F1-F12, una lletra; amb Control+/Shift+/Alt+/Meta+)", key)
 	}
-	if mods&(2|4) != 0 {
-		text = "" // amb Control/Meta és una drecera, no text
-	}
-	down := map[string]any{"type": "keyDown", "key": key, "code": code, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk, "modifiers": mods}
-	if text != "" {
-		down["text"] = text
-		down["unmodifiedText"] = text
-	}
-	if _, err := b.call("Input.dispatchKeyEvent", down); err != nil {
-		return err
-	}
-	_, err := b.call("Input.dispatchKeyEvent", map[string]any{"type": "keyUp", "key": key, "code": code, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk, "modifiers": mods})
-	time.Sleep(250 * time.Millisecond)
-	_ = b.esperaCarrega()
-	return err
+	return code, vk, text, nil
 }
 
 // ---- despatx ----
@@ -799,10 +853,7 @@ func browserDo(b *Browser, action string, a browserArgs, quiet bool) (string, []
 		return changes(msg)
 	case "press", "key":
 		k := firstNonEmpty(a.str("key"), a.str("text"))
-		if err := b.pressCombo(k); err != nil {
-			return "", nil, err
-		}
-		return changes("pressed " + k)
+		return b.pressFor(k, a.num("seconds"), changes)
 	case "wait":
 		msg, err := b.Wait(a.str("text"), a.str("gone"), a.str("selector"), a.num("seconds"))
 		if err != nil {

@@ -19,7 +19,13 @@ func (t *Torn) browserGate(c llm.ToolCall, pl *CallPlan) {
 		pl.Fixed, pl.Reason = "TOOL BLOCKED: invalid browser action", "invalid browser action"
 		return
 	}
-	review := tools.ReviewBrowser(firstOf(t.o.Sessio, procSession), args, t.autonom())
+	if t.o.NavegadorLocal != "" {
+		if why := tools.LocalBrowserOnly(t.o.NavegadorLocal, args); why != "" {
+			pl.Fixed, pl.Reason = "TOOL BLOCKED: "+why, why
+			return
+		}
+	}
+	review := tools.ReviewBrowser(firstOf(t.o.NavegadorLocal, t.o.Sessio, procSession), args, t.autonom())
 	d, reason, force := review.Decision, review.Reason, review.Force
 	switch d {
 	case "deny":

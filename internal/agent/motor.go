@@ -207,6 +207,9 @@ type OpcionsTorn struct {
 	SenseAmpliacions bool
 	// SenseCaptura indica que aquest torn no ofereix cap eina per veure'n el resultat.
 	SenseCaptura bool
+	// NavegadorLocal és la sessió del navegador d'un torn que ningú no mira:
+	// només hi pot obrir i provar pàgines locals.
+	NavegadorLocal string
 	// RespondreAl: si és més gran que zero, en començar el pas següent a
 	// aquest nombre de passos el model rep un sol cop AvisRespondre. És per
 	// a les preguntes que ja porten l'informe de l'explorador (explore.go):
@@ -742,6 +745,13 @@ func (t *Torn) ambIdioma(p string) string {
 	return p + "\n\n" + config.LanguageDirective(lang)
 }
 
+// demanaSeguir fa continuar un torn que ja havia respost: la resposta nova
+// substitueix l'anterior, i per això ha de ser sencera. Es diu que l'avís és automàtic: si semblava de
+// l'usuari, el model passava a contestar en anglès, l'idioma de l'avís.
+func (t *Torn) demanaSeguir(guia string) {
+	t.Hist = append(t.Hist, llm.Message{Role: "user", Content: avisAutomatic + guia + respostaSencera})
+}
+
 // sintesiSenseEines s'afegeix a la síntesi quan el primer intent ha estat
 // una crida d'eina en comptes d'una resposta.
 const sintesiSenseEines = "Tools are disabled now. Do not write any tool call (no tool_call, DSML or function markup): answer in plain text with what you did, what you verified and what is still left."
@@ -1109,14 +1119,14 @@ func (t *Torn) repFinal(content string) []Event {
 	// anuncia què farà i s'atura. Es guia i continua, amb topall.
 	if fets, total := t.todoEstat(); total > 0 && fets < total && t.todosRetries < 2 {
 		t.todosRetries++
-		t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaTodosPendents + respostaSencera})
+		t.demanaSeguir(GuiaTodosPendents)
 		return append(evs, notaClau("app.todosPendents", fets, total))
 	}
 	// Tasca de reparació amb l'última eina en vermell: sense això el
 	// model afirma èxit igualment (mesurat en local).
 	if TascaDeReparacio(t.o.Tasca) && SemblaFracas(t.ultSortida) && t.verifRetries < 2 {
 		t.verifRetries++
-		t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaVerificacioFallida + respostaSencera})
+		t.demanaSeguir(GuiaVerificacioFallida)
 		return append(evs, notaClau("app.verifReintent"))
 	}
 	// Comprovació vermella, fitxers canviats després i «fet» sense tornar a
@@ -1124,7 +1134,7 @@ func (t *Torn) repFinal(content string) []Event {
 	// ho veia.
 	if t.canviSenseComprovar && t.verifRetries < 2 {
 		t.verifRetries++
-		t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaCanviSenseComprovar + respostaSencera})
+		t.demanaSeguir(GuiaCanviSenseComprovar)
 		return append(evs, notaClau("app.verifReintent"))
 	}
 	// Anunci sense acció: diu què farà i tanca sense haver canviat res.

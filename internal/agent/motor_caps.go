@@ -70,7 +70,7 @@ func (t *Torn) debugGate() ([]Event, bool) {
 	}
 	if t.caps.debugRetries < 2 {
 		t.caps.debugRetries++
-		t.Hist = append(t.Hist, llm.Message{Role: "user", Content: GuiaDebugNeteja(llocs)})
+		t.demanaSeguir(GuiaDebugNeteja(llocs))
 		return []Event{avis("debug: " + DebugTag + " instrumentation still present in " + strings.Join(llocs, ", ") + ": asking the agent to clean up")}, true
 	}
 	return []Event{avis("debug: " + DebugTag + " instrumentation left in " + strings.Join(llocs, ", "))}, false

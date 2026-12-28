@@ -158,6 +158,6 @@ func (t *Torn) hookStop(final string) ([]Event, bool) {
 	}
 	t.stopContinues++
 	motiu := firstOf(r.Reason, r.Context, "the stop hook asked you to keep working")
-	t.Hist = append(t.Hist, llm.Message{Role: "user", Content: "A stop hook asked you to keep working before finishing: " + motiu})
+	t.demanaSeguir("A stop hook asked you to keep working before finishing: " + motiu)
 	return append(evs, nota("stop hook: continue — "+motiu)), true
 }

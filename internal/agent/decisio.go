@@ -49,6 +49,7 @@ Rules:
 - Never decide from one requirement alone (for example "fast"): weigh all of them.
 - Count the work each option adds. Prefer mature components the agent can use without reading a library's source (an existing editor, terminal, renderer, framework) over building them by hand, unless a requirement rules them out.
 - The user must be able to use the result as soon as the agent finishes. Unless the task mentions it, do not choose an option that needs an account or a key nobody has given: build what works without one, and say in DECISION only what truly cannot work that way. Open services that need neither are fine.
+- The agent can search the web and download free photos, fonts and libraries. Do not plan placeholders for something it can get by itself; keep them for facts only the user knows.
 - No preamble and no code.
 `
 

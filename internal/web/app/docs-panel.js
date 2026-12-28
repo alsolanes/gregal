@@ -9,6 +9,8 @@ import { importTypes, importIssue, saveError, chooseExport, confirmImport, libra
 const $ = id => document.getElementById(id);
 const tx = (ca, en) => (idioma() === 'en' ? en : ca);
 const G = () => window.gregal;
+// L'API dels documents respon els errors com a {error}: se'n mostra el text.
+const errorText = async r => { const t = await r.text(); try { return JSON.parse(t).error || t; } catch { return t; } };
 // scope 'mine': un document de «Els meus documents», no del projecte.
 // theme: el tema del document obert ("" = el per defecte).
 const state = { id: '', visible: false, scope: '', kind: '', title: '', theme: '' };
@@ -415,7 +417,7 @@ async function themeChanged(name) {
 
 async function loadThemes(signal) {
   const r = await G().api('/api/doc-themes?lang=' + idioma(), { signal });
-  if (!r.ok) throw new Error(await r.text());
+  if (!r.ok) throw new Error(await errorText(r));
   Object.assign(themes, await r.json());
   if (themes.custom?.name === state.theme) themes.items.unshift(themes.custom);
 }
@@ -904,7 +906,7 @@ function blockEdits(id, scope, kind) {
     image: name => {
       if (!images.has(name)) {
         images.set(name, G().api(withScope('/api/docs/' + encodeURIComponent(id) + '/images/' + encodeURIComponent(name), scope))
-          .then(async r => { if (!r.ok) throw new Error(await r.text()); return URL.createObjectURL(await r.blob()); }));
+          .then(async r => { if (!r.ok) throw new Error(await errorText(r)); return URL.createObjectURL(await r.blob()); }));
       }
       return images.get(name);
     },
@@ -979,7 +981,7 @@ async function paint(body, scope, theme, signal) {
     G().api(withScope('/api/docs/theme' + (theme ? '?name=' + encodeURIComponent(theme) : ''), scope), { signal }),
     themes.items.length ? null : loadThemes(signal).catch(() => {}),
   ]);
-  if (!r.ok) throw new Error(await r.text());
+  if (!r.ok) throw new Error(await errorText(r));
   const t = await r.json();
   if (signal?.aborted || state.theme !== theme) return;
   for (const [k, v] of Object.entries(t.vars || {})) body.style.setProperty(k, v);
@@ -1004,7 +1006,7 @@ async function follow(id, scope, my, write, ask, streamSignal) {
   const at = path => withScope('/api/docs/' + encodeURIComponent(id) + path, scope);
   const modern = !!extras();
   const r = await G().api(at(modern ? '/stream?snapshot=1' : '/stream'), { signal: streamSignal });
-  if (!r.ok) throw Object.assign(new Error(await r.text()), {status:r.status});
+  if (!r.ok) throw Object.assign(new Error(await errorText(r)), {status:r.status});
   const rd = r.body.getReader(), dec = new TextDecoder();
   let buf = '';
   async function nextFrame() {
@@ -1029,7 +1031,7 @@ async function follow(id, scope, my, write, ask, streamSignal) {
   } else {
     // Older servers only stream changes. Subscribe before taking a snapshot.
     const first = await G().api(at(''), { signal: my.signal });
-    if (!first.ok) throw new Error(await first.text());
+    if (!first.ok) throw new Error(await errorText(first));
     doc = await first.json();
   }
   if (ctrl !== my || my.signal.aborted) return;
