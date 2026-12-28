@@ -1137,12 +1137,10 @@ export const prefs = {
           '<label class="pf-check"><input type="checkbox" data-skill="' + esc(skill.name) + '" aria-label="' + esc(T(key + '.title', skill.title || skill.name)) + '"' + (skill.enabled ? ' checked' : '') + '><span></span></label></div>';
       }).join('');
       if (window.gregalWindWorkspace?.importSkills) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'pf-link';
-        button.textContent = document.documentElement.lang === 'ca' ? 'Importa skills' : 'Import skills';
-        button.onclick = window.gregalWindWorkspace.importSkills;
-        box.prepend(button);
+        const row = el('div', 'pf-row'), lab = el('div', 'pf-lab');
+        lab.append(el('b', '', L('Importa skills', 'Import skills')), el('span', '', L('D’un altre agent o d’una carpeta.', 'From another agent or a folder.')));
+        row.append(lab, boto(L('Importa…', 'Import…'), () => window.gregalWindWorkspace.importSkills()));
+        box.prepend(row);
       }
       box.querySelectorAll('input[data-skill]').forEach(input => {
         input.onchange = async () => {

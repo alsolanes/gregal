@@ -231,6 +231,8 @@ html body.shell-winds .vw-member .vw-tag .vw-ic, html body.shell-winds .vw-membe
 html body.shell-winds .vw-crew-grid .vw-member > button { min-height:30px; padding:0 12px; border:1px solid var(--line-hi); border-radius:999px; background:transparent; color:var(--text); font-size:13px; }
 html body.shell-winds .vw-crew-grid .vw-member > button:hover { background:var(--surface-hi); color:var(--ink); }
 html body.shell-winds .vw-crew-grid .vw-add { display:flex; flex-direction:column; justify-content:center; gap:8px; min-height:118px; margin:0; border:1px dashed var(--line-hi); border-radius:16px; background:transparent; color:var(--muted); font-size:14px; }
+html body.shell-winds .vw-add-pair { display:grid; gap:10px; }
+html body.shell-winds .vw-add-pair .vw-add { flex-direction:row; min-height:52px; }
 html body.shell-winds .vw-crew-grid .vw-add:hover { color:var(--ink); background:var(--hover); }
 html body.shell-winds .vw-empty { padding:56px 20px; border:1px dashed var(--line); border-radius:20px; }
 
