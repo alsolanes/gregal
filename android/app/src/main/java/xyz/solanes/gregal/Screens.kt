@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,6 +43,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Flag
@@ -75,8 +77,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -1497,50 +1497,47 @@ fun MsgRow(m: ChatMsg, stable: Int, lang: String = "ca", onCopyNotice: () -> Uni
     }
 }
 
-/** Desplegable de model/rol/mode sota el títol. */
+/** El full de Codi per triar el model i quant raona. */
 @Composable
-fun ModelMenu(
-    vm: GregalViewModel,
-    st: ServerState,
-    expanded: Boolean,
-    onClose: () -> Unit,
-    onPlan: (() -> Unit)? = null,
-    onParallel: (() -> Unit)? = null,
-    potEines: Boolean = false,
-) {
+fun ModelMenu(vm: GregalViewModel, st: ServerState, expanded: Boolean, onClose: () -> Unit) {
     val lang by vm.idioma.collectAsState()
     val models by vm.models.collectAsState()
     val providers by vm.providers.collectAsState()
     val meta by vm.modelMeta.collectAsState()
     LaunchedEffect(expanded) { if (expanded) { vm.loadProviders(); vm.loadModels() } }
-    DropdownMenu(expanded = expanded, onDismissRequest = onClose) {
-        ModelPickerContent(lang, providers, models, st,
-            onSelect = { vm.setModel(it); onClose() },
-            onSettings = { onClose(); vm.go(Screen.Prefs) }, meta = meta)
-        MenuDivider()
-        if (st.thinkOptions.isNotEmpty()) {
-            MenuLabel(tr(lang, "app.think.title"))
-            val shown = st.think.ifEmpty { "default" }
-            st.thinkOptions.forEach { level ->
-                DropdownMenuItem(
-                    text = { Column {
-                        Text(tr(lang, "app.think.$level"), fontSize = GregalSize.body)
-                        Text(tr(lang, "app.think.help.$level"), color = Muted, fontSize = GregalSize.label)
-                    } },
-                    trailingIcon = { if (shown == level) Icon(Icons.Rounded.Check, null, tint = Sea) },
-                    onClick = { vm.setThink(level); onClose() })
-            }
-            MenuDivider()
-        }
-        if (onPlan != null) DropdownMenuItem(
-            text = { Text(tr(lang, "app.menu.plan")) }, enabled = potEines,
-            onClick = { onPlan(); onClose() })
-        if (onParallel != null) DropdownMenuItem(
-            text = { Text(tr(lang, "app.menu.compare")) }, enabled = potEines,
-            onClick = { onParallel(); onClose() })
-        DropdownMenuItem(text = { Text(tr(lang, "app.menu.refresh"), color = Sea) },
-            onClick = { vm.refresh(); vm.loadProviders(); vm.loadModels(refresh = true) })
+    GregalMenu(expanded, onClose) {
+        ModelMenuContent(lang, providers, models, st, meta,
+            onModel = { vm.setModel(it); onClose() }, onThink = { vm.setThink(it); onClose() },
+            onSettings = { onClose(); vm.go(Screen.Prefs) },
+            onRefresh = { vm.refresh(); vm.loadProviders(); vm.loadModels(refresh = true) })
     }
+}
+
+@Composable
+internal fun ColumnScope.ModelMenuContent(
+    lang: String, providers: List<ProviderInfo>, models: Map<String, List<String>>, st: ServerState, meta: ModelMeta,
+    onModel: (String) -> Unit, onThink: (String) -> Unit, onSettings: () -> Unit, onRefresh: () -> Unit,
+) {
+    ModelPickerContent(lang, providers, models, st, onSelect = onModel, onSettings = onSettings, meta = meta)
+    if (st.thinkOptions.isNotEmpty()) {
+        MenuDivider()
+        MenuLabel(tr(lang, "app.think.title"))
+        val shown = st.think.ifEmpty { "default" }
+        st.thinkOptions.forEach { level ->
+            GregalMenuItem(tr(lang, "app.think.$level"), { onThink(level) }, help = thinkHelp(lang, level, st.thinkEffective),
+                checked = shown == level)
+        }
+    }
+    MenuDivider()
+    GregalMenuItem(tr(lang, "app.menu.refresh"), onRefresh, icon = Icons.Rounded.Refresh)
+}
+
+/** Què fa cada nivell; «Per defecte» diu també quin s'aplica ara, com a la web. */
+internal fun thinkHelp(lang: String, level: String, effective: String): String {
+    val help = tr(lang, "app.think.help.$level")
+    if (level != "default" || effective.isEmpty() || effective == "default") return help
+    val now = tr(lang, "app.think.$effective").lowercase()
+    return if (lang == "en") "$help: now, $now" else "$help: ara, $now"
 }
 
 /**

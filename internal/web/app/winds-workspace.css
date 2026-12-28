@@ -123,6 +123,7 @@ button.vw-model.is-picked .vw-model-chev { color:currentColor; }
 /* Botons: el principal i el secundari de Codi (button.primary i .raco-actions button a polish.css).
    «button.» davant: la regla «.wind-workspace button { font:inherit }» de dalt pesa més que una classe sola. */
 button.vw-button { min-height:36px; border:1px solid var(--line-hi); border-radius:var(--r-sm); padding:6px 12px; background:transparent; color:var(--text); font-size:var(--t3)!important; font-weight:400; line-height:1.4; }
+.wind-workspace button.vw-button { border-radius:999px; }
 button.vw-button:hover { border-color:var(--accent); background:var(--surface-hi); color:var(--ink); }
 .wind-workspace :is(.vw-button,.vw-crew-chip,.vw-prompt,.vw-choice):active:not(:disabled) {
   box-shadow:inset 0 0 0 2px var(--line-hi); transition:none;
@@ -2121,11 +2122,23 @@ html body .vw-wind-mark[data-mark="working"] { max-width:min(36vw,26ch); overflo
 .vw-glance-row:has(.vw-forecast[open]) {align-items:start}
 
 .vw-import-choices { display:flex; flex-wrap:wrap; gap:8px; margin-block:12px; }
-.vw-import-list { margin:8px 0 18px; max-height:34vh; overflow:auto; border-block:1px solid var(--line-hi); }
-.vw-import-row { display:grid; grid-template-columns:20px minmax(0,1fr); gap:8px; padding:10px 0; align-items:start; }
+.vw-import-choices button[aria-pressed=true] { border-color:var(--accent); background:var(--accent-soft); color:var(--ink); font-weight:550; }
+.vw-import h3 { margin:20px 0 8px; font-size:var(--t3); font-weight:600; color:var(--ink); }
+.vw-import-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 12px; margin:22px 0 8px; }
+.vw-import-pick { display:flex; flex-wrap:wrap; gap:2px; }
+.vw-dialog.vw-import :is(.vw-import-pick button,.vw-quiet) { min-height:32px; padding:4px 10px; border:0; border-radius:var(--r-sm); background:transparent; color:var(--accent-hi); font-size:var(--t2); }
+.vw-dialog.vw-import :is(.vw-import-pick button,.vw-quiet):hover { background:var(--hover); }
+html body .vw-dialog.vw-import .vw-search { width:100%; max-width:none; margin:0; border:1px solid var(--line-hi); background:var(--bg); }
+.vw-import-choices label { display:inline-flex; align-items:center; gap:6px; margin-right:8px; }
+.vw-import-choices label input[type=checkbox] { margin:0; }
+.vw-import-list { margin:6px 0 0; }
+.vw-import .vw-dialog-foot { align-items:center; }
+.vw-import .vw-dialog-foot p { flex:1; margin:0; font-size:var(--t2); }
+.vw-import-row { display:grid; grid-template-columns:20px minmax(0,1fr); gap:10px; padding:12px 0; align-items:start; }
 .vw-import-row + .vw-import-row { border-top:1px solid var(--line); }
-.vw-import-row summary { cursor:pointer; font-weight:600; overflow-wrap:anywhere; }
-.vw-import-row small { display:block; font-weight:400; margin-top:4px; }
+.vw-import-row summary { cursor:pointer; font-weight:550; color:var(--ink); overflow-wrap:anywhere; list-style:none; }
+.vw-import-row summary::-webkit-details-marker { display:none; }
+.vw-import-row small { display:block; font-weight:400; font-size:var(--t2); line-height:1.45; margin-top:2px; }
 .vw-import-row pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
 .vw-import select { width:100%; padding:10px; background:var(--surface); color:inherit; border:1px solid var(--line-hi); border-radius:var(--r-sm); }
 .vw-import input[type=checkbox] { width:16px; height:16px; margin:2px 6px 0 0; }

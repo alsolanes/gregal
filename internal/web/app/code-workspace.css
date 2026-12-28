@@ -2,7 +2,8 @@
 html body.has-tool-dock.doc-open #workbench{padding-right:0!important}
 html body.has-tool-dock.doc-open #docPane{display:none!important}
 html body.has-tool-dock #toolDock{min-width:0;background:var(--bg)}
-html body.has-tool-dock #toolDock:has(.cp-workspace:not([hidden])){width:clamp(345px,var(--cx-width,47%),calc(100% - 440px))}
+/* One width for every tab: switching never moves the chat. */
+@media(min-width:1101px){html body.has-tool-dock #toolDock:not(.cp-expanded){width:clamp(345px,var(--cx-width,47%),calc(100% - 440px))}}
 html body.has-tool-dock #toolDock.cp-expanded{width:100%;border:0}
 html body.has-tool-dock #workbench:has(#toolDock.cp-expanded) #conversationPane{display:none}
 html body #toolDock:has(.cp-workspace:not([hidden])) #toolDockBody{min-width:0;overflow:hidden}
@@ -192,8 +193,8 @@ html.mode-dev body.studio-spaces #conversationPane{container-name:conversation;c
   html.mode-dev body.studio-spaces #conversationPane:has(>#hero:not([hidden])) :is(#hero,#heroMore,#composer){padding-inline:clamp(15px,4cqw,26px)}
   html.mode-dev body.studio-spaces #conversationPane #composer #persistentEntry span{display:none}
   html.mode-dev body.studio-spaces #conversationPane #composer #persistentEntry{padding:0 6px}
-  html.mode-dev body.studio-spaces #conversationPane #hero #workspaceMeta{max-width:80%}
-  html.mode-dev body.studio-spaces #conversationPane #hero .workspace-sky{width:37%}
+  html.mode-dev body.studio-spaces #conversationPane #hero #workspaceMeta{max-width:68%}
+  html.mode-dev body.studio-spaces #conversationPane #hero .workspace-sky{width:31%}
   html.mode-dev body.studio-spaces #conversationPane #hero #heroTitle{font-size:clamp(28px,6cqw,42px)}
 }
 @container conversation (max-width:668px){

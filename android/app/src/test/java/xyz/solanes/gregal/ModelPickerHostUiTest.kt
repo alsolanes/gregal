@@ -102,6 +102,21 @@ class ModelPickerHostUiTest {
         ui.onNodeWithTag("favorite-cloud/team/qwen").assertExists()
         assertEquals("", selected)
     }
+    @Test fun codiMenuPicksTheThinkingLevelAndSaysWhichOneApplies() {
+        var level = ""
+        ui.setContent {
+            HostTheme {
+                androidx.compose.foundation.layout.Column {
+                    ModelMenuContent("en", emptyList(), emptyMap(),
+                        ServerState(thinkOptions = listOf("default", "high"), thinkEffective = "low"), ModelMeta(), {}, { level = it }, {}, {})
+                }
+            }
+        }
+        ui.onNodeWithText("Whatever the config says: now, low").assertExists()
+        ui.onNodeWithText("High").performClick()
+        assertEquals("high", level)
+        assertEquals("Whatever the config says", thinkHelp("en", "default", ""))
+    }
     @Test fun emptyConfigurationOffersSettingsNotKeyEntry() {
         var settings = false
         ui.setContent { HostTheme { ModelPickerContent("en", emptyList(), emptyMap(), ServerState(), {}, { settings = true }) } }

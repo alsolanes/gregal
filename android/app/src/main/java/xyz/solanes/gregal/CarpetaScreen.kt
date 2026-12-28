@@ -382,7 +382,7 @@ private fun FilaCarpeta(
             if (!cami.isNullOrBlank()) CamiEnUnaLinia(cami, 11.5.sp)
         }
         if (!detall.isNullOrBlank()) Etiqueta(detall, detallColor)
-        Icon(Icons.Rounded.ChevronRight, null, tint = Line, modifier = Modifier.size(18.dp))
+        Icon(Icons.Rounded.ChevronRight, null, tint = Faint, modifier = Modifier.size(18.dp))
     }
 }
 
