@@ -89,12 +89,12 @@ opacity. On the accent, text is `nightClar` (white).
 
 ## Lletra i forma
 
-The desktop uses **Gregal Sans Cala** at 400, 500, 600 and 700 for interface text.
+Desktop, Android and web use **Gregal Sans Cala** at 400, 500, 600 and 700 for interface text.
 Codi and Vents use 600 for home headings. Local Electron windows bundle the
 same files in desktop/. Font preferences and server branding take priority.
 See [Gregal Sans Cala](../tools/gregal-sans/README.md) for the font sources.
 
-Web defaults
+Web fallbacks
 
 - **IBM Plex Sans** for the interface and reading (14 px UI), weights 400,
   500 and 600: an engineering face, sober and legible. Headings are Plex at
@@ -105,7 +105,7 @@ Web defaults
 - Both are bundled (OFL, latin subset) under `internal/web/app/fonts/` and
   loaded by `app/instrument.css`; Preferències and server branding can still
   override them (`--font`, `--mono`). The TUI keeps the terminal's font;
-  Android keeps the system font for now.
+  Android bundles the four Cala weights in res/font.
 - **Shape:** 4–6 px radius for controls (`--r-sm`), 8–10 px for boxes
   (`--r-lg`, the composer 10 px); solid 1 px rules; no glow, no translucent
   coloured halos. The inspired themes keep their own rounder shapes.
@@ -293,9 +293,7 @@ s'ha penjat.
 
 - Terminal i codi: monoespaiada del sistema (`ui-monospace, SFMono-Regular,
   Menlo, Consolas, "Liberation Mono"`).
-- A l’escriptori fem servir Gregal Sans Cala. Al web, IBM Plex Sans. Les fonts
-  i la lletra monoespaiada se serveixen des del mateix
-  Gregal (no cal xarxa). Mòbil: sans del sistema. El TUI fa servir la
+- Al web, a Android i a l’escriptori fem servir Gregal Sans Cala. El TUI fa servir la
   lletra del terminal.
 - Títols en negreta i sense majúscules forçades llevat de les insígnies i les
   etiquetes d'estat (`TREBALLANT`, `CONFIRMA L'ACCIÓ`).

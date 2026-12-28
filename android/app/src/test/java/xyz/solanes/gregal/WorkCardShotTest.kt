@@ -43,7 +43,7 @@ class WorkCardShotTest {
         val dir = System.getenv("GREGAL_SHOTS") ?: return
         ui.setContent {
             CompositionLocalProvider(LocalPal provides CodiFosc, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = CodiFosc.scheme()) {
+                MaterialTheme(typography = gregalTypography(), colorScheme = CodiFosc.scheme()) {
                     Box(Modifier.background(Pagina).fillMaxWidth().padding(12.dp).testTag("shot")) {
                         Column {
                             val todos = parseTodos(if (running) "✓ Llegir la capçalera\n✓ Treure els botons duplicats\n◌ Passar els tests\n☐ Unificar les icones"

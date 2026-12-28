@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -94,18 +96,28 @@ fun GregalMark(size: Dp, modifier: Modifier = Modifier, alive: Boolean = false) 
 @Composable
 fun TintedIcon(icon: ImageVector, tint: Color, box: Dp = 64.dp, glyph: Dp = 30.dp) = EmptyArt(icon, tint, box, glyph)
 
+internal val Cala = FontFamily(
+    Font(R.font.cala_400, FontWeight.Normal),
+    Font(R.font.cala_500, FontWeight.Medium),
+    Font(R.font.cala_600, FontWeight.SemiBold),
+    Font(R.font.cala_700, FontWeight.Bold),
+)
+
 /**
  * Tipografia Gregal: la de Material sense l'espaiat de lletra ample del cos
  * (0.5 sp feia el text del xat airejat i poc dens) i títols més ferms.
  */
 fun gregalTypography(): Typography {
     val base = Typography()
-    fun TextStyle.tight(ls: Double = 0.0) = copy(letterSpacing = ls.sp)
+    fun TextStyle.tight(ls: Double = 0.0) = copy(fontFamily = Cala, letterSpacing = ls.sp)
     return base.copy(
-        displaySmall = base.displaySmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
-        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.4).sp),
-        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp),
-        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
+        displayLarge = base.displayLarge.tight(-0.7),
+        displayMedium = base.displayMedium.tight(-0.6),
+        headlineLarge = base.headlineLarge.tight(-0.5),
+        displaySmall = base.displaySmall.copy(fontFamily = Cala, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
+        headlineMedium = base.headlineMedium.copy(fontFamily = Cala, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.4).sp),
+        headlineSmall = base.headlineSmall.copy(fontFamily = Cala, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp),
+        titleLarge = base.titleLarge.copy(fontFamily = Cala, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
         titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold).tight(),
         titleSmall = base.titleSmall.tight(),
         bodyLarge = base.bodyLarge.tight(),

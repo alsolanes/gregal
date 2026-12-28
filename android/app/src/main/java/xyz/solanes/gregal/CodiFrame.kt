@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.sp
  * són al compositor, en dues pastilles.
  */
 
-private val CodiBarTitle = TextStyle(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp)
+private val CodiBarTitle = TextStyle(fontFamily = Cala, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp)
 private val CodiBarSub = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.5.sp, lineHeight = 15.sp)
 
 /** La capçalera: ← · projecte / branca · + · ⋯ (el calaix, amb Desfés i GitHub). */

@@ -339,7 +339,7 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
         Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
             ImageRefStrip(text, onText, inset = 0.dp)
             BasicTextField(
-                value, { n -> tfv = ImageRefs.guard(value, n); onText(tfv.text) }, visualTransformation = ImageRefs.hide, textStyle = TextStyle(color = Ink, fontSize = GregalSize.body, lineHeight = 21.sp),
+                value, { n -> tfv = ImageRefs.guard(value, n); onText(tfv.text) }, visualTransformation = ImageRefs.hide, textStyle = TextStyle(fontFamily = Cala, color = Ink, fontSize = GregalSize.body, lineHeight = 21.sp),
                 cursorBrush = SolidColor(Sea), maxLines = 5,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
                 modifier = Modifier.fillMaxWidth().testTag("ask-input")

@@ -432,7 +432,7 @@ private fun QuestionCard(lang: String, a: GregalApi.WindAsk, accent: Color, onAn
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicTextField(
-                free, { free = it }, singleLine = true, textStyle = TextStyle(color = Ink, fontSize = GregalSize.body), cursorBrush = SolidColor(Ink),
+                free, { free = it }, singleLine = true, textStyle = TextStyle(fontFamily = Cala, color = Ink, fontSize = GregalSize.body), cursorBrush = SolidColor(Ink),
                 modifier = Modifier.weight(1f).testTag("ask-free"),
                 decorationBox = { inner -> Box { if (free.isEmpty()) Text(askUi(lang, "other"), color = Muted, fontSize = GregalSize.body); inner() } },
             )

@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Gregal · Ordinador</title>
+<link rel="stylesheet" href="/app/cala.css">
 <style>
   :root { color-scheme: light dark; --bg:#0e1015; --ink:#f3f5fa; --muted:#a3adc2; --line:#ffffff22; --acc:#8193ff; --warn:#f2b45c; --agent:#ff2d95; }
   @media (prefers-color-scheme: light) { :root { --bg:#f6f7fb; --ink:#141824; --muted:#5b6476; --line:#14182422; --acc:#3d55e0; --warn:#a8650b; } }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui, sans-serif; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:14px/1.4 "Gregal Sans Cala", system-ui, sans-serif; }
   body { display:flex; flex-direction:column; }
   #bar { display:flex; gap:10px; align-items:center; padding:8px 12px; border-bottom:1px solid var(--line); min-height:44px; box-sizing:border-box; }
   #dot { width:10px; height:10px; border-radius:50%; background:var(--muted); flex:none; }
@@ -15,7 +16,7 @@
   #st { flex:1; min-width:0; }
   #st b { display:block; font-weight:600; }
   #st span { color:var(--muted); font-size:12px; }
-  button { font:600 14px system-ui, sans-serif; border-radius:12px; min-height:44px; padding:0 16px; cursor:pointer; border:1px solid var(--acc); background:var(--acc); color:#0e1015; }
+  button { font:600 14px "Gregal Sans Cala", system-ui, sans-serif; border-radius:12px; min-height:44px; padding:0 16px; cursor:pointer; border:1px solid var(--acc); background:var(--acc); color:#0e1015; }
   button.sec { background:transparent; color:var(--ink); border-color:var(--line); }
   button[hidden] { display:none; }
   #wrap { flex:1; position:relative; overflow:hidden; }
@@ -248,7 +249,7 @@
       g.globalAlpha = alpha;
       if (a.type === 'type' && a.text) {
         const txt = a.text.length > 40 ? a.text.slice(0, 40) + '…' : a.text;
-        g.font = '600 13px system-ui, sans-serif';
+        g.font = '600 13px "Gregal Sans Cala", system-ui, sans-serif';
         const w = g.measureText(txt).width + 16, x = Math.max(4, p1.x - 3), y = p2.y + 8;
         g.fillStyle = AGENT; g.beginPath(); g.roundRect ? g.roundRect(x, y, w, 24, 8) : g.rect(x, y, w, 24); g.fill();
         g.fillStyle = '#fff'; g.fillText(txt, x + 8, y + 17);
@@ -288,7 +289,7 @@
     g.moveTo(0, 0); g.lineTo(0, 22); g.lineTo(6, 16.5); g.lineTo(10.5, 26); g.lineTo(14, 24.5); g.lineTo(9.6, 15.2); g.lineTo(17, 15.2); g.closePath();
     g.fillStyle = AGENT; g.strokeStyle = '#fff'; g.lineWidth = 2; g.lineJoin = 'round';
     g.fill(); g.stroke();
-    g.font = '600 11px system-ui, sans-serif';
+    g.font = '600 11px "Gregal Sans Cala", system-ui, sans-serif';
     const w = g.measureText('Gregal').width + 12;
     g.fillStyle = AGENT; g.beginPath(); g.roundRect ? g.roundRect(18, 20, w, 18, 9) : g.rect(18, 20, w, 18); g.fill();
     g.fillStyle = '#fff'; g.fillText('Gregal', 24, 33);

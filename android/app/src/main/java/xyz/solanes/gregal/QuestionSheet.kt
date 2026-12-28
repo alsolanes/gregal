@@ -102,7 +102,7 @@ internal fun QuestionBody(lang: String, q: QuestionReq, onAnswer: (String) -> Un
             Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
                 if (free.isEmpty()) Text(tr(lang, "app.chat.questionFree"), color = Faint, fontSize = GregalSize.body)
                 BasicTextField(free, { free = it }, Modifier.fillMaxWidth().testTag("question-free"),
-                    textStyle = TextStyle(color = Ink, fontSize = GregalSize.body), cursorBrush = SolidColor(Sea), maxLines = 4,
+                    textStyle = TextStyle(fontFamily = Cala, color = Ink, fontSize = GregalSize.body), cursorBrush = SolidColor(Sea), maxLines = 4,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { if (canSend) answer(free.trim()) }))
             }

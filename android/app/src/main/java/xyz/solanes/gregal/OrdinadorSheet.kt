@@ -429,7 +429,7 @@ internal fun LocalLiveControls(lang: String, accent: Color, onAct: (JSONObject) 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.foundation.text.BasicTextField(
                 value = text, onValueChange = { text = it }, singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontSize = GregalSize.body),
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = Cala, color = Ink, fontSize = GregalSize.body),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { send() }),

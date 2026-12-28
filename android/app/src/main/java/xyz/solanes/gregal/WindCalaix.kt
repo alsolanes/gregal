@@ -377,8 +377,8 @@ internal fun WeatherCard(lang: String, f: WeatherForecast, accent: Color, compac
 private fun WeatherChart(hours: List<WeatherHour>, accent: Color, height: Int) {
     val measurer = rememberTextMeasurer()
     val ink = Ink; val muted = Muted; val rainColor = Onada
-    val label = TextStyle(color = muted, fontSize = GregalSize.label)
-    val tempLabel = TextStyle(color = ink, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold)
+    val label = TextStyle(fontFamily = Cala, color = muted, fontSize = GregalSize.label)
+    val tempLabel = TextStyle(fontFamily = Cala, color = ink, fontSize = GregalSize.label, fontWeight = FontWeight.SemiBold)
     Canvas(Modifier.fillMaxWidth().height(height.dp).testTag("weather-chart")) {
         val bottomLabels = 14.dp.toPx()
         val top = 14.dp.toPx()
