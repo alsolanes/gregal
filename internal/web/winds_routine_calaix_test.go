@@ -25,8 +25,30 @@ func TestWindRoutineCanSaveItsDrawer(t *testing.T) {
 	if !ok {
 		t.Fatal("falta el vent de prova")
 	}
-	var briefs strings.Builder
-	provider := httptest.NewServer(drawerRoutineModel(&briefs, w.ID))
+	var briefs []string
+	provider := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Stream   bool          `json:"stream"`
+			Messages []llm.Message `json:"messages"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(rw, err.Error(), 400)
+			return
+		}
+		var message map[string]any
+		if len(req.Messages) == 0 || req.Messages[0].Role == "system" || req.Messages[0].Role == "user" {
+			for _, m := range req.Messages {
+				if m.Role == "system" || m.Role == "user" {
+					briefs = append(briefs, m.Content)
+				}
+			}
+			args := fmt.Sprintf(`{"wind":%q,"action":"put","shelf":"classificacio","title":"LaLiga","items":[{"position":1,"team":"FC Barcelona","played":18,"points":51,"form":"WWWWW"}]}`, w.ID)
+			message = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"id": "calaix-call", "type": "function", "function": map[string]string{"name": "calaix", "arguments": args}}}}
+		} else {
+			message = map[string]any{"role": "assistant", "content": "Desada la classificació."}
+		}
+		replyDrawerFixture(rw, req.Stream, message)
+	}))
 	t.Cleanup(provider.Close)
 	s.cfg.Providers["p"] = config.Provider{BaseURL: provider.URL + "/v1"}
 	s.cfg.Agent.MaxSteps = 3
@@ -37,49 +59,21 @@ func TestWindRoutineCanSaveItsDrawer(t *testing.T) {
 	if err != nil || run.Status != "ok" {
 		t.Fatalf("rutina: %+v %v", run, err)
 	}
-	joined := briefs.String()
+	joined := strings.Join(briefs, "\n")
 	if !strings.Contains(joined, w.ID) {
 		t.Fatalf("el briefing de la rutina no dona l'id del vent %q", w.ID)
 	}
 	if !strings.Contains(joined, "calaix") {
 		t.Fatal("el briefing de la rutina hauria d'esmentar el calaix")
 	}
-	d := s.loadCalaix(w)
+	assertRoutineShelf(t, s.loadCalaix(w))
+}
+
+func assertRoutineShelf(t *testing.T, d calaixData) {
+	t.Helper()
 	i := shelfIndex(d, "classificacio")
 	if i < 0 || len(d.Shelves[i].Items) != 1 || d.Shelves[i].Items[0]["team"] != "FC Barcelona" {
 		t.Fatalf("el put no s'ha desat al calaix: %+v", d.Shelves)
-	}
-}
-
-// drawerRoutineModel first saves the shelf and then, once it sees the tool
-// result, answers. It records everything it was told.
-func drawerRoutineModel(briefs *strings.Builder, wind string) http.HandlerFunc {
-	return func(rw http.ResponseWriter, r *http.Request) {
-		var req struct {
-			Stream   bool          `json:"stream"`
-			Messages []llm.Message `json:"messages"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(rw, err.Error(), http.StatusBadRequest)
-			return
-		}
-		done := false
-		for _, m := range req.Messages {
-			done = done || m.Role == "tool"
-			briefs.WriteString(m.Content + "\n")
-		}
-		message := map[string]any{"role": "assistant", "content": "Desada la classificació."}
-		if !done {
-			args := fmt.Sprintf(`{"wind":%q,"action":"put","shelf":"classificacio","title":"LaLiga","items":[{"position":1,"team":"FC Barcelona","played":18,"points":51,"form":"WWWWW"}]}`, wind)
-			message = map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"index": 0, "id": "calaix-call", "type": "function", "function": map[string]string{"name": "calaix", "arguments": args}}}}
-		}
-		if !req.Stream {
-			_ = json.NewEncoder(rw).Encode(map[string]any{"choices": []any{map[string]any{"message": message}}})
-			return
-		}
-		rw.Header().Set("Content-Type", "text/event-stream")
-		b, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"delta": message, "finish_reason": "stop"}}})
-		_, _ = fmt.Fprintf(rw, "data: %s\n\ndata: [DONE]\n\n", b)
 	}
 }
 
@@ -88,5 +82,18 @@ func TestRoutineDrawerBoundary(t *testing.T) {
 		if d, _ := routineDrawerDecision("own", raw); d != "deny" {
 			t.Fatal(raw)
 		}
+	}
+}
+
+func replyDrawerFixture(rw http.ResponseWriter, stream bool, message map[string]any) {
+	if stream {
+		rw.Header().Set("Content-Type", "text/event-stream")
+		if calls, ok := message["tool_calls"].([]any); ok {
+			calls[0].(map[string]any)["index"] = 0
+		}
+		b, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"delta": message, "finish_reason": "stop"}}})
+		_, _ = fmt.Fprintf(rw, "data: %s\n\ndata: [DONE]\n\n", b)
+	} else {
+		_ = json.NewEncoder(rw).Encode(map[string]any{"choices": []any{map[string]any{"message": message}}})
 	}
 }

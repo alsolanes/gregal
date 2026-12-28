@@ -3,10 +3,14 @@
 ## Unreleased
 
 - **Codi, feines llargues sense interrupcions.** Quan treballa sol, Codi continua fins que acaba i ja no s'atura cada pocs passos a decidir si segueix. Una feina enllestida tampoc no surt com si s'hagués quedat sense passos.
-- **Codi, menys esperes.** Una cerca massa àmplia es talla als 15 segons i les còpies del projecte que hi ha a dins queden fora de les cerques. Les dates d'un text ja no es confonen amb carpetes.
+- **Codi, cerques llargues quan calen.** El límit de 15 segons es pot ampliar si la cerca demana més temps.
 - **Els servidors de prova es mantenen oberts.** Si Codi demana una captura i no apareix cap finestra, el programa que ha engegat continua en marxa.
 - **Els clics arriben al botó.** A les pàgines amb desplaçament suau, l'agent podia clicar abans d'arribar-hi i pensar-se que el formulari no funcionava.
-- **Les rutines dels vents tornen a desar dades.** Una rutina pot actualitzar el calaix del seu vent i té prou passos per acabar. Els teus fitxers continuen en només lectura.
+
+## v2.1.91 - 2026-12-28 - Progrés a Codi i calaix de les rutines
+
+- **Codi.** Les dates ja no es confonen amb carpetes quan es reparteix una investigació. Les cerques eviten còpies Git internes i les exploracions llargues informen del progrés abans de demanar més passos.
+- **Rutines.** Cada vent pot actualitzar el seu calaix durant una rutina programada. Els fitxers personals continuen en mode de només lectura.
 
 ## v2.1.90 - 2026-12-28 - Gregal Sans Cala al web i a Android
 

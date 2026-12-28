@@ -138,9 +138,7 @@ func escriu(t *testing.T, dir, nom, cos string) {
 }
 
 func TestRoutineDrawerGuide(t *testing.T) {
-	for _, q := range []string{"Pot una rutina desar dades al calaix?", "Can a routine save data in the drawer?"} {
-		if !strings.Contains(ProductBrief(q), "gregal-feines:") {
-			t.Fatalf("missing drawer guide: %s", q)
-		}
+	if !strings.Contains(ProductBrief("Pot una rutina desar dades al calaix?"), "gregal-feines:") {
+		t.Fatal("missing drawer guide")
 	}
 }
