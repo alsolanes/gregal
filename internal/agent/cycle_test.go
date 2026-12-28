@@ -52,7 +52,7 @@ func assertCycleCheckpoint(t *testing.T, checkpoint []llm.Message, steps int) {
 		}
 		if m.Role == "user" && m.Content == GuiaCicleRepetit {
 			warnings++
-			if results != 6 || !esGuiaInterna(m.Content) {
+			if results != 6 || !EsGuiaInterna(m.Content) {
 				t.Fatal("guide must follow the third complete sequence and stay out of user input")
 			}
 		}

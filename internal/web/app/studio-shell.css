@@ -32,6 +32,8 @@ html.mode-dev #main .msg.t details.tool .tool-args.show-call .tool-copy {opacity
 #mpick .mp-filters button {cursor:pointer}
 #mpick .mp-filters button[aria-pressed=true],#mpick .mp-filters button:hover {background:var(--hover-alt);border-color:var(--accent);color:var(--ink)}
 body #mpick .mp-tab-page {flex:1 1 auto;min-height:205px}
+body #mpick .mp-tab-page:has(.mp-none) {min-height:0}
+body #mpick .mp-list:has(.mp-none) {min-height:0}
 body #mpick .mp-list {min-height:80px;flex:1 1 auto;overflow:auto}
 body #mpick .mp-badge {color:var(--ink);font-weight:650;font-size:13px}
 body #mpick .mp-think {flex:none}

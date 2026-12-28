@@ -1635,7 +1635,7 @@ export const CA = {
   'extras.mem.undo': 'Desfés',
   'extras.mem.section': 'Memòria del projecte',
   'extras.mem.help': 'Notes que Gregal recorda i llegeix a cada conversa del projecte.',
-  'extras.mem.none': 'Encara no hi ha notes del projecte.',
+  'extras.mem.none': 'Encara no n’hi ha cap. Gregal en desa quan acaba una feina, o digues-li «recorda que…».',
   'extras.mem.tidy': 'Endreça les notes',
   'extras.mem.tidying': 'Proposant una llista endreçada…',
   'extras.mem.apply': 'Aplica els canvis',

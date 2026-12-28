@@ -1230,21 +1230,23 @@ func GitBranch(dir string) string {
 }
 
 // GitDiff retorna l'estat i tots els canvis del repo: unstaged, staged i
-// fitxers nous. Torna "" si no hi ha repo o no hi ha canvis.
-func GitDiff(dir string) string {
-	status, err := gitOut(dir, "status", "--short")
+// fitxers nous. Torna "" si no hi ha repo o no hi ha canvis. Amb paths, només
+// els d'aquests camins, relatius a dir ("." és la carpeta del projecte).
+func GitDiff(dir string, paths ...string) string {
+	only := append([]string{"--"}, paths...)
+	status, err := gitOut(dir, append([]string{"status", "--short"}, only...)...)
 	if err != nil || strings.TrimSpace(status) == "" {
 		return ""
 	}
 
-	stat, statErr := gitOut(dir, "diff", "HEAD", "--stat")
-	diff, diffErr := gitOut(dir, "diff", "HEAD")
+	stat, statErr := gitOut(dir, append([]string{"diff", "HEAD", "--stat"}, only...)...)
+	diff, diffErr := gitOut(dir, append([]string{"diff", "HEAD"}, only...)...)
 	if statErr != nil || diffErr != nil { // repo encara sense HEAD
-		stagedStat, _ := gitOut(dir, "diff", "--cached", "--stat")
-		workStat, _ := gitOut(dir, "diff", "--stat")
+		stagedStat, _ := gitOut(dir, append([]string{"diff", "--cached", "--stat"}, only...)...)
+		workStat, _ := gitOut(dir, append([]string{"diff", "--stat"}, only...)...)
 		stat = stagedStat + workStat
-		stagedDiff, _ := gitOut(dir, "diff", "--cached")
-		workDiff, _ := gitOut(dir, "diff")
+		stagedDiff, _ := gitOut(dir, append([]string{"diff", "--cached"}, only...)...)
+		workDiff, _ := gitOut(dir, append([]string{"diff"}, only...)...)
 		diff = stagedDiff + workDiff
 	}
 

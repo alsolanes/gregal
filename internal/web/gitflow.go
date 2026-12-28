@@ -226,7 +226,8 @@ func (s *Server) handleGitSuggest(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	cwd := s.sessionCwd()
-	diff := strings.TrimSpace(tools.GitDiff(cwd))
+	// El commit del botó només agafa la carpeta del projecte (vegeu GitCommit).
+	diff := strings.TrimSpace(tools.GitDiff(cwd, "."))
 	if req.Kind == "pr" {
 		// Per a la PR compten els commits de la branca, no (només) el working tree.
 		if log, err := gitLogForPR(cwd); err == nil && log != "" {

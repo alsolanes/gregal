@@ -303,6 +303,10 @@ func ultimaParaula(s, mot string) int {
 	return -1
 }
 
+// respostaSencera s'afegeix en enviar les guies que fan continuar un torn ja respost: sense
+// això, la resposta final només parlava de l'últim pas (vist el 2026-12-28).
+const respostaSencera = " The user reads only your last message: when you finish, give the complete answer about the whole request, not just this last part."
+
 // GuiaTodosPendents és el que rep el model quan tanca el torn amb passos
 // pendents al checklist: anuncia què farà i s'atura sense cridar res. No
 // es pot donar per acabada: continua amb el següent pas pendent.

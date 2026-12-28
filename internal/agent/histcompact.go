@@ -246,7 +246,7 @@ func tascaDe(cap []llm.Message) string {
 			}
 			continue
 		}
-		if c == "" || esGuiaInterna(c) || strings.HasPrefix(c, "[Summary") || strings.HasPrefix(c, "[Resum") {
+		if c == "" || EsGuiaInterna(c) || strings.HasPrefix(c, "[Summary") || strings.HasPrefix(c, "[Resum") {
 			continue
 		}
 		return c
@@ -287,7 +287,8 @@ var guiesInternes = []string{
 	"The user sent this message while you were working:", "A stop hook asked you to keep working",
 }
 
-func esGuiaInterna(c string) bool {
+// EsGuiaInterna diu si un missatge «de l'usuari» l'ha escrit el motor.
+func EsGuiaInterna(c string) bool {
 	for _, g := range guiesInternes {
 		if strings.HasPrefix(c, g) {
 			return true

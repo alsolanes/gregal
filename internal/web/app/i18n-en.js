@@ -1650,7 +1650,7 @@ export const EN = {
   'extras.mem.undo': 'Undo',
   'extras.mem.section': 'Project memory',
   'extras.mem.help': 'Notes Gregal remembers and reads in every conversation of the project.',
-  'extras.mem.none': 'No project notes yet.',
+  'extras.mem.none': 'None yet. Gregal saves them when it finishes a task, or tell it “remember that…”.',
   'extras.mem.tidy': 'Tidy notes',
   'extras.mem.tidying': 'Proposing a tidier list…',
   'extras.mem.apply': 'Apply changes',

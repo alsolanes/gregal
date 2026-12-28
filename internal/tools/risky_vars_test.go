@@ -31,6 +31,30 @@ func TestDeleteThroughVariableIsJudgedByItsPath(t *testing.T) {
 		`tmp=/tmp/x; rm -rf "${tmp%/*}"`:                                   true,
 		`tmp=/tmp/x; rm -rf "$tmp/../../home"`:                             true,
 		`tmp=/tmp/x; rm -rf "$tmpdir"`:                                     true,
+		// The process number and what mktemp has just created.
+		"t=\".prova-$$.json\"\nnode a.js \"$t\"\nrm -f \"$t\" \"$t.bak\"": false,
+		// What trap cleans at the end, and a value that comes too late.
+		"tmp=$(mktemp -d)\ntrap 'rm -rf \"$tmp\"' EXIT\nnode a.js":                      false,
+		"t=.prova.json\ntrap \"rm -f \\\"$t\\\"\" EXIT\nnode a.js":                      false,
+		`trap 'echo fet' EXIT; trap - INT`:                                              false,
+		`trap 'rm -rf /home/u/x' EXIT; ls`:                                              true,
+		`trap "ls; rm -rf /etc" EXIT`:                                                   true,
+		"read tmp\ntrap 'rm -rf \"$tmp\"' EXIT":                                         true,
+		`rm -rf "$tmp"/etc; tmp=/tmp/x; ls`:                                             true,
+		`rm -rf /tmp/prova-$$`:                                                          false,
+		"tmp=$(mktemp -d ./prova-XXXXXX)\nnode a.js > \"$tmp/a.json\"\nrm -rf \"$tmp\"": false,
+		"a=\"$(mktemp)\"; b=$(mktemp -d -t x.XXXX) && rm -rf $a \"$b\"":                 false,
+		`t="/home/u/$$"; rm -rf "$t"`:                                                   true,
+		`t="$$/../../altre"; rm -rf "$t"`:                                               true,
+		`tmp=$(mktemp -d); rm -rf "$tmp"/etc`:                                           true,
+		`tmp=$(mktemp -d); rm -rf "$tmp/"*`:                                             true,
+		`tmp=$(mktemp -d); rm -rf /home/u/"$tmp"`:                                       true,
+		`tmp=$(mktemp -d); rm -rf "$tmp/.."`:                                            true,
+		`tmp=$(mktemp -u); rm -rf "$tmp"`:                                               true,
+		`tmp=$(mktemp -d "$x/XXXX"); rm -rf "$tmp"`:                                     true,
+		`tmp=$(mktemp -d); tmp=/home/u; rm -rf "$tmp"`:                                  true,
+		`tmp=$(mktemp -d; cat f); rm -rf "$tmp"`:                                        true,
+		`a && tmp=$(mktemp -d); rm -rf "$tmp" ~/x`:                                      true,
 	} {
 		if r, risky := Risky(cmd, "/home/u/proj", "/home/u"); risky != asks {
 			t.Errorf("%q: asks=%v, want %v (%+v)", cmd, risky, asks, r)
