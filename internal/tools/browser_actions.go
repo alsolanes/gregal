@@ -528,48 +528,22 @@ func (b *Browser) pressCombo(combo string) error { return b.holdCombo(combo, nil
 
 // holdCombo prem la tecla i crida mentre, si n'hi ha, abans de deixar-la anar.
 func (b *Browser) holdCombo(combo string, mentre func()) error {
-	parts := strings.Split(combo, "+")
-	if strings.HasSuffix(combo, "++") || combo == "+" {
-		parts = append(strings.Split(strings.TrimSuffix(combo, "++"), "+"), "+")
+	mods, key, err := splitCombo(combo)
+	if err != nil {
+		return err
 	}
-	mods := 0
-	key := parts[len(parts)-1]
 	switch strings.ToLower(key) {
 	case "enter", "return", "numpadenter", "space", " ":
 		if err := b.checkPersonalControl("document.activeElement"); err != nil {
 			return err
 		}
 	}
-	for _, m := range parts[:len(parts)-1] {
-		switch strings.ToLower(m) {
-		case "alt", "option":
-			mods |= 1
-		case "control", "ctrl":
-			mods |= 2
-		case "meta", "cmd", "command", "win":
-			mods |= 4
-		case "shift":
-			mods |= 8
-		default:
-			return fmt.Errorf("browser: modificador %q desconegut (Alt, Control, Meta, Shift)", m)
-		}
+	code, vk, text, err := keyCode(key)
+	if err != nil {
+		return err
 	}
-	code, vk, text := "", 0, ""
-	if k, ok := keyNames[key]; ok {
-		code, vk, text = k.code, k.vk, k.text
-	} else if n, err := strconv.Atoi(strings.TrimPrefix(key, "F")); err == nil && strings.HasPrefix(key, "F") && n >= 1 && n <= 12 {
-		code, vk = key, 111+n
-	} else if r := []rune(key); len(r) == 1 {
-		text = key
-		up := strings.ToUpper(key)
-		switch {
-		case up[0] >= 'A' && up[0] <= 'Z':
-			code, vk = "Key"+up, int(up[0])
-		case up[0] >= '0' && up[0] <= '9':
-			code, vk = "Digit"+up, int(up[0])
-		}
-	} else {
-		return fmt.Errorf("browser: tecla %q no suportada (Enter, Tab, Escape, Backspace, Delete, Arrow*, Page*, Home, End, F1-F12, una lletra; amb Control+/Shift+/Alt+/Meta+)", key)
+	if key == "Space" {
+		key = " " // és el que llegeixen les pàgines a event.key
 	}
 	if mods&(2|4) != 0 {
 		text = "" // amb Control/Meta és una drecera, no text
@@ -585,10 +559,55 @@ func (b *Browser) holdCombo(combo string, mentre func()) error {
 	if mentre != nil {
 		mentre()
 	}
-	_, err := b.call("Input.dispatchKeyEvent", map[string]any{"type": "keyUp", "key": key, "code": code, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk, "modifiers": mods})
+	_, err = b.call("Input.dispatchKeyEvent", map[string]any{"type": "keyUp", "key": key, "code": code, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk, "modifiers": mods})
 	time.Sleep(250 * time.Millisecond)
 	_ = b.esperaCarrega()
 	return err
+}
+
+// splitCombo separa els modificadors (en els bits de CDP) de la tecla.
+func splitCombo(combo string) (mods int, key string, err error) {
+	parts := strings.Split(combo, "+")
+	if strings.HasSuffix(combo, "++") || combo == "+" {
+		parts = append(strings.Split(strings.TrimSuffix(combo, "++"), "+"), "+")
+	}
+	key = parts[len(parts)-1]
+	for _, m := range parts[:len(parts)-1] {
+		switch strings.ToLower(m) {
+		case "alt", "option":
+			mods |= 1
+		case "control", "ctrl":
+			mods |= 2
+		case "meta", "cmd", "command", "win":
+			mods |= 4
+		case "shift":
+			mods |= 8
+		default:
+			return 0, "", fmt.Errorf("browser: modificador %q desconegut (Alt, Control, Meta, Shift)", m)
+		}
+	}
+	return mods, key, nil
+}
+
+// keyCode diu el codi, el codi virtual i el text d'una tecla.
+func keyCode(key string) (code string, vk int, text string, err error) {
+	if k, ok := keyNames[key]; ok {
+		code, vk, text = k.code, k.vk, k.text
+	} else if n, err := strconv.Atoi(strings.TrimPrefix(key, "F")); err == nil && strings.HasPrefix(key, "F") && n >= 1 && n <= 12 {
+		code, vk = key, 111+n
+	} else if r := []rune(key); len(r) == 1 {
+		text = key
+		up := strings.ToUpper(key)
+		switch {
+		case up[0] >= 'A' && up[0] <= 'Z':
+			code, vk = "Key"+up, int(up[0])
+		case up[0] >= '0' && up[0] <= '9':
+			code, vk = "Digit"+up, int(up[0])
+		}
+	} else {
+		return "", 0, "", fmt.Errorf("browser: tecla %q no suportada (Enter, Tab, Escape, Backspace, Delete, Arrow*, Page*, Home, End, F1-F12, una lletra; amb Control+/Shift+/Alt+/Meta+)", key)
+	}
+	return code, vk, text, nil
 }
 
 // ---- despatx ----
