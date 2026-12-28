@@ -23,7 +23,7 @@ const jobSystem = "You are the writer of a bulletin. You work in inspect mode: r
 // windRoutineSystem és la consigna d'una rutina d'un vent: el resultat entra
 // al seu xat i sona com a novetat, així que no és un butlletí (windOwnVoice
 // en dona la forma).
-const windRoutineSystem = "Run the user's routine in read-only mode. Give the result with links to sources. For change-only alerts, reply exactly (res) when nothing qualifies. For a requested periodic report, lead with the current status even when unchanged."
+const windRoutineSystem = "User files and documents are read-only. You may update your own drawer with calaix. Save requested data as soon as it is verified, before further research. Only report a save after a successful tool result. Give the result with links to sources. For change-only alerts, reply exactly (res) when nothing qualifies. For a requested periodic report, lead with the current status even when unchanged."
 
 // ExternalJobScheduler diu si els jobs programats els dispara algú de fora
 // (GREGAL_JOBS_SCHEDULER=external): l'app Android programa una alarma del
@@ -283,14 +283,19 @@ func (s *Server) executeJob(ctx context.Context, job jobs.Job, queued runs.Run) 
 			brief = s.briefingBrief(wind, job.Prompt)
 			jobCtx = agentSkills(jobCtx, s, wind.ID)
 		} else {
-			brief += "\nWind: " + wind.Name + ". " + wind.Persona + windTradeBrief(wind) + s.windCalaixBrief(wind) + s.windMemorySystem(wind.ID) + companion.WindBrainSystem(s.currentBrain(wind.ID)) + s.windSkillsSystem(wind.ID)
+			brief += "\nWind: " + wind.Name + " (id " + wind.ID + "). " + wind.Persona + windTradeBrief(wind) + s.windCalaixBrief(wind) + s.windMemorySystem(wind.ID) + companion.WindBrainSystem(s.currentBrain(wind.ID)) + s.windSkillsSystem(wind.ID)
 			// El que l'usuari ha ensenyat a aquesta rutina («fes-ho així»).
 			brief += rutinaHowtoBrief(job) + windOwnVoice(s.cfg.Lang())
 			jobCtx = agentSkills(jobCtx, s, wind.ID)
 		}
 	}
 	if runErr == nil {
-		res, runErr = s.runReadOnlyLoop(jobCtx, brief, s.cfg.Agent.MaxSteps)
+		steps := s.cfg.Agent.MaxSteps
+		if job.Wind != "" {
+			jobCtx = context.WithValue(jobCtx, routineDrawerKey{}, job.Wind)
+			steps = agent.PassosPla(steps)
+		}
+		res, runErr = s.runReadOnlyLoop(jobCtx, brief, steps)
 	}
 	out := res.text
 	if job.Wind != "" && !isBriefingJob(job.ID) {

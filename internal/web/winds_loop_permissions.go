@@ -159,6 +159,11 @@ func (c windPermissionCall) review() (string, string) {
 func (c windPermissionCall) dispatch(rv windRuleVerdict) (string, string) {
 	s, ctx, name, argsJSON := c.runner.server, c.ctx, c.name, c.args
 	switch name {
+	case "calaix":
+		// Only a scheduler-issued identity can grant access to routine state.
+		if owner, ok := ctx.Value(routineDrawerKey{}).(string); ok {
+			return routineDrawerDecision(owner, argsJSON)
+		}
 	case "question", "secret":
 		return c.promptUser(rv)
 	case "browser", "connector":
@@ -489,4 +494,14 @@ func (c windPermissionCall) ask(kind, what, reason string) (string, string) {
 		c.runner.approvedAccounts.store(argsJSON, what)
 	}
 	return "allow", "approved by the user"
+}
+
+type routineDrawerKey struct{}
+
+func routineDrawerDecision(owner, raw string) (string, string) {
+	var a calaixArgs
+	if owner == "" || json.Unmarshal([]byte(raw), &a) != nil || a.Wind != owner {
+		return "deny", "A routine can only access its own drawer. Use the wind id from the task."
+	}
+	return "allow", "routine drawer"
 }

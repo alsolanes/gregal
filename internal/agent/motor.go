@@ -153,7 +153,7 @@ type Execucio struct {
 	Sortida string
 	Imatges []string
 	// Diff és la vista del canvi (write/edit/patch), ja pintada pel
-	// client. El motor no la mira: només la torna a passar en un event.
+	// client. El motor en compta els canvis diferents per valorar el progrés.
 	Diff string
 }
 
@@ -243,6 +243,7 @@ type Torn struct {
 	ampliacions int
 	execs       int
 	execsSnap   int
+	evidence    evidenceWindow
 
 	// ratxa compta comprovacions que han fallat SEGUIDES des de l'última
 	// que ha passat: és el detector del bucle «corro el test, el retoco,
@@ -771,6 +772,12 @@ func (t *Torn) potAmpliar() bool {
 	}
 	if t.ratxa.BloquejaAmpliacio(t.autonom()) {
 		return false
+	}
+	if !t.autonom() {
+		done, _ := t.todoEstat()
+		if done <= t.evidence.done && !t.evidence.canExtend(t.ampliacions) {
+			return false
+		}
 	}
 	if t.ampliacions > 0 && t.execs <= t.execsSnap {
 		return false
@@ -1404,6 +1411,10 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 		}
 		if i == len(res)-1 {
 			sortida += t.recordatoriLectures(res)
+			if !t.autonom() && t.evidence.observe(res) {
+				sortida += "\nYour next reply must start with a short progress update for the user. Synthesize what the results and any researcher brief establish, what is missing and which single check could change the conclusion. Avoid repeating discovery. If nothing is missing, answer now. Prefer scoped grep/glob over recursive shell scans."
+				evs = append(evs, nota(t.evidence.status(t.o.Cfg != nil && t.o.Cfg.Lang() == "ca")))
+			}
 		}
 		t.ultSortida = r.Sortida
 		t.Hist = append(t.Hist, ToolMsg(r.Call, sortida, r.Imatges...))
@@ -1621,7 +1632,14 @@ func (t *Torn) RepAmpliacio(resp string, err error) []Event {
 			t.extres += n
 			t.ampliacions++
 			t.execsSnap = t.execs
-			return []Event{notaClau("app.ampliaSegueix", n, t.Limit())}
+			t.evidence.resetChunk()
+			t.evidence.done, _ = t.todoEstat()
+			evs := []Event{notaClau("app.ampliaSegueix", n, t.Limit())}
+			if summary, decision, ok := strings.Cut(strings.TrimSpace(resp), "\n"); ok && strings.HasPrefix(strings.ToUpper(strings.TrimSpace(decision)), "CONTINU") {
+				evs = append(evs, nota(retallaText(summary, 320)))
+				t.guies = append(t.guies, "Progress so far: "+retallaText(summary, 600)+"\nUse this and the researcher brief. Resolve the specific gap without restarting discovery.")
+			}
+			return evs
 		}
 	}
 	// No s'ha entès (o la crida ha petat) i la checklist és a mitges: es
@@ -1629,10 +1647,12 @@ func (t *Torn) RepAmpliacio(resp string, err error) []Event {
 	// paraula exacta és deixar la feina a mig fer per una formalitat; el
 	// que protegeix del bucle etern és potAmpliar (execs noves des de
 	// l'última), no la paraula.
-	if fets, total := t.todoEstat(); total > 0 && fets < total {
+	if fets, total := t.todoEstat(); total > 0 && fets < total && (err != nil || !strings.EqualFold(strings.TrimSpace(resp), "FINAL")) {
 		t.extres += ChunkAmpliacio
 		t.ampliacions++
 		t.execsSnap = t.execs
+		t.evidence.resetChunk()
+		t.evidence.done, _ = t.todoEstat()
 		motiu := "error"
 		if err == nil {
 			motiu = "«" + retallaText(resp, 60) + "»"

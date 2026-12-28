@@ -326,8 +326,8 @@ func NewDelegateID() string { return nextDelegateID() }
 
 // ScoutNote és el text que rep el coordinador amb el resum.
 func ScoutNote(brief string) string {
-	return "RESEARCHER BRIEF — read-only researcher subagents already investigated this task before you started (one per AREA when the brief is split). " +
-		"Use it as your starting point: do not repeat its exploration; read a file again only when you need its exact current lines to edit it. " +
+	return "RESEARCHER BRIEF — read-only researcher subagents have investigated this task (one per AREA when the brief is split). " +
+		"Merge these findings with your results now. State the conclusion and remaining gap to the user before further exploration. Recheck only conflicting evidence or exact lines needed for edits. Use bounded grep/glob in the active checkout. " +
 		"If several independent questions are still open, send them to parallel subagents in ONE `delegate` call instead of reading everything yourself one by one.\n" +
 		strings.TrimSpace(brief)
 }
