@@ -1345,6 +1345,7 @@ func (c *Client) chatStreamWithToolsInner(ctx context.Context, baseURL, apiKey, 
 	br := bufio.NewReader(resp.Body)
 	var guard repGuard
 	repetit := false
+	onToken = senseCridaCrua(onToken)
 	var queue queueReader
 	for {
 		line, rerr := br.ReadString('\n')
