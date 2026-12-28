@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Menys permisos en netejar.** Gregal ja pot esborrar els fitxers temporals que ell mateix acaba de crear sense demanar permís. En canvi, ara sí que revisa les ordres que esborren en acabar (`trap`), que se li escapaven.
+- **Respostes finals senceres.** Quan el loop fa continuar una feina a mitges, la resposta final torna a explicar-ho tot i no només l'últim pas. Els avisos interns del loop ja no surten a les converses exportades.
 - **Canvis, només els del projecte.** Si el projecte és una subcarpeta d'un repositori, el panell Canvis ja no barreja els de la resta del repositori, i Obre i Descarta van al fitxer correcte. El missatge de commit suggerit també es basa només en aquests canvis.
 - **Bibliotecari dels vents, més clar.** Les notes, els esborranys i els suggeriments de skills tenen espai i jerarquia, les dates van en una sola línia i ja no surten identificadors interns. Un diàleg obert sobre un altre ja no enfosqueix tota la pantalla. Al mòbil, cada nota té la seva targeta.
 - **Codi, menús més clars.** El menú de raonament diu quin nivell s'aplica ara i ja no queda enganxat a la vora, i el selector de model no deixa un gran buit quan no n'hi ha cap de disponible.

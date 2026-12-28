@@ -130,7 +130,7 @@ func TestTodosPendentsContinuen(t *testing.T) {
 		t.Fatal("amb passos pendents el torn ha de continuar")
 	}
 	ultim := mm.histAgent()[len(mm.histAgent())-1]
-	if ultim.Role != "user" || ultim.Content != agent.GuiaTodosPendents {
+	if ultim.Role != "user" || !strings.HasPrefix(ultim.Content, agent.GuiaTodosPendents) {
 		t.Fatalf("cal guia a l'historial: %+v", ultim)
 	}
 }

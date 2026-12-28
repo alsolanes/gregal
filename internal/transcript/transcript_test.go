@@ -103,3 +103,15 @@ func TestHTMLAutocontingutIEscapat(t *testing.T) {
 		t.Fatal("RenderMarkdown ignorat")
 	}
 }
+
+// Els avisos del motor no els ha escrit la persona: cap no surt a la conversa.
+func TestCleanUserAmagaElsAvisosDelMotor(t *testing.T) {
+	for _, g := range []string{agent.GuiaTodosPendents, agent.GuiaCanviSenseComprovar, agent.GuiaEdicioFallida, agent.DoomGuide} {
+		if got := CleanUser(g + " i més text"); got != "" {
+			t.Errorf("surt a la conversa: %q", got)
+		}
+	}
+	if got := CleanUser("Arregla la web"); got != "Arregla la web" {
+		t.Errorf("la petició = %q", got)
+	}
+}
