@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.82 - 2026-12-28 - Menys permisos i menús més clars
+
 - **Menys permisos en netejar.** Gregal ja pot esborrar els fitxers temporals que ell mateix acaba de crear sense demanar permís. En canvi, ara sí que revisa les ordres que esborren en acabar (`trap`), que se li escapaven.
 - **Respostes finals senceres.** Quan el loop fa continuar una feina a mitges, la resposta final torna a explicar-ho tot i no només l'últim pas. Els avisos interns del loop ja no surten a les converses exportades.
 - **Canvis, només els del projecte.** Si el projecte és una subcarpeta d'un repositori, el panell Canvis ja no barreja els de la resta del repositori, i Obre i Descarta van al fitxer correcte. El missatge de commit suggerit també es basa només en aquests canvis.
