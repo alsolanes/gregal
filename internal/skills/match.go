@@ -34,7 +34,7 @@ func MatchProcedures(cat []Skill, query string, p ProcedureOptions) []ProcedureM
 	terms := keywords(q)
 	frequency := map[string]int{}
 	for _, s := range cat {
-		for t := range keywords(words(s.Nom + " " + s.Titol + " " + s.Descripcio)) {
+		for t := range keywords(words(s.Nom + " " + s.Titol + " " + s.SearchTerms + " " + s.Descripcio)) {
 			frequency[t]++
 		}
 	}
@@ -126,15 +126,19 @@ func (p ProcedureOptions) match(s Skill, q string, terms map[string]bool, freque
 	if p.Own[s.Nom] {
 		score += 3
 	}
+	if hit.priority == 3 {
+		score += 100 * len(strings.Fields(name))
+	}
 	hit.score = score
 	return hit, true
 }
 
 func evidenceScore(s Skill, name string, terms map[string]bool, frequency map[string]int) (int, bool) {
-	title := keywords(name + " " + words(s.Titol))
+	title := keywords(name + " " + words(s.Titol+" "+s.SearchTerms))
+	aliases := keywords(words(s.SearchTerms))
 	desc := keywords(words(s.Descripcio))
 	titleHits, hits := 0, 0
-	var unique bool
+	var unique, alias bool
 	for term := range terms {
 		if !title[term] && !desc[term] {
 			continue
@@ -143,13 +147,17 @@ func evidenceScore(s Skill, name string, terms map[string]bool, frequency map[st
 		if title[term] {
 			titleHits++
 		}
+		if len(aliases) == 1 && aliases[term] && len(term) >= 4 {
+			alias = true
+		}
 		if frequency[term] == 1 && utf8.RuneCountInString(term) >= 4 {
+			alias = alias || aliases[term]
 			unique = true
 		}
 	}
 	// Avoid opening a procedure on a lone match buried in a long summary.
 	strong := unique && (len(title) <= 3 && titleHits == 1 || len(desc) == 1 && hits == 1)
-	return titleHits*2 + hits*4, strong || hits >= 2
+	return titleHits*2 + hits*4, alias || strong || hits >= 2
 }
 
 func keywords(text string) map[string]bool {

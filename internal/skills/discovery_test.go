@@ -273,3 +273,26 @@ func TestCalaDiscovery(t *testing.T) {
 		}
 	}
 }
+
+func TestLargeWindDiscovery(t *testing.T) {
+	t.Setenv("GREGAL_SKILL_INDEX_CHARS", "4000")
+	var cat []Skill
+	own := map[string]bool{}
+	for i := range 90 {
+		name := fmt.Sprintf("example-procedure-%d", i)
+		cat = append(cat, Skill{Nom: name, Descripcio: strings.Repeat("x", 100)})
+		own[name] = true
+	}
+	index := WindIndex(cat, own)
+	if len([]rune(index)) > 4000 || strings.Count(index, "- example-procedure-") != len(cat) {
+		t.Fatal("own names missing or budget exceeded")
+	}
+	cat = []Skill{{Nom: "project-workflow"}, {Nom: "project"}}
+	if !strings.Contains(RankedSearch(cat, "project", nil, nil, 1), "- project:") {
+		t.Fatal("missing exact result")
+	}
+	hits := MatchProcedures(cat, "Aplica la skill project-workflow", ProcedureOptions{Own: map[string]bool{"project": true}})
+	if len(hits) == 0 || hits[0].Nom != "project-workflow" {
+		t.Fatal("shorter prefix won")
+	}
+}
