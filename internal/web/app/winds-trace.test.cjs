@@ -204,3 +204,25 @@ test('header says the wind works in the background while a task runs', () => {
   assert.match(enc, /hooks\.onActive\(wind, !!busy\)/);
   assert.match(ws, /reloadThread\(state\.active\)/);
 });
+
+test('the collapsed summary names only opened skills and deduplicates reads', () => {
+  const T=load('ca'), step=(name,action,failed)=>({tool:'skill',args:JSON.stringify({name,action}),failed});
+  const work={ms:500,total:6,steps:[step('invoices','search'),step('broken',null,true),step('monthly'),step('monthly'),step('other','save'),step('report')]};
+  assert.deepEqual([...T.openedSkills(work)],['monthly','report']);
+  assert.match(T.workBlock(work).firstChild.textContent,/Ha consultat monthly \+1/);
+});
+
+test('skill traces name reads and saves without reprinting old bodies or search terms', () => {
+  const T=load('ca'),s=T.create(),box=T.block({});
+  for(const [id,action] of [['1','save'],['2','search'],['3','read']]){
+    T.apply(s,{kind:'tool',id,tool:'skill',args:JSON.stringify({name:action==='search'?'PRIVATE':'manual-lots',action,body:'PRIVATE'})});
+    T.apply(s,{kind:'tool_result',id,tool:'skill',result:'PRIVATE',ok:true});
+  }
+  T.apply(s,{kind:'tool',id:'4',tool:'skill',args:'{"name":"pending"}'});
+  T.finish(s);T.paint(box,s);
+  assert.match(box.textContent,/Ha desat la skill.*manual-lots/);
+  assert.match(box.textContent,/Ha consultat.*manual-lots/);
+  assert.match(box.textContent,/Ha cercat skills/);
+  assert.doesNotMatch(box.textContent,/PRIVATE/);
+  assert.equal(s.items.at(-1).state,'failed');
+});

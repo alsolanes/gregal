@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -32,7 +33,7 @@ import (
 // fer, crear) és un encàrrec:
 //
 //   - Mentre treballa en directe, cada pas queda desat a disc (abans i després
-//     de cada lot de crides: agent.Loop.Lot i DespresLot), al costat de les
+//     de cada lot de crides: agent.Loop.Checkpoint), al costat de les
 //     decisions aparcades (windStateDir/encarrecs/<id>.json).
 //   - Si s'acaben les rondes o el temps de la ronda amb feina a mitges, el torn
 //     no tanca amb «Continua»: diu «segueixo en segon pla» i continua com un
@@ -100,10 +101,13 @@ type windEncarrecRec struct {
 	// Committed: el missatge de la persona ja és al fil.
 	Committed bool `json:"committed,omitempty"`
 	// Hist és el punt segur: el bucle continua des d'aquí.
-	Hist   []llm.Message `json:"hist,omitempty"`
-	Steps  int           `json:"steps"`
-	Active time.Duration `json:"active_ns"`
-	Legs   int           `json:"legs"`
+	Hist []llm.Message `json:"hist,omitempty"`
+	// Corrections received between turns and internal reminders for the
+	// next leg. Their consumption is committed with the updated history.
+	Pending []string      `json:"pending,omitempty"`
+	Steps   int           `json:"steps"`
+	Active  time.Duration `json:"active_ns"`
+	Legs    int           `json:"legs"`
 	// Model: el que la persona va triar al compositor («provider/model»).
 	Model     string    `json:"model,omitempty"`
 	Think     string    `json:"think,omitempty"`
@@ -116,7 +120,11 @@ type windEncarrecRec struct {
 	Delivered []string `json:"delivered,omitempty"`
 	// Checks: quantes vegades s'ha tornat a la feina perquè volia acabar
 	// sense haver construït ni provat el que havia canviat.
-	Checks int `json:"checks,omitempty"`
+	Checks int  `json:"checks,omitempty"`
+	Polled bool `json:"polled,omitempty"`
+	// A correction can itself run in the background. Keep its confirmation
+	// separate without extending the budget for edits or test executions.
+	RepairPolled bool `json:"repair_polled,omitempty"`
 	// Nudged: ja se li ha demanat un cop que canviï d'enfocament perquè no
 	// avançava. Si torna a avançar, es pot tornar a demanar.
 	Nudged bool `json:"nudged,omitempty"`
@@ -129,9 +137,13 @@ type windEncarrec struct {
 	s  *Server
 	mu sync.Mutex
 	r  *windEncarrecRec
-	// pending: missatges que la persona ha escrit quan encara no hi havia
-	// bústia (entre el torn en directe i el run de fons).
-	pending []string
+	// A correction can arrive through the old live handle just as ownership
+	// moves to the background run. Redirect that writer to its successor.
+	successor *windEncarrec
+	// Only the loop consumes messages. New ones may arrive during the
+	// permission check, so acknowledge just the prefix seen at this step.
+	stepPending int
+	closing     bool
 }
 
 var encarrecFileMu sync.Mutex
@@ -241,17 +253,24 @@ func (e *windEncarrec) id() string {
 	return e.r.ID
 }
 
-// checkpoint desa el punt segur (cada pas del bucle).
-func (e *windEncarrec) checkpoint(h []llm.Message) {
+var errWindCheckpoint = errors.New("wind checkpoint unavailable")
+
+// Retain the latest results in memory if storage is unavailable. The loop
+// stops before consuming any more permissions or issuing another request.
+func (e *windEncarrec) checkpoint(h []llm.Message) error {
 	if e == nil || len(h) == 0 {
-		return
+		return nil
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.r.Hist = h
-	if err := e.s.saveEncarrec(e.r); err != nil {
-		log.Printf("encàrrec %s: no s'ha pogut desar el pas: %s", e.r.ID, redactError(err))
+	if e.update(func(r *windEncarrecRec) {
+		r.Hist = h
+		if e.stepPending > 0 {
+			r.Pending = slices.Clone(r.Pending[e.stepPending:])
+			e.stepPending = 0
+		}
+	}) != nil {
+		return errWindCheckpoint
 	}
+	return nil
 }
 
 func (e *windEncarrec) update(fn func(r *windEncarrecRec)) error {
@@ -285,7 +304,8 @@ func (e *windEncarrec) snapshot() windEncarrecRec {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	cp := *e.r
-	cp.Hist = append([]llm.Message(nil), e.r.Hist...)
+	cp.Hist = slices.Clone(e.r.Hist)
+	cp.Pending = slices.Clone(e.r.Pending)
 	return cp
 }
 
@@ -300,112 +320,158 @@ var encarrecLegRound = time.Hour
 // sobre, el bucle poda les sortides d'eina velles (agent.Loop.Finestra).
 const encarrecMaxWindow = 240_000
 
-// encarrecMaxChecks: how often a failed test sends the wind back to work. Once
-// it has been told, its own answer stands: it knows more than this check does.
-var encarrecMaxChecks = 1
+// One targeted repair. If verification is still pending, preserve the
+// checkpoint for the user rather than publishing an unverified result.
+const encarrecMaxChecks = 1
 
 // encarrecCheckPrompt torna el vent a la feina quan vol acabar amb una prova
 // que ha fallat i no ha tornat a passar.
-const encarrecCheckPrompt = "[TASK MODE] A test you ran failed and has not passed since. Read the first failing assertion and the actual value, fix the cause and run that test again. Never weaken a test, repeat a denied action or publish without an explicit request. If it cannot pass, say so. Report the result in two or three short sentences."
+const encarrecCheckPrompt = "[TASK MODE] A test you ran failed and has not passed since. Read the first failing assertion and the actual value, fix the cause and run that test again with the same directory and selectors. Never weaken a test, repeat a denied action or publish without an explicit request. If it cannot pass, say so. Report the result in two or three short sentences."
 
 // encarrecEdits: eines que canvien fitxers del projecte.
 var encarrecEdits = map[string]bool{"write": true, "edit": true, "patch": true}
 
-var windTestCommand = regexp.MustCompile(`(?i)(?:^|[\s:])(?:test(?:[a-z0-9]*unittest)?|pytest|unittest|jest|vitest)(?:\s|$)|(?:(?:test|prova|prueba)[\w.-]*|[\w.-]+[._-](?:test|spec))\.(?:py|[cm]?js)\b`)
-
-// Distinguish suites, including the Gradle --tests selector. Prefixes and
-// log redirections can change between reruns of the same suite.
-var gradleSuite = regexp.MustCompile(`(?i)(?:^|\s)((?::[\w-]+:)?test\w*UnitTest)\b(?:\s+--tests[ =](\S+))?`)
-
 func outstandingWindTests(outcomes []agent.ToolOutcome) bool {
-	failed := map[string]int{}
+	return windTestIssue(outcomes) != ""
+}
+
+const awaitingTest = "test_pending"
+
+func windTestIssue(outcomes []agent.ToolOutcome) string {
+	failed, waiting := map[string]int{}, map[string]int{}
 	for _, o := range outcomes {
 		if !o.IsCheck() {
 			continue
 		}
-		key := encarrecCommandKey(o.Call)
-		if !windTestCommand.MatchString(key) {
+		key := windSuite(o.Call)
+		if key == "" {
 			continue
 		}
-		key = testSuite(key)
-		if o.Failed() {
+		switch {
+		case o.AwaitingProcess():
+			waiting[key] = o.Batch
+		case o.Failed():
 			failed[key] = o.Batch
-		} else if b, ok := failed[key]; ok && b < o.Batch && o.HasResult() {
-			delete(failed, key)
+		case o.HasResult():
+			// A process may disappear on restart. A fresh, authorised
+			// passing run of this same suite can then settle the question.
+			for _, pending := range []map[string]int{failed, waiting} {
+				if b, ok := pending[key]; ok && b < o.Batch {
+					delete(pending, key)
+				}
+			}
 		}
 	}
-	return len(failed) > 0
+	if len(waiting) > 0 {
+		return awaitingTest
+	}
+	if len(failed) > 0 {
+		return "tests"
+	}
+	return ""
 }
 
-// testSuite names what a command tests, whatever else runs around it: agents
-// rewrite the command between a failure and the run that passes.
-func testSuite(command string) string {
-	if m := gradleSuite.FindStringSubmatch(command); m != nil {
-		return m[1] + " " + m[2]
-	}
-	var suite []string
-	for _, w := range strings.Fields(command[windTestCommand.FindStringIndex(command)[0]:]) {
-		if strings.ContainsAny(w[:1], "|&;>") {
-			break
-		}
-		if !strings.HasPrefix(w, "-") {
-			suite = append(suite, strings.TrimRight(w, ";"))
-		}
-		if strings.HasSuffix(w, ";") {
-			break
-		}
-	}
-	return strings.Join(suite, " ")
-}
+// Collecting a pending result does not consume the one repair attempt.
+// The model must use the normal tool and permission path to retrieve it.
+const encarrecPollPrompt = "[TASK MODE] A test is in the background without a confirmed exit. Check the existing process with bash_output using its recorded id and wait=300. Do not start a duplicate, infer success from a partial log, or repeat a denied action. If the result remains unavailable, explain what is missing."
 
-// One targeted recovery per task, only when the checkpoint contains
-// an unresolved test. Never blindly replay a blocked command.
 func (e *windEncarrec) recoverFailedTest() bool {
-	if e == nil {
-		return false
-	}
-	snap := e.snapshot()
-	if snap.Checks != 0 || !outstandingWindTests(agent.ToolOutcomes(snap.Hist)) {
-		return false
-	}
-	if e.update(func(r *windEncarrecRec) { r.Checks++ }) != nil {
-		return false
-	}
-	e.addPending(encarrecCheckPrompt)
-	return true
+	return e != nil && e.needsCheck(e.snapshot().Hist, "")
 }
 
-// needsCheck: el vent vol acabar amb una prova fallida pendent. Si
-// encara queden intents, desa el punt, hi afegeix l'ordre de provar-ho i
-// torna true: l'encàrrec continua en lloc d'acabar.
 func (e *windEncarrec) needsCheck(h []llm.Message, reply string) bool {
-	if e == nil || strings.HasPrefix(strings.TrimSpace(reply), "BLOCKED:") || !outstandingWindTests(agent.ToolOutcomes(h)) {
+	if e == nil || strings.HasPrefix(strings.TrimSpace(reply), "BLOCKED:") {
 		return false
 	}
-	e.mu.Lock()
-	over := e.r.Checks >= encarrecMaxChecks
-	e.mu.Unlock()
-	if over {
+	issue := windTestIssue(agent.ToolOutcomes(h))
+	if issue == "" {
 		return false
 	}
-	e.update(func(r *windEncarrecRec) { r.Checks++ })
-	e.checkpoint(h)
-	e.addPending(encarrecCheckPrompt)
-	return true
-}
-
-func (e *windEncarrec) addPending(text string) {
-	e.mu.Lock()
-	e.pending = append(e.pending, text)
-	e.mu.Unlock()
-}
-
-func (e *windEncarrec) takePending() []string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	out := e.pending
-	e.pending = nil
-	return out
+	next := *e.r
+	prompt := encarrecCheckPrompt
+	if issue == awaitingTest {
+		if next.Checks > 0 {
+			if next.RepairPolled {
+				return false
+			}
+			next.RepairPolled = true
+		} else if next.Polled {
+			return false
+		}
+		next.Polled, prompt = true, encarrecPollPrompt
+	} else {
+		if next.Checks >= encarrecMaxChecks {
+			return false
+		}
+		next.Checks++
+	}
+	next.Hist = h
+	next.Pending = append([]string{prompt}, next.Pending...)
+	if err := e.s.saveEncarrec(&next); err != nil {
+		log.Printf("encàrrec %s: %s", next.ID, redactError(err))
+		return false
+	}
+	*e.r = next
+	return true
+}
+
+func (e *windEncarrec) addPending(text string) error {
+	e.mu.Lock()
+	if next := e.successor; next != nil {
+		e.mu.Unlock()
+		return next.addPending(text)
+	}
+	defer e.mu.Unlock()
+	if e.closing || encarrecTerminal(e.r.State) {
+		return errWindCheckpoint
+	}
+	next := *e.r
+	next.Pending = append(slices.Clone(next.Pending), text)
+	if err := e.s.saveEncarrec(&next); err != nil {
+		return errWindCheckpoint
+	}
+	*e.r = next
+	return nil
+}
+
+// The live inbox borrows a snapshot. Its messages remain on disk until
+// the loop checkpoints the resulting history before the next request.
+func (e *windEncarrec) pendingAtStep() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.stepPending = len(e.r.Pending)
+	return slices.Clone(e.r.Pending)
+}
+
+// Reserve a final reply only if every acknowledged correction made it into
+// a checkpoint. Do this before generating file links or publishing the text.
+func (e *windEncarrec) reserveReply() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if len(e.r.Pending) != 0 {
+		return false
+	}
+	e.closing = true
+	return true
+}
+
+// Move the queue and history in one atomic write. A restart can therefore
+// observe either the complete queue or the resulting prompt, never a gap.
+func (e *windEncarrec) legPrompt() ([]llm.Message, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	start := encarrecLegPrompt(slices.Clone(e.r.Hist), e.r.Pending)
+	if len(e.r.Pending) > 0 {
+		next := *e.r
+		next.Hist, next.Pending = slices.Clone(start), nil
+		if err := e.s.saveEncarrec(&next); err != nil {
+			return nil, errWindCheckpoint
+		}
+		*e.r = next
+	}
+	return start, nil
 }
 
 // windWantsEncarrec: el missatge demana una feina de fer (construir, crear),
@@ -508,7 +574,7 @@ func proposalOf(reply string) string {
 
 // newWindEncarrec crea l'encàrrec d'un torn en directe: el primer punt segur
 // és el prompt sencer del torn.
-func (s *Server) newWindEncarrec(ctx context.Context, wind companion.Wind, thread, goal string, prompt []llm.Message, model, think string, committed bool) *windEncarrec {
+func (s *Server) newWindEncarrec(ctx context.Context, wind companion.Wind, thread, goal string, prompt []llm.Message, model, think string, committed bool) (*windEncarrec, error) {
 	s.Hub()
 	rec := &windEncarrecRec{
 		ID:        "enc-" + strings.TrimPrefix(newMessageID(), "m-"),
@@ -531,8 +597,9 @@ func (s *Server) newWindEncarrec(ctx context.Context, wind companion.Wind, threa
 	}
 	if err := s.saveEncarrec(rec); err != nil {
 		log.Printf("encàrrec: no s'ha pogut crear: %s", redactError(err))
+		return nil, errWindCheckpoint
 	}
-	return &windEncarrec{s: s, r: rec}
+	return &windEncarrec{s: s, r: rec}, nil
 }
 
 // forget esborra un encàrrec en directe que ha acabat bé com un torn normal:
@@ -557,6 +624,39 @@ const encarrecBrief = "\n\n[TASK MODE] Complete the user's request within its or
 // encarrecContinuePrompt és el missatge amb què comença cada tram de fons.
 const encarrecContinuePrompt = "[TASK MODE] Continue the task from the last step with a fresh step budget. Do not repeat completed work or checks. Follow the latest instructions. Before declaring success check the latest result of every relevant failing test. If a check fails, diagnose and repair it without asking the user to debug it. When finished and checked, deliver the requested result now. For a routine update give the user two or three sentences in their language. Lead with what they can use now and any outstanding limitation. Leave implementation details in the activity view unless requested. Never publish unless explicitly requested. Preserve the requested visibility and report only confirmed links. If you need the user, start the final answer with BLOCKED:."
 
+const windInterruptedResult = agent.InterruptedToolResult
+
+// On a restart the receipt of a host action may be missing. Only use
+// these signatures to require extra review, never to grant permission.
+// Match IDs within their own batch because providers can reuse them.
+func interruptedWindCalls(hist []llm.Message) map[string]bool {
+	var batch []llm.ToolCall
+	var pending map[string]bool
+	for _, m := range hist {
+		switch m.Role {
+		case "assistant":
+			batch = m.ToolCalls
+		case "user":
+			batch = nil
+		case "tool":
+			if m.Content != windInterruptedResult {
+				continue
+			}
+			for _, c := range batch {
+				name := c.Function.Name
+				if c.ID != m.ToolCallID || name != m.Name || agent.IsReadOnlyTool(name) || name == "bash_output" {
+					continue
+				}
+				if pending == nil {
+					pending = map[string]bool{}
+				}
+				pending[agent.DoomSig(name, c.Function.Arguments)] = true
+			}
+		}
+	}
+	return pending
+}
+
 // encarrecInterrupted posa un resultat «interrompuda» a les crides que
 // esperaven al punt segur: després d'un reinici no se sap si s'havien fet, i
 // repetir-les a cegues (un rm, una baixada) no és segur.
@@ -568,7 +668,7 @@ func encarrecInterrupted(h []llm.Message) []llm.Message {
 	}
 	for _, c := range h[n-1].ToolCalls {
 		h = append(h, llm.Message{Role: "tool", ToolCallID: c.ID, Name: c.Function.Name,
-			Content: "INTERRUPTED: the server restarted or the round ran out of time while this call was pending; it is not known whether it ran. Check the state before repeating it."})
+			Content: windInterruptedResult})
 	}
 	return h
 }
@@ -579,7 +679,7 @@ func encarrecLegPrompt(h []llm.Message, steer []string) []llm.Message {
 	h = encarrecInterrupted(h)
 	for _, t := range steer {
 		msg := llm.Message{Role: "user", Content: t}
-		if t != encarrecCheckPrompt && t != encarrecNudgePrompt {
+		if t != encarrecCheckPrompt && t != encarrecNudgePrompt && t != encarrecPollPrompt {
 			msg.Kind = "steer"
 		}
 		h = append(h, msg)
@@ -603,6 +703,9 @@ var encarrecWrites = map[string]bool{
 // Tornar a llegir o tornar a llançar la mateixa ordre no és avançar.
 func encarrecProgress(prior, fresh []llm.Message) bool {
 	seen := map[string]bool{}
+	if confirmedEarlierTest(prior, fresh) {
+		return true
+	}
 	for _, m := range prior {
 		for _, c := range m.ToolCalls {
 			if k := encarrecCommandKey(c); k != "" {
@@ -619,6 +722,40 @@ func encarrecProgress(prior, fresh []llm.Message) bool {
 		}
 		if k := encarrecCommandKey(o.Call); k != "" && !seen[k] {
 			return true
+		}
+	}
+	return false
+}
+
+// A detached check can finish in a later leg. Only a new, successful
+// completion tied to its exact launch is progress. Re-reading a completed
+// job, a shell command with the same text or an unrelated poll is not.
+func confirmedEarlierTest(prior, fresh []llm.Message) bool {
+	if len(prior) == 0 || !hasOutputCall(fresh) {
+		return false
+	}
+	before := agent.ToolOutcomes(prior)
+	var after []agent.ToolOutcome
+	for i, o := range before {
+		if !o.IsCheck() || !o.AwaitingProcess() {
+			continue
+		}
+		if after == nil {
+			after = agent.ToolOutcomes(slices.Concat(prior, fresh))
+		}
+		if after[i].HasResult() && !after[i].AwaitingProcess() {
+			return true
+		}
+	}
+	return false
+}
+
+func hasOutputCall(messages []llm.Message) bool {
+	for _, m := range messages {
+		for _, call := range m.ToolCalls {
+			if call.Function.Name == "bash_output" {
+				return true
+			}
 		}
 	}
 	return false
@@ -669,7 +806,9 @@ func (s *Server) encarrecHandoff(e *windEncarrec, pendingID string) error {
 // deia res de la feina. Ha de contenir encara la marca d'encarrecStatusMarks.
 func (s *Server) encarrecHandoffText(checks bool, goal string, hist []llm.Message) string {
 	var b strings.Builder
-	if checks {
+	if windTestIssue(agent.ToolOutcomes(hist)) == awaitingTest {
+		b.WriteString(s.tr("Estic esperant el resultat d’una prova. ", "I’m waiting for a test result. "))
+	} else if checks {
 		b.WriteString(s.tr("Encara falla una prova. ", "A test is still failing. "))
 	}
 	now, next := encarrecPendingSteps(hist)
@@ -915,32 +1054,45 @@ func (s *Server) beginEncarrecRun(ctx context.Context, rec *windEncarrecRec, dec
 	return s.registerEncarrec(ctx, rec, wind, waitID)
 }
 
+func (e *windEncarrec) registerFrom(prior *windEncarrec) error {
+	if prior != nil {
+		prior.mu.Lock()
+		defer prior.mu.Unlock()
+		if prior.r.ID == e.r.ID {
+			e.r.Pending = slices.Clone(prior.r.Pending)
+			// Preserve reasoning that was intentionally omitted from disk.
+			if len(prior.r.Hist) == len(e.r.Hist) {
+				e.r.Hist = slices.Clone(prior.r.Hist)
+			}
+		} else {
+			prior = nil
+		}
+	}
+	if err := e.update(func(r *windEncarrecRec) { r.State = encRunning }); err != nil {
+		return err
+	}
+	if prior != nil {
+		prior.successor = e
+	}
+	return nil
+}
+
 func (s *Server) registerEncarrec(ctx context.Context, rec *windEncarrecRec, wind companion.Wind, waitID string) *encarrecRun {
 	id := rec.ID
 	e := &windEncarrec{s: s, r: rec}
 	key := encarrecLiveKey(s, wind.ID)
 	previous, _ := windEncarrecsLive.Load(key)
 	prior, _ := previous.(*windEncarrec)
-	if err := e.update(func(r *windEncarrecRec) { r.State = encRunning }); err != nil {
+	if err := e.registerFrom(prior); err != nil {
 		if prior != nil && prior.id() == id {
 			windEncarrecsLive.CompareAndDelete(key, prior)
 		}
 		return nil
 	}
-	if prior != nil && prior.id() == id {
-		// El mateix encàrrec que acaba de passar a segon pla: conserva el
-		// que la persona hi hagi escrit mentrestant.
-		e.pending = prior.takePending()
-		// El raonament dels passos no es desa a disc. Sense ell, el model
-		// tornava a pensar des de zero el que ja havia decidit.
-		if h := prior.snapshot().Hist; len(h) == len(rec.Hist) {
-			rec.Hist = h
-		}
-	}
 	windEncarrecsLive.Store(key, e)
 
 	// El registre i la bústia canvien junts, abans d'alliberar el fil.
-	tctx, doneTurn := s.beginWindThreadTurn("wind", wind.ID, rec.Thread, ctx)
+	tctx, doneTurn := s.beginWindThreadTask("wind", wind.ID, rec.Thread, ctx, e)
 
 	run := &encarrecRun{s: s, e: e, wind: wind, hist: windHistoryFor(s, rec.Thread), waitID: waitID, ctx: ctx, tctx: tctx, doneTurn: doneTurn,
 		unregister: func() { windEncarrecsLive.CompareAndDelete(key, e) }}
@@ -1011,14 +1163,29 @@ func (run *encarrecRun) end(state, reason, text string, shots *tools.TurnShots) 
 		run.e.failDelivery("save")
 		return true, err
 	}
-	run.e.update(func(r *windEncarrecRec) {
-		r.State, r.Reason, r.MessageID = state, reason, msgID
-		if state == encDone {
-			r.Hist = nil
-		}
-	})
+	if err := run.e.finish(state, reason, msgID); err != nil {
+		return true, err
+	}
 	run.s.notifyEncarrec(run.e.snapshot(), run.wind, msgID, text)
 	return true, nil
+}
+
+// Commit the terminal state before notifying anyone or dropping results.
+func (e *windEncarrec) finish(state, reason, msgID string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	next := *e.r
+	next.State, next.Reason, next.MessageID = state, reason, msgID
+	if state == encDone {
+		next.Hist, next.Pending = nil, nil
+	}
+	if err := e.s.saveEncarrec(&next); err != nil {
+		e.r.State, e.r.Reason, e.r.MessageID = encFailed, "save", ""
+		log.Printf("encàrrec %s: %s", e.r.ID, redactError(err))
+		return errWindCheckpoint
+	}
+	*e.r = next
+	return nil
 }
 
 func (run *encarrecRun) overBudget() (bool, error) {
@@ -1049,7 +1216,7 @@ func (run *encarrecRun) legCtx(cur windEncarrecRec, spot *windParkSpot, shots *t
 	if cur.LinkBase != "" {
 		lctx = context.WithValue(lctx, linkBaseKey{}, cur.LinkBase)
 	}
-	lctx = s.windDocsCtx(agent.WithSkillsDirs(lctx, s.windSkillsDir(run.wind.ID)))
+	lctx = s.windDocsCtx(agentSkills(lctx, s, run.wind.ID))
 	lctx = withWindEncarrec(withWindPark(lctx, spot), run.e)
 	// El rastre (winds_trace.go) va a encarrecLive: qui obre el xat veu els
 	// passos i les crides a eines encara que el torn sigui de fons.
@@ -1068,6 +1235,10 @@ func (s *Server) encarrecDecision(cur *windEncarrecRec, id string) *windDecision
 		return nil
 	}
 	return dr
+}
+
+func (out encarrecLegOut) expired(ctx context.Context) bool {
+	return errors.Is(ctx.Err(), context.DeadlineExceeded) && (out.err != nil || out.res.parcial || out.res.esgotat || strings.TrimSpace(out.res.text) == "")
 }
 
 // leg fa un tram des de l'últim punt desat (o des de la decisió resolta).
@@ -1091,20 +1262,33 @@ func (run *encarrecRun) leg(decision string) encarrecLegOut {
 		start = dr.Resume.Hist
 		out.res, out.err = encarrecLoop(run.s, withWindResume(lctx, decision), run.p, run.role, emit, start)
 	} else {
-		start = encarrecLegPrompt(cur.Hist, run.e.takePending())
+		start, out.err = run.e.legPrompt()
+		if out.err != nil {
+			cancel()
+			return out
+		}
 		out.res, out.err = encarrecLoop(run.s, withWindPrompt(lctx, start), run.p, run.role, emit)
 	}
-	out.deadline = errors.Is(lctx.Err(), context.DeadlineExceeded)
+	// An answer already received before the caller notices expiry still
+	// goes through the normal evidence checks. Do not send it a second time.
+	out.deadline = out.expired(lctx)
 	cancel()
 	out.prior = start
 	if len(out.res.hist) > len(start) {
 		out.fresh = out.res.hist[len(start):]
 	}
-	run.e.update(func(r *windEncarrecRec) {
+	if err := run.e.update(func(r *windEncarrecRec) {
 		r.Steps += out.res.temps.passos
 		r.Active += max(time.Since(legStart)-live.waitedNow(), 0)
 		r.Legs++
-	})
+	}); err != nil {
+		if errors.Is(out.err, errWindParked) {
+			if parked := out.spot.parkedRec(); parked != nil {
+				run.s.abandonWindDecision(parked.ID)
+			}
+		}
+		out.err = errWindCheckpoint
+	}
 	return out
 }
 
@@ -1114,7 +1298,9 @@ func (run *encarrecRun) retry() bool {
 	if run.e.snapshot().Retries >= encarrecRetries {
 		return false
 	}
-	run.e.update(func(r *windEncarrecRec) { r.Retries++ })
+	if run.e.update(func(r *windEncarrecRec) { r.Retries++ }) != nil {
+		return false
+	}
 	select {
 	case <-time.After(encarrecRetryWait):
 	case <-run.tctx.Done():
@@ -1133,6 +1319,9 @@ func (run *encarrecRun) outcome(leg encarrecLegOut) (bool, error) {
 		return true, runs.ErrCancelled
 	case run.tctx.Err() != nil && !leg.deadline:
 		return run.end(encStopped, "stopped", s.tr("Aturat. El que he fet fins ara és a la carpeta del projecte.", "Stopped. What I did so far is in the project folder."), leg.shots)
+	case errors.Is(err, errWindCheckpoint):
+		run.failed = true
+		return run.end(encFailed, "save", s.windTurnFailedNote(err), leg.shots)
 	case err != nil && !leg.deadline:
 		if motiuPassatger(err.Error()) && run.retry() {
 			return false, nil
@@ -1168,15 +1357,26 @@ func (run *encarrecRun) final(leg encarrecLegOut) (bool, error) {
 		}
 		return run.end(encFailed, "error", reply, leg.shots)
 	}
-	if reply == s.windMissingAction() {
-		return run.end(encBlocked, "unverified", reply, leg.shots)
-	}
+	// A side message holds the same turn gate while recording its reply.
+	// An update received during the final request gets a new leg.
+	turn := windDirectTurn(s, run.wind.ID)
+	turn.Lock()
+	defer turn.Unlock()
 	if run.e.needsCheck(res.hist, reply) {
 		// Vol acabar amb una prova fallida: un altre tram.
 		return false, nil
 	}
+	if !run.e.reserveReply() {
+		return false, nil
+	}
 	if rest, ok := strings.CutPrefix(strings.TrimSpace(reply), "BLOCKED:"); ok {
 		return run.end(encBlocked, "", capitalized(rest), leg.shots)
+	}
+	if reason := windTestIssue(agent.ToolOutcomes(res.hist)); reason != "" {
+		return run.end(encBlocked, reason, s.windTestPause(reason), leg.shots)
+	}
+	if reply == s.windMissingAction() {
+		return run.end(encBlocked, "unverified", reply, leg.shots)
 	}
 	reply += s.encarrecDeliver(leg.lctx, run.e, run.wind.ID, reply)
 	reply = s.windWebReply(run.e.snapshot().Created, reply, res.hist)
@@ -1214,12 +1414,19 @@ func (run *encarrecRun) unfinished(leg encarrecLegOut) (bool, error) {
 	} else {
 		nudged = false
 	}
-	if stuck >= encarrecStuckLegs && !nudged {
-		run.e.update(func(r *windEncarrecRec) { r.Stuck, r.Retries, r.Nudged = encarrecStuckLegs-1, 0, true })
-		run.e.addPending(encarrecNudgePrompt)
-		return false, nil
+	nudge := stuck >= encarrecStuckLegs && !nudged
+	if nudge {
+		stuck, nudged = encarrecStuckLegs-1, true
 	}
-	run.e.update(func(r *windEncarrecRec) { r.Stuck, r.Retries, r.Nudged = stuck, 0, nudged })
+	if run.e.update(func(r *windEncarrecRec) {
+		r.Stuck, r.Retries, r.Nudged = stuck, 0, nudged
+		if nudge {
+			r.Pending = append([]string{encarrecNudgePrompt}, r.Pending...)
+		}
+	}) != nil {
+		run.e.failDelivery("save")
+		return true, errWindCheckpoint
+	}
 	if stuck < encarrecStuckLegs {
 		return false, nil
 	}
@@ -1262,17 +1469,43 @@ func (run *encarrecRun) closing(reason, fallback string) string {
 	return out + "\n\n" + s.tr(note[0], note[1])
 }
 
-// encarrecSideReply contesta un missatge que arriba mentre l'encàrrec treballa
-// en segon pla, amb el que se'n sap ara mateix i sense aturar-lo.
+// A direct correction already has a local acknowledgement and must not
+// wait for an auxiliary model to paraphrase it.
+func windSideQuestion(msg string) bool {
+	if strings.ContainsAny(msg, "?？") {
+		return true
+	}
+	q := respNormalize(msg) + " "
+	for _, word := range strings.Fields("com què quan quant on quin quina qui pots explica’m digues estat progrés how what when why which who where can could status progress update cómo qué cuándo cuánto dónde quién puedes estado progreso") {
+		if strings.HasPrefix(q, word+" ") {
+			return true
+		}
+	}
+	return strings.HasPrefix(q, "per què ") || strings.HasPrefix(q, "por qué ")
+}
+
+// Side questions only need status and recent narration. Never forward the
+// checkpoint, private tool arguments, skill results or reasoning.
+func windSideProgress(cur windEncarrecRec) string {
+	var parts []string
+	for i := len(cur.Hist) - 1; i >= 0 && len(parts) < 4; i-- {
+		m := cur.Hist[i]
+		if m.Role == "assistant" && strings.TrimSpace(m.Content) != "" {
+			parts = append(parts, oneLine(redact(m.Content), 450))
+		}
+	}
+	slices.Reverse(parts)
+	return fmt.Sprintf("Task still running. Steps recorded: %d. Test issue: %q.\n%s", cur.Steps, windTestIssue(agent.ToolOutcomes(cur.Hist)), strings.Join(parts, "\n"))
+}
+
 func (s *Server) encarrecSideReply(ctx context.Context, cur windEncarrecRec, msg string) string {
-	if len(cur.Hist) == 0 {
+	if len(cur.Hist) == 0 || !windSideQuestion(msg) {
 		return ""
 	}
-	h := append(encarrecInterrupted(cur.Hist), llm.Message{Role: "user", Content: msg + "\n\n[This arrived while the task above keeps running; it will also be passed to the task. Do not call tools. Reply now in one to three sentences, in the user's language: answer the question or status from the evidence above, or say how the task will take it into account. The task is not finished: never say it is.]"})
 	ctx, cancel := context.WithTimeout(llm.WithSideCall(ctx), agent.TimeoutDecisio)
 	defer cancel()
 	p, role := s.windRoleRef()
-	out, _, err := s.client.ChatFO(ctx, s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role), agent.PrepareModelMessages(p.BaseURL, role.Model, h), role.Temperature, role.MaxTokens, nil)
+	out, err := agent.AnswerSide(ctx, s.client, s.cfg, p, role, msg, windSideProgress(cur))
 	if out = strings.TrimSpace(stripQuoteTrim(out)); err != nil || esRespostaMecanica(out) {
 		return ""
 	}
@@ -1531,6 +1764,7 @@ func (s *Server) resumeEncarrecHTTP(w http.ResponseWriter, rec *windEncarrecRec)
 		r.State, r.Reason, r.MessageID = encRunning, "", ""
 		r.Nudged = false
 		r.Steps, r.Active, r.Stuck, r.Retries, r.Checks = 0, 0, 0, 0, 0
+		r.Polled, r.RepairPolled = false, false
 		return true
 	})
 	switch {
@@ -1614,11 +1848,22 @@ func windClaimsWork(text string) bool {
 func windActionEvidence(h []llm.Message) bool {
 	for _, o := range agent.ToolOutcomes(h) {
 		name := o.Call.Function.Name
-		if o.HasResult() && (encarrecWrites[name] || name == "bash" || name == "bash_output" || name == "browser" || name == "delegate") {
+		if o.HasResult() && (agent.IsSkillSave(name, o.Call.Function.Arguments) || encarrecWrites[name] || name == "bash" || name == "bash_output" || name == "browser" || name == "delegate") {
 			return true
 		}
 	}
 	return false
+}
+
+func (s *Server) windTestPause(reason string) string {
+	if reason == awaitingTest {
+		return s.tr("Encara no he rebut el resultat de la prova en segon pla. He posat la feina en pausa. Pots reprendre-la des d’Encàrrecs.", "I haven’t received the background test result yet. I paused the work. You can resume it from Tasks.")
+	}
+	return s.windTestsPending()
+}
+
+func (s *Server) windTestsPending() string {
+	return s.tr("Una prova ha fallat i encara no he pogut confirmar que passi. He deixat la feina en pausa. Pots reprendre-la des d’Encàrrecs.", "A test failed and I have not verified a passing rerun. I paused the work. You can resume it from Tasks.")
 }
 
 func (s *Server) windMissingAction() string {

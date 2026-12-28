@@ -102,11 +102,7 @@ val LocalWindMotion = compositionLocalOf { true }
 
 /** A single motion gate for faces and shared indicators, including Android reduce-motion. */
 @Composable
-internal fun windMotionEnabled(): Boolean {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    return LocalWindMotion.current && android.provider.Settings.Global.getFloat(
-        context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-}
+internal fun windMotionEnabled(): Boolean = LocalWindMotion.current
 
 /**
  * WindStyle — les peces triables de la cara:
@@ -159,7 +155,10 @@ internal fun windPackSample(pack: String, size: Int): Int = if (pack == "rosa" |
 val LocalAvatarTheme = compositionLocalOf { "cares" }
 
 internal fun avatarThemeOf(raw: String): String =
-    org.json.JSONObject(raw).optString("avatarTheme").takeIf { it == "free" || it in windPacks } ?: "pelut"
+    rosterTheme(org.json.JSONObject(raw))
+
+internal fun rosterTheme(roster: org.json.JSONObject): String =
+    roster.optString("avatarTheme").takeIf { it == "free" || it in windPacks } ?: "pelut"
 
 internal fun windPack(theme: String, style: WindStyle): String =
     if (theme != "free") theme else style.pack.takeIf { it in windPacks } ?: "pelut"
@@ -468,7 +467,7 @@ fun WindFace(
     val packCued = if (onClick != null) cued.clickable(onClick = onClick) else cued
     val pack = windPack(LocalAvatarTheme.current, style)
     // Llegendes: a felt character (FolkFace.kt); without its files in the APK, the Cares face below.
-    if (pack == "folk" && FolkFace(size, mood, accent, style.windId, motionAllowed, packCued)) return
+    if (pack == "folk" && FolkFace(size, mood, accent, style.windId, motion || mood in windWorkMoods && motionAllowed, packCued)) return
     when (pack) {
         "esperit" -> return EsperitFace(size, mood, accent, style.bearing, motion, packCued)
         "cap" -> return CapFace(size, mood, accent, style.bearing, motion, packCued)
@@ -511,24 +510,14 @@ fun WindFace(
     // Un sol rellotge de 12 s mou tota la cara (els bucles el divideixen, com
     // al web). Cada vent hi té el seu desfasament: una graella de mascotes no
     // respira, parpelleja ni salta a l'uníson.
-    val loop = if (motion) {
-        rememberInfiniteTransition(label = "wind-loop").animateFloat(
-            initialValue = 0f, targetValue = 12f,
-            animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing)), label = "loop")
-    } else null
-    // Like the rest of Cares, the breath is shown but still in list faces and
-    // when motion is off.
+    val loop = windClock(motion, mood)
     val breathing = mood in windBreathMoods
-    val blow = if (breathing && motion) {
-        rememberInfiniteTransition(label = "wind-breath").animateFloat(
-            initialValue = 0f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(750, easing = LinearEasing)), label = "blow")
-    } else null
+    fun breath() = if (breathing && loop != null) (loop.longValue % 750_000_000L) / 750_000_000f else null
     // Editing a colour or expression must not jump to another point in the breath.
     val seed = remember(style.windId) { (style.windId.hashCode() and 0xffff) / 65536f * 12f }
     val blinks = remember(seed) { windBlinkTimes(seed.toBits()) }
     val glances = remember(seed) { windGlances(seed.toBits()) }
-    fun time() = loop?.let { (it.value + seed) % 12f } ?: 0f
+    fun time() = loop.windSeconds(seed)
     // A completed turn settles even if its status clears before landing.
     val doneHop = if (motion) remember { Animatable(1f) } else null
     val scope = rememberCoroutineScope()
@@ -591,7 +580,7 @@ fun WindFace(
     if (studio && StudioWind(style, size, accent, motion, animated)) return
     Canvas(animated.size(size.dp)) {
         with(WindFigure) {
-            draw(time(), size, mood, accent, style, minairo, full, motion, ::pose, blinks, aura, lean.value, cheer?.value, doneHop?.value, blow?.value, look, bodyPaint, ::fade, pelut)
+            draw(time(), size, mood, accent, style, minairo, full, motion, ::pose, blinks, aura, lean.value, cheer?.value, doneHop?.value, breath(), look, bodyPaint, ::fade, pelut)
         }
     }
 }
@@ -1108,17 +1097,13 @@ private val esperitStreak by lazy { PathParser().parsePathString("M28.56 1.12C36
 private fun EsperitFace(size: Int, mood: WindMood, accent: Color, bearing: Int, motion: Boolean, modifier: Modifier) {
     val busy = mood in windWorkMoods
     // La feina mou la cara també als avatars petits, però mai amb el moviment apagat (com el web i el mapa).
-    val loop = if (motion || busy && windMotionEnabled()) {
-        rememberInfiniteTransition(label = "esperit").animateFloat(
-            initialValue = 0f, targetValue = 12f,
-            animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing)), label = "loop")
-    } else null
+    val loop = windClock(motion || busy && windMotionEnabled(), mood)
     val seed = remember(accent, bearing) { ((accent.hashCode() * 31 + bearing) and 0xffff) / 65535f * 12f }
     // The head is a Cares ball: the same volume, and the same tilt on large faces only.
     val lean = rememberWindLean(motion && size >= 64)
     val bodyPaint = remember(accent) { WindBodyPaint(WindShape.BALL, accent) }
     Canvas(modifier.size(size.dp)) {
-        with(EsperitFigure) { draw(loop?.let { (it.value + seed) % 12f } ?: 0f, loop != null, mood, accent, bearing, lean.value, bodyPaint) }
+        with(EsperitFigure) { draw(loop.windSeconds(seed), loop != null, mood, accent, bearing, lean.value, bodyPaint) }
     }
 }
 
@@ -1178,16 +1163,12 @@ private val capPuffs by lazy { listOf("M0-5C6-7 12-4 18-6", "M0 6C6 8 12 5 18 7"
 private fun CapFace(size: Int, mood: WindMood, accent: Color, bearing: Int, motion: Boolean, modifier: Modifier) {
     val busy = mood in windWorkMoods
     // La feina mou la cara també als avatars petits, però mai amb el moviment apagat (com el web i el mapa).
-    val loop = if (motion || busy && windMotionEnabled()) {
-        rememberInfiniteTransition(label = "cap").animateFloat(
-            initialValue = 0f, targetValue = 12f,
-            animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing)), label = "loop")
-    } else null
+    val loop = windClock(motion || busy && windMotionEnabled(), mood)
     val seed = remember(accent, bearing) { ((accent.hashCode() * 31 + bearing) and 0xffff) / 65535f * 12f }
     val lean = rememberWindLean(motion && size >= 64)
     val bodyPaint = remember(accent) { WindBodyPaint(WindShape.BALL, accent) }
     Canvas(modifier.size(size.dp)) {
-        with(CapFigure) { draw(loop?.let { (it.value + seed) % 12f } ?: 0f, loop != null, size, mood, accent, bearing, lean.value, bodyPaint) }
+        with(CapFigure) { draw(loop.windSeconds(seed), loop != null, size, mood, accent, bearing, lean.value, bodyPaint) }
     }
 }
 
@@ -1257,16 +1238,12 @@ private fun DrawScope.rosePoint(len: Float, wd: Float, left: Color, right: Color
 private fun RosaFace(size: Int, mood: WindMood, accent: Color, bearing: Int, motion: Boolean, modifier: Modifier) {
     val busy = mood in windWorkMoods
     // La feina mou la cara també als avatars petits, però mai amb el moviment apagat (com el web i el mapa).
-    val loop = if (motion || busy && windMotionEnabled()) {
-        rememberInfiniteTransition(label = "rosa").animateFloat(
-            initialValue = 0f, targetValue = 12f,
-            animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing)), label = "loop")
-    } else null
+    val loop = windClock(motion || busy && windMotionEnabled(), mood)
     val seed = remember(accent, bearing) { ((accent.hashCode() * 31 + bearing) and 0xffff) / 65535f * 12f }
     val lean = rememberWindLean(motion && size >= 64)
     val bodyPaint = remember(accent) { WindBodyPaint(WindShape.BALL, accent) }
     Canvas(modifier.size(size.dp)) {
-        with(RosaFigure) { draw(loop?.let { (it.value + seed) % 12f } ?: 0f, loop != null, size, mood, accent, bearing, lean.value, bodyPaint) }
+        with(RosaFigure) { draw(loop.windSeconds(seed), loop != null, size, mood, accent, bearing, lean.value, bodyPaint) }
     }
 }
 

@@ -17,16 +17,29 @@ import (
 // refacis feina» feia que el model deixés el fitxer tal com era (proves amb
 // Qwen 4, 2026-12-08: «que siguin vegetarianes» i el menú seguia amb carn).
 func GuiaInterjeccio(text string) string {
-	return "The user sent this message while you were working:\n\n" + text +
-		"\n\nTake it into account from now on. If it changes what they want, adjust or stop the current approach; " +
-		"if it adds a requirement or a correction, apply it; if it is a separate request, do it too in this same turn " +
-		"(before or after the current task, whichever is quicker) and cover both in your final answer; otherwise carry on. " +
-		"If it corrects or restricts something you already produced (a file, a list, a decision), fix that output now so the result follows the message: " +
-		"editing what is already done is expected in that case, and your final answer must say what you changed because of it. " +
-		"If it is a question (about the task, your sources, what you are doing, or whether something is possible), answer it plainly at the very start of your final answer, before the report. " +
-		"If it shows you misunderstood them (they only asked a question and you started building or changing things), stop that work now and answer the question instead. " +
-		"Do not redo work the message does not affect, " +
-		"and do not ask for confirmation unless the message really leaves you unable to continue."
+	return iniciInterjeccio + text + fiInterjeccio
+}
+
+const iniciInterjeccio = "The user sent this message while you were working:\n\n"
+const fiInterjeccio = "\n\nTake it into account from now on. If it changes what they want, adjust or stop the current approach; " +
+	"if it adds a requirement or a correction, apply it; if it is a separate request, do it too in this same turn " +
+	"(before or after the current task, whichever is quicker) and cover both in your final answer; otherwise carry on. " +
+	"If it corrects or restricts something you already produced (a file, a list, a decision), fix that output now so the result follows the message: " +
+	"editing what is already done is expected in that case, and your final answer must say what you changed because of it. " +
+	"If it is a question (about the task, your sources, what you are doing, or whether something is possible), answer it plainly at the very start of your final answer, before the report. " +
+	"If it shows you misunderstood them (they only asked a question and you started building or changing things), stop that work now and answer the question instead. " +
+	"Do not redo work the message does not affect, " +
+	"and do not ask for confirmation unless the message really leaves you unable to continue."
+
+// TextInterjeccio returns only the user's words, whether a live correction
+// was framed for the model or the queued message is still plain text.
+func TextInterjeccio(msg string) string {
+	if rest, ok := strings.CutPrefix(msg, iniciInterjeccio); ok {
+		if text, framed := strings.CutSuffix(rest, fiInterjeccio); framed {
+			return text
+		}
+	}
+	return msg
 }
 
 // Interjeccio afegeix un missatge de l'usuari al torn en curs. Si el torn

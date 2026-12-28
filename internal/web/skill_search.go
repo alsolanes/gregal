@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -28,11 +27,9 @@ func (s *Server) searchWindSkills(ctx context.Context, cwd, args string, dirs []
 		query = strings.TrimSpace(a.Nom)
 	}
 	cat := skills.Cataleg(agent.DirsSkillsWith(dirs, cwd)...)
-	var d shelfDisk
-	if raw, err := os.ReadFile(s.shelfPath(id)); err == nil {
-		if json.Unmarshal(raw, &d) != nil {
-			d = shelfDisk{}
-		}
+	d, err := s.procedureShelf(id)
+	if err != nil {
+		return "Skill review state unavailable.", true
 	}
 	allowed, own, quality := s.rankableSkills(id, cat, d)
 	var semantic map[string]int
@@ -42,7 +39,7 @@ func (s *Server) searchWindSkills(ctx context.Context, cwd, args string, dirs []
 	return skills.RankedSearch(allowed, query, quality, semantic, 3), true
 }
 
-func (s *Server) rankableSkills(id string, cat []skills.Skill, d shelfDisk) (allowed, own []skills.Skill, quality map[string]int) {
+func (s *Server) rankableSkills(id string, cat []skills.Skill, d procedureState) (allowed, own []skills.Skill, quality map[string]int) {
 	quality = map[string]int{}
 	now := time.Now().Unix()
 	for _, sk := range cat {
@@ -50,7 +47,7 @@ func (s *Server) rankableSkills(id string, cat []skills.Skill, d shelfDisk) (all
 			continue
 		}
 		if sk.Font == filepath.Join(s.windSkillsDir(id), sk.Nom+".md") {
-			key := respHash(id, respHash(sk.Nom, sk.Titol, sk.Descripcio), sk.Cos)
+			key := procedureKey(id, sk)
 			if !d.Marks[key].usable(now) {
 				continue
 			}

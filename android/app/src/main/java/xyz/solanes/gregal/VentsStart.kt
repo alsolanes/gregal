@@ -29,7 +29,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.EventNote
+import androidx.compose.material.icons.automirrored.rounded.EventNote
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.Icon
@@ -74,7 +74,7 @@ internal fun Modifier.ventsHomeBackground(): Modifier {
 /**
  * La portada d'inici de Vents: la colla, la salutació i només el que cal ara:
  * una pregunta que t'espera, qui treballa i el dia en tres línies. Sense res
- * pendent queda buida, amb un parell de suggeriments a sobre del camp. El
+ * pendent ofereix reprendre el fil més recent i un parell de dreceres. El
  * primer dia, sense cap conversa, ensenya què pots demanar. Les converses són a
  * Xats; escriure a baix en comença una de nova.
  */
@@ -94,6 +94,8 @@ internal fun VentsStartPage(
     onThread: (WindThread) -> Unit,
     modifier: Modifier = Modifier,
     aboveComposer: @Composable () -> Unit = {},
+    attachments: AttachmentActions? = null,
+    hasNotice: Boolean = false,
     news: Map<String, Int> = emptyMap(),
     bounce: WindArrival? = null,
     /** Els vents que treballen ara: porten un punt a la cara. */
@@ -125,28 +127,22 @@ internal fun VentsStartPage(
     selectedId: String = "gregal",
     onSelect: ((Wind) -> Unit)? = null,
 ) {
-    val usual = startWinds(winds, threads)
-    val selected = usual.firstOrNull { it.id == selectedId } ?: usual.firstOrNull()
+    val usual = homeRow(winds, threads, selectedId)
+    val selected = if (selectedId.isBlank()) null else usual.firstOrNull { it.id == selectedId } ?: usual.firstOrNull()
     val activeWinds = working - waiting
     val active = activeWinds.size + workingGroups.size
     val known = team.any { it.hasMessages }
     var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val calm = known && active == 0 && waiting.isEmpty() && today.isEmpty()
     VentsOpening(
-        lang, name, text, onText, busy, onPhoto = null, onDoc = null, onSend = onSend,
+        lang, name, text, onText, busy, onPhoto = attachments?.photo, onDoc = attachments?.document, onSend = onSend,
+        attachments = attachments, addressed = selected != null || onSelect == null,
+        aboveComposer = {
+            if (onSelect != null && (selected == null || text.isNotBlank() && winds.size > 1))
+                HomeRecipientPicker(lang, winds, selected, onSelect)
+        },
         modifier = modifier, halo = false,
         thinking = thinking, composerHint = selected?.let { tr(lang, "app.company.windChatHint", it.name) },
-        aboveComposer = {
-            if (calm && text.isBlank()) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                startFeed(team, 1).firstOrNull()?.let { last ->
-                    StartChip((if (lang == "en") "Continue: " else "Continua: ") + last.title, "start-continue") { onTeamRow(last) }
-                }
-                (if (lang == "en") "What do I have tomorrow?" else "Què tinc demà?").let { q -> StartChip(q, "start-tomorrow") { onSend(q) } }
-                StartChip(if (expanded) (if (lang == "en") "Fewer ideas" else "Menys idees") else if (lang == "en") "Ideas" else "Idees",
-                    "start-options") { expanded = !expanded }
-            }
-        },
         intro = { prefill ->
             val hello = askGreeting(lang, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), name)
             Column(
@@ -155,9 +151,9 @@ internal fun VentsStartPage(
                     .padding(vertical = 8.dp).testTag("start-home"),
             ) {
                 val side = Modifier.padding(horizontal = 20.dp)
-                if (selected != null) WindOrbit(lang, usual, selected, news, bounce, working, waiting,
-                    { onSelect?.invoke(it) }, onWind, onSelect != null, height = if (known && !calm) 206.dp else 266.dp)
-                Column(side.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                if (usual.isNotEmpty()) WindOrbit(lang, usual, selected, news, bounce, working, waiting,
+                    { onSelect?.invoke(it) }, onWind, onSelect != null, height = if (waiting.isNotEmpty() || active > 0 || hasNotice) 126.dp else 178.dp)
+                Column(side.fillMaxWidth().padding(vertical = if (hasNotice) 4.dp else 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(hello, color = Ink, style = GregalType.hero.copy(fontSize = GregalSize.display, lineHeight = 34.sp),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.testTag("start-greeting"))
@@ -170,7 +166,7 @@ internal fun VentsStartPage(
                             modifier = Modifier.clip(RoundedCornerShape(12.dp))
                                 .clickable(enabled = onWork != null, role = Role.Button) { onWork?.invoke() }
                                 .heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 8.dp).testTag("start-work"))
-                    } else if (waiting.isEmpty()) Text(
+                    } else if (waiting.isEmpty() && !hasNotice) Text(
                         if (calm) (if (lang == "en") "All in order." else "Tot en ordre.") else startCopy(lang, "ask"),
                         color = Muted, fontSize = GregalSize.body)
                 }
@@ -179,7 +175,22 @@ internal fun VentsStartPage(
                     Spacer(Modifier.height(8.dp))
                     TodayLines(lang, today, onToday)
                 }
-                if (expanded && calm || !known || bounce != null) {
+                if (calm && text.isBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    startFeed(team, 1).firstOrNull()?.let { last ->
+                        Column(side.fillMaxWidth()) {
+                            StartSection(startCopy(lang, "news"), onAllThreads?.let { startCopy(lang, "seeAll") to it }, "start-see-all")
+                            ContinueChat(lang, last) { onTeamRow(last) }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Box(side) {
+                        val label = if (expanded) (if (lang == "en") "Show less" else "Mostra’n menys")
+                            else if (lang == "en") "More ideas" else "Més idees"
+                        StartSection(if (lang == "en") "Start something new" else "Comença una conversa", label to { expanded = !expanded }, "start-options")
+                    }
+                    StartActions(lang, text, remote, prefill, compact = !expanded)
+                } else if ((!known || bounce != null) && waiting.isEmpty() && active == 0) {
                     Spacer(Modifier.height(10.dp))
                     StartActions(lang, text, remote, prefill)
                 }
@@ -187,8 +198,7 @@ internal fun VentsStartPage(
                     Spacer(Modifier.height(18.dp))
                     Box(side) {
                         StartSection(startCopy(lang, "team"),
-                            action = if (onAllWinds != null && winds.size > usual.size)
-                                ((if (lang == "en") "All winds · " else "Tots els vents · ") + winds.size + " ›") to onAllWinds else null,
+                            action = ((if (lang == "en") "All winds · " else "Tots els vents · ") + winds.size + " ›") to onAllWinds,
                             actionTag = "start-all-winds")
                     }
                 }
@@ -268,18 +278,40 @@ internal fun serverActions(lang: String): List<StartAction> = if (lang == "en") 
 )
 
 @Composable
-private fun StartChip(label: String, tag: String, onClick: () -> Unit) = Text(label, color = Ink, fontSize = GregalSize.body,
-    maxLines = 1, overflow = TextOverflow.Ellipsis,
-    modifier = Modifier.widthIn(max = 260.dp).clip(RoundedCornerShape(50)).background(SuperficieAlta)
-        .clickable(role = Role.Button, onClick = onClick).heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 11.dp).testTag(tag))
+private fun ContinueChat(lang: String, row: VentsInboxRow, open: () -> Unit) {
+    val wind = row.members.firstOrNull()
+    val summary = listOfNotNull(
+        if (row.draft) (if (lang == "en") "Draft" else "Esborrany") else null,
+        wind?.name?.takeUnless { it == row.title },
+        dayLabel(row.timestamp, lang = lang).takeIf { it.isNotBlank() }, hourMinute(row.timestamp).takeIf { it.isNotBlank() }
+    ).joinToString(" · ")
+    Row(Modifier.fillMaxWidth().clip(GregalShape.lg).background(Superficie)
+        .border(1.dp, Line, GregalShape.lg).clickable(role = Role.Button, onClick = open)
+        .padding(14.dp).testTag("start-continue"), horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (wind != null) CompositionLocalProvider(LocalWindMotion provides false) {
+            WindHalo(Color(wind.argb), wind.faceStyle, size = 32, online = false, stacked = row.members.drop(1))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(row.title, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold,
+                lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (summary.isNotBlank()) Text(summary, color = Muted, fontSize = GregalSize.caption,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Sea, modifier = Modifier.size(21.dp))
+    }
+}
 
 @Composable
-private fun StartActions(lang: String, draft: String, remote: Boolean, prefill: (String) -> Unit) {
-    val acts = if (remote) serverActions(lang) + startActions(lang) else startActions(lang)
+private fun StartActions(lang: String, draft: String, remote: Boolean, prefill: (String) -> Unit, compact: Boolean = false) {
+    val tomorrow = if (lang == "en") StartAction("tomorrow", "Tomorrow", "Check my day", "What do I have tomorrow?")
+        else StartAction("tomorrow", "Demà", "Consulta l’agenda", "Què tinc demà?")
+    val acts = if (compact) listOf(tomorrow, startActions(lang)[1])
+        else if (remote) serverActions(lang) + startActions(lang) else startActions(lang)
     val looks = mapOf(
         "app" to Icons.Rounded.AutoAwesome, "review" to Icons.Rounded.TravelExplore,
         "site" to Icons.Rounded.Language, "project" to Icons.Rounded.FolderOpen, "advice" to Icons.Rounded.Lightbulb,
-        "organize" to Icons.Rounded.EventNote, "research" to Icons.Rounded.TravelExplore,
+        "tomorrow" to Icons.AutoMirrored.Rounded.EventNote, "organize" to Icons.AutoMirrored.Rounded.EventNote, "research" to Icons.Rounded.TravelExplore,
         "watch" to Icons.Rounded.NotificationsActive, "create" to Icons.Rounded.AutoAwesome,
     )
     var more by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -291,8 +323,8 @@ private fun StartActions(lang: String, draft: String, remote: Boolean, prefill: 
                 pair.forEach { a ->
                     val shape = RoundedCornerShape(18.dp)
                     val tint = when (a.key) {
-                        "site", "organize" -> Green
-                        "app", "create" -> Lila
+                        "site", "organize", "tomorrow" -> Green
+                        "app", "create", "research" -> Lila
                         "review", "watch" -> Tinta
                         else -> Sea
                     }

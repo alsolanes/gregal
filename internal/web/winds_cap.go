@@ -14,6 +14,7 @@ import (
 
 	"gregal/internal/companion"
 	"gregal/internal/llm"
+	"gregal/internal/skills"
 )
 
 // La mascota, cap de gabinet de la colla. És l'única que l'usuari té a la
@@ -421,7 +422,7 @@ func (s *Server) capDecide(ctx context.Context, st capState, msg, force string, 
 			roster.WriteString(" | specialty " + w.Specialty)
 		}
 		var descs []string
-		for _, sk := range s.windSkills(w.ID) {
+		for _, sk := range skills.HeadersIn(s.windSkillsDir(w.ID)) {
 			descs = append(descs, sk.Descripcio)
 		}
 		if d := strings.Join(descs, "; "); d != "" {
@@ -586,7 +587,7 @@ func capFinish(s *Server, d capDecision, st capState, byID map[string]companion.
 // windIsNovice: el vent encara no sap res del seu ofici, ni per estudi
 // (coneixements) ni per conversa (memòria).
 func (s *Server) windIsNovice(id string) bool {
-	return len(s.windSkills(id)) == 0 && strings.TrimSpace(s.windBrain(id)) == ""
+	return len(skills.HeadersIn(s.windSkillsDir(id))) == 0 && strings.TrimSpace(s.windBrain(id)) == ""
 }
 
 // handleCapGo fa el que la mascota ha decidit: crea els especialistes nous,

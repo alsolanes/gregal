@@ -63,7 +63,21 @@ func petHistoryJSON(history []llm.Message) []map[string]any {
 		if m.Role == "user" {
 			from = "user"
 		}
-		row := map[string]any{"id": messageID(m), "from": from, "text": m.Content}
+		text := m.Content
+		if m.Kind == memoryKind {
+			// Keep the original message ID for history cursors and never alter normal chat.
+			var shown []string
+			for line := range strings.SplitSeq(text, "\n") {
+				if !companion.EmptyWindNote(line) {
+					shown = append(shown, line)
+				}
+			}
+			if len(shown) == 0 {
+				continue
+			}
+			text = strings.Join(shown, "\n")
+		}
+		row := map[string]any{"id": messageID(m), "from": from, "text": text}
 		// «📝 Ho recordaré»: el que ha après d'aquest torn (winds_apres.go).
 		if m.Kind == memoryKind || m.Kind == turnErrorKind || m.Kind == windDraftKind || m.Kind == windProgressKind || m.Kind == windPendingKind {
 			row["kind"] = m.Kind

@@ -14,6 +14,7 @@ import (
 
 	"gregal/internal/companion"
 	"gregal/internal/session"
+	"gregal/internal/skills"
 )
 
 // «Posa ordre» als vents: amb el temps s'hi acumulen duplicats (dues
@@ -113,7 +114,7 @@ func (s *Server) tidyStats(w companion.Wind, jobsByWind map[string]int) tidyWind
 	}
 	tw.Memory = len(strings.TrimSpace(companion.LoadWindMemory(s.windStateDir(), w.ID)))
 	tw.Knowledge = len(strings.TrimSpace(s.windBrain(w.ID)))
-	tw.Skills = len(s.windSkills(w.ID))
+	tw.Skills = len(skills.HeadersIn(s.windSkillsDir(w.ID)))
 	return tw
 }
 
@@ -297,7 +298,7 @@ func (s *Server) windMerge(keepID, fromID string) (tidyMergeResult, error) {
 	// 1. Memòria, coneixement i habilitats (amb còpia del que es queda abans).
 	src := s.windSnapshot(from, "version")
 	have := map[string]bool{}
-	for _, sk := range s.windSkills(keepID) {
+	for _, sk := range s.windHeaders(keepID) {
 		have[sk.Nom] = true
 	}
 	for i, sk := range src.Skills {

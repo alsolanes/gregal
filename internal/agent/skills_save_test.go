@@ -78,3 +78,74 @@ func TestSkillSaveRefusesAndWinds(t *testing.T) {
 		t.Fatal("no a la de la persona")
 	}
 }
+
+func TestSkillSaveAlwaysReviewedAndPrivate(t *testing.T) {
+	saveSetup(t)
+	p := &Policy{ServerPowers: true}
+	const args = `{"action":" SaVe ","nom":"Weekly-Report","description":"  Make\n reports ","body":"  Check the total.\r\n Done. "}`
+	sk, err := SkillToSave(args)
+	if err != nil || sk.Nom != "weekly-report" || sk.Descripcio != "Make reports" || sk.Cos != "Check the total.\n Done." {
+		t.Fatal(sk, err)
+	}
+	for _, mode := range []string{ModeCode, ModeAutonomous, ModeDebug} {
+		if d, _, personal := p.DecideAmbPersona(mode, "skill", args); d != "ask" || !personal {
+			t.Errorf("%s unexpectedly decided %s", mode, d)
+		}
+	}
+	for _, mode := range []string{ModeChat, ModeGoal, ModeInspect, ModePlan} {
+		if d, _ := p.Decide(mode, "skill", args); d != "deny" {
+			t.Errorf("%s can save: %s", mode, d)
+		}
+	}
+	for _, args := range []string{`{"action":"search","name":"report"}`, `{"name":"weekly-report"}`} {
+		if d, _ := p.Decide(ModeCode, "skill", args); d != "allow" {
+			t.Error(d)
+		}
+	}
+}
+
+func TestSkillSaveRespectsOwnership(t *testing.T) {
+	_, dir := saveSetup(t)
+	sk, err := SkillToSave(`{"action":"save","name":"weekly-report","description":"When weekly","body":"Read and review."}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "weekly-report.md")
+	for _, content := range []string{
+		"---\nname: weekly-report\ndescription: me\ncreated_by: agent\ncreated_by: owner\n---\nBody",
+		"---\nname: weekly-report\ndescription: me\ncreated_by: owner\ncreated_by: agent\n---\nBody",
+		"---\nname: weekly-report\ndescription: me\nmetadata:\n  created_by: agent\n---\nBody",
+		"---\nname: weekly-report\ndescription: me\n---\nExample:\ncreated_by: agent\n", "Markdown without front matter", "---\nname: other\ndescription: hidden\n---\nHi"} {
+		if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := DesaSkill([]string{dir}, sk.Nom, sk.Descripcio, sk.Cos); err == nil {
+			t.Error("overwrote a protected file")
+		}
+		if data, _ := os.ReadFile(path); string(data) != content {
+			t.Fatal("altered file")
+		}
+	}
+}
+
+func TestSkillDestinationHandlesNestedLegacyFileAndDuplicates(t *testing.T) {
+	dir := t.TempDir()
+	folder := filepath.Join(dir, "reports", "weekly-report")
+	if err := os.MkdirAll(folder, 0700); err != nil {
+		t.Fatal(err)
+	}
+	legacy := filepath.Join(folder, "SKILL.md")
+	body := "---\r\nname: weekly-report\r\ndescription: weekly\r\ncreated_by: agent\r\n---\r\n" + strings.Repeat("Long text\r\n", 80000)
+	if err := os.WriteFile(legacy, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if path, err := SkillDestination([]string{dir}, "weekly-report"); err != nil || path != legacy {
+		t.Fatal(path, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "weekly-report.md"), []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if path, err := SkillDestination([]string{dir}, "weekly-report"); err == nil {
+		t.Fatal("two agent files with identical name", path)
+	}
+}

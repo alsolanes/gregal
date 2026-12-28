@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Description
@@ -246,6 +248,7 @@ internal fun approvePlan(lang: String, kind: String, what: String, name: String 
         "install" -> ApprovePlan(t("Vols que instal·li programari?", "Shall I install software?"), t("Programari nou a l'ordinador.", "New software on the computer."))
         "download" -> ApprovePlan(t("Vols que baixi un paquet o un fitxer?", "Shall I download a package or file?"), t("De fora, a l'ordinador.", "From outside, onto the computer."))
         "system" -> ApprovePlan(t("Vols que canviï un servei del sistema?", "Shall I change a system service?"), t("Afecta tot l'ordinador, no només el projecte.", "It affects the whole computer, not just the project."))
+        "skill_save" -> ApprovePlan(t("Vols desar aquesta skill?", "Save this skill?"), what)
         "publish_public" -> ApprovePlan(t("Vols que publiqui la web?", "Shall I publish the site?"), t("Serà pública: qualsevol que tingui l'enllaç la veurà.", "It will be public: anyone with the link can see it."))
         "public" -> ApprovePlan(t("Vols que ho posi a internet?", "Shall I put it on the internet?"), t("Qualsevol que tingui l'enllaç hi podrà entrar mentre estigui obert.", "Anyone with the link can reach it while it is open."))
         "sudo" -> ApprovePlan(t("Vols que ho executi com a administrador (sudo)?", "Shall I run it as administrator (sudo)?"), t("Afecta tot l'ordinador, no només el projecte.", "It affects the whole computer, not just the project."))
@@ -277,6 +280,7 @@ internal fun approvePlan(lang: String, kind: String, what: String, name: String 
 internal data class AskPreview(val kind: String, val title: String, val body: String)
 
 internal fun askPreview(lang: String, a: GregalApi.WindAsk): AskPreview? {
+    if (a.kind == "skill_save") return AskPreview("skill", a.what, a.detail)
     // A URL in a command or message must never hide the rest of the action.
     if (a.name in setOf("bash", "bash_background", "connector", "gh_pr_create") ||
         (a.name == "browser" && a.detail.trimStart().startsWith("{")) ||
@@ -295,6 +299,13 @@ internal fun askPreview(lang: String, a: GregalApi.WindAsk): AskPreview? {
 
 @Composable
 private fun AskPreviewBox(p: AskPreview, accent: Color) {
+    if (p.kind == "skill") {
+        Text(p.body, color = Ink, fontSize = GregalSize.small, lineHeight = 20.sp,
+            modifier = Modifier.fillMaxWidth().heightIn(max = 224.dp).clip(RoundedCornerShape(14.dp))
+                .background(Superficie.copy(alpha = .7f)).border(1.dp, Line, RoundedCornerShape(14.dp))
+                .verticalScroll(rememberScrollState()).padding(12.dp).testTag("ask-preview-skill"))
+        return
+    }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Superficie.copy(alpha = .7f))
             .border(1.dp, Line, RoundedCornerShape(14.dp)).padding(12.dp).testTag("ask-preview-" + p.kind),
@@ -356,7 +367,7 @@ private fun ApproveCard(lang: String, a: GregalApi.WindAsk, accent: Color, face:
                 Column {
                     Text(plan.question, color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
                     if (plan.sub.isNotEmpty()) Text(plan.sub, color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp)
-                    if (a.reason.isNotBlank() && (plan.sub.isEmpty() || a.kind == "rule" || a.name == "browser")) Text(a.reason, color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp, maxLines = if (a.kind == "rule") Int.MAX_VALUE else 3,
+                    if (a.reason.isNotBlank() && (plan.sub.isEmpty() || a.kind == "rule" || a.kind == "skill_save" || a.name == "browser")) Text(a.reason, color = Muted, fontSize = GregalSize.small, lineHeight = 18.sp, maxLines = if (a.kind == "rule") Int.MAX_VALUE else 3,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("ask-why"))
                 }
             }
@@ -380,6 +391,7 @@ private fun ApproveCard(lang: String, a: GregalApi.WindAsk, accent: Color, face:
                     "delete" -> if (en) "Delete" else "Elimina"
                     "install" -> if (en) "Install" else "Instal·la"
                     "download" -> if (en) "Download" else "Baixa"
+                    "skill_save" -> if (en) "Save" else "Desa"
                     "publish_public" -> if (en) "Publish" else "Publica"
                     else -> askUi(lang, "allow")
                 }

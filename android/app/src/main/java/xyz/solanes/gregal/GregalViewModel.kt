@@ -392,6 +392,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
      * l'ha de repetir (ni treure't al Pairing si la reconnexió fallés).
      */
     var startupDone = false
+    internal val restoringSession = MutableStateFlow(false)
 
     /** Enllaça el magatzem de prefs (tema/idioma/esborrany desats). */
     fun attachPrefs(p: Prefs) {
@@ -749,8 +750,14 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal val persistentChats = MutableStateFlow<Map<String, ChatPersistence>>(emptyMap())
     private val _persistentSeed = MutableStateFlow<String?>(null)
     internal val persistentSeed: StateFlow<String?> = _persistentSeed.asStateFlow()
-    internal fun openPersistent(task: String) { _persistentSeed.value = task.trim(); go(Screen.Feina) }
-    internal fun persistentSeedUsed() { _persistentSeed.value = null }
+    internal var persistentTaskId = ""
+        private set
+    internal fun openPersistent(task: String, id: String = "") {
+        persistentTaskId = id.takeIf(persistentId::matches).orEmpty()
+        _persistentSeed.value = task.trim()
+        go(Screen.Feina)
+    }
+    internal fun persistentSeedUsed() { _persistentSeed.value = null; persistentTaskId = "" }
 
     internal fun openTab(dest: String) {
         if (dest == NavDest.Code) { codeInVents(); return }
@@ -899,8 +906,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     // Per conversation: each GET supersedes older GETs; sending invalidates them
     // before optimistic history is published, even if they arrive after busy clears.
     internal val selectedWindThreads = androidx.compose.runtime.mutableStateMapOf<String, String>()
-    internal var windDrafts = ThreadDrafts()
-        internal set
+    private val draftStore = androidx.compose.runtime.mutableStateOf(ThreadDrafts())
+    internal var windDrafts: ThreadDrafts
+        get() = draftStore.value
+        set(value) { draftStore.value = value }
     internal val windHistoryRequests = mutableMapOf<String, Long>()
     internal var windListRevision = 0L
     internal val deletingWindSessions = mutableSetOf<String>()
@@ -1298,6 +1307,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
         val items: List<GregalApi.WindLibraryItem>? = null,
         val loading: Boolean = false, val pending: String? = null,
         val error: String? = null, val success: Boolean = false,
+        val requiresReview: Boolean = false,
     )
     internal val _windLibrary = MutableStateFlow(WindLibraryState())
     val windLibrary: StateFlow<WindLibraryState> = _windLibrary

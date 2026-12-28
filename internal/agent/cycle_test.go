@@ -32,7 +32,7 @@ func TestLoopAlternatingQueriesAcrossRounds(t *testing.T) {
 		return "sample line", nil, nil
 	}
 	var checkpoint []llm.Message
-	l.DespresLot = func(h []llm.Message) { checkpoint = h }
+	l.Checkpoint = func(h []llm.Message) error { checkpoint = h; return nil }
 	out, _, err := l.Run(context.Background(), "find the record")
 	for l.Esgotat && *steps < 60 && err == nil {
 		out, _, err = l.Segueix(context.Background())

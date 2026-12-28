@@ -10,7 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"gregal/internal/agent"
 	"gregal/internal/companion"
 	"gregal/internal/skills"
 )
@@ -247,12 +246,27 @@ func (s *Server) executaExpert(w companion.Wind, e *expertEstat) {
 		}
 	}
 	var coneix strings.Builder
-	for _, sk := range s.windSkills(w.ID) {
-		if sk.Nom != windLessonsSkill {
+	marks := s.shelfMarks(w.ID)
+	checks := revisionChecks{}
+	for _, m := range marks {
+		if m.Study && !m.Pinned {
+			checks[m.HeaderID] = true
+		}
+	}
+	for _, h := range s.windHeaders(w.ID) {
+		if h.Nom == windLessonsSkill || !checks.matches(h) {
+			continue
+		}
+		sk, ok := skills.OpenHeader(s.windSkillsDir(w.ID), h, maxProcedureSize)
+		if !ok {
+			continue
+		}
+		m := marks[procedureKey(w.ID, sk)]
+		if m.Study && !m.Pinned && m.usable(time.Now().Unix()) {
 			coneix.WriteString("- " + sk.Nom + ": " + sk.Descripcio + "\n")
 		}
 	}
-	ctx = agent.WithSkillsDirs(ctx, s.windSkillsDir(w.ID))
+	ctx = agentSkills(ctx, s, w.ID)
 	brief := expertSystem(w, e.tema, s.windUserName(), practica, strings.TrimSpace(coneix.String())) + s.windKnowledgeBrief(w.ID) + windTradeBrief(w) + "\nUse the trade sources when relevant, but always return the requested Markdown knowledge file."
 	res, err := expertLoopActual()(s, ctx, brief, func(n int, eines string) {
 		e.mu.Lock()
@@ -286,7 +300,7 @@ func (s *Server) executaExpert(w companion.Wind, e *expertEstat) {
 	if err := s.saveStudy(w.ID, sk); err != nil {
 		msg := s.tr("No s’ha pogut desar la fitxa.", "Could not save the study notes.")
 		if err == errShelfConflict {
-			msg = s.tr("La fitxa està fixada. Desfixa-la al Bibliotecari o tria un altre tema.", "Pinned notes. Unpin them in the librarian or choose a different topic.")
+			msg = s.tr("Ja hi ha una skill protegida amb aquest nom. Tria un nom diferent.", "A protected skill already uses this name. Choose a different name.")
 		}
 		e.final(expertFaseError, msg)
 		return
@@ -308,20 +322,53 @@ func (s *Server) executaExpert(w companion.Wind, e *expertEstat) {
 	postWindMessage(s, w, "expert", msg)
 }
 
-// Expert study must not overwrite pinned material.
+// An explicit study can revise only an unpinned version it produced.
+// Recheck the wind after a long study to avoid recreating deleted profiles.
 func (s *Server) saveStudy(id string, sk skills.Skill) error {
 	windLibraryMu.Lock()
 	defer windLibraryMu.Unlock()
-	b, err := s.readShelf(id, time.Now())
+	if _, ok := s.winds.ByID(id); !ok || !s.safeSkillReview(sk) || strings.ContainsAny(sk.Titol+sk.Descripcio, "\r\n") {
+		return errBadSkill
+	}
+	now := time.Now()
+	b, err := s.readShelf(id, now)
 	if err != nil {
 		return err
 	}
+	key := procedureKey(id, sk)
+	revision := false
 	for _, n := range b.Notes {
-		if n.Pinned && shelfCard(n) == sk.Nom {
+		if n.Card == nil || n.Card.Nom != sk.Nom {
+			continue
+		}
+		if n.Pinned || !n.Study {
+			return errShelfConflict
+		}
+		if n.ID == key {
+			return nil
+		}
+		if err := s.archiveBeforeEdit(id, b, n, now); err != nil {
+			return err
+		}
+		delete(b.Marks, n.ID)
+		revision = true
+		break
+	}
+	if !revision {
+		if _, err := os.Lstat(filepath.Join(s.windSkillsDir(id), sk.Nom+".md")); !os.IsNotExist(err) {
+			return errShelfConflict
+		}
+		if _, exists := skills.Per(sk.Nom, s.windSkillsDir(id)); exists {
 			return errShelfConflict
 		}
 	}
-	return s.saveWindSkill(id, sk)
+	if err := s.saveWindSkill(id, sk); err != nil {
+		return err
+	}
+	s.invalidateWindSkillIndex()
+	b.Marks[key] = shelfMark{HeaderID: procedureHeader(sk), Kind: "pending", Study: true}
+	b.record("skill-study", key, now)
+	return s.storeShelf(id, b)
 }
 
 // practiceSlug fa un nom de carpeta curt del tema.
@@ -337,6 +384,10 @@ func practiceSlug(tema string) string {
 // «learn to make web games»… al principi d'un missatge al vent.
 var learnRe = regexp.MustCompile(`(?i)^\s*(?:(?:si us plau|sisplau|please)[,\s]+)?(?:apr[eèé]n(?:-te)?|aprende|estudia|study|learn|fes-te expert[a]?|become an expert)(?:\s+|[:,-]\s*)(?:(?:a|to|about|sobre|de|en|in|on|com)\s+)?(.{3,200}?)[\s.!?]*$`)
 
+// A reference to this workflow means the current conversation, not a new
+// independent web research task with no access to the steps.
+var learnedHere = regexp.MustCompile(`(?i)^(?:(?:aquest[as]?|aquests|aquestes|el meu|els meus|la meva|les meves|este|estos|esta|estas|this|these|my|the following)\s+(?:procediments?|passos|pasos|rutina|mètode|procés|skills?|instruccions|instrucciones|flux|procedure|workflow|steps|routine|method|instructions|process)|(?:el que|what)\s+(?:t.he|I just))\b`)
+
 // learnRequest diu si el missatge demana aprendre i de què.
 func learnRequest(msg string) (string, bool) {
 	m := learnRe.FindStringSubmatch(strings.TrimSpace(msg))
@@ -344,7 +395,7 @@ func learnRequest(msg string) (string, bool) {
 		return "", false
 	}
 	tema := strings.TrimSpace(m[1])
-	if len([]rune(tema)) < 3 || strings.Contains(tema, "\n") {
+	if len([]rune(tema)) < 3 || strings.Contains(tema, "\n") || learnedHere.MatchString(tema) {
 		return "", false
 	}
 	return tema, true

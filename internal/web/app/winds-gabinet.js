@@ -1,5 +1,5 @@
 // Cap de gabinet (winds_gabinet*.go): parles amb Gregal, que reparteix la
-// feina entre treballadors per rol. Aquí: el botó «Amb equip» del quadre
+// feina entre treballadors per rol. Aquí: l’opció «Amb equip» del quadre
 // d'escriure (i la tria automàtica per als encàrrecs grans), la barra de
 // l'equip a dalt del fil (cara, ofici i estat de cadascú; tocar-ne un hi
 // escriu @nom), el resultat de cada treballador plegat al fil, i posar o
@@ -88,18 +88,6 @@
     const out = await call('/api/winds/gabinet', 'POST', { name: String(text).slice(0, 75), workspace: workspace || '' });
     roster.set(out.rotllana.id, out.gabinet);
     return out.rotllana;
-  }
-
-  function toggle(state) {
-    if (state.view !== 'home') return null;
-    const b = el('button', 'vw-gabinet-toggle');
-    b.type = 'button';
-    const paint = () => { const on = state.recipient === 'gabinet'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); };
-    b.append(el('span', 'vw-gabinet-dots'), el('span', '', t('Amb equip', 'With a team')));
-    b.title = t('Gregal reparteix la feina entre treballadors per rol (recerca, redacció, desenvolupament…) i te la torna feta', 'Gregal splits the work between role workers (research, writing, development…) and brings it back done');
-    b.onclick = () => { state.recipient = state.recipient === 'gabinet' ? 'auto' : 'gabinet'; paint(); };
-    paint();
-    return b;
   }
 
   function chip(w, input) {
@@ -244,5 +232,5 @@
   function bar(node, threadID, g, input, leave, title) { roster.set(threadID, g); paintBar(node, g, input, leave, title); }
 
   const has = id => roster.has(id);
-  root.gregalGabinet = { big, wants, create, toggle, mount, workerRow, has, bar };
+  root.gregalGabinet = { big, wants, create, mount, workerRow, has, bar };
 })(window);

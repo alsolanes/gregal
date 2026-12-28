@@ -133,7 +133,7 @@ internal fun RunningWorkLine(lang: String, running: Int, onClick: () -> Unit) {
 
 /** Una fila del directori: el vent, el seu ofici i «Parla-hi». */
 @Composable
-internal fun DirectoryRow(lang: String, w: Wind, onProfile: () -> Unit, onTalk: () -> Unit) {
+internal fun DirectoryRow(lang: String, w: Wind, onProfile: () -> Unit, onSkills: (() -> Unit)? = null, counts: ShelfCounts? = null, onTalk: () -> Unit) {
     // L'ofici per al lector de pantalla: el rol si n'hi ha, l'especialitat
     // traduida si el vent no en porta.
     val trade = windRoleLabel(lang, w)
@@ -151,11 +151,25 @@ internal fun DirectoryRow(lang: String, w: Wind, onProfile: () -> Unit, onTalk: 
         // Keep a single portrait in the directory. Switching sheets during a fling
         // would invalidate every visible row and evict portraits from the cache.
         CompositionLocalProvider(LocalWindMotion provides false) {
-            WindHalo(Color(w.argb), w.faceStyle, size = 66, online = false, showKit = true)
+            WindHalo(Color(w.argb), w.faceStyle, size = 52, online = false, showKit = true)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(w.name, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            WindRolePill(lang, w, plain = true)
+            if (trade.isNotBlank()) WindRolePill(lang, w, plain = true)
+            else if (counts == null || counts.skills == 0) Text(if (lang == "en") "Custom wind" else "Vent propi",
+                fontSize = GregalSize.small, color = Muted)
+            if (counts != null && counts.skills + counts.drafts > 0) {
+                val label = listOfNotNull(
+                    if (counts.skills > 0) (if (counts.skills == 1) "1 skill" else "${counts.skills} skills") else null,
+                    if (counts.drafts > 0) (if (lang == "en") "${counts.drafts} to review" else "${counts.drafts} per revisar") else null
+                ).joinToString(" · ")
+                Text(label, color = if (counts.drafts > 0) Sea else Muted, fontSize = GregalSize.caption)
+            }
+        }
+        if (onSkills != null) androidx.compose.material3.IconButton(
+            onClick = onSkills, modifier = Modifier.testTag("skills-" + w.id)
+        ) {
+            Icon(Icons.AutoMirrored.Rounded.MenuBook, if (lang == "ca") "Skills de " + w.name else w.name + " skills", tint = Muted)
         }
         androidx.compose.material3.IconButton(onClick = onTalk) {
             Icon(Icons.Rounded.ChatBubbleOutline, tr(lang, "app.vents.talkToNamed", w.name), tint = Muted)

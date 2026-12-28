@@ -107,6 +107,8 @@ type encMsg = struct {
 // passar (tret que digui NOPROVA) i acaba.
 func edits(w http.ResponseWriter, msgs []encMsg) bool {
 	tools, edita, prova, noprova, sentBack := 0, false, false, false, false
+	poll := false
+	polls := 0
 	for _, m := range msgs {
 		c := fmt.Sprint(m.Content)
 		switch m.Role {
@@ -117,6 +119,8 @@ func edits(w http.ResponseWriter, msgs []encMsg) bool {
 			prova = prova || strings.Contains(c, "FALLA")
 			noprova = noprova || strings.Contains(c, "NOPROVA")
 			sentBack = sentBack || strings.Contains(c, encarrecCheckPrompt)
+			poll = poll || strings.Contains(c, encarrecPollPrompt)
+			polls += strings.Count(c, encarrecPollPrompt)
 		}
 	}
 	if !edita {
@@ -130,7 +134,11 @@ func edits(w http.ResponseWriter, msgs []encMsg) bool {
 	switch {
 	case tools == 0:
 		call("write", map[string]string{"path": "app.go", "content": "package main\n"})
-	case prova && tools == 1, sentBack && !noprova && tools == 2:
+	case poll && tools == 2:
+		call("bash_output", map[string]string{"id": "p5"})
+	case polls == 2 && tools == 4:
+		call("bash_output", map[string]string{"id": "p6"})
+	case prova && tools == 1, sentBack && !noprova && (tools == 2 || poll && tools == 3):
 		call("bash", map[string]string{"command": "go test ./..."})
 	default:
 		b, _ := json.Marshal("Llest: l'app ja funciona.")
@@ -300,7 +308,7 @@ func TestMessageToABusyWindReachesItsTask(t *testing.T) {
 	if !strings.Contains(raw, s.tr("Apuntat", "Noted")) || !strings.Contains(raw, `"background"`) {
 		t.Fatalf("resposta: %s", raw)
 	}
-	if p := e.takePending(); len(p) != 1 || p[0] != "posa-hi també un botó de reiniciar" {
+	if p := e.snapshot().Pending; len(p) != 1 || p[0] != "posa-hi també un botó de reiniciar" {
 		t.Fatalf("el missatge ha d'arribar a l'encàrrec: %q", p)
 	}
 	if !strings.Contains(threadText(s), "user: posa-hi també un botó de reiniciar") {
@@ -322,6 +330,13 @@ func TestQuestionDuringATaskIsAnsweredNow(t *testing.T) {
 	s := decisionServer(t, model)
 	hist := windHistory(s, "xaloc")
 	past := []llm.Message{{Role: "system", Content: "s"}, {Role: "user", Content: "Canvia el títol de la web"}, {Role: "assistant", Content: "Títol canviat; ara els tests."}}
+	past = append(past,
+		llm.Message{Role: "system", Content: "private-profile"},
+		llm.Message{Role: "user", Content: "private-previous"},
+		llm.Message{Role: "assistant", ToolCalls: []llm.ToolCall{encTC("sk", "skill", `{"name":"private-procedure"}`)}},
+		llm.Message{Role: "tool", ToolCallID: "sk", Name: "skill", Content: procedureIntro + "SKILL private-procedure\n\n" + procedureBody},
+		llm.Message{Role: "tool", Name: "read", Content: strings.Repeat("private-result", 1000)},
+	)
 	e := &windEncarrec{s: s, r: &windEncarrecRec{ID: "enc-test-ask", Wind: "xaloc", Thread: hist.name, Goal: "Canvia el títol", State: encRunning, Hist: past}}
 	key := encarrecLiveKey(s, "xaloc")
 	windEncarrecsLive.Store(key, e)
@@ -333,8 +348,14 @@ func TestQuestionDuringATaskIsAnsweredNow(t *testing.T) {
 	}
 	if sent, _ := asked.Load().(string); !strings.Contains(sent, "Títol canviat; ara els tests.") || strings.Contains(sent, `"tools"`) {
 		t.Fatalf("ha de respondre amb el que sap de la feina i sense eines: %s", sent)
+	} else if strings.Contains(sent, "private-") || strings.Contains(sent, procedureBody) {
+		t.Fatal("side model saw the private task history")
 	}
-	if p := e.takePending(); len(p) != 1 || p[0] != "Com va?" {
+	asked.Store("")
+	if ack := s.encarrecSideReply(t.Context(), e.snapshot(), "No publiquis res."); ack != "" || asked.Load() != "" {
+		t.Fatal("a direct correction should not wait for a side model")
+	}
+	if p := e.snapshot().Pending; len(p) != 1 || p[0] != "Com va?" {
 		t.Fatalf("la feina també l'ha de rebre: %q", p)
 	}
 }
@@ -484,20 +505,129 @@ func TestEncarrecDoesNotFinishWithAFailingTest(t *testing.T) {
 	}
 }
 
-// Told once about the failed test, the wind has the last word: its answer
-// arrives and the task ends, instead of staying blocked behind a fixed text.
-func TestEncarrecEndsAfterOneReminderOfAFailedTest(t *testing.T) {
+// Stop after one targeted repair. Never tell the user that an unchecked
+// result is verified, including transient tokens in the foreground stream.
+func TestEncarrecPausesAfterOneReminderOfAFailedTest(t *testing.T) {
 	shortEncarrec(t)
 	tools := failFirstTest(t)
 	s := decisionServer(t, encarrecModel(t))
 
-	windChat(t, s, "Fes-me una app de notes EDITA FALLA NOPROVA")
+	raw := windChat(t, s, "Fes-me una app de notes EDITA FALLA NOPROVA")
 	rec := waitEncarrec(t, s, true)
-	if rec.State != encDone || !strings.Contains(threadText(s), "Llest: l'app ja funciona.") {
-		t.Fatalf("the answer did not arrive: %+v\n%s", rec, threadText(s))
+	if rec.State != encBlocked || rec.Reason != "tests" || rec.Checks != 1 || !encarrecResumable(rec) || !outstandingWindTests(agent.ToolOutcomes(rec.Hist)) ||
+		strings.Contains(raw+threadText(s), "Llest: l'app ja funciona.") || !strings.Contains(threadText(s), s.windTestsPending()) {
+		t.Fatalf("unsafe final answer: state=%s reason=%s checks=%d\n%s\n%s", rec.State, rec.Reason, rec.Checks, threadText(s), raw)
 	}
 	if got := tools.commands(); len(got) != 2 {
 		t.Fatalf("crides: %q", got)
+	}
+}
+
+func mockDetachedTest(status string, tests, polls *atomic.Int32) {
+	run := windToolExec
+	windToolExec = func(ctx context.Context, session, dir, name, args string) (string, []string, error) {
+		out, imgs, err := run(ctx, session, dir, name, args)
+		if name == "bash" && strings.Contains(args, "go test") && tests.Add(1) == 1 {
+			return "ok first\n[Still running after 12s (no output for 10 seconds), so it was moved to the background as p5: it keeps running and nothing was lost.]", nil, nil
+		}
+		if name == "bash_output" && strings.Contains(args, "p5") {
+			polls.Add(1)
+			return "(waited 1s: the process finished)\n[p5] " + status + " · go test ./... · 1 línies\nok first", nil, nil
+		}
+		return out, imgs, err
+	}
+}
+
+func TestEncarrecWaitsForDetachedRepair(t *testing.T) {
+	for _, tc := range []struct{ status, state, reason string }{
+		{"ACABAT (codi 0)", encDone, ""},
+		{"EN MARXA", encBlocked, awaitingTest},
+		{"ACABAT (codi 1)", encBlocked, "tests"},
+	} {
+		t.Run(tc.status, func(t *testing.T) {
+			shortEncarrec(t)
+			recorder := recordTools(t)
+			var tests, polls atomic.Int32
+			mockDetachedTest("ACABAT (codi 1)", &tests, &polls)
+			first := windToolExec
+			windToolExec = func(ctx context.Context, session, dir, name, args string) (string, []string, error) {
+				out, imgs, err := first(ctx, session, dir, name, args)
+				if name == "bash" && strings.Contains(args, "go test") && tests.Load() == 2 {
+					return "[Still running after 12s (no output for 10 seconds), so it was moved to the background as p6: it keeps running and nothing was lost.]", nil, nil
+				}
+				if name == "bash_output" && strings.Contains(args, "p6") {
+					polls.Add(1)
+					return "[p6] " + tc.status + " · go test ./... · 1 línies\nchecked", nil, nil
+				}
+				return out, imgs, err
+			}
+			s := decisionServer(t, encarrecModel(t))
+			raw := windChat(t, s, "Fes-me una app de notes EDITA FALLA")
+			rec := waitEncarrec(t, s, true)
+			if rec.State != tc.state || rec.Reason != tc.reason || rec.Checks != 1 || tests.Load() != 2 || polls.Load() != 2 {
+				t.Fatalf("state=%s reason=%s checks=%d runs=%d polls=%d tools=%q",
+					rec.State, rec.Reason, rec.Checks, tests.Load(), polls.Load(), recorder.commands())
+			}
+			if strings.Contains(raw, "Llest:") || rec.State == encBlocked && strings.Contains(threadText(s), "Llest:") {
+				t.Fatal("sent a premature completion")
+			}
+		})
+	}
+}
+
+func TestEncarrecRecognizesDetachedCompletionAcrossLegs(t *testing.T) {
+	prior := []llm.Message{
+		{Role: "assistant", ToolCalls: []llm.ToolCall{encTC("t", "bash_background", `{"command":"go test ./..."}`)}},
+		{Role: "tool", ToolCallID: "t", Content: "engegat en segon pla amb id p7 (go test ./...). Llegeix-ne la sortida amb bash_output."},
+	}
+	for _, tc := range []struct {
+		status   string
+		progress bool
+	}{
+		{"[p7] ACABAT (codi 0) · go test ./... · 1 línies\nok", true},
+		{"[p7] ACABAT (codi 1) · go test ./... · 1 línies\nfail", false},
+		{"[p7] EN MARXA · go test ./... · 1 línies", false},
+		{"[p8] ACABAT (codi 0) · go test ./... · 1 línies", false},
+		{"[p7] ACABAT (codi 0) · go vet ./... · 1 línies", false},
+	} {
+		fresh := []llm.Message{
+			{Role: "assistant", ToolCalls: []llm.ToolCall{encTC("p", "bash_output", `{"id":"p7"}`)}},
+			{Role: "tool", ToolCallID: "p", Content: tc.status},
+		}
+		if got := encarrecProgress(prior, fresh); got != tc.progress {
+			t.Errorf("%s: progress %v want %v", tc.status, got, tc.progress)
+		}
+		if encarrecProgress(append(prior, fresh...), fresh) {
+			t.Errorf("repeated status counted as progress: %s", tc.status)
+		}
+	}
+}
+
+func TestEncarrecWaitsForDetachedTest(t *testing.T) {
+	for _, tc := range []struct {
+		name, status, state, reason string
+		repairs                     int
+	}{
+		{"in progress", "EN MARXA", encBlocked, awaitingTest, 0},
+		{"successful", "ACABAT (codi 0)", encDone, "", 0},
+		{"fails then passes", "ACABAT (codi 1)", encDone, "", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			shortEncarrec(t)
+			recorder := recordTools(t)
+			var tests, polls atomic.Int32
+			mockDetachedTest(tc.status, &tests, &polls)
+			s := decisionServer(t, encarrecModel(t))
+			raw := windChat(t, s, "Fes-me una app de notes EDITA FALLA")
+			rec := waitEncarrec(t, s, true)
+			if rec.State != tc.state || rec.Reason != tc.reason || rec.Checks != tc.repairs || !rec.Polled ||
+				polls.Load() != 1 || int(tests.Load()) != tc.repairs+1 || strings.Contains(raw, "Llest: l'app ja funciona.") {
+				t.Fatalf("state=%s reason=%s checks=%d polled=%t, %d polls, %d tests, %q, stream %.540s, thread %.650s", rec.State, rec.Reason, rec.Checks, rec.Polled, polls.Load(), tests.Load(), recorder.commands(), raw, threadText(s))
+			}
+			if rec.State == encBlocked && (!encarrecResumable(rec) || strings.Contains(threadText(s), "Llest: l'app ja funciona.") || !strings.Contains(threadText(s), s.windTestPause(awaitingTest))) {
+				t.Fatalf("incorrect pending test reply: %s", threadText(s))
+			}
+		})
 	}
 }
 
@@ -580,7 +710,10 @@ func TestStoppingALiveEncarrecStopsTheTurn(t *testing.T) {
 	wind, _ := s.winds.ByID("xaloc")
 	turnCtx, doneTurn := s.beginWindTurn("wind", wind.ID, context.Background())
 	defer doneTurn()
-	e := s.newWindEncarrec(context.Background(), wind, "company-xaloc", "fes-me una app", []llm.Message{{Role: "user", Content: "fes-me una app"}}, "demo/model", "high", false)
+	e, saveErr := s.newWindEncarrec(context.Background(), wind, "company-xaloc", "fes-me una app", []llm.Message{{Role: "user", Content: "fes-me una app"}}, "demo/model", "high", false)
+	if saveErr != nil {
+		t.Fatal(saveErr)
+	}
 	if e.r.Model != "demo/model" || e.r.Think != "high" {
 		t.Fatal("missing turn settings")
 	}
@@ -695,7 +828,7 @@ func TestWindConfirmingConcreteChangeRequiresAction(t *testing.T) {
 func TestWindCannotStreamWorkClaimWithoutAction(t *testing.T) {
 	s := decisionServer(t, encarrecModel(t))
 	raw := windChat(t, s, "Fes-me una app de notes")
-	if strings.Contains(raw, "Llest:") || !strings.Contains(raw, s.windMissingAction()) {
+	if strings.Contains(raw, "Llest:") || !strings.Contains(raw, s.windMissingAction()) || !strings.Contains(raw, `"outcome":"needs_user"`) {
 		t.Fatalf("unverified claim: %.600s", raw)
 	}
 }
@@ -705,17 +838,17 @@ func TestWindRecoversFailedTestOnce(t *testing.T) {
 	call := encTC("t", "bash", `{"command":"cd android && timeout 1200 ./gradlew :app:testDebugUnitTest --tests Swipe"}`)
 	h := []llm.Message{{Role: "assistant", ToolCalls: []llm.ToolCall{call}}, agent.ToolMsg(call, "4 tests completed, 1 failed")}
 	e := &windEncarrec{s: s, r: &windEncarrecRec{ID: "enc-test-recovery", State: encRunning, Hist: h}}
-	if !e.recoverFailedTest() || e.recoverFailedTest() || len(e.takePending()) != 1 {
+	if !e.recoverFailedTest() || e.recoverFailedTest() || len(e.snapshot().Pending) != 1 {
 		t.Fatal("expected a single repair attempt")
 	}
 	for _, tc := range []struct {
-		name    string
-		missing bool
-	}{{"Other", true}, {"Swipe", false}} {
-		retry := encTC("t2", "bash", fmt.Sprintf(`{"command":"./gradlew :app:testDebugUnitTest --tests %s"}`, tc.name))
+		dir, name string
+		missing   bool
+	}{{"cd android && ", "Other", true}, {"", "Swipe", true}, {"cd android && ", "Swipe", false}} {
+		retry := encTC("t2", "bash", fmt.Sprintf(`{"command":"%s./gradlew :app:testDebugUnitTest --tests %s"}`, tc.dir, tc.name))
 		round := append(h, llm.Message{Role: "assistant", ToolCalls: []llm.ToolCall{retry}}, agent.ToolMsg(retry, "BUILD SUCCESSFUL"))
 		if outstandingWindTests(agent.ToolOutcomes(round)) != tc.missing {
-			t.Errorf("verification for %s", tc.name)
+			t.Errorf("verification for %q %s", tc.dir, tc.name)
 		}
 	}
 }
@@ -764,5 +897,27 @@ func TestEncarrecHandoffKeepsTheStepAndItsReasoning(t *testing.T) {
 	defer mu.Unlock()
 	if designs != 1 || len(kept) != 1 || !kept[0] {
 		t.Fatalf("el pas s'ha perdut o s'ha tornat a pensar: %d dissenys, %v", designs, kept)
+	}
+}
+
+func TestEncarrecLostProcessAfterRestart(t *testing.T) {
+	check := encTC("t", "bash_background", `{"command":"go test ./internal/web"}`)
+	lost := encTC("t", "bash_output", `{"id":"p42"}`)
+	other := encTC("t", "bash", `{"command":"go test ./internal/agent"}`)
+	same := encTC("t", "bash", `{"command":"go test ./internal/web"}`)
+	var h []llm.Message
+	record := func(c llm.ToolCall, out string) {
+		h = append(h, llm.Message{Role: "assistant", ToolCalls: []llm.ToolCall{c}}, agent.ToolMsg(c, out))
+	}
+	record(check, "engegat en segon pla amb id p42 (go test ./internal/web). Llegeix-ne la sortida amb bash_output.")
+	record(lost, `ERROR: procés "p42" desconegut`)
+	record(other, "ok")
+	record(same, "TOOL DENIED")
+	if issue := windTestIssue(agent.ToolOutcomes(h)); issue != awaitingTest {
+		t.Fatalf("missing test status: %q", issue)
+	}
+	record(same, "ok")
+	if issue := windTestIssue(agent.ToolOutcomes(h)); issue != "" {
+		t.Fatalf("fresh run did not resolve lost process: %q", issue)
 	}
 }

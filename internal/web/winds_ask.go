@@ -152,6 +152,7 @@ type windDecisionRec struct {
 // windAskNoRemember: aprovacions que es pregunten sempre, encara que
 // abans s'hagin permès. Es comprova també en respondre targetes antigues.
 var windAskNoRemember = map[string]bool{
+	"interrupted": true, "skill_save": true,
 	"publish_public": true, "public": true, "push": true, "discard": true, "external": true, "rule": true, "credential": true,
 	windSudoKind: true, "download": true, "install": true, "delete": true, "system": true,
 }
@@ -199,6 +200,9 @@ func windEffectHash(name, args string) string {
 // és aparcable i ningú no respon en windAskLive, l'aparca (askParked).
 // args són els arguments de la crida: lliguen l'aprovació a l'efecte exacte.
 func (s *Server) windAskWait(ctx context.Context, emit func(kind, text string), r *windAskReq, args string) (windAnswer, windAskOutcome) {
+	if ctx.Err() != nil {
+		return windAnswer{}, askNone
+	}
 	// El temps que la persona triga a respondre no és temps de la ronda, ni
 	// temps de feina d'un encàrrec (active_s).
 	defer windClockPause(ctx)()
@@ -424,6 +428,10 @@ func (s *Server) windApproveCall(ctx context.Context, emit func(kind, text strin
 			detail = cmd.Command
 		}
 	}
+	return s.windApproveDetails(ctx, emit, name, args, kind, what, reason, detail)
+}
+
+func (s *Server) windApproveDetails(ctx context.Context, emit func(kind, text string), name, args, kind, what, reason, detail string) (bool, string) {
 	ans, out := s.windAskWait(ctx, emit, &windAskReq{Type: "approve", Name: name, Kind: kind, What: what, Detail: detail, Reason: reason}, args)
 	switch {
 	case out == askParked:

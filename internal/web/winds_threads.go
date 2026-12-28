@@ -14,12 +14,13 @@ import (
 // windThread és una conversa a soles amb un vent tal com surt a la llista de
 // converses: amb el títol de la primera cosa que li vas demanar.
 type windThread struct {
-	Project string `json:"project,omitempty"`
-	Wind    string `json:"wind"`
-	Name    string `json:"name"`
-	Title   string `json:"title"`
-	At      string `json:"at"`
-	Msgs    int    `json:"msgs"`
+	courtesy bool
+	Project  string `json:"project,omitempty"`
+	Wind     string `json:"wind"`
+	Name     string `json:"name"`
+	Title    string `json:"title"`
+	At       string `json:"at"`
+	Msgs     int    `json:"msgs"`
 	// Only for the recent histories we already open to refresh their titles.
 	// Msgs also includes internal messages and is not a user-facing count.
 	Requests int    `json:"requests,omitempty"`
@@ -76,6 +77,7 @@ func (s *Server) recentWindThreads() []windThread {
 		}
 		msgs := threadMessages(s, out[i].Name)
 		out[i].Requests, out[i].WebTitle = threadSubtitle(msgs)
+		out[i].courtesy = lastWindCourtesy(msgs)
 		if first := titleFromThread(msgs); first != "" {
 			out[i].Title = first
 		} else if text := strings.TrimSpace(running[out[i].Name]); text != "" {
@@ -173,7 +175,7 @@ func (s *Server) handleWindThreads(w http.ResponseWriter, r *http.Request) {
 	var fresh []string
 	msgs := map[string]int{}
 	for _, t := range threads[:min(len(threads), freshTitles)] {
-		if !t.Working {
+		if !t.Working && !t.courtesy {
 			fresh, msgs[t.Name] = append(fresh, t.Name), t.Msgs
 		}
 	}

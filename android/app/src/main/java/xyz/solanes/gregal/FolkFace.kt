@@ -5,17 +5,9 @@ import android.graphics.BitmapFactory
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.PorterDuffXfermode
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.StartOffset
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -136,22 +128,11 @@ internal fun FolkFace(size: Int, mood: WindMood, accent: Color, windId: String, 
     val period = when (mood) {
         WindMood.THINKING, WindMood.SEARCHING, WindMood.READING, WindMood.DISCUSSING -> 2600
         WindMood.WORKING, WindMood.WRITING -> 900
-            WindMood.DONE, WindMood.HAPPY, WindMood.NEWS -> 1800
+        WindMood.DONE, WindMood.HAPPY, WindMood.NEWS -> 1800
         else -> 4200
     }
-    val life: State<Float>?
-    val figure: State<Float>?
-    if (motion) {
-        val loop = rememberInfiniteTransition(label = "folk")
-        life = loop.animateFloat(0f, WindLifeLoopMs.toFloat(), infiniteRepeatable(tween(WindLifeLoopMs, easing = LinearEasing),
-            RepeatMode.Restart, StartOffset(phase * 9)), label = "life")
-        figure = loop.animateFloat(0f, 1f, infiniteRepeatable(tween(period, easing = LinearEasing),
-            RepeatMode.Restart, StartOffset(phase % period)), label = "figure-$period")
-    } else {
-        life = null
-        figure = null
-    }
-    // A large face (the chat's, a profile) watches: the finger while it is down, the composer while you type.
+    val life = windClock(motion, mood)
+    // Follow the finger or the composer only on the large portrait.
     val target = if (motion && size >= 64) windTouch.value ?: windAttention.value else null
     val centre = remember { object { var at = Offset.Zero } }
     val near = size * LocalDensity.current.density / 4
@@ -161,11 +142,13 @@ internal fun FolkFace(size: Int, mood: WindMood, accent: Color, windId: String, 
     Canvas(modifier.size(size.dp).onGloballyPositioned { centre.at = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }) {
         val px = this.size.width.toInt()
         val whole = IntSize(px, px)
-        val ms = life?.value?.toInt() ?: 0
+        val elapsed = (life?.longValue ?: 0L) / 1_000_000L
+        val ms = ((elapsed + phase * 9) % WindLifeLoopMs).toInt()
+        val figure = if (life == null) 0f else (elapsed + phase) % period / period.toFloat()
         val blink = if (life != null) windLidAt(ms, blinks) else 1f
         val gaze = target?.let { windGazeToward(it.x - centre.at.x, it.y - centre.at.y, near) }
             ?: if (life != null) windLifeGazeAt(ms, glances) else Offset.Zero
-        val wave = kotlin.math.sin((figure?.value ?: 0f) * 2 * Math.PI).toFloat()
+        val wave = kotlin.math.sin(figure * 2 * Math.PI).toFloat()
         val now = android.os.SystemClock.uptimeMillis()
         // Talking to a reply read aloud it opens with each word; shown as a talker (games) without a voice, it chats on its own.
         val open = if (talking) windMouthOpen(true, if (speaking) wordAt?.let { now - it } else null, now) else 0f
@@ -176,7 +159,7 @@ internal fun FolkFace(size: Int, mood: WindMood, accent: Color, windId: String, 
             WindMood.THINKING, WindMood.SEARCHING, WindMood.READING, WindMood.DISCUSSING -> listOf(1f, 1f, 3.5f * wave, 0f)
             WindMood.WORKING, WindMood.WRITING -> listOf(1f - .02f * wave, 1f + .03f * wave, 0f, -.03f * kotlin.math.abs(wave))
             WindMood.DONE, WindMood.HAPPY, WindMood.NEWS -> {
-                val hop = folkHop(figure?.value ?: 0f)
+                val hop = folkHop(figure)
                 listOf(1f - hop.stretch * .55f, 1f + hop.stretch, 2.5f * hop.height, -.075f * hop.height)
             }
             WindMood.FAILED -> listOf(1.02f, .95f, -4f, 0f)

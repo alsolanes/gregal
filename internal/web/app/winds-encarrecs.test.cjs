@@ -51,8 +51,9 @@ test('es veuen els que treballen i els acabats recents, no els vells', () => {
     { id: 'a', state: 'running', updated: old },
     { id: 'b', state: 'done', updated: now },
     { id: 'c', state: 'failed', updated: old },
+    { id: 'd', state: 'blocked', reason: 'tests', resumable: true, updated: old },
   ], Date.now());
-  assert.deepEqual(shown.map(i => i.id), ['a', 'b']);
+  assert.deepEqual(shown.map(i => i.id), ['a', 'd', 'b']);
   assert.equal(E.spent(30), 'menys d’un minut');
   assert.equal(E.spent(3900), '1 h 5 min');
 });
@@ -105,6 +106,13 @@ test('els encàrrecs queden dins un diàleg amb Atura per al que treballa i Repr
   doneButtons[0].onclick();
   await tick();
   assert.deepEqual(calls.find(c => c[1] === 'DELETE')?.slice(0, 2), ['/api/winds/tasks?id=enc-3', 'DELETE']);
+});
+
+test('un resultat pendent de segon pla es pot reprendre sense donar la prova per fallida', () => {
+  const { E } = load([]);
+  const row = E.row({ id: 'bg', state: 'blocked', reason: 'test_pending', resumable: true, goal: 'Informe' }, () => {});
+  assert.match(row.text(), /En pausa · pendent del resultat d’una prova.*Reprèn/s);
+  assert.doesNotMatch(row.text(), /Et necessita|fallida|pendent de superar/);
 });
 
 test('sense encàrrecs la franja queda amagada', async () => {

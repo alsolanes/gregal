@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -102,7 +103,7 @@ func Discover(hermesHome string) ([]Found, error) {
 		out = append(out, Found{Name: s.Nom, Description: s.Descripcio, Dir: s.Dir,
 			ByAgent: u.CreatedBy != nil && *u.CreatedBy == "agent", Bundled: bundled[s.Nom], State: u.State, Uses: u.UseCount})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
 }
 
@@ -111,22 +112,22 @@ func Discover(hermesHome string) ([]Found, error) {
 // amagades (còpies del curator, arxivades).
 func skillsAnyDepth(dir string) []skills.Skill {
 	var out []skills.Skill
-	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = root.Close() }()
+	_ = fs.WalkDir(root.FS(), ".", func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
-		if d.IsDir() && p != dir && strings.HasPrefix(d.Name(), ".") {
+		if d.IsDir() && p != "." && strings.HasPrefix(d.Name(), ".") {
 			return filepath.SkipDir
 		}
 		if d.IsDir() || d.Name() != "SKILL.md" || !d.Type().IsRegular() {
 			return nil
 		}
-		raw, err := os.ReadFile(p)
-		if err != nil {
-			return nil
-		}
-		if s, ok := skills.ParseNamed(string(raw), p, filepath.Base(filepath.Dir(p))); ok {
-			s.Dir = filepath.Dir(p)
+		if s, ok := skills.FolderHeader(root, filepath.FromSlash(p)); ok {
 			out = append(out, s)
 		}
 		return filepath.SkipDir

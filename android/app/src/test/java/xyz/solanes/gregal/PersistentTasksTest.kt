@@ -36,6 +36,16 @@ class PersistentTasksTest {
         assertTrue(agentBatch(cards, "", emptySet(), true).getBoolean("Shared"))
     }
 
+    @Test fun aPersistentCommandOrTaskDoesNotRedirectALiveTurn() {
+        assertNull(persistentAction("Rectifica", enabled = false))
+        assertNull(persistentAction("   ", enabled = true))
+        assertEquals(PersistentChatAction.TOGGLE, persistentAction("  /Persistent  ", enabled = false))
+        assertEquals(PersistentChatAction.TOGGLE, persistentAction("/persistent", enabled = true))
+        assertEquals(PersistentChatAction.TOGGLE, persistentAction("![foto](gregal-image:img) @foto.png /persistent", false))
+        assertEquals(PersistentChatAction.TASK, persistentAction("Tancar la caixa", enabled = true))
+        assertNull(persistentAction("/persistent i un text", enabled = false))
+    }
+
     @Test fun chatModeUsesServerLimitsAndTheNormalStartProtocol() {
         val spec = persistentChatSpec(index, "  Revisió ", "draft")
         assertEquals(90, spec.minutes)
@@ -45,6 +55,20 @@ class PersistentTasksTest {
         assertEquals("", start.getString("workspace"))
         assertEquals("start", start.getString("action"))
         assertNull(persistentRun(index.copy(gated = true), spec, worker))
+    }
+
+    @Test fun onlyDraftsOnCapableServersCanCarryAnExplicitWind() {
+        val supported = index.copy(windDrafts = true)
+        val start = persistentRun(supported, spec, worker, wind = "ada")!!
+        assertEquals("ada", start.getString("wind"))
+        assertFalse(start.getJSONObject("spec").has("wind"))
+        assertNull(persistentRun(index, spec, worker, wind = "ada"))
+        assertNull(persistentRun(supported, spec.copy(scope = "code"), worker, wind = "ada"))
+        val previous = PersistentDetail(id, spec, PersistentResult("paused"), worker, worker, wind = "ada")
+        assertNull(persistentRun(supported, spec, worker, resume = previous, wind = "ona"))
+        assertFalse(persistentRun(supported, spec, worker, resume = previous)!!.has("wind"))
+        assertFalse(persistentRun(index, spec, worker)!!.has("wind"))
+        assertTrue(persistentFailure(ApiException("HTTP 409: wind_changed"), false, true).contains("vent original"))
     }
 
     @Test fun reviewUsesTheChosenWorkerUnlessExplicitlyChanged() {

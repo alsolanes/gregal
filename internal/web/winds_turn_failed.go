@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"strings"
 	"time"
 
@@ -69,6 +70,9 @@ func trimFailedRetry(base []llm.Message, msg string) []llm.Message {
 // del proveïdor, cos de la resposta) no va mai al fil ni a l'app; va al
 // registre del servidor, que és on el busca qui l'ha d'arreglar.
 func (s *Server) windTurnFailedNote(err error) string {
+	if errors.Is(err, errWindCheckpoint) {
+		return s.tr("No he pogut desar el progrés. M’he aturat per evitar repetir accions. Comprova l’espai del servidor i els últims canvis abans de reprendre la feina.", "I could not save progress. I stopped to avoid repeating actions. Check server storage and the latest changes before resuming.")
+	}
 	lang := "en"
 	if s != nil && s.cfg != nil {
 		lang = s.cfg.Lang()

@@ -24,9 +24,41 @@ class ApresTest {
         assertEquals("memory", dto.history.single().toPetMsg().kind)
     }
 
+    @Test fun anOldEmptyNoticeIsSilentAndUndoForgetsOnlyVisibleFacts() {
+        var forgotten = emptyList<String>()
+        val fact = "El seu gat es diu None."
+        ui.setContent {
+            MaterialTheme {
+                Column {
+                    MemoryNotice("ca", listOf("None", "- NONE", "**none**.", "[]")) { error("empty") }
+                    MemoryNotice("ca", listOf("None", fact, "null")) { forgotten = it; true }
+                }
+            }
+        }
+        ui.onAllNodesWithTag("memory-notice").assertCountEquals(1)
+        ui.onNodeWithTag("memory-toggle").performClick()
+        ui.onNodeWithText("None").assertDoesNotExist()
+        ui.onNodeWithText(fact).assertExists()
+        ui.onNodeWithTag("memory-forget").performClick()
+        assertEquals(listOf(fact), forgotten)
+    }
+
+    @Test fun theNoticeWaitsForConfirmationAndKeepsTheFactAfterFailure() {
+        var attempts = 0
+        ui.setContent { MaterialTheme { MemoryNotice("ca", listOf("Viu a Vic")) { ++attempts > 1 } } }
+        ui.onNodeWithTag("memory-toggle").performClick()
+        ui.onNodeWithTag("memory-forget").performClick()
+        ui.onNodeWithText("Viu a Vic").assertExists()
+        ui.onNodeWithText(apresCopy("ca", "forgetFailed")).assertExists()
+        ui.onNodeWithText("Oblidat.").assertDoesNotExist()
+        ui.onNodeWithTag("memory-forget").performClick()
+        ui.onNodeWithText("Oblidat.").assertExists()
+        assertEquals(2, attempts)
+    }
+
     @Test fun noticeForgets() {
         var forgot = 0
-        ui.setContent { MaterialTheme { MemoryNotice("ca", listOf("Prefereix respostes curtes", "Viu a Girona")) { forgot++ } } }
+        ui.setContent { MaterialTheme { MemoryNotice("ca", listOf("Prefereix respostes curtes", "Viu a Girona")) { forgot++; true } } }
         // Plegat: una línia amb el que ha après; «Oblida-ho» no hi és fins que es desplega.
         ui.onNodeWithText("Memòria actualitzada").assertIsDisplayed()
         ui.onNodeWithText("Prefereix respostes curtes · Viu a Girona").assertIsDisplayed()

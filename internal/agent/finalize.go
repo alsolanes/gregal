@@ -110,7 +110,7 @@ func normSig(sig string) string {
 func requestSignature(sig string) string {
 	name, _, _ := strings.Cut(sig, "\x00")
 	switch name {
-	case "glob", "grep", "symbols", "browser", "web_fetch", "web_search", "gh_pr", "gh_issue":
+	case "skill", "glob", "grep", "symbols", "browser", "web_fetch", "web_search", "gh_pr", "gh_issue":
 		return sig
 	}
 	return normSig(sig)
@@ -567,6 +567,12 @@ func SemblaAnunci(text string) bool {
 	// L'última frase de l'última línia.
 	if i := strings.LastIndex(strings.TrimRight(ult, ".…! "), ". "); i >= 0 {
 		ult = strings.TrimSpace(ult[i+2:])
+	}
+	ult = strings.ReplaceAll(ult, "’", "'")
+	switch strings.TrimRight(ult, ".!… ") {
+	case "ara ho faig", "ho faré ara", "ara ho reviso", "ara ho miro", "m'hi poso", "ara m'hi poso",
+		"i'll do it now", "i'll check now", "i'll get started", "on it", "ahora lo hago", "lo reviso ahora":
+		return true
 	}
 	for _, a := range anunciInici {
 		if strings.HasPrefix(ult, a) {

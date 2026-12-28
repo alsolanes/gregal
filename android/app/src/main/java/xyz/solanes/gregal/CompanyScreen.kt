@@ -126,9 +126,6 @@ fun CompanyScreen(vm: GregalViewModel, openDrawer: () -> Unit) {
         VentsHome(vm, lang, openDrawer, openPet = { })
         val winds by vm.winds.collectAsState()
         WindArrivalBanner(vm, lang, winds, Modifier.align(Alignment.TopCenter))
-        Box(Modifier.align(Alignment.BottomCenter).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 88.dp)) {
-            NoticeHost(vm)
-        }
     }
     }
 }
@@ -156,16 +153,6 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     var gamesOpen by remember { mutableStateOf(false) }
     // Inici (preguntar primer) o Xats (la llista de converses).
     var tab by rememberSaveable { mutableStateOf(NavDest.Home) }
-    val askText = rememberAskText()
-    // Una foto des de l'inici: es puja i la referència va al camp, com als xats.
-    val homePhoto = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.GetContent()
-    ) { uri -> if (uri != null) vm.attachImage(uri) { ref -> askText.value = (ref + " " + askText.value).trim() } }
-    // Un document (PDF, Word, Excel…) com a context: es puja i el missatge en duu la ruta,
-    // com als xats dels vents; el vent el llegeix al servidor.
-    val homeDoc = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.GetContent()
-    ) { uri -> if (uri != null) vm.attachDocument(uri) { path -> askText.value = appendDocMention(askText.value, path) } }
     val programats by vm.programats.collectAsState()
     val connections by vm.connections.collectAsState()
     val userName by vm.usuari.collectAsState()
@@ -195,7 +182,6 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     val pendingNews by vm.windPending.collectAsState()
     val conn by vm.conn.collectAsState()
     var offer by remember(conn) { mutableStateOf<AgentOffer?>(null) }
-    if (importing) key(conn) { AgentImport(vm, conn, lang, offer) { importing = false; offer = null } }
     // Qui treballa segons el servidor (RemoteWorking.kt): també el que han engegat un altre dispositiu, un
     // recordatori o la colla d'un grup. Abans només es veia el que havia engegat aquest mòbil.
     LifecyclePoll(conn) { vm.followRemoteWorking() }
@@ -238,7 +224,15 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     var manage by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    var profile by remember { mutableStateOf<Wind?>(null) }
+    var profile by remember(conn) { mutableStateOf<Wind?>(null) }
+    var showSkills by remember(conn) { mutableStateOf(false) }
+    var windSearch by remember(conn, manage) { mutableStateOf("") }
+    if (importing) key(conn) {
+        AgentImport(vm, conn, lang, offer, openSkills = { showSkills = true; profile = it }) {
+            importing = false
+            offer = null
+        }
+    }
     var rowTarget by remember(conn) { mutableStateOf<RowTarget?>(null) }
     var deleteThread by remember(conn) { mutableStateOf<WindThread?>(null) }
     var sectionPicker by remember { mutableStateOf(false) }
@@ -248,7 +242,9 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     var wikiFromChat by remember { mutableStateOf<ChatTarget?>(null) }
     val wikiBusy by vm.wikiBusy.collectAsState()
     val creator by vm.windCreator.collectAsState()
-    LaunchedEffect(Unit) { vm.loadWinds(); vm.loadRotllanes(); vm.loadWindsMeta() }
+    LaunchedEffect(conn) { vm.loadRotllanes(); vm.loadWindsMeta() }
+    // A profile may have been imported on another device since this screen opened.
+    LaunchedEffect(conn, manage) { vm.loadWinds() }
     // La portada en té prou amb l'últim missatge de cada conversa (cada fil es
     // carrega en obrir-lo); en tornar d'una conversa es refresca. Per cercar
     // dins dels missatges, sí que calen tots els fils.
@@ -342,6 +338,9 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
     val sharedChats by SharedChatsStore.chats.collectAsState()
     val sharedBusy by SharedChatsStore.busy.collectAsState()
     var sharedCreate by remember { mutableStateOf(false) }
+    // Un sol consumidor encara que canviem de pestanya mentre es mostra un avís.
+    val notices = rememberNoticeHostState(vm)
+    val inInbox = !creator.first && creation == null && open == null && !manage && tab == NavDest.Chats
     if (creator.first) {
         WindCreatorScreen(vm, lang, creator.second)
     } else if (creation != null) {
@@ -383,6 +382,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
         // La barra de baix (BottomNav.kt): Inici, Avui, Xats, l'equip i Codi. Fora
         // mentre cerques o escrius, que el teclat ja ocupa aquest lloc.
         val typing = rememberKeyboardOpen()
+        val shelfCounts = rememberShelfCounts(conn, (manage || homeThread) && profile == null && !importing && !LocalOffline.current, winds)
+        val results = remember(lang, winds, windSearch) { directoryResults(lang, winds, windSearch) }
         val selected = if (manage) NavDest.Winds else if (tab == NavDest.Today) NavDest.Chats else tab
         fun selectTab(dest: String) {
             when (dest) {
@@ -393,8 +394,12 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
         }
         Scaffold(containerColor = StudioPaper,
             modifier = Modifier.sectionNavigation(selected, bottomBarShown(typing, searching) && !exploreOpen, ::selectTab),
+            // L'Scaffold situa tot l’avís per damunt del botó de crear, també amb lletra gran.
+            snackbarHost = {
+                if (inInbox) SnackbarHost(notices, Modifier.imePadding().testTag("inbox-notice"))
+            },
             floatingActionButton = {
-                if (!manage && tab == "chats" && !typing) Box {
+                if (inInbox && !typing) Box {
                     FloatingActionButton(onClick = { menu = true }, containerColor = Sea, contentColor = MaterialTheme.colorScheme.onPrimary,
                         shape = RoundedCornerShape(20.dp)) {
                         Icon(Icons.Rounded.Edit, tr(lang, "app.vents.create"))
@@ -445,11 +450,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 } else Column {
                     val backHome = !manage && tab != "home"
                     if (manage) StudioHeader(navLabel(lang, NavDest.Winds), lang, null) {
-                        IconButton(onClick = { importing = true }) {
-                            Icon(Icons.Rounded.FileDownload, importLabel, tint = Sea)
-                        }
-                        IconButton(onClick = { vm.showWindCreator(true) }, modifier = Modifier.size(42.dp).background(Sea, CircleShape)) {
-                            Icon(Icons.Rounded.Add, tr(lang, "app.company.windNew"), tint = Color.White)
+                        IconButton(onClick = { tidyOpen = true }, modifier = Modifier.testTag("tidy-open")) {
+                            Icon(Icons.Rounded.CleaningServices, if (lang == "en") "Tidy up" else "Posa ordre", tint = Muted)
                         }
                     } else if (tab == "chats" || (tab == "home" && winds.isEmpty())) {
                         StudioHeader(askCopy(lang, NavDest.Chats), lang, openDrawer, userName)
@@ -471,8 +473,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
             val windSessions by vm.windSessions.collectAsState()
             val drafts = vm.windDrafts.snapshot()
             val unreadRows = pendingNews.groupingBy { noticeRowKey(it, vm.shownWindThread(it.wind)) }.eachCount()
-            val inbox = remember(liveInbox, threads, winds, inboxQuery, windSessions, inboxFilter, manage, lang, drafts) {
-                if (!manage && (inboxFilter == "all" || inboxFilter == "unread")) {
+            val inbox = remember(liveInbox, threads, winds, inboxQuery, windSessions, inboxFilter, manage, home, lang, drafts) {
+                if (!manage && (home || inboxFilter == "all" || inboxFilter == "unread")) {
                     val topics = topicInbox(liveInbox, threads, winds, inboxQuery, lang, vm::shownWindThread)
                     if (inboxQuery.isBlank()) withThreadDrafts(topics, drafts, winds, lang, vm::shownWindThread) else topics
                 }
@@ -482,8 +484,12 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 // Portada d'inici (tasca 027): cada tema és una conversa nova i els
                 // vents es veuen d'entrada. Abans era el fil de Gregal, que no s'acabava.
                 val windBusy = busy
-                var selectedId by remember { mutableStateOf("gregal") }
-                val homeWind = startWinds(winds, threads).firstOrNull { it.id == selectedId } ?: gregalWind
+                val drafts = vm.windDrafts
+                var choiceOfWind by drafts.homeRecipient
+                val recipient = choiceOfWind ?: HomeRecipient(gregalWind)
+                val addressed = recipient.resolve(winds)
+                // A missing destination may borrow the default styling, never the default recipient.
+                val homeWind = addressed ?: gregalWind
                 val homeModels by vm.windChatModel.collectAsState()
                 val defaultWindModel by vm.windsModel.collectAsState()
                 val workModel by vm.workModel.collectAsState()
@@ -510,18 +516,40 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                             activeWind?.let { live.value[it] }?.let { windProgressLabel(lang, it) }
                         }
                     }
-                    ProfileNotice(conn, lang) { offer = it; importing = true }
-                    PersistentHint(vm, "home:" + homeWind.id, lang)
+                    val askText = drafts.home
+                    val attachments = rememberAttachments(vm, "" to "home", { askText.value }) {
+                        if (choiceOfWind == null && it.isNotBlank()) choiceOfWind = recipient
+                        askText.value = it
+                    }
+                    drafts.availableRecovery()?.let { item ->
+                        TextButton(onClick = { drafts.recoverHome(item) }) {
+                            Text(if (lang == "en") "Restore draft · ${item.name}" else "Recupera el text · ${item.name}")
+                        }
+                    }
+                    if (addressed != null) PersistentHint(vm, "home:" + addressed.id, lang)
+                    val review = winds.firstOrNull { (shelfCounts[it.id]?.drafts ?: 0) > 0 }
+                    val notice = if (asks.isEmpty() && review == null) rememberProfileOffers(conn, importing) else null
                     VentsStartPage(
                         // El quadre de la portada comença una conversa nova: només el bloqueja un torn d'aquest mòbil.
-                        lang, userName, winds, threads, askText.value, { askText.value = it }, busy = homeWind.id in localBusy,
+                        lang, userName, winds, threads, askText.value, {
+                            if (choiceOfWind == null && it.isNotBlank()) choiceOfWind = recipient
+                            askText.value = it
+                        }, busy = addressed != null && addressed.id in localBusy,
                         thinking = {
                             ThinkingButton(lang, level, options, Sand, { choice.set(it); level = it })
                         },
-                        selectedId = homeWind.id, onSelect = { selectedId = it.id },
-                        onSend = { text ->
-                            if (!vm.chatPersistence("home:" + homeWind.id, text) { if (askText.value.trim() == text.trim()) askText.value = "" } &&
-                                vm.startWindConversation(homeWind.id, text, initialThinking = level) { askText.value = it }) askText.value = ""
+                        attachments = attachments,
+                        selectedId = addressed?.id.orEmpty(), onSelect = { choiceOfWind = HomeRecipient(it) },
+                        onSend = send@{ text ->
+                            fun current() = vm.windDrafts === drafts && (choiceOfWind ?: HomeRecipient(gregalWind)) == recipient &&
+                                recipient.resolve(vm.winds.value) != null && askText.value.trim() == text.trim()
+                            if (addressed == null || !current()) return@send
+                            choiceOfWind = recipient
+                            if (!vm.chatPersistence("home:" + recipient.id, text, wind = recipient.id,
+                                current = ::current) { if (current()) askText.value = "" } &&
+                                vm.startWindConversation(recipient.id, text, initialThinking = level) { failed ->
+                                    drafts.restoreHome(recipient, addressed.name, failed)
+                                }) askText.value = ""
                         },
                         onWind = { w, face -> landing = w.id to face; vm.openWindFromHome(w.id) },
                         onThread = { t -> vm.resumeWindThread(t.wind, t.name) },
@@ -537,7 +565,14 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                         team = inbox, onTeamRow = { row ->
                             row.history?.let { vm.resumeWindThread(it.wind, it.name) } ?: vm.openVentsChat(row.key)
                         },
+                        hasNotice = asks.isNotEmpty() || review != null || notice?.current != null,
                         aboveComposer = {
+                            if (asks.isEmpty()) {
+                                if (review != null) SkillReviewNotice(lang, review, shelfCounts.getValue(review.id).drafts) {
+                                    showSkills = true
+                                    profile = review
+                                } else if (notice != null) ProfileNotice(conn, lang, notice, winds) { offer = it; importing = true }
+                            }
                             // Una pregunta cada vegada, amb els seus botons; la resta espera a Xats.
                             WindAskCards(vm, lang, Sea, busy = false, maxVisible = 1)
                             if (asks.size > 1) TextButton(onClick = { inboxFilter = "all"; tab = "chats" },
@@ -555,6 +590,8 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 // La portada: salutació, lluïssor i el compositor al mig. Quan hi ha
                 // conversa, aquesta mateixa pantalla passa a ser el xat —amb la
                 // lluïssor al darrere i el camp a baix— en lloc de saltar a una altra.
+                val askText = vm.windDrafts.cap
+                val attachments = rememberAttachments(vm, "" to "cap", { askText.value }) { askText.value = it }
                 val capSt = capUi.state
                 val chatting = capSt.history.isNotEmpty() || capUi.busy
                 val homeList = rememberChatList("ventet-home", capSt.history.isNotEmpty())
@@ -566,7 +603,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                 }
                 VentsOpening(
                     lang, userName, askText.value, { askText.value = it }, capUi.busy,
-                    onPhoto = { homePhoto.launch("image/*") }, onDoc = { homeDoc.launch("*/*") },
+                    onPhoto = attachments.photo, onDoc = attachments.document, attachments = attachments,
                     onSend = { text ->
                         // Al Ventet: respon ell o ho passa a qui toca, i el xat es
                         // queda aquí mateix; res de canviar de finestra.
@@ -621,25 +658,34 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
             } else LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(pad),
                 // Otherwise Compose follows the first visible Codi row far down into All.
-                state = rememberInboxList(tab, inboxFilter, inboxQuery),
+                state = rememberInboxList(if (manage) "directory" else tab, inboxFilter, if (manage) "" else inboxQuery),
                 contentPadding = PaddingValues(bottom = if (manage) 24.dp else 92.dp),
             ) {
                 if (manage) {
-                    item {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(tr(lang, "app.vents.myWinds"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
-                            IconButton(onClick = { tidyOpen = true }, modifier = Modifier.testTag("tidy-open")) {
-                                Icon(Icons.Rounded.CleaningServices, if (lang == "en") "Tidy up" else "Posa ordre", tint = Muted)
-                            }
+                    item(key = "directory-actions") {
+                        DirectoryActions(lang, { vm.showWindCreator(true) }, { importing = true })
+                        if (winds.size > 5 || windSearch.isNotEmpty())
+                            StudioSearch(lang, windSearch, if (lang == "en") "Search by name or role" else "Cerca per nom o ofici") { windSearch = it }
+                        TeamHeading(lang, results.size) {
+                            libraryOpen = true
+                            openLibrary()
                         }
+                        if (results.isEmpty() && winds.isNotEmpty()) Text(if (lang == "en") "No matching winds" else "Cap vent coincideix amb la cerca",
+                            color = Muted, modifier = Modifier.padding(horizontal = 20.dp))
                     }
                     if (winds.isEmpty()) item { if (LocalOffline.current) OfflineBoard(vm, lang) else VentsEmpty(lang, false) }
-                    items(winds, key = { it.id }, contentType = { "wind-profile" }) { w ->
-                        DirectoryRow(lang, w, onProfile = { profile = w }) { manage = false; vm.openVentsChat("wind:" + w.id) }
+                    items(results, key = { "member:" + it.id }, contentType = { "wind-profile" }) { w ->
+                        DirectoryRow(lang, w, counts = shelfCounts[w.id], onProfile = { profile = w }, onSkills = { showSkills = true; profile = w }) {
+                            manage = false
+                            vm.openVentsChat("wind:" + w.id)
+                        }
                     }
-                    item { WindsModelRow(vm, lang, Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) }
-                    item { NewCrewMembersCard(vm, lang) }
-                    item { SquadsRow(vm, lang) }
+                    if (windSearch.isBlank()) {
+                        item { DirectorySection(if (lang == "en") "Team settings" else "Configuració de l’equip") }
+                        item { WindsModelRow(vm, lang, Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) }
+                        item { NewCrewMembersCard(vm, lang) }
+                        item { SquadsRow(vm, lang) }
+                    }
                 } else if (tab == "chats" && inboxFilter == "history") {
                     val results = threadHistory(threads, winds, query)
                     if (results.isEmpty()) item {
@@ -786,6 +832,9 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
             }
         }
     }
+    if (!inInbox) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        SnackbarHost(notices, Modifier.imePadding().padding(start = 16.dp, end = 16.dp, bottom = 88.dp))
+    }
     // Explora puja des de baix, a sobre de qualsevol part (ara s'obre des del calaix): abans
     // s'obria enmig de la capçalera i empenyia tot cap avall.
     if (exploreOpen) ModalBottomSheet(onDismissRequest = { exploreOpen = false }, containerColor = SuperficieOpaca) {
@@ -849,7 +898,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
             dismissButton = { TextButton(enabled = !wikiBusy, onClick = { wikiFromChat = null }) { Text(tr(lang, "act.cancel"), color = Muted) } },
         )
     }
-    profile?.let { w -> WindProfileDialog(vm, lang, w) { profile = null } }
+    profile?.let { w -> WindProfileDialog(vm, lang, w, openSkills = showSkills) { profile = null; showSkills = false } }
     rowTarget?.let { t ->
         ChatRowDialog(vm, lang, t, onToSection = { key -> sectionTargetKey = key; sectionPicker = true }) { rowTarget = null }
     }

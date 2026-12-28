@@ -94,12 +94,16 @@ func (s *Server) beginWindTurn(kind, id string, parent context.Context) (context
 }
 
 func (s *Server) beginWindThreadTurn(kind, id, thread string, parent context.Context) (context.Context, func()) {
+	return s.beginWindThreadTask(kind, id, thread, parent, nil)
+}
+
+func (s *Server) beginWindThreadTask(kind, id, thread string, parent context.Context, task *windEncarrec) (context.Context, func()) {
 	ctx, cancel := context.WithCancel(parent)
 	key := turnKey{scope: s.sessDir(), kind: kind, id: id}
 	h := &turnHandle{cancel: cancel, done: make(chan struct{}), thread: thread}
 	windTurnRegistry.Lock()
 	prev := windTurnRegistry.turns[key]
-	endSteer := windSteerBeginFor(key, thread)
+	endSteer := windSteerBeginTask(key, thread, task)
 	windTurnRegistry.turns[key] = h
 	windTurnRegistry.Unlock()
 	if prev != nil && prev != h {

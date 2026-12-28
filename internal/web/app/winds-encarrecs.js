@@ -17,16 +17,19 @@
     waiting: ['Espera la teva resposta', 'Waiting for you'], done: ['Fet', 'Done'], blocked: ['Et necessita', 'Needs you'],
     stopped: ['Aturat', 'Stopped'], failed: ['No ha pogut acabar', 'Could not finish'],
   };
-  const reasons = { budget: ['ha arribat al límit de temps o de passos', 'reached its time or step limit'], stuck: ['s’ha encallat', 'got stuck'] };
+  const reasons = { budget: ['ha arribat al límit de temps o de passos', 'reached its time or step limit'], stuck: ['passos repetits', 'repeated steps'],
+    test_pending: ['pendent del resultat d’una prova', 'waiting for a test result'],
+    tests: ['prova pendent de superar', 'test still failing'], unverified: ['pendent de comprovar', 'pending verification'] };
   const active = s => s === 'live' || s === 'running' || s === 'waiting';
   const working = s => s === 'live' || s === 'running';
 
-  // Quins es veuen: tots els que treballen o esperen, i els acabats de les
+  // Tots els que treballen, esperen o estan bloquejats amb opció de reprendre, i els acabats de les
   // últimes 24 h (com a molt 3), del més nou al més vell.
   function visible(items, now) {
+    const paused = i => i.state === 'blocked' && i.resumable;
     const on = items.filter(i => active(i.state));
-    const off = items.filter(i => !active(i.state) && now - Date.parse(i.updated || 0) < RECENT_MS).slice(0, RECENT_DONE);
-    return on.concat(off);
+    const off = items.filter(i => !active(i.state) && !paused(i) && now - Date.parse(i.updated || 0) < RECENT_MS).slice(0, RECENT_DONE);
+    return on.concat(items.filter(paused), off);
   }
 
   function spent(s) {
@@ -38,7 +41,8 @@
 
   function summary(item) {
     const st = states[item.state] || [item.state, item.state];
-    let line = t(st[0], st[1]);
+    const paused = item.state === 'blocked' && ['stuck', 'tests', 'test_pending', 'unverified'].includes(item.reason);
+    let line = paused ? t('En pausa', 'Paused') : t(st[0], st[1]);
     const why = reasons[item.reason];
     if (why) line += ' · ' + t(why[0], why[1]);
     line += ' · ' + spent(item.active_s);

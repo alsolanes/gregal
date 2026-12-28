@@ -34,11 +34,27 @@ internal fun GregalViewModel.offlineStore(source: Conn = _conn.value): VentsOffl
 
 internal fun GregalViewModel.reloadOutbox(source: Conn = _conn.value) { _outbox.value = offlineStore(source)?.outbox().orEmpty() }
 
-internal fun GregalViewModel.showCachedWinds(raw: String) {
-    val list = try { Wind.parse(raw) } catch (_: Exception) { return }
-    _winds.value = list
-    _avatarTheme.value = avatarThemeOf(raw)
-    _activeWind.value = list.firstOrNull { it.id == _activeWind.value?.id } ?: list.firstOrNull()
+/** Parse one response once, off the UI thread, for both the team and its appearance. */
+internal class WindRoster(raw: String) {
+    val winds: List<Wind>
+    val theme: String
+    init {
+        val data = JSONObject(raw)
+        require(data.has("winds") && (data.isNull("winds") || data.optJSONArray("winds") != null))
+        winds = Wind.parseRoster(data)
+        theme = rosterTheme(data)
+    }
+}
+
+internal suspend fun GregalViewModel.cachedRoster(source: Conn): WindRoster? = withContext(Dispatchers.IO) {
+    val raw = offlineStore(source)?.windsRaw() ?: return@withContext null
+    try { WindRoster(raw) } catch (_: org.json.JSONException) { null } catch (_: IllegalArgumentException) { null }
+}
+
+internal fun GregalViewModel.showRoster(roster: WindRoster) {
+    _winds.value = roster.winds
+    _avatarTheme.value = roster.theme
+    _activeWind.value = roster.winds.firstOrNull { it.id == _activeWind.value?.id } ?: roster.winds.firstOrNull()
 }
 
 internal fun GregalViewModel.cacheChat(source: Conn, windId: String) {
@@ -49,15 +65,20 @@ internal fun GregalViewModel.cacheChat(source: Conn, windId: String) {
 }
 
 /** Obrir l'app sense servidor però amb còpia: dins, amb la còpia, i reprovant sol. */
-internal fun GregalViewModel.enterOffline(source: Conn, onOk: () -> Unit) {
-    val store = offlineStore(source) ?: return
+internal suspend fun GregalViewModel.enterOffline(source: Conn, roster: WindRoster, onOk: () -> Unit) {
+    val epoch = companionEpoch
+    val (items, savedAt) = withContext(Dispatchers.IO) {
+        val store = offlineStore(source) ?: return@withContext null
+        store.outbox() to store.savedAt()
+    } ?: return
+    if (!isCompanionOrigin(source, epoch)) return
     choosingServer = false
     _connected.value = true
     _signInReason.value = ""
     clearNotice()
-    reloadOutbox(source)
-    store.windsRaw()?.let { showCachedWinds(it) }
-    markOffline(source)
+    _outbox.value = items
+    showRoster(roster)
+    markOffline(source, savedAt)
     onOk()
     _ventsOpen.value?.takeIf { it.startsWith("wind:") }?.let { loadWindChat(it.substringAfter(':')) }
 }
@@ -100,12 +121,12 @@ internal fun GregalViewModel.goOffline(source: Conn) {
     }
 }
 
-private fun GregalViewModel.markOffline(source: Conn) {
+private fun GregalViewModel.markOffline(source: Conn, savedAt: Long? = null) {
     if (source.local || _conn.value != source) return
     if (!_offline.value) {
         _offline.value = true
         _serverReach.value = false
-        _offlineCopyAt.value = offlineStore(source)?.savedAt() ?: 0L
+        _offlineCopyAt.value = savedAt ?: offlineStore(source)?.savedAt() ?: 0L
         offlineSince = System.currentTimeMillis()
     }
     startProbe(source)
@@ -306,18 +327,19 @@ fun GregalViewModel.loadWinds() {
     val request = ++windsRequest
     viewModelScope.launch {
         try {
-            val raw = withContext(Dispatchers.IO) { source.api().getWindsRaw() }
-            val list = Wind.parse(raw)
+            val (raw, roster) = withContext(Dispatchers.IO) {
+                val data = source.api().getWindsRaw()
+                data to WindRoster(data)
+            }
             if (!isCompanionOrigin(source, epoch) || request != windsRequest) return@launch
-            _winds.value = list
-            _avatarTheme.value = avatarThemeOf(raw)
-            _activeWind.value = list.firstOrNull { it.id == _activeWind.value?.id } ?: list.firstOrNull()
+            showRoster(roster)
             withContext(Dispatchers.IO) { offlineStore(source)?.saveWinds(raw) }
         } catch (e: Exception) {
             if (!isCompanionOrigin(source, epoch)) return@launch
             if (!source.local && isUnreachable(e)) {
-                val cached = withContext(Dispatchers.IO) { offlineStore(source)?.windsRaw() }
-                if (cached != null && _winds.value.isEmpty()) showCachedWinds(cached)
+                val cached = cachedRoster(source)
+                if (!isCompanionOrigin(source, epoch) || request != windsRequest) return@launch
+                if (cached != null && _winds.value.isEmpty()) showRoster(cached)
                 goOffline(source)
                 if (cached != null) return@launch
             }
@@ -329,7 +351,7 @@ fun GregalViewModel.loadWinds() {
 fun GregalViewModel.loadWindLibrary() {
     if (_windLibrary.value.pending != null) return
     val source = _conn.value; val epoch = companionEpoch; val request = ++libraryRequest
-    _windLibrary.value = _windLibrary.value.copy(loading = true, error = null)
+    _windLibrary.value = _windLibrary.value.copy(loading = true, error = null, requiresReview = false)
     viewModelScope.launch {
         try {
             val items = withContext(Dispatchers.IO) { source.api().getWindLibrary() }
@@ -354,30 +376,40 @@ private fun GregalViewModel.mutateWindLibrary(item: GregalApi.WindLibraryItem, t
                               knowledge: Boolean, onDone: (Boolean) -> Unit) {
     if (_windLibrary.value.pending != null) { onDone(false); return }
     val source = _conn.value; val epoch = companionEpoch; val request = ++libraryRequest
-    _windLibrary.value = _windLibrary.value.copy(pending = item.id, loading = false, error = null, success = false)
+    val chosen = _windLibrary.value.items?.singleOrNull { it.kind == "active" && it.wind.id == target?.id }
+    _windLibrary.value = _windLibrary.value.copy(pending = item.id, loading = false, error = null, success = false, requiresReview = false)
     viewModelScope.launch {
         try {
             require(if (target == null) item.restorable else target.id != item.wind.id && (memory || knowledge))
             val api = source.api()
-            val before = withContext(Dispatchers.IO) { api.getWindLibrary() }
-            if (!isCompanionOrigin(source, epoch) || request != libraryRequest) return@launch
-            val current = before.singleOrNull { it.id == item.id }
-            check(current != null && item.sameInformation(current)) { "libraryChanged" }
             val targetId = target?.id ?: item.wind.id
-            val activeBefore = before.singleOrNull { it.kind == "active" && it.wind.id == targetId }
-            if (target != null) check(activeBefore?.wind == target) { "libraryChanged" }
-            // Restoring after an uncertain response reconciles first: do not duplicate the POST.
+            val activeBefore = withContext(Dispatchers.IO) {
+                val before = api.getWindLibrary()
+                val current = before.singleOrNull { it.id == item.id }?.let(api::libraryDetail)
+                check(current != null && item.sameInformation(current)) { "libraryChanged" }
+                val record = before.singleOrNull { it.kind == "active" && it.wind.id == targetId }
+                if (target != null) {
+                    check(record?.wind == target && (chosen == null || chosen.windCreated == record.windCreated)) { "libraryChanged" }
+                }
+                record?.let(api::libraryDetail)
+            }
+            if (!isCompanionOrigin(source, epoch) || request != libraryRequest) return@launch
+            // Check the destination before retrying an uncertain restore or assignment.
             if (target == null && activeBefore != null) {
                 check(libraryRestoreMatches(item, activeBefore)) { "libraryConflict" }
-            } else {
+            } else if (target == null || activeBefore == null ||
+                !libraryAssignmentMatches(item, activeBefore, activeBefore, memory, knowledge)) {
                 withContext(Dispatchers.IO) {
-                    if (target == null) api.restoreWindLibrary(item.id)
-                    else api.assignWindLibrary(item.id, target.id, memory, knowledge)
+                    if (target == null) api.restoreWindLibrary(item.id, item.revision)
+                    else api.assignWindLibrary(item.id, target.id, memory, knowledge, item.revision,
+                        activeBefore?.takeIf { it.compact }?.windCreated)
                 }
             }
             if (!isCompanionOrigin(source, epoch)) return@launch
-            val after = withContext(Dispatchers.IO) { api.getWindLibrary() }
-            val active = after.singleOrNull { it.kind == "active" && it.wind.id == targetId }
+            val (after, active) = withContext(Dispatchers.IO) {
+                val rows = api.getWindLibrary()
+                rows to rows.singleOrNull { it.kind == "active" && it.wind.id == targetId }?.let(api::libraryDetail)
+            }
             check(active != null && if (target == null) libraryRestoreMatches(item, active)
                 else libraryAssignmentMatches(item, activeBefore!!, active, memory, knowledge)) { "libraryReadback" }
             val winds = withContext(Dispatchers.IO) { api.getWinds() }
@@ -394,11 +426,12 @@ private fun GregalViewModel.mutateWindLibrary(item: GregalApi.WindLibraryItem, t
         } catch (e: Exception) {
             if (isCompanionOrigin(source, epoch) && request == libraryRequest) {
                 val key = when {
-                    e.message == "libraryChanged" -> "app.library.changed"
+                    e.message == "libraryChanged" || e.message.orEmpty().contains("library_changed") -> "app.library.changed"
                     e.message == "libraryConflict" || e.message.orEmpty().contains("HTTP 409") -> "app.library.conflict"
                     else -> "app.library.saveError"
                 }
-                _windLibrary.value = _windLibrary.value.copy(pending = null, error = appText(key))
+                _windLibrary.value = _windLibrary.value.copy(pending = null, error = appText(key),
+                    requiresReview = key == "app.library.changed" || key == "app.library.conflict")
                 onDone(false)
             }
         }
@@ -419,11 +452,17 @@ private fun GregalViewModel.libraryAssignmentMatches(source: GregalApi.WindLibra
         old.contains(incoming.trim()) -> old
         else -> old.trimEnd('\r', '\n') + "\n\n" + incoming
     }
-    return before.wind == after.wind &&
+    val expectedSkills = before.skills.associateBy { it.nom }.toMutableMap()
+    if (knowledge) {
+        for (incoming in source.skills) {
+            val current = expectedSkills.put(incoming.nom, incoming)
+            if (current != null && current != incoming) return false
+        }
+    }
+    return before.wind == after.wind && before.windCreated == after.windCreated &&
         after.memory == (if (memory) merge(before.memory, source.memory) else before.memory) &&
         after.knowledge == (if (knowledge) merge(before.knowledge, source.knowledge) else before.knowledge) &&
-        after.skills.sortedBy { it.nom } == (if (knowledge) (before.skills + source.skills).distinctBy { it.nom }
-            else before.skills).sortedBy { it.nom }
+        after.skills.size == expectedSkills.size && after.skills.associateBy { it.nom } == expectedSkills
 }
 
 fun GregalViewModel.loadWindProfile(id: String) {

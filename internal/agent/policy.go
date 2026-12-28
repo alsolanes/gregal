@@ -341,6 +341,11 @@ func (p *Policy) DecideAmbPersona(mode, name, argsJSON string) (d, reason string
 	// que hi actua i cada PR necessiten una decisió sobre l'efecte concret.
 	if d != "deny" {
 		switch {
+		case IsSkillSave(name, argsJSON):
+			if ReadOnlyMode(mode) {
+				return "deny", "read-only mode: cannot save skills", false
+			}
+			return "ask", "skill: confirm saving a reusable procedure", true
 		case name == "send_file" && mode == ModeChat:
 			return "ask", "send_file: confirm creating a public download link", true
 		case name == "screenshot" && !scopedScreenshot(argsJSON):

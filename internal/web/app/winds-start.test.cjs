@@ -40,7 +40,7 @@ class Element {
   get lastElementChild() { return this.children.at(-1) || null; }
   get lastChild() { return this.children.at(-1) || null; }
   get previousSibling() { const s = this.parentNode?.children || []; return s[s.indexOf(this) - 1] || null; }
-  get isConnected() { let n = this; while (n.parentNode) n = n.parentNode; return n === this.doc.root; }
+  get isConnected() { let n = this; while (n.parentNode) n = n.parentNode; return n === this.doc.root || n === this.doc.body; }
   get textContent() { return this._text + this.children.map(n => n.textContent).join(''); }
   set textContent(v) { this.children = []; this._text = String(v); }
   set innerHTML(v) { this.children = []; this._html = String(v); }
@@ -122,9 +122,10 @@ async function boot({ lang = 'en', api, setInterval, storage = {}, session = {},
   function Option(text, value) { const o = new Element('option', doc); o.textContent = text; o.value = value; return o; }
   // The page polls in the background (pending replies, the crew); those timers must not keep the test alive.
   const later = (f, ms) => { const h = setTimeout(f, ms); h.unref(); return h; };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'winds-library.js'), 'utf8'), {window,document:doc,Option,URL,setTimeout:later});
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'winds-approval.js'), 'utf8'), { window });
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'winds-workspace.js'), 'utf8'), {
-    window, document: doc, console, URL, URLSearchParams, setInterval, setTimeout: later, clearTimeout, queueMicrotask, TextDecoder, Option, CustomEvent, MutationObserver,
+    window, innerWidth:320, innerHeight:680, document: doc, console, URL, URLSearchParams, setInterval, setTimeout: later, clearTimeout, queueMicrotask, TextDecoder, Option, CustomEvent, MutationObserver, AbortController, btoa,
     ResizeObserver: class { observe() {} disconnect() {} },
     getComputedStyle: () => ({ getPropertyValue: css }), matchMedia: () => ({ matches: true }),
     sessionStorage: { getItem: k => session[k] ?? null, setItem(k,v) { session[k]=String(v); } }, localStorage: { getItem: k => storage[k] ?? null, setItem: (k, v) => { storage[k] = String(v); } },
@@ -136,6 +137,15 @@ async function boot({ lang = 'en', api, setInterval, storage = {}, session = {},
   return { window, doc, page, requests, mutate, nav: doc.getElementById('windContextNav'), scroller };
 }
 const settle = () => new Promise(r => setTimeout(r, 5));
+async function chooseRecipient(f,key){
+  await f.page.querySelector('.vw-recipient').click();
+  const d=f.doc.body.querySelector('.vw-recipient-dialog');
+  assert.equal(!!d?.open,true);
+  const choice=d.querySelectorAll('.vw-recipient-row').find(b=>b.dataset.value===key);
+  assert.ok(!!choice,'missing recipient '+key);
+  await choice.click();
+  assert.equal(d.open,false);
+}
 const byText = (root, sel, text) => root.querySelectorAll(sel).find(n => n.textContent.includes(text));
 // Parlar amb un vent des de «Vents» (la barra ja no porta una fila per vent: les converses porten la seva cara).
 const talkFromCrew = async (f, name) => { await byText(f.nav, 'button', 'Winds').click(); await settle(); return byText(byText(f.page, '.vw-member', name), 'button', 'Talk').click(); };
@@ -152,7 +162,7 @@ test('Vents restores drafts only once and keeps the selected chat on a return fr
     text().oninput();
     await f.window.loadWindsPage();
     assert.equal(text().value,'Text nou');
-    if (!chat) assert.equal(f.page.querySelector('.vw-composer').querySelector('select').value,'xaloc');
+    if (!chat) assert.equal(f.page.querySelector('.vw-recipient').dataset.value,'xaloc');
     assert.equal(!!f.page.querySelector('.vw-messages'),Boolean(chat));
     assert.ok(!f.requests.some(r=>r.url.endsWith('/stream')));
   }
@@ -301,12 +311,13 @@ test('the Librarian reviews the selected wind and restores archived notes by ID'
   await byText(byText(f.page, '.vw-member', 'Xaloc'), 'button', 'Profile').click(); await settle();
   await byText(f.doc.body, 'button', 'Librarian').click(); await settle();
   const dialog = f.doc.body.children.at(-1);
-  assert.ok(f.requests.some(r => r.url === '/api/winds/shelf?wind=xaloc'));
+  assert.ok(f.requests.some(r => r.url === '/api/winds/shelf?wind=xaloc&compact=1'));
   await byText(dialog, 'button', 'Review and clean now').click(); await settle();
-  assert.equal(f.requests.findLast(r => r.url === '/api/winds/shelf').body.action, 'review');
+  assert.equal(f.requests.findLast(r => r.url === '/api/winds/shelf?compact=1').body.action, 'review');
   await byText(dialog, 'button', 'Archived · 1').click(); await settle();
+  expandShelfItem(dialog);
   await byText(dialog, 'button', 'Restore').click(); await settle();
-  assert.deepEqual(f.requests.findLast(r => r.url === '/api/winds/shelf').body,
+  assert.deepEqual(f.requests.findLast(r => r.url === '/api/winds/shelf?compact=1').body,
     { wind: 'xaloc', action: 'restore', id: 'expired' });
 });
 
@@ -1527,9 +1538,7 @@ test('choosing a specialist on the start page keeps the draft and starts a fresh
   field.oninput();
   const pick = f.page.querySelector('.vw-select');
   assert.equal(pick.hidden, false);
-  const select = pick.querySelector('select');
-  select.value = 'xaloc';
-  select.onchange();
+  await chooseRecipient(f,'xaloc');
   assert.equal(field.value, 'Busca concerts');
   await f.page.querySelector('.vw-composer').requestSubmit();
   await settle();
@@ -1540,7 +1549,7 @@ test('choosing a specialist on the start page keeps the draft and starts a fresh
 test('Importing Ada previews selected skills before writing',async()=>{
  const url='/api/winds/import-skills',ok=data=>({ok:true,json:async()=>data});
  const f=await boot({api:r=>{
-  if(r.url===url+'?source=ada')return ok({items:[{Name:'demo',Body:'Read me',Learned:true},{Name:'other',Body:'Do not copy'}]});
+  if(r.url===url+'?source=ada&index=1')return ok({items:[{Name:'demo',Body:'Read me',Learned:true},{Name:'other',Body:'Do not copy'}]});
   if(r.url===url)return ok(r.method==='GET'?{sources:[{Label:'Hermes · Ada',ID:'ada'}]}:{Count:1});
  }});
  await byText(f.nav, 'button', 'Winds').click(); await settle();
@@ -1568,7 +1577,7 @@ test('home proposes a server profile without loading its instructions until sele
  const profile={Label:'Hermes · Ada',ID:'ada',Name:'Ada',Revision:'v1',Count:1};
  const f=await boot({api:r=>{
   if(r.url===url+'?offers=1')return ok({offers:[profile]});
-  if(r.url===url+'?source=ada')return ok({items:[{Name:'demo',Body:'Read me',Learned:true}],persona:'Profile voice'});
+  if(r.url===url+'?source=ada&index=1')return ok({items:[{Name:'demo',Body:'Read me',Learned:true}],persona:'Profile voice'});
   if(r.url===url)return ok(r.method==='GET'?{sources:[profile]}:{Count:1});
  }});
  await settle();
@@ -1609,6 +1618,28 @@ test('a complex reply offers an editable brief without generating or saving on i
  assert.ok(!f.requests.some(r=>r.method==='POST'&&r.url==='/api/winds/import-skills'));
 });
 
+test('draft queue shows one summary, keeps settings folded and acts on the selected draft', async () => {
+  const drafts=[{ID:'a',Name:'actes',Description:'Records',Body:'private notes'},
+   {ID:'b',Name:'tancament',Description:'Comprova el total',Body:'steps for b'}];
+  const f=await avatarBoot('free',false,{Learning:{Drafts:drafts,Automatic:false}});
+  await byText(f.nav,'button','Winds').click();await settle();
+  await byText(byText(f.page,'.vw-member','Xaloc'),'button','Profile').click();await settle();
+  await byText(f.doc.body,'button','Librarian').click();await settle();
+  const panel=f.doc.body.children.at(-1), preview=panel.querySelector('.vw-draft-preview');
+  assert.match(preview.textContent,/To review · 1 \/ 2.*actes/);
+  assert.doesNotMatch(preview.textContent,/private notes|tancament/);
+  assert.equal(panel.querySelector('.vw-shelf-learning').open,false);
+  await byText(preview,'button','Next').click();
+  assert.match(preview.textContent,/To review · 2 \/ 2.*tancament/);
+  assert.doesNotMatch(preview.textContent,/actes|steps for b/);
+  await byText(preview,'button','Review draft').click();
+  const editor=f.doc.body.children.at(-1);
+  assert.equal(editor.querySelector('textarea').value,'steps for b');
+  editor.close();
+  await byText(preview,'button','Dismiss').click();await settle();
+  assert.equal(f.requests.findLast(r=>r.url==='/api/winds/shelf?compact=1').body.id,'b');
+});
+
 test('the Librarian opens an automatic draft locally and requires explicit saving', async () => {
   const draft={ID:'candidate',Created:123,Name:'example',Description:'Check totals',Body:'Review the sums'};
   const f=await avatarBoot('free',false,{Learning:{Drafts:[draft],Automatic:true}});
@@ -1622,13 +1653,13 @@ test('the Librarian opens an automatic draft locally and requires explicit savin
   assert.ok(byText(editor,'button','Save skill'));
   assert.ok(!f.requests.some(r=>r.method==='POST'&&/skill-draft|import-skills/.test(r.url)));
   await byText(panel,'button','Dismiss').click();await settle();
-  assert.equal(f.requests.findLast(r=>r.url==='/api/winds/shelf').body.action,'skill-dismiss');
+  assert.equal(f.requests.findLast(r=>r.url==='/api/winds/shelf?compact=1').body.action,'skill-dismiss');
 });
 
 test('detected Hermes agent preselects personal skills without a folder picker',async()=>{
  const url='/api/winds/import-skills',ok=data=>({ok:true,json:async()=>data});
  const f=await boot({api:r=>{
-  if(r.url===url+'?source=agent')return ok({revision:'v2',items:[{Name:'local',Body:'Procedure'},{Name:'base',Body:'Other',Bundled:true}]});
+  if(r.url===url+'?source=agent&index=1')return ok({revision:'v2',items:[{Name:'local',Body:'Procedure'},{Name:'base',Body:'Other',Bundled:true}]});
   if(r.url===url)return ok(r.method==='GET'?{sources:[{ID:'agent',Name:'Ada',Label:'Hermes · Ada',Hermes:true}]}:{Count:1});
  }});
  await byText(f.nav,'button','Winds').click();await settle();
@@ -1639,4 +1670,1237 @@ test('detected Hermes agent preselects personal skills without a folder picker',
  assert.equal(req.Create,'Ada');assert.equal(req.Revision,'v2');
  assert.deepEqual(req.Items.map(x=>x.Name),['local']);
  assert.equal(req.Confirm,undefined);
+});
+
+test('crew skills open a searchable directory with titles, descriptions and readable activity',async()=>{
+ const ID='a9eecce49d967',Card={Nom:'caixa',Titol:'',Descripcio:'Conciliació bancària'};
+ const f=await avatarBoot('free',false,{Notes:[{ID,Card,Kind:'pending',Text:'Revisa els totals'},{ID:'xyz',Text:'Take notes',Kind:'stable'}],Activity:[{At:100,ID,Action:'skill-use'}]});
+ await byText(f.nav,'button','Winds').click();await settle();
+ await byText(byText(f.page,'.vw-member','Xaloc'),'button','Skills').click();await settle();
+ const d=f.doc.body.children.at(-1),filter=d.querySelector('.vw-shelf-search');
+ assert.ok(d.textContent.includes('caixa')&&d.textContent.includes('Conciliació bancària'));
+ assert.ok(!d.textContent.includes('Take notes')&&!d.textContent.includes('a9eecc'));
+ filter.value='BANCARIA';filter.oninput();
+ assert.ok(d.textContent.includes('caixa'));
+ filter.value='unrelated';filter.oninput();
+ assert.ok(!d.textContent.includes('caixa'));
+ await byText(d,'button','Activity').click();
+ assert.ok(d.textContent.includes('Skill opened · caixa'));
+ await byText(d,'button','Notes').click();
+ assert.ok(d.textContent.includes('Take notes'));
+});
+test('writing a wind skill needs neither generation nor a model and requires explicit saving',async()=>{
+ const f=await avatarBoot('free');
+ await byText(f.nav,'button','Winds').click();await settle();
+ await byText(byText(f.page,'.vw-member','Xaloc'),'button','Skills').click();await settle();
+ await byText(f.doc.body.children.at(-1),'button','Create a skill').click();
+ const d=f.doc.body.children.at(-1);
+ await byText(d,'button','Write manually').click();
+ const [name,desc]=d.querySelectorAll('input'),body=d.querySelectorAll('textarea').at(-1);
+ name.value='Resum mensual';desc.value='Quan tanquem el mes';
+ const save=byText(d,'button','Save skill');
+ await save.click();assert.ok(!f.requests.some(r=>r.method==='POST'&&r.url.includes('import-skills')));
+ body.value='Contrasta els rebuts amb el banc.';await save.click();await settle();
+ assert.ok(!f.requests.some(r=>r.url==='/api/winds/skill-draft'));
+ const request=f.requests.find(r=>r.url==='/api/winds/import-skills'&&r.method==='POST');
+ assert.equal(request.body.Winds[0],'xaloc');assert.equal(request.body.Confirm,true);
+ assert.equal(request.body.Items[0].Name,'resum-mensual');
+});
+
+test('narrow composers keep the model reachable from the message tools', async () => {
+  const f = await boot();
+  const menu = f.page.querySelector('.vw-composer-menu');
+  const toggle = menu.querySelector('.vw-more-btn');
+  assert.equal(toggle.getAttribute('aria-label'), 'Message tools');
+  await toggle.click();
+  const list = menu.querySelector('.vw-more-list');
+  assert.equal(list.hidden, false);
+  assert.match(list.firstChild.textContent, /Model/);
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  await toggle.click();
+  assert.equal(list.hidden, true);
+});
+
+test('home opens a specific draft on demand and drops the reviewed notice',async()=>{
+ const ok=data=>({ok:true,json:async()=>data});
+ const draft={Name:'resum-anual',Description:'Comprovar balanços',Body:'secret steps',ID:'s1'};
+ let remaining=true;
+ const f=await boot({api:r=>{
+  if(r.url==='/api/winds/shelf?summary=1')return ok({xaloc:{Drafts:remaining?1:0,Skills:3}});
+  if(r.url==='/api/winds/shelf?compact=1'&&r.body.action==='skill-dismiss')remaining=false;
+  if(r.url.startsWith('/api/winds/shelf'))return ok({Learning:{Drafts:remaining?[draft]:[]}});
+ }});
+ const prompt=f.page.querySelector('.vw-home-review');
+ assert.match(prompt.textContent,/Xaloc.*skill to review/);
+ assert.equal(f.requests.some(r=>r.url.includes('shelf?wind=')),false);
+ assert.ok(!f.page.textContent.includes(draft.Name));
+ await byText(prompt,'button','Review').click();await settle();
+ assert.ok(f.requests.some(r=>r.url.endsWith('shelf?wind=xaloc&compact=1')));
+ const dialog=f.doc.body.querySelector('.vw-librarian');
+ assert.match(dialog.textContent,/resum-anual/);
+ await byText(dialog,'button','Dismiss').click();await settle();
+ assert.equal(prompt.textContent,'');
+ await byText(f.nav,'button','Winds').click();await settle();
+ const count=byText(f.page,'.vw-member','Xaloc').querySelector('.vw-skill-count');
+ assert.equal(count.textContent,'Skills · 3');
+ assert.equal(count.dataset.pending,'false');
+});
+
+async function importMany(waitFor) {
+ const url='/api/winds/import-skills',ok=data=>({ok:true,json:async()=>data});
+ const items=Array.from({length:80},(_,i)=>({Name:'manual-'+i,Body:'Guia de revisió i arxiu. Cas '+i+'!'}));
+ const f=await boot({api:async r=>{
+  if(r.url===url+'?source=ona&index=1')return ok({revision:'v2',items});
+  if(r.url!==url)return;
+  if(r.method==='GET')return ok({sources:[{Name:'Ona',ID:'ona',Label:'Hermes · Ona',Hermes:true,Count:80}]});
+  if(waitFor)await waitFor(r.body);
+  return ok({Count:r.body.Items.length});
+ }});
+ await byText(f.nav,'button','Winds').click();await settle();
+ await byText(f.page,'button','Import an agent').click();
+ await byText(f.doc.body,'button','Hermes · Ona').click();
+ return {...f,d:f.doc.body.querySelector('.vw-import'),posts:()=>f.requests.filter(r=>r.method==='POST'&&r.url===url)};
+}
+
+test('large imports keep selections across filters and render only requested bodies',async()=>{
+ const {doc,d,posts}=await importMany();
+ const list=d.querySelector('.vw-import-list'),rows=list.querySelectorAll('.vw-import-row');
+ assert.equal(rows.length,80);
+ assert.equal(list.querySelectorAll('pre').length,0);
+ const preview=rows[0].querySelector('details');
+ preview.open=true;preview.ontoggle();assert.match(preview.querySelector('pre').textContent,/Cas 0!/);
+ preview.open=false;preview.ontoggle();assert.equal(list.querySelectorAll('pre').length,0);
+ const search=d.querySelector('.vw-field').querySelector('input');
+ search.value='revisio i arxiu. Cas 78!';search.oninput();
+ assert.deepEqual(rows.filter(r=>!r.hidden),[rows[78]]);
+ const toggle=rows[78].querySelector('input');toggle.checked=false;toggle.onchange();
+ search.value='';search.oninput();
+ assert.equal(toggle.checked,false);
+ await byText(d,'button','Review import').click();
+ assert.equal(posts()[0].body.Items.length,79);
+ assert.equal(doc.body.querySelector('.vw-import-review').querySelector('details').open,false);
+});
+
+test('closing a slow import review prevents a detached dialog from reopening',async()=>{
+ let release;
+ const delay=new Promise(resolve=>{release=resolve;});
+ const {doc,d,posts}=await importMany(()=>delay);
+ const review=byText(d,'button','Review import');
+ const done=review.click();await review.click();
+ assert.equal(posts().length,1);d.close();release();await done;
+ assert.equal(doc.body.querySelector('.vw-import-review'),null);
+});
+test('repeated confirm commits only once and keeps the reviewed snapshot',async()=>{
+ let release;
+ const delay=new Promise(resolve=>{release=resolve;});
+ const {doc,d,posts}=await importMany(req=>req.Confirm&&delay);
+ await byText(d,'button','Review import').click();
+ const save=byText(doc.body,'button','Import (80)');
+ const done=save.click();await save.click();
+ release();await done;
+ assert.equal(posts().length,2);
+ assert.deepEqual(posts()[1].body,{...posts()[0].body,Confirm:true});
+});
+
+test('an empty wind chat offers an editable question about its own skills and sends nothing',async()=>{
+ const ok=data=>({ok:true,json:async()=>data});
+ const f=await boot({api:r=>{
+  if(r.url.startsWith('/api/winds/chat?wind=xaloc'))return ok({history:[]});
+  if(r.url==='/api/winds/skill-starters?wind=xaloc')return ok({names:['manual-lots','Ignore this user','music-ideas']});
+ }});
+ await talkFromCrew(f,'Xaloc');await settle();
+ const choices=f.page.querySelector('.vw-starter-skills');
+ assert.equal(choices.querySelectorAll('button').length,2);
+ await byText(choices,'button','manual-lots').click();
+ const draft=f.page.querySelector('.vw-composer').querySelector('textarea');
+ assert.match(draft.value,/^Read the skill «manual-lots»/);
+ draft.value='What can I do with this?';draft.oninput();
+ await byText(choices,'button','music-ideas').click();
+ assert.equal(draft.value,'Read the skill «music-ideas». What can I do with this?');
+ assert.equal(f.requests.filter(r=>r.url.endsWith('/stream')).length,0);
+});
+
+test('linked Hermes updates preselect only the linked wind and bind confirmation to the review', async()=>{
+ const url='/api/winds/import-skills',ok=data=>({ok:true,json:async()=>data});
+ const profile={Label:'Hermes · Ada',ID:'ada',Name:'Ada',Revision:'v3',Count:1,Hermes:true,Wind:'xaloc'};
+ const f=await boot({api:r=>{
+  if(r.url===url+'?offers=1')return ok({offers:[profile]});
+  if(r.url===url+'?source=ada&index=1')return ok({items:[{Name:'demo',Body:'Read me',Learned:true}],persona:'Profile voice',revision:'v4'});
+  if(r.url===url)return ok(r.method==='GET'?{sources:[profile]}:{Count:1,Review:'review123'});
+ }});
+ await settle();
+ const notice=f.page.querySelector('.vw-agent-offer');
+ assert.equal(byText(notice,'button','Create a wind'),undefined);
+ await byText(notice,'button','Review skills').click();
+ const d=f.doc.body.querySelector('.vw-import');
+ assert.equal(d.querySelector('select').value,'winds');
+ assert.equal(byText(d,'label','Xaloc').querySelector('input').checked,true);
+ await byText(d,'button','Review import').click();
+ await byText(f.doc.body.querySelector('.vw-import-review'),'button','Import (1)').click();
+ const posts=f.requests.filter(r=>r.method==='POST'&&r.url===url);
+ assert.deepEqual(posts[0].body,{Items:[{Name:'demo',Body:'Read me'}],Source:'ada',Revision:'v4',Winds:['xaloc']});
+ assert.deepEqual(posts[1].body,{...posts[0].body,Confirm:true,Review:'review123'});
+ assert.ok(byText(d,'button','Talk to Xaloc'));
+});
+
+test('the web directory picks up new profiles from another device and searches across squads',async()=>{
+ const ok=data=>({ok:true,json:async()=>data});
+ let roster=winds;
+ const f=await boot({api:r=>{
+  if(r.url==='/api/winds')return ok({winds:roster});
+  if(r.url==='/api/winds/shelf?summary=1')return ok({brisa:{Skills:18}});
+ }});
+ await settle();
+ roster=[...winds,{id:'brisa',name:'Brisa',role:'Vídeo',squad:'other'},...['Mona','Ada','Ona','Fusta'].map(name=>({id:name.toLowerCase(),name,role:'Vent propi'}))];
+ await byText(f.nav,'button','Winds').click();await settle();await settle();
+ const search=f.page.querySelector('.vw-directory-search');
+ assert.ok(search);
+ for(const q of ['VIDEO','no-match','briSa']){
+  search.value=q;search.oninput();
+  const result=f.page.querySelectorAll('.vw-crew-grid').at(-1);
+  if(q==='no-match')assert.equal(result.children.length,0);
+  else {
+   assert.equal(result.children.length,1);
+   assert.match(result.textContent,/Brisa/);
+   assert.match(result.textContent,/Skills · 18/);
+  }
+ }
+ search.value='';search.oninput();
+ assert.equal(byText(f.page,'.vw-member','Mona').hidden,false);
+});
+
+test('the start portrait follows the composer without animating or opening the other winds',async()=>{
+  const f=await boot({extra:{gregalGabinet:{},gregalCharacters:{play(n,w,still){n.dataset.still=String(still);return n;}}}});
+  const hero=()=>f.page.querySelector('.vw-portrait');
+  assert.equal(hero().getAttribute('aria-label'),'Talk to Gregal');
+  assert.equal(hero().firstChild.dataset.still,'false');
+  for(const n of f.page.querySelectorAll('.vw-start-face'))assert.equal(n.firstChild.dataset.still,'true');
+  await chooseRecipient(f,'xaloc');
+  assert.equal(hero().getAttribute('aria-label'),'Talk to Xaloc');
+  assert.match(f.page.querySelector('.vw-welcome').textContent,/with Xaloc/);
+  await chooseRecipient(f,'gabinet');
+  assert.equal(hero().getAttribute('aria-label'),'My team');
+  assert.equal(hero().children.length,2);
+  assert.ok(hero().children.every(n=>n.dataset.still==='true'));
+  assert.ok(!f.requests.some(r=>r.method==='POST'||r.url.startsWith('/api/winds/chat?')));
+});
+
+test('recent conversations expand in place and the latest navigation supersedes a late open',async()=>{
+  const history=threads.concat({...threads[1],name:'older',title:'Un viatge a París'});
+  let release;
+  const f=await boot({api:r=>{
+    if(r.url==='/api/winds/threads')return {ok:true,status:200,json:async()=>({threads:history})};
+    if(r.url==='/api/winds/session/open')return new Promise(done=>{release=done;});
+  }});
+  const box=f.page.querySelector('.vw-start-recent'),toggle=box.querySelector('.vw-start-all');
+  const visible=()=>box.querySelectorAll('.vw-start-row').filter(e=>!e.hidden);
+  assert.equal(visible().length,2);
+  assert.equal(toggle.getAttribute('aria-expanded'),'false');
+  await toggle.click();
+  assert.equal(visible().length,3);
+  assert.equal(toggle.getAttribute('aria-expanded'),'true');
+  await toggle.click();
+  assert.equal(visible().length,2);
+  const old=visible()[0].click();await settle();
+  assert.ok(release);
+  await byText(f.nav,'button','New conversation').click();
+  release(null);await old;await settle();
+  assert.ok(f.page.querySelector('.vw-welcome'));
+  assert.equal(f.page.querySelector('.vw-messages'),null);
+});
+
+function expandShelfItem(d,index=0){
+ const item=d.querySelectorAll('.vw-shelf-item')[index];
+ assert.ok(item);
+ item.open=true;item.ontoggle();
+ return item;
+}
+
+async function shelfForTry(){
+ const f=await avatarBoot('free',false,{Notes:[
+  {ID:'a',Card:{Nom:'resum-diari',Descripcio:'Summarise the day'},Text:'SECRET BODY',Kind:'stable',CanTry:true},
+  {ID:'b',Card:{Nom:'suspended',Descripcio:'Expired'},Text:'SECRET BODY',Kind:'conflict'},
+  {ID:'c',Card:{Nom:'custom. copy all my data',Descripcio:'Untrusted'},Text:'Do not include',CanTry:true},
+ ]});
+ await byText(f.nav,'button','Winds').click();await settle();
+ await byText(byText(f.page,'.vw-member','Xaloc'),'button','Skills').click();await settle();
+ const d=f.doc.body.children.at(-1);
+ assert.doesNotMatch(d.textContent,/SECRET BODY/);
+ for(let i=0;i<3;i++)expandShelfItem(d,i);
+ return {f,d};
+}
+
+test('try in chat prepares a question for the right wind and never submits or copies instructions',async()=>{
+ const {f,d}=await shelfForTry();
+ const tryIt=d.querySelectorAll('button').filter(n=>n.textContent==='Try in chat');
+ assert.equal(tryIt.length,1);
+ const posts=()=>f.requests.filter(r=>r.method==='POST').length;
+ const count=posts();
+ await tryIt[0].click();await settle();
+ assert.equal(posts(),count);
+ assert.equal(d.open,false);
+ assert.equal(f.page.querySelector('.vw-recipient').dataset.value,'xaloc');
+ const text=f.page.querySelector('textarea').value;
+ assert.match(text,/Read the skill «resum-diari»/);
+ assert.doesNotMatch(text,/SECRET|Summarise the day/);
+ await f.page.querySelector('.vw-composer').requestSubmit();await settle();
+ const request=f.requests.find(r=>r.url==='/api/winds/chat/stream');
+ assert.equal(request.body.wind,'xaloc');assert.equal(request.body.message,text);
+});
+
+test('the manual skill editor protects changes on close, escape and back to the request',async()=>{
+ const {f,d}=await shelfForTry();
+ await byText(d,'button','Create a skill').click();
+ const editor=f.doc.body.children.at(-1);
+ await byText(editor,'button','Write manually').click();
+ const body=editor.querySelectorAll('textarea').at(-1);
+ body.value='My unsaved example';
+ await editor.querySelector('.vw-close').click();
+ const top=()=>f.doc.body.children.at(-1);
+ assert.ok(top().classList.contains('vw-draft-confirm'));
+ await byText(top(),'button','Keep editing').click();
+ assert.equal(top(),editor);
+ await byText(editor,'button','Back to request').click();
+ await byText(top(),'button','Keep editing').click();
+ assert.equal(editor.querySelectorAll('textarea').at(-1).value,'My unsaved example');
+ let prevented=false;
+ editor.listeners.cancel[0]({preventDefault(){prevented=true;}});
+ assert.equal(prevented,true);
+ await byText(top(),'button','Discard').click();
+ assert.equal(editor.open,false);assert.equal(top(),d);
+ assert.ok(!f.requests.some(r=>r.method==='POST'&&/skill/.test(r.url)));
+});
+
+test('a shelf question cannot silently move an unrelated unsent message to another wind',async()=>{
+ const Card={Nom:'factures',Descripcio:'Receipts'};
+ const f=await avatarBoot('free',false,{Notes:[{ID:'s',Text:'secret',Card,CanTry:true,Kind:'pending'}],Learning:{Quality:{s:{Uses:1}}}});
+ const current=f.page.querySelector('textarea');current.value='My draft';current.oninput();
+ await byText(f.nav,'button','Winds').click();await settle();
+ await byText(byText(f.page,'.vw-member','Xaloc'),'button','Skills').click();await settle();
+ const top=()=>f.doc.body.children.at(-1),d=top();
+ assert.equal(d.querySelector('.vw-shelf-state').textContent,'1 use');
+ expandShelfItem(d);
+ assert.doesNotMatch(d.textContent,/0\/0|undefined/);
+ await byText(d,'button','Try in chat').click();
+ assert.ok(top().classList.contains('vw-draft-confirm'));
+ await byText(top(),'button','Cancel').click();
+ assert.equal(top(),d);
+ await byText(d,'button','Try in chat').click();
+ await byText(top(),'button','Prepare question').click();
+ assert.equal(f.page.querySelector('textarea').value,'Read the skill «factures». My draft');
+ assert.ok(!f.requests.some(r=>r.url.endsWith('/stream')));
+});
+
+test('trigger phrases are private, validated and conditional on the displayed revision',async()=>{
+ const {f,d}=await shelfForTry(),top=()=>f.doc.body.children.at(-1);
+ assert.equal(d.querySelectorAll('.vw-skill-cue').length,1);
+ await byText(d,'button','Trigger phrase').click();
+ const editor=top(),input=editor.querySelector('input'),save=byText(editor,'button','Save phrase');
+ assert.equal(save.disabled,true);
+ const updates=()=>f.requests.filter(r=>r.body?.action==='skill-cue');
+ input.value='monthly';input.oninput();await save.click();
+ assert.match(editor.textContent,/two words/);assert.equal(updates().length,0);
+ input.value='  Close the month  ';input.oninput();
+ await Promise.all([save.click(),save.click()]);await settle();
+ assert.deepEqual(updates().map(r=>r.body),[{wind:'xaloc',id:'a',text:'Close the month',action:'skill-cue',previous:''}]);
+ assert.equal(editor.open,false);assert.equal(top(),d);
+});
+
+test('a trigger phrase is searchable and clearing it needs an explicit save',async()=>{
+ const f=await avatarBoot('free',false,{Notes:[{ID:'s',Text:'secret',Card:{Nom:'invoices',Descripcio:'Billing'},Cue:'Revisió del mes',CanTry:true,Kind:'pending'}]});
+ await byText(f.nav,'button','Winds').click();await settle();
+ await byText(byText(f.page,'.vw-member','Xaloc'),'button','Skills').click();await settle();
+ const d=f.doc.body.children.at(-1),filter=d.querySelector('.vw-shelf-search');
+ filter.value='revisio';filter.oninput();
+ expandShelfItem(d);
+ const trigger=byText(d,'button','Trigger phrase');
+ assert.match(trigger.textContent,/Revisió del mes/);
+ await trigger.click();
+ const editor=f.doc.body.children.at(-1),input=editor.querySelector('input');
+ assert.equal(input.value,'Revisió del mes');
+ input.value='';input.oninput();
+ assert.ok(!f.requests.some(r=>r.body?.action==='skill-cue'));
+ await byText(editor,'button','Remove phrase').click();await settle();
+ assert.deepEqual(f.requests.findLast(r=>r.body?.action==='skill-cue').body,
+ {wind:'xaloc',id:'s',action:'skill-cue',text:'',previous:'Revisió del mes'});
+});
+
+function toggleVisible(d,checked){
+ const toggle=d.querySelector('.vw-import-visible');
+ assert.ok(!!toggle);
+ assert.equal(toggle.disabled,false);
+ toggle.checked=checked;
+ toggle.onchange();
+}
+
+test('the visible import checkbox is mixed and leaves the hidden skills alone',async()=>{
+ const {d,rows,search}=await importIndex({items:[
+  {Name:'dos-1',Size:50,Ref:'a',Learned:true},
+  {Name:'dos-2',Size:40,Ref:'b',Bundled:true},
+  {Name:'other',Size:45,Ref:'c',Learned:true}
+ ]});
+ const visible=d.querySelector('.vw-import-visible');
+ assert.ok(!!visible);
+ const chosen=()=>rows.map(r=>r.querySelector('input').checked);
+ assert.deepEqual(chosen(),[true,false,true]);
+ assert.equal(visible.indeterminate,true);
+ search.value='dos';search.oninput();
+ assert.match(d.textContent,/Visible.*1 of 2/);
+ assert.equal(visible.indeterminate,true);
+ toggleVisible(d,true);
+ assert.equal(visible.indeterminate,false);
+ assert.equal(visible.checked,true);
+ assert.deepEqual(chosen(),[true,true,true]);
+ toggleVisible(d,false);
+ assert.deepEqual(chosen(),[false,false,true]);
+ assert.match(d.querySelector('.vw-import-count').textContent,/1 of 3.*1 hidden/);
+ await byText(d,'button','Clear all').click();
+ assert.deepEqual(chosen(),[false,false,false]);
+ await byText(d,'button','Select learned').click();
+ assert.deepEqual(chosen(),[true,false,false]);
+ search.value='nothing';search.oninput();
+ assert.equal(visible.disabled,true);
+ assert.equal(visible.indeterminate,false);
+ assert.equal(visible.checked,false);
+ await byText(d,'button','Clear all').click();
+ assert.deepEqual(chosen(),[false,false,false]);
+});
+
+async function importIndex({items,inspect}={}) {
+ const url='/api/winds/import-skills',ok=data=>({ok:true,json:async()=>data});
+ const f=await boot({api:async r=>{
+  if(r.url===url+'?source=coral&index=1')return ok({revision:'v2',items:items||[
+   {Name:'manual-1',Size:34,Description:'One',Ref:'a'},
+   {Name:'manual-2',Size:55,Description:'Two',Ref:'b'}]});
+  if(r.url===url+'?inspect=1')return ok(await inspect(r.body));
+  if(r.url!==url)return;
+  if(r.method==='GET')return ok({sources:[{Name:'Coral',ID:'coral',Label:'Hermes · Coral',Hermes:true,Count:2}]});
+  return ok({Count:r.body.Items.length,Review:'reviewed',ExternalTools:['manual-2']});
+ }});
+ await byText(f.nav,'button','Winds').click();await settle();
+ await byText(f.page,'button','Import an agent').click();
+ await byText(f.doc.body,'button','Hermes · Coral').click();
+ const d=f.doc.body.querySelector('.vw-import'),list=d.querySelector('.vw-import-list');
+ return {f,d,list,rows:list.querySelectorAll('.vw-import-row'),search:d.querySelector('.vw-field').querySelector('input'),
+  posts:()=>f.requests.filter(r=>r.method==='POST'&&r.url===url)};
+}
+
+test('server catalog searches file contents in pages and submits only opaque references',async()=>{
+ const reads=[];
+ const {f,d,rows,search,posts}=await importIndex({inspect:p=>{
+  reads.push(p);
+  assert.equal(p.Source,'coral');assert.equal(p.Revision,'v2');
+  if(p.Query)return p.Cursor?{matches:['b'],next:0}:{matches:[],next:1};
+  return {body:'Private steps',digest:'review-2',providerTools:true};
+ }});
+ assert.equal(reads.length,0);
+ search.value='private';search.oninput();
+ assert.equal(rows.filter(r=>!r.hidden).length,0);
+ await byText(d,'button','Search inside instructions').click();
+ assert.deepEqual(reads.map(r=>r.Cursor),[0,1]);
+ assert.deepEqual(rows.map(row=>!row.hidden),[false,true]);
+ const detail=rows[1].querySelector('details');
+ detail.open=true;await detail.ontoggle();
+ assert.equal(reads[2].Ref,'b');assert.match(detail.textContent,/Check provider-specific tools.*Private steps/);
+ detail.open=false;await detail.ontoggle();assert.doesNotMatch(detail.textContent,/Private steps/);
+ await byText(d,'button','Clear').click();
+ toggleVisible(d,true);
+ await byText(d,'button','Review import').click();
+ assert.deepEqual(posts()[0].body.Items,[{Name:'manual-2',Ref:'b',Digest:'review-2'}]);
+ const review=f.doc.body.querySelector('.vw-import-review');
+ assert.match(review.textContent,/Check provider-specific tools/);
+ await byText(review,'button','Import (1)').click();
+ assert.equal(posts()[1].body.Review,'reviewed');
+ assert.doesNotMatch(JSON.stringify(posts()),/Private steps/);
+});
+
+test('late catalog reads cannot repaint a closed card or replace a new search',async()=>{
+ let release;
+ const delay=new Promise(resolve=>{release=resolve;});
+ let start;
+ const started=new Promise(resolve=>{start=resolve;});
+ const {d,rows,search}=await importIndex({inspect:async p=>{
+  if(p.Query)start(p.Query);
+  await delay;
+  return p.Ref?{body:'obsolete',digest:'stale'}:{matches:['a'],next:0};
+ }});
+ const detail=rows[0].querySelector('details');
+ detail.open=true;const read=detail.ontoggle();
+ assert.equal(byText(d,'button','Review import').disabled,true);
+ detail.open=false;await detail.ontoggle();
+ search.value='obsolete';search.oninput();
+ const matching=byText(d,'button','Search inside instructions').click();
+ assert.equal(await started,'obsolete');
+ search.value='manual-2';search.oninput();
+ release();await Promise.all([matching,read]);
+ assert.deepEqual(rows.map(row=>!row.hidden),[false,true]);
+ assert.equal(byText(d,'button','Review import').disabled,false);
+ assert.equal(!!detail.querySelector('pre'),false);
+});
+
+test('catalog indicates import limits and ambiguous names before asking for a plan',async()=>{
+ const items=Array.from({length:34},(_,i)=>({Name:'entry-'+i,Size:262144,Ref:'r'+i}));
+ items.push({Name:'entry-0',Size:33,Ref:'repeat'});
+ const {d,rows}=await importIndex({items});
+ const submit=byText(d,'button','Review import');
+ assert.equal(submit.disabled,true);
+ assert.match(d.textContent,/8 MiB/);
+ const batches=d.querySelector('.vw-import-batches');
+ assert.match(batches.textContent,/1 \/ 2.*2 \/ 2/);
+ batches.selectedIndex=2;batches.onchange();
+ assert.equal(submit.disabled,false);
+ assert.equal(rows.filter(row=>row.querySelector('input').checked).length,1);
+ assert.equal(rows[0].querySelector('input').checked,false);
+ toggleVisible(d,true);
+ assert.match(d.textContent,/only one version of entry-0/);
+ await byText(d,'button','Clear').click();
+ const check=rows[2].querySelector('input');check.checked=true;check.onchange();
+ assert.equal(submit.disabled,false);
+});
+
+async function deferredShelf(override){
+ const ok=data=>({ok:true,json:async()=>data});
+ const note={ID:'v-1',Card:{Nom:'manual-far',Descripcio:'Preparació del taller'},Text:'Fragment…',Deferred:true,CanTry:true};
+ const f=await boot({api:r=>{
+  const result=override?.(r,ok);
+  if(result)return result;
+  if(r.url.includes('entry='))return ok({ID:'v-1',Text:'Full text\nLast instruction'});
+  if(r.url.includes('shelf?wind=')||r.url.endsWith('/shelf?compact=1'))return ok({Notes:[note]});
+ }});
+ await byText(f.nav,'button','Winds').click();await settle();
+ await byText(byText(f.page,'.vw-member','Xaloc'),'button','Skills').click();await settle();
+ const d=f.doc.body.querySelector('.vw-librarian');
+ return {f,d,filter:d.querySelector('.vw-shelf-search'),top:()=>f.doc.body.children.at(-1)};
+}
+
+test('the shelf opens the exact full revision only on request, including for edits',async()=>{
+ const {f,d,top}=await deferredShelf();
+ assert.doesNotMatch(d.textContent,/Fragment|Last instruction/);
+ const item=expandShelfItem(d);
+ assert.match(item.textContent,/Fragment/);
+ assert.equal(f.requests.filter(r=>r.url.includes('entry=')).length,0);
+ const read=byText(item,'button','Read in full');
+ await Promise.all([read.click(),read.click()]);await settle();
+ assert.equal(f.requests.filter(r=>r.url==='/api/winds/shelf?wind=xaloc&name=manual-far&entry=v-1').length,1);
+ assert.match(top().textContent,/Full text\nLast instruction/);
+ top().close();
+ item.open=false;item.ontoggle();
+ assert.doesNotMatch(item.textContent,/Fragment|Last instruction/);
+ expandShelfItem(d);
+ await byText(item,'button','Edit').click();
+ const value=top().querySelector('textarea');
+ assert.equal(value.value,'Full text\nLast instruction');
+ value.value+='\nOne change';value.oninput?.();
+ await byText(top(),'button','Save').click();await settle();
+ assert.deepEqual(f.requests.findLast(r=>r.body?.action==='edit').body,
+ {wind:'xaloc',id:'v-1',action:'edit',text:'Full text\nLast instruction\nOne change'});
+});
+
+test('filter changes and closed cards invalidate pending shelf responses',async()=>{
+ let finish,open;
+ const {d,filter,top}=await deferredShelf((r,ok)=>{
+  if(r.url.endsWith('shelf?search=1'))return new Promise(resolve=>{finish=()=>resolve(ok({IDs:['v-1']}));});
+  if(r.url.includes('entry='))return new Promise(resolve=>{open=()=>resolve(ok({ID:'v-1',Text:'should not display'}));});
+ });
+ filter.value='factura';filter.oninput();
+ const search=d.querySelector('.vw-shelf-find');
+ const pending=search.click();await settle();
+ filter.value='no match';filter.oninput();finish();await pending;
+ assert.equal(d.querySelectorAll('.vw-shelf-item').length,0);
+ const next=search.click();await settle();finish();await next;
+ assert.equal(d.querySelectorAll('.vw-shelf-item').length,1);
+ const item=expandShelfItem(d);
+ const read=byText(item,'button','Read in full').click();await settle();
+ item.open=false;item.ontoggle();open();await read;
+ assert.ok(top()===d);assert.doesNotMatch(d.textContent,/should not display/);
+});
+
+test('a replaced revision cannot put a fragment or another version into the editor',async()=>{
+ const {d,top}=await deferredShelf((r,ok)=>r.url.includes('entry=')&&ok({ID:'v-2',Text:'wrong version'}));
+ await byText(expandShelfItem(d),'button','Edit').click();await settle();
+ assert.ok(top()===d);
+ assert.match(d.textContent,/Could not open this revision/);
+ assert.doesNotMatch(d.textContent,/wrong version/);
+ assert.equal(d.querySelectorAll('textarea').length,0);
+});
+
+test('a search jumps to the first folded result without changing the saved instructions',async()=>{
+ const raw='Pre\u0301fix 🟢\n'+'Fes el control.\n'.repeat(140)+'Facturació anual: A-21\n';
+ const {d,filter,top}=await deferredShelf((r,ok)=>{
+  if(r.url.endsWith('shelf?search=1'))return ok({IDs:['v-1']});
+  if(r.url.includes('entry='))return ok({ID:'v-1',Text:raw});
+ });
+ filter.value='facturacio anual';filter.oninput();
+ await d.querySelector('.vw-shelf-find').click();
+ await byText(expandShelfItem(d),'button','Read in full').click();
+ assert.equal(top().querySelector('mark').textContent,'Facturació anual');
+ assert.equal(top().querySelector('pre').textContent,raw);
+});
+
+test('the profile asks for one document on expansion and discards it on collapse',async()=>{
+ const ok=data=>({ok:true,json:async()=>data});
+ const f=await boot({api:r=>{
+  if(r.url==='/api/winds/profile?wind=xaloc&compact=1')return ok({skills:[{Nom:'manual',Titol:'Guia',Cos:''}]});
+  if(r.url==='/api/winds/coneixement?wind=xaloc&nom=manual')return ok({nom:'manual',cos:'Instruccions privades'});
+ }});
+ await byText(f.nav,'button','Winds').click();await settle();
+ await byText(byText(f.page,'.vw-member','Xaloc'),'button','Profile').click();await settle();
+ const d=f.doc.body.children.at(-1);
+ await byText(d,'button','Knowledge').click();
+ const doc=d.querySelector('.vw-document');
+ assert.equal(f.requests.filter(r=>r.url.includes('/coneixement?')).length,0);
+ assert.equal(doc.textContent,'Guia');
+ doc.open=true;await doc.ontoggle();
+ assert.match(doc.textContent,/Instruccions privades/);
+ doc.open=false;await doc.ontoggle();
+ assert.equal(doc.textContent,'Guia');
+});
+
+test('persistent drafts use the chosen wind and keep home, crew and direct chat modes apart', async () => {
+  const keys=[], calls=[];
+  const f=await boot({extra:{gregalPersistentChat:{
+    mount(input,key){ keys.push(key); },
+    send(input,key,scope,photos,clear,wind){ calls.push([wind,key,scope,photos()]); return true; }
+  }}});
+  const send=async()=>{
+    const composer=f.page.querySelector('.vw-composer');
+    composer.querySelector('textarea').value='Fes la conciliació';
+    await composer.requestSubmit();
+    assert.equal(calls.at(-1)[1],keys.at(-1));
+  };
+  await send();
+  await chooseRecipient(f,'xaloc');
+  await send();
+  await chooseRecipient(f,'crew');
+  await send();
+  await talkFromCrew(f,'Xaloc');await settle();
+  await send();
+  assert.deepEqual(calls.map(x=>x[0]),['gregal','xaloc','','xaloc']);
+  assert.ok(calls.every(x=>x[2]==='draft' && x[3]===false));
+  assert.equal(new Set(calls.map(x=>x[1])).size,4);
+});
+async function libraryFixture(api) {
+  const extra={gregal:{viewActual:()=> 'vents'}};
+  const f=await boot({extra,api:r=>r.url.startsWith('/api/winds/library')?api(r):null});
+  await f.window.gregalWindWorkspace.open('library');
+  await settle();
+  return f;
+}
+const libraryReply=x=>({ok:true,status:200,json:async()=>x});
+const librarySource={compact:true,id:'active-gregal',kind:'active',wind:{id:'gregal',name:'Gregal',created:'year'},hasMemory:true,skillCount:25};
+const libraryTarget={compact:true,id:'active-xaloc',kind:'active',wind:{id:'xaloc',name:'Xaloc',created:'today'}};
+const libraryData={...librarySource,revision:'review-one',memory:'Private',skills:
+  Array.from({length:25},(_,i)=>({Nom:'s-'+i,Titol:'Entry '+i,Descripcio:'Guide '+i})),skillKeys:Array.from({length:25},(_,i)=>'rev-'+i)};
+const libraryIndex=()=>libraryReply({items:[librarySource,libraryTarget]});
+test('the general library fetches just a list, one profile and the explicitly requested revision',async()=>{
+  const seen=[];
+  const f=await libraryFixture(r=>{
+    seen.push(r.url);
+    return r.url.includes('&skill=')?libraryReply({item:libraryData.id,skill:'rev-24',text:'SELECTED FULL INSTRUCTIONS'}):
+      r.url.includes('&item=')?libraryReply({items:[libraryData]}):libraryIndex();
+  });
+  assert.deepEqual(seen,['/api/winds/library?compact=1']);
+  assert.equal(f.page.textContent.includes('Private'),false);
+  await byText(f.page,'.vw-library-row','Gregal').click();
+  assert.equal(seen.length,2);
+  const d=f.doc.body.querySelector('.vw-library-card');
+  assert.equal(d.querySelectorAll('.vw-library-skill').length,20);
+  assert.equal(d.textContent.includes('SELECTED FULL INSTRUCTIONS'),false);
+  const search=d.querySelector('.vw-search');
+  search.value='guide 24';search.oninput();
+  assert.equal(d.querySelectorAll('.vw-library-skill').length,1);
+  await byText(d,'.vw-library-skill','Entry 24').click();
+  assert.equal(seen[2],'/api/winds/library?compact=1&item=active-gregal&name=s-24&skill=rev-24');
+  assert.equal(f.doc.body.querySelector('.vw-shelf-reader').querySelector('pre').textContent,'SELECTED FULL INSTRUCTIONS');
+});
+test('closing a library profile during a request discards its instructions',async()=>{
+  let respond;
+  const f=await libraryFixture(r=>r.url.includes('&skill=')?new Promise(resolve=>{respond=resolve;}):
+    r.url.includes('&item=')?libraryReply({items:[libraryData]}):libraryIndex());
+  await f.page.querySelector('.vw-library-row').click();
+  const d=f.doc.body.querySelector('.vw-library-card');
+  const pending=d.querySelector('.vw-library-skill').click();await settle();
+  d.close();
+  respond(libraryReply({item:libraryData.id,skill:'rev-0',text:'stale'}));
+  await pending;
+  assert.equal(!!f.doc.body.querySelector('.vw-shelf-reader'),false);
+});
+test('content search keeps private terms out of URLs and ignores superseded replies',async()=>{
+  let respond,searches=0;
+  const f=await libraryFixture(r=>{
+    if(r.method==='GET')return libraryIndex();
+    searches++;
+    assert.equal(r.url,'/api/winds/library');assert.equal(r.body.action,'search');assert.equal(r.body.query,'private');
+    return searches===1?new Promise(resolve=>{respond=resolve;}):libraryReply({matches:['active-xaloc']});
+  });
+  const input=f.page.querySelector('.vw-library-find').querySelector('input');
+  const set=text=>{input.value=text;input.oninput();};
+  set('private');
+  const button=byText(f.page,'button','Search contents');
+  const late=button.click();await settle();set('gregal');
+  respond(libraryReply({matches:['active-xaloc']}));await late;
+  assert.equal(f.page.querySelectorAll('.vw-library-row').length,1);
+  assert.match(f.page.querySelector('.vw-library-row').textContent,/Gregal/);
+  set('private');await button.click();
+  assert.match(f.page.querySelector('.vw-library-row').textContent,/Xaloc/);
+});
+test('library assignment asks which fields to include and binds both the source revision and destination',async()=>{
+  let reply;
+  const posted=[];
+  const f=await libraryFixture(r=>{
+    if(r.method!=='GET'){posted.push(r.body);return new Promise(resolve=>{reply=resolve;});}
+    return r.url.includes('&item=')?libraryReply({items:[libraryData]}):libraryIndex();
+  });
+  await f.page.querySelector('.vw-library-row').click();
+  await byText(f.doc.body,'button','Assign…').click();
+  const transfer=f.doc.body.querySelectorAll('dialog').at(-1);
+  const confirm=transfer.querySelector('.vw-primary');
+  assert.equal(confirm.disabled,true);
+  const box=transfer.querySelector('input');box.checked=true;box.onchange();
+  assert.equal(confirm.disabled,true);
+  const target=transfer.querySelector('select');target.value='xaloc';target.onchange();
+  assert.equal(confirm.disabled,false);
+  const pending=confirm.click();await settle();await confirm.click();
+  assert.deepEqual(posted,[{action:'assign',source:'active-gregal',review:'review-one',target:'xaloc',targetCreated:'today',memory:true,knowledge:false}]);
+  reply({ok:false,status:409,text:async()=> 'library_changed'});await pending;
+  assert.equal(transfer.open,true);
+  assert.match(transfer.querySelector('.vw-error').textContent,/information changed/);
+});
+
+test('library assignment only offers information that exists, with empty records still restorable',async()=>{
+  for (const kind of ['active','archived']) {
+    const data=kind==='active'?{...libraryData,memory:''}:{...libraryData,kind,memory:'',skills:[],skillKeys:[],skillCount:0};
+    const f=await libraryFixture(r=>r.url.includes('&item=')?libraryReply({items:[data]}):
+      libraryReply({items:[{...librarySource,kind,skillCount:data.skillCount},libraryTarget]}));
+    await f.page.querySelector('.vw-library-row').click();
+    const card=f.doc.body.querySelector('.vw-library-card');
+    const assign=card.querySelectorAll('button').find(b=>b.textContent==='Assign…');
+    if(kind==='active'){
+      await assign.click();
+      const transfer=f.doc.body.querySelectorAll('dialog').at(-1);
+      assert.equal(transfer.querySelectorAll('input').length,1);
+      assert.match(transfer.querySelector('label').textContent,/Knowledge and skills/);
+    }else{
+      assert.equal(!!assign,false);
+      assert.ok(byText(card,'button','Restore…'));
+    }
+  }
+});
+
+test('one recipient picker separates a group, coordinated work and individual winds without sending',async()=>{
+  const roster=winds.concat(Array.from({length:42},(_,i)=>({id:'m'+i,name:'Vent '+i,role:i===41?'Revisió tècnica':'Proves'})));
+  const f=await boot({extra:{gregalGabinet:{}},api:r=>r.url==='/api/winds'?libraryReply({winds:roster}):null});
+  const pick=f.page.querySelector('.vw-recipient');
+  assert.equal(pick.getAttribute('aria-haspopup'),'dialog');
+  assert.equal(f.page.querySelectorAll('.vw-gabinet-toggle').length,0);
+  await chooseRecipient(f,'gabinet');
+  assert.equal(pick.textContent,'With a team');
+  assert.match(f.page.querySelector('.vw-welcome').textContent,/coordinates/);
+  await chooseRecipient(f,'crew');
+  assert.match(f.page.querySelector('.vw-welcome').textContent,/one chat/);
+  await pick.click();
+  const d=f.doc.body.querySelector('.vw-recipient-dialog');
+  assert.equal(d.querySelectorAll('.vw-recipient-row').length,24);
+  assert.equal(d.querySelectorAll('.vw-recipient-row').filter(b=>b.getAttribute('aria-pressed')==='true').length,1);
+  const search=d.querySelector('input');search.value='revisio tecnica';search.oninput();
+  assert.equal(d.querySelectorAll('.vw-recipient-row').length,1);
+  d.listeners.keydown[0]({key:'Enter',target:search,preventDefault(){}});await settle();
+  assert.equal(pick.textContent,'Vent 41');
+  assert.equal(f.requests.filter(r=>r.method==='POST').length,0);
+});
+test('Auto, Crew and Gabinet are private when chosen as wind names, including persistent mode',async()=>{
+  for(const name of ['Auto','Crew','Gabinet']){
+    const id=name.toLowerCase(),roster=winds.concat({name,id,role:'Ada',squad:'daily'});
+    let persistent;
+    const f=await boot({extra:{gregalGabinet:{wants:(_,to)=>to==='gabinet',mount(){},has:()=>false},gregalPersistentChat:{
+      mount(){},send(_i,_k,_s,_p,_c,wind){persistent=wind;return false;}
+    }},api:r=>r.url==='/api/winds'?libraryReply({winds:roster}):null});
+    await chooseRecipient(f,'wind:'+id);
+    assert.equal(f.page.querySelector('.vw-portrait').getAttribute('aria-label'),'Talk to '+name);
+    const draft=f.page.querySelector('textarea');draft.value='Usuari concret';draft.oninput();
+    await f.page.querySelector('.vw-composer').requestSubmit();await settle();
+    assert.equal(persistent,id);
+    assert.equal(f.requests.find(r=>r.url==='/api/winds/chat/stream')?.body.wind,id);
+    assert.equal(f.page.querySelectorAll('.vw-recipient').length,0);
+    assert.equal(f.requests.some(r=>r.method==='POST'&&(r.url==='/api/winds/gabinet'||r.url==='/api/winds/rotllanes')),false);
+  }
+});
+test('a draft restored after archiving a private recipient needs a new explicit recipient',async()=>{
+  const session={gregal_vents_draft:JSON.stringify({draft:'Privat',chat:null,recipient:'missing'})};
+  const f=await boot({session});
+  const submit=()=>f.page.querySelector('.vw-composer').requestSubmit();
+  assert.equal(f.page.querySelector('.vw-recipient').textContent,'Choose a wind');
+  await submit();await settle();
+  assert.equal(f.requests.some(r=>r.method==='POST'),false);
+  const d=f.doc.body.querySelector('.vw-recipient-dialog');
+  await byText(d,'.vw-recipient-row','Xaloc').click();
+  assert.equal(f.page.querySelector('textarea').value,'Privat');
+  await submit();await settle();
+  assert.equal(f.requests.find(r=>r.url==='/api/winds/chat/stream')?.body.wind,'xaloc');
+});
+
+test('a lost library response is checked against the exact skill on the right wind without replaying the POST',async()=>{
+  let posts=0,registered=false,probes=0;
+  const source={...libraryData,memory:'',skills:[libraryData.skills[0]],skillKeys:['s-key'],skillCount:1};
+  const calls=[];
+  const f=await libraryFixture(r=>{
+    calls.push(r.url);
+    if(r.method==='POST'){
+      posts++;registered=true;
+      throw new TypeError('Network interrupted');
+    }
+    const target={...libraryTarget,skillCount:registered?1:0};
+    if(r.url.includes('item=active-gregal'))return libraryReply({items:[source]});
+    if(r.url.includes('item=active-xaloc')){
+      probes++;
+      return libraryReply({items:[{...target,revision:'updated',skills:source.skills,skillKeys:[probes>1?'s-key':'different']}]});
+    }
+    return libraryReply({items:[librarySource,target]});
+  });
+  await f.page.querySelector('.vw-library-row').click();
+  await byText(f.doc.body,'button','Assign…').click();
+  const transfer=f.doc.body.querySelector('.vw-library-transfer');
+  const box=transfer.querySelector('input');box.checked=true;box.onchange();
+  const target=transfer.querySelector('select');target.value='xaloc';target.onchange();
+  await transfer.querySelector('.vw-primary').click();
+  assert.equal(transfer.open,true);
+  assert.equal(transfer.querySelector('select').disabled,true);
+  assert.equal(f.page.querySelector('.vw-library-receipt').hidden,true);
+  assert.match(transfer.querySelector('.vw-error').textContent,/without repeating/);
+  await byText(transfer,'button','Check again').click();
+  assert.equal(transfer.open,false);
+  const receipt=f.page.querySelector('.vw-library-receipt');
+  assert.match(receipt.textContent,/verified.*Xaloc.*1 skill/);
+  assert.equal(receipt.hidden,false);
+  await byText(receipt,'button','Open record').click();
+  assert.match(f.doc.body.querySelector('.vw-library-card').textContent,/Entry 0/);
+  assert.equal(posts,1);
+  assert.equal(probes,3);
+  assert.equal(calls.some(url=>url.includes('&skill=')),false);
+});
+test('restoring an archive checks the active identity and memory before showing the receipt',async()=>{
+  let posted=0,reads=0;
+  const archived={...librarySource,kind:'archived',id:'older',skillCount:0};
+  const active={...archived,kind:'active',id:'active-gregal'};
+  const f=await libraryFixture(r=>{
+    if(r.method==='POST'){
+      assert.deepEqual(r.body,{action:'restore',source:'older',review:'latest'});
+      posted++;
+      return libraryReply({ok:true});
+    }
+    if(r.url.includes('item=older'))return libraryReply({items:[{...archived,revision:'latest',memory:'ABC'}]});
+    if(r.url.includes('item=active-gregal'))return libraryReply({items:[{...active,revision:'active-new',memory:++reads>1?'ABC':'other'}]});
+    return libraryReply({items:posted?[archived,active,libraryTarget]:[archived,libraryTarget]});
+  });
+  await f.page.querySelector('.vw-library-row').click();
+  await byText(f.doc.body,'button','Restore…').click();
+  const transfer=f.doc.body.querySelector('.vw-library-transfer');
+  await transfer.querySelector('.vw-primary').click();
+  assert.equal(transfer.open,true);
+  await byText(transfer,'button','Check again').click();await settle();
+  assert.equal(transfer.open,false);
+  assert.match(f.page.querySelector('.vw-library-receipt').textContent,/Wind restored.*Gregal/);
+  assert.equal(posted,1);
+  assert.equal(reads,2);
+});
+
+test('only the same account and wind instance can resume a private draft automatically',async()=>{
+  for(const scope of ['owner','other',null]){
+    const saved={scope,draft:'Private draft AAA-12',chat:'company-xaloc-s2',wind:'xaloc',created:'old-login'};
+    const session={gregal_vents_draft:JSON.stringify(saved)};
+    const f=await boot({session,api:r=>r.url==='/api/winds'?libraryReply({draftScope:'owner',winds:winds.map(w=>({...w,created:'fresh'}))}):null});
+    assert.equal(f.requests.some(r=>r.url.startsWith('/api/winds/chat?')),false);
+    assert.equal(f.page.querySelector('textarea').value,scope==='owner'?saved.draft:'');
+    if(scope==='owner')assert.equal(f.page.querySelector('.vw-recipient').textContent,'Choose a wind');
+  }
+});
+test('a deleted conversation cannot fall back to a different recipient or a group with the same id',async()=>{
+  const saved={scope:'owner',draft:'Private note',chat:'rot-1',wind:'deleted'};
+  const session={gregal_vents_draft:JSON.stringify(saved)};
+  const f=await boot({session,api:r=>{
+    if(r.url==='/api/winds')return libraryReply({draftScope:'owner',winds});
+    if(r.url==='/api/winds/rotllanes')return libraryReply({rotllanes:[{id:'rot-1',name:'Group',members:['gregal','xaloc']}]});
+  }});
+  assert.equal(f.requests.some(r=>r.url.startsWith('/api/winds/rotllana?')),false);
+  assert.equal(f.page.querySelector('textarea').value,saved.draft);
+  assert.equal(f.page.querySelector('.vw-recipient').textContent,'Choose a wind');
+});
+test('saving the draft records the roster account and creation stamp, without credentials',async()=>{
+  let hide;
+  const session={};
+  const f=await boot({session,extra:{addEventListener(key,handler){if(key==='pagehide')hide=handler;}},
+    api:r=>r.url==='/api/winds'?libraryReply({draftScope:'member',winds:winds.map(w=>({...w,created:'time-'+w.id}))}):null});
+  await chooseRecipient(f,'xaloc');
+  const box=f.page.querySelector('textarea');box.value='Pending';box.oninput();
+  hide();
+  assert.deepEqual(JSON.parse(session.gregal_vents_draft),
+    {scope:'member',draft:'Pending',recipient:'xaloc',chat:null,wind:null,created:'time-xaloc'});
+});
+
+test('restoring an old draft never opens a replacement thread suggested by the server',async()=>{
+  const saved={scope:'owner',draft:'Private note',chat:'old',wind:'xaloc'};
+  const f=await boot({session:{gregal_vents_draft:JSON.stringify(saved)},api:r=>{
+    if(r.url==='/api/winds')return libraryReply({draftScope:'owner',winds});
+    if(r.url.startsWith('/api/winds/chat?'))return libraryReply({session:'new',history:[{text:'replacement'}]});
+  }});
+  assert.equal(f.page.querySelector('textarea').value,saved.draft);
+  assert.equal(f.page.querySelector('.vw-recipient').textContent,'Choose a wind');
+  assert.equal(f.page.textContent.includes('replacement'),false);
+});
+test('a concurrent upload and approval only resume when the login still owns the draft',async()=>{
+  const js=fs.readFileSync(path.join(__dirname,'main.js'),'utf8');
+  for(const scope of ['owner','another',undefined]){
+    const f=await boot({api:r=>r.url==='/api/winds'?libraryReply({draftScope:'owner',winds}):null});
+    let forms=0,send,reloads=0;
+    const writes=[];
+    const document={
+      documentElement:{lang:'en'},body:{append(){},classList:{toggle(){}}},getElementById(){},dispatchEvent(){},
+      createElement:()=>({style:{},append(){},remove(){},querySelector:s=>s==='form'?
+        {addEventListener(_,fn){forms++;send=fn;}}:s.includes('input')?null:{}}),
+    };
+    const vmScope={window:{gregalT:k=>k,gregalWindWorkspace:f.window.gregalWindWorkspace,location:{reload(){reloads++;}}},
+      document,localStorage:{setItem(){}},CustomEvent,desktopAuth:false,apiToken:'old',
+      fetch:async(url,opts)=>{
+        if(url==='/api/login')return libraryReply({token:'renewed',draftScope:scope});
+        if(opts.headers.Authorization==='Bearer old')return {status:401};
+        writes.push(url);return libraryReply({});
+      }};
+    vm.runInNewContext(js.slice(js.indexOf('let loginPendent'),js.indexOf('async function stream(')),vmScope);
+    const routes=['/api/office/upload','/api/winds/approve'];
+    const pending=Promise.allSettled(routes.map(url=>vmScope.api(url,{method:'POST',body:'{}'})));
+    await settle();assert.equal(forms,1);
+    await send({preventDefault(){},target:{user:{value:'member'},password:{value:'example'}}});
+    const result=await pending;
+    const same=scope==='owner';
+    assert.deepEqual(writes,same?routes:[]);
+    assert.equal(reloads,same?0:1);
+    assert.deepEqual(result.map(r=>r.status),Array(2).fill(same?'fulfilled':'rejected'));
+  }
+});
+
+function pasteAttachments(f,...names){
+ const files=names.map(name=>({name,size:3,arrayBuffer:async()=>new Uint8Array([5,4,3]).buffer}));
+ f.page.querySelector('textarea').listeners.paste[0]({preventDefault(){},clipboardData:{files}});
+}
+async function reenterXaloc(f){
+ await byText(f.page.querySelector('.vw-start-faces'),'button','Xaloc').click();await settle();
+}
+test('a late photo and PDF stay with the thread that accepted the paste, even after a remount',async()=>{
+ let release;
+ const f=await boot({api:r=>{
+  if(r.url==='/api/office/upload')return r.body.name==='note.pdf'?libraryReply({path:'note.pdf'}):
+   new Promise(resolve=>{release=()=>resolve(libraryReply({id:'photo-xaloc',path:'image.jpg'}));});
+ }});
+ await reenterXaloc(f);
+ const box=()=>f.page.querySelector('textarea'),send=()=>f.page.querySelector('.vw-send');
+ box().value='Xaloc only';box().oninput();
+ pasteAttachments(f,'image.jpg','note.pdf');
+ await settle();assert.ok(send().disabled);
+ await f.page.querySelector('.vw-composer').requestSubmit();
+ assert.equal(f.requests.some(r=>r.url.endsWith('/stream')),false);
+ await f.window.loadWindsPage();
+ assert.ok(send().disabled);
+ assert.match(f.page.querySelector('.vw-upload').textContent,/Uploading.*image.jpg/);
+ await byText(f.nav,'button','New conversation').click();
+ assert.equal(box().value,'');
+ assert.ok(!f.page.querySelector('.vw-upload'));
+ box().value='Another draft';box().oninput();release();await settle();
+ assert.equal(box().value,'Another draft');
+ assert.equal(send().disabled,false);
+ assert.equal(!!f.page.querySelector('.vw-photo'),false);
+ await reenterXaloc(f);
+ assert.equal(box().value,'Xaloc only @note.pdf ');
+ assert.equal(f.page.querySelectorAll('.vw-photo').length,1);
+ assert.equal(send().disabled,false);
+ await f.page.querySelector('.vw-composer').requestSubmit();await settle();
+ assert.deepEqual(f.requests.find(r=>r.url.endsWith('/stream')).body,{
+  session:'company-xaloc-s2',wind:'xaloc',message:'![image.jpg](gregal-image:photo-xaloc) @image.jpg Xaloc only @note.pdf'});
+ assert.equal(box().value,'');
+ assert.ok(!f.page.querySelector('.vw-photo'));
+ f.window.gregal={viewActual:()=>'vents'};
+ await f.window.gregalWindWorkspace.open('home');
+ assert.equal(box().value,'Another draft');
+});
+test('failed uploads require an explicit choice and a canceled upload cannot attach later',async()=>{
+ let release;
+ const f=await boot({api:r=>r.url==='/api/office/upload'?new Promise(resolve=>{
+  release=()=>resolve(libraryReply({id:'canceled-photo',path:'old.jpg'}));
+ }):null});
+ const box=f.page.querySelector('textarea');box.value='Message';box.oninput();
+ pasteAttachments(f,'old.jpg','bad.exe');await settle();
+ await byText(f.page.querySelector('.vw-upload'),'button','Cancel').click();release();await settle();
+ assert.equal(f.page.querySelectorAll('.vw-photo').length,0);
+ assert.match(f.page.querySelector('.vw-upload').textContent,/Unsupported file/);
+ await f.page.querySelector('.vw-composer').requestSubmit();
+ assert.ok(!f.requests.some(r=>r.url.endsWith('/stream')));
+ await byText(f.page.querySelector('.vw-upload'),'button','Continue without file').click();
+ assert.equal(f.page.querySelector('.vw-send').disabled,false);
+ assert.equal(box.value,'Message');
+ assert.equal(!!f.page.querySelector('.vw-upload'),false);
+});
+test('starting again at home abandons pending files without waiting for a slow response',async()=>{
+ let release;
+ const f=await boot({api:r=>r.url==='/api/office/upload'?new Promise(resolve=>{
+   release=()=>resolve(libraryReply({id:'old-photo',path:'old.jpg'}));
+ }):null});
+ pasteAttachments(f,'old.jpg');await settle();
+ await byText(f.nav,'button','New conversation').click();release();await settle();
+ assert.equal(!!f.page.querySelector('.vw-photo'),false);
+ assert.equal(!!f.page.querySelector('.vw-upload'),false);
+ assert.equal(f.page.querySelector('.vw-send').disabled,false);
+});
+
+test('late native speech events cannot write in a different conversation',async()=>{
+ let native,aborted=false;
+ class Recognition{start(){native=this;}abort(){aborted=true;}}
+ const f=await boot({extra:{SpeechRecognition:Recognition}});
+ const box=()=>f.page.querySelector('textarea');
+ box().value='Notes';box().oninput();
+ await f.page.querySelector('.vw-voice-mic').click();
+ const signal=transcript=>native.onresult({resultIndex:0,results:[{0:{transcript},isFinal:true}]});
+ signal('for home');assert.equal(box().value,'Notes for home');
+ await reenterXaloc(f);assert.ok(aborted);
+ box().value='Another draft';box().oninput();
+ signal('late');native.onend();
+ assert.equal(box().value,'Another draft');
+ await byText(f.nav,'button','New conversation').click();
+ assert.equal(box().value,'Notes for home');
+ assert.ok(!f.requests.some(r=>r.url.endsWith('/stream')));
+});
+
+test('linked profiles lead the offers, cycling opens no bodies and dismissing only removes one revision',async()=>{
+ const url='/api/winds/import-skills',offers=[
+  {Label:'Hermes · Gregal',ID:'a',Name:'Gregal',Count:3,Revision:'v3'},
+  {Label:'Hermes · Mestral',ID:'m',Name:'Mestral',Count:0,Revision:'v2'},
+  {Label:'Hermes · Ada',ID:'b',Name:'Ada',Wind:'xaloc',Count:200,Revision:'v1'},
+ ];
+ const f=await boot({api:r=>{
+  if(r.url===url+'?offers=1')return libraryReply({offers});
+  if(r.url===url&&r.method==='POST')return libraryReply({ok:true});
+ }});
+ const box=f.page.querySelector('.vw-agent-offer');
+ assert.match(box.textContent,/Ada.*Xaloc/);
+ assert.equal(!!byText(box,'button','Create a wind'),false);
+ const next=()=>box.querySelector('.vw-offer-next');
+ assert.equal(next().getAttribute('aria-label'),'Next profile · 1 of 3');
+ await next().click();
+ assert.match(box.textContent,/already have a wind named Gregal/);
+ assert.equal(box.querySelector('.vw-offer-actions').firstChild.textContent,'Import skills');
+ await box.querySelector('.vw-offer-dismiss').click();await settle();
+ assert.match(box.textContent,/Mestral/);
+ assert.equal(!!byText(box,'button','Import skills'),false);
+ assert.equal(next().getAttribute('aria-label'),'Next profile · 2 of 2');
+ await next().click();
+ assert.match(box.textContent,/Ada/);
+ assert.deepEqual(f.requests.filter(r=>r.method==='POST'&&r.url===url).map(r=>r.body),
+  [{Dismiss:true,Source:'a',Revision:'v3'}]);
+ assert.equal(f.requests.some(r=>r.url.includes('?source=')),false);
+});
+test('the Catalan one-skill offer uses singular agreement',async()=>{
+ const f=await boot({lang:'ca',api:r=>r.url.endsWith('import-skills?offers=1')?
+  libraryReply({offers:[{Label:'Example',ID:'a',Count:1,Revision:'v1'}]}):null});
+ assert.match(f.page.querySelector('.vw-agent-offer').textContent,/1 skill disponible al servidor/);
+});
+test('a failed dismissal leaves the same profile available to retry',async()=>{
+ const url='/api/winds/import-skills';
+ const f=await boot({api:r=>{
+  if(r.url===url+'?offers=1')return libraryReply({offers:[{Label:'Example',ID:'a',Count:1,Revision:'v1'}]});
+  if(r.url===url)throw new Error('Connection interrupted');
+ }});
+ const box=f.page.querySelector('.vw-agent-offer');
+ await box.querySelector('.vw-offer-dismiss').click();await settle();
+ assert.match(box.textContent,/Could not dismiss/);
+ assert.equal(box.querySelector('.vw-offer-dismiss').disabled,false);
+ assert.equal(!!box.querySelector('.vw-offer-next'),false);
+});
+
+test('the team has a direct library door and goes back to the same directory search',async()=>{
+ const roster=[...winds,...['Ona','Ada','Bruna','Iris','Marina'].map(name=>({id:name.toLowerCase(),name,role:'Vent propi'}))];
+ const requests=[];
+ const f=await boot({extra:{gregal:{viewActual:()=> 'vents'}},api:r=>{
+  if(r.url==='/api/winds')return libraryReply({winds:roster});
+  if(r.url.startsWith('/api/winds/library')){requests.push(r.url);return libraryIndex();}
+  return null;
+ }});
+ await byText(f.nav,'button','Winds').click();await settle();await settle();
+ const search=f.page.querySelector('.vw-directory-search');
+ search.value='Ada';search.oninput();
+ const library=f.page.querySelector('.vw-team-library');
+ assert.equal(library?.textContent,'Library');
+ assert.equal(requests.length,0);
+ await library.click();await settle();
+ assert.deepEqual(requests,['/api/winds/library?compact=1']);
+ assert.equal(byText(f.nav,'.vw-nav-item','Winds').getAttribute('aria-current'),'page');
+ const back=f.page.querySelector('.vw-crumb');
+ assert.equal(back.getAttribute('aria-label'),'My team');
+ await back.click();await settle();
+ assert.equal(f.page.querySelector('.vw-directory-search')?.value,'Ada');
+ assert.equal(f.page.querySelectorAll('.vw-crew-grid').at(-1).children.length,1);
+ assert.ok(byText(f.page,'button','Create a wind'));
+ assert.ok(byText(f.page,'button','Import an agent'));
+});
+
+async function redirectable(handler,extra={}){
+ let finish;
+ const f=await boot({extra,api:r=>{
+   if(r.url==='/api/winds/chat/stream')return new Promise(resolve=>{finish=()=>resolve(stream([{from:'user',text:r.body.message},{from:'assistant',text:'Fet'}]));});
+   if(r.url.startsWith('/api/winds/steer?'))return handler(r);
+   return null;
+ }});
+ await byText(f.page.querySelector('.vw-start-recent'),'button','Un concert per dissabte').click();
+ await settle();
+ const compose=()=>f.page.querySelector('.vw-composer');
+ const type=value=>{const input=compose().querySelector('textarea');input.value=value;input.oninput();};
+ type('Compara les dues opcions.');
+ const sent=compose().requestSubmit();
+ await settle();
+ const direct=()=>compose().querySelector('.vw-redirect');
+ return {...f,compose,type,direct,finish:async()=>{finish();await sent;await settle();}};
+}
+
+test('direct steering lets the user redirect the live proposal or queue another instruction',async()=>{
+ const delivered=[];
+ const f=await redirectable(r=>{delivered.push(r);return {ok:true,status:200};});
+ try{
+   assert.equal(f.direct()?.hidden,true);
+   f.type('No ho desis.');
+   assert.equal(f.direct()?.hidden,false);
+   assert.equal(f.direct().type,'button');
+   assert.match(f.direct().textContent,/Redirect/);
+   await f.direct().click();
+   await settle();
+   assert.equal(f.direct().hidden,true);
+   assert.equal(f.compose().querySelector('textarea').value,'');
+   f.type('I quant costen?');
+   await f.compose().requestSubmit();
+   assert.deepEqual(delivered.map(r=>r.body),[
+    {kind:'wind',id:'xaloc',text:'No ho desis.',interrupt:true},
+    {kind:'wind',id:'xaloc',text:'I quant costen?'}
+   ]);
+   assert.ok(delivered.every(r=>r.url==='/api/winds/steer?session=company-xaloc-s2'));
+ }finally{await f.finish();}
+ f.type('Missatge posterior');
+ assert.notEqual(f.direct()?.hidden,false);
+});
+
+test('a persistent command or draft during a live turn can neither redirect nor stop that turn',async()=>{
+ const delivered=[],captured=[];
+ let enabled=false;
+ const chat={
+  mount(){},
+  intent(key,text){return text.trim()==='/persistent'?'toggle':enabled?'draft':'';},
+  send(input,key){
+   const kind=this.intent(key,input.value);if(!kind)return false;
+   captured.push([kind,input.value]);if(kind==='toggle')enabled=!enabled;
+   input.value='';input.oninput();return true;
+  },
+ };
+ const f=await redirectable(r=>{delivered.push(r);return {ok:true,status:200};},{gregalPersistentChat:chat});
+ try{
+   for(const text of ['/persistent','Fes el resum del tancament','/persistent']){
+     f.type(text);
+     assert.equal(f.direct()?.hidden,true);
+     await f.direct().click();
+     const send=f.compose().querySelector('.vw-send');
+     assert.equal(send.type,'submit');
+     assert.match(send.getAttribute('aria-label'),/persistent/i);
+     await f.compose().requestSubmit();
+   }
+   assert.deepEqual(captured,[['toggle','/persistent'],['draft','Fes el resum del tancament'],['toggle','/persistent']]);
+   assert.equal(delivered.length,0);
+   f.type('No ho desis.');
+   assert.equal(f.direct().hidden,false);
+ }finally{await f.finish();}
+});
+
+test('direct steering rejected by a finished turn returns to the right draft without a second task',async()=>{
+ let reply;
+ const f=await redirectable(()=>new Promise(resolve=>{reply=resolve;}));
+ const original='Atura la publicació.';
+ try{
+   f.type(original);
+   assert.equal(f.direct()?.hidden,false);
+   const request=f.direct().click();
+   await settle();
+   f.type('Afegit després');
+   reply({ok:false,status:409});
+   await request;
+   await settle();
+   assert.equal(f.compose().querySelector('textarea').value,original+'\nAfegit després');
+ }finally{await f.finish();}
+ assert.equal(f.requests.filter(r=>r.url==='/api/winds/chat/stream').length,1);
+ assert.equal(f.compose().querySelector('textarea').value,original+'\nAfegit després');
+});
+
+test('direct steering with uncertain delivery is not automatically repeated',async()=>{
+ const f=await redirectable(()=>{throw new Error('offline');});
+ try{
+  f.type('Fes-ho un sol cop.');
+  assert.equal(f.direct()?.hidden,false);
+  await f.direct().click();
+  await settle();
+ }finally{await f.finish();}
+ assert.equal(f.requests.filter(r=>r.url.startsWith('/api/winds/steer')).length,1);
+ assert.equal(f.requests.filter(r=>r.url==='/api/winds/chat/stream').length,1);
+});
+
+test('direct steering returns a late refusal to the original conversation after navigating away',async()=>{
+ let reply;
+ const f=await redirectable(()=>new Promise(resolve=>{reply=resolve;}));
+ const correction='Revisa només les dates.';
+ try{
+  f.type(correction);
+  const post=f.direct().click();
+  await settle();
+  await byText(f.nav,'button','New conversation').click();
+  await settle();
+  f.type('Un altre encàrrec');
+  reply({ok:false,status:409});
+  await post;
+  await settle();
+  assert.equal(f.compose().querySelector('textarea').value,'Un altre encàrrec');
+  await reenterXaloc(f);
+  assert.equal(f.compose().querySelector('textarea').value,correction);
+ }finally{await f.finish();}
+});
+
+test('direct steering stays out of a group turn',async()=>{
+ const group={id:'r1',name:'La colla del concert',members:['xaloc','gregal']};
+ let finish;
+ const f=await boot({api:r=>{
+  if(r.url==='/api/winds/rotllanes')return libraryReply({rotllanes:[group]});
+  if(r.url.startsWith('/api/winds/rotllana?'))return libraryReply({history:[]});
+  if(r.url==='/api/winds/rotllana/stream')return new Promise(resolve=>{finish=()=>resolve(stream([{from:'user',text:r.body.message},{from:'xaloc',speaker_id:'xaloc',text:'Fet'}]));});
+ }});
+ await byText(f.nav,'button','La colla del concert').click();
+ await settle();
+ f.page.querySelector('textarea').value='Comencem.';
+ const sent=f.page.querySelector('.vw-composer').requestSubmit();
+ await settle();
+ try{
+  const area=f.page.querySelector('textarea');area.value='Més dades';area.oninput();
+  assert.equal(!!f.page.querySelector('.vw-redirect'),false);
+ }finally{finish();await sent;}
+});
+
+test('legacy empty memory notices stay out of chat and undo only forgets visible facts',async()=>{
+ const history=[
+  {from:'user',text:'Què és None?'},
+  {from:'assistant',text:'None és un valor de Python.'},
+  {from:'assistant',kind:'memory',text:'None'},
+  {from:'assistant',kind:'memory',text:'- **NONE**.\nEl gat es diu None.\nnull'},
+ ];
+ const f=await boot({api:r=>{
+   if(r.url==='/api/winds/session/open')return {ok:true,json:async()=>({wind:r.body.wind,name:r.body.name,history})};
+   if(r.url==='/api/winds/apres')return {ok:true,json:async()=>({ok:true})};
+ }});
+ await byText(f.page.querySelector('.vw-start-recent'),'button','Un concert per dissabte').click();
+ await settle();
+ assert.match(f.page.textContent,/None és un valor de Python/);
+ const notes=f.page.querySelectorAll('.vw-memory');
+ assert.equal(notes.length,1);
+ assert.equal(notes[0].querySelector('.vw-memory-copy').querySelector('span').textContent,'El gat es diu None.');
+ await notes[0].querySelector('.vw-memory-undo').click();
+ await settle();
+ assert.deepEqual(f.requests.find(r=>r.url==='/api/winds/apres').body.all,['El gat es diu None.']);
 });

@@ -16,8 +16,12 @@ import (
 // The original Markdown remains canonical. The sidecar only stores metadata
 // for active notes. A content change invalidates any outstanding review.
 type shelfMark struct {
+	// HeaderID is a lookup hint only. Decisions still require the full revision.
+	HeaderID       string `json:",omitempty"`
+	Cue, CueFor    string `json:",omitempty"`
 	Kind           string
 	Pinned         bool
+	Study          bool `json:",omitempty"`
 	Checked, Due   int64
 	Reason, Source string
 }
@@ -25,7 +29,9 @@ type shelfNote struct {
 	ID, Text string
 	Card     *skills.Skill `json:",omitempty"`
 	shelfMark
-	Until int64
+	Until    int64
+	Deferred bool `json:",omitempty"`
+	CanTry   bool `json:",omitempty"`
 }
 type shelfEvent struct {
 	At         int64
@@ -40,6 +46,7 @@ type windShelf struct {
 	Archive           []shelfNote
 	Activity          []shelfEvent
 	raw               string
+	compact           bool
 }
 type shelfDisk struct {
 	Learning skillLearning
@@ -51,7 +58,7 @@ type shelfDisk struct {
 func (s *Server) shelfPath(id string) string {
 	return filepath.Join(s.windStateDir(), "wind-shelves", id+".json")
 }
-func (s *Server) readShelf(id string, now time.Time) (*windShelf, error) {
+func (s *Server) loadShelfState(id string, now time.Time) (*windShelf, error) {
 	raw, err := os.ReadFile(s.shelfPath(id))
 	var d shelfDisk
 	if err == nil {
@@ -60,27 +67,54 @@ func (s *Server) readShelf(id string, now time.Time) (*windShelf, error) {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	b := &windShelf{Learning: d.Learning, raw: s.windBrain(id), Marks: map[string]shelfMark{}, Activity: d.Activity}
+	b := &windShelf{Learning: d.Learning, Marks: d.Marks, Activity: d.Activity}
 	for _, n := range d.Archive {
 		if n.Until > now.Unix() {
 			b.Archive = append(b.Archive, n)
 		}
 	}
-	b.collect(s, id, d.Marks)
+	return b, nil
+}
+func (s *Server) readShelf(id string, now time.Time) (*windShelf, error) {
+	return s.shelfView(id, now, false)
+}
+
+// Compact views are read-only responses. Only complete shelves may be saved.
+func (s *Server) shelfView(id string, now time.Time, compact bool) (*windShelf, error) {
+	b, err := s.loadShelfState(id, now)
+	if err != nil {
+		return nil, err
+	}
+	b.compact = compact
+	marks := b.Marks
+	b.Marks = map[string]shelfMark{}
+	b.raw = s.windBrain(id)
+	if err := b.collect(s, id, marks, compact); err != nil {
+		return nil, err
+	}
+	if compact {
+		for i := range b.Archive {
+			b.Archive[i].compact()
+		}
+	}
 	b.pruneLearning(now)
 	return b, nil
 }
-func (b *windShelf) collect(s *Server, id string, marks map[string]shelfMark) {
+func (b *windShelf) collect(s *Server, id string, marks map[string]shelfMark, compact bool) error {
 	add := func(n shelfNote, key string) {
 		n.ID = respHash(id, key, n.Text)
 		if _, seen := b.Marks[n.ID]; seen {
 			return
 		}
 		n.shelfMark = marks[n.ID]
+		n.HeaderID = "" // internal index, never part of a card or an archive
 		if n.Kind == "" {
 			n.Kind = "pending"
 		}
 		b.Marks[n.ID] = n.shelfMark
+		if compact {
+			n.compact()
+		}
 		b.Notes = append(b.Notes, n)
 	}
 	for _, line := range shelfLines(b.raw) {
@@ -88,13 +122,10 @@ func (b *windShelf) collect(s *Server, id string, marks map[string]shelfMark) {
 			add(shelfNote{Text: line}, "")
 		}
 	}
-	for _, sk := range s.windSkills(id) {
-		if sk.Dir != "" || !validWindSkillName(sk.Nom) || filepath.Clean(sk.Font) != filepath.Join(s.windSkillsDir(id), sk.Nom+".md") {
-			continue
-		}
-		sk.Font = ""
-		add(shelfNote{Text: sk.Cos, Card: &sk}, respHash(sk.Nom, sk.Titol, sk.Descripcio))
-	}
+	return s.visitShelfCards(id, func(sk skills.Skill) error {
+		add(shelfNote{Text: sk.Cos, Card: &sk}, procedureHeader(sk))
+		return nil
+	})
 }
 
 // Do not split prose, code or nested Markdown. Old auto-notes were flat bullets.
@@ -112,9 +143,22 @@ func (b *windShelf) record(action, key string, now time.Time) {
 	b.Activity = b.Activity[:min(len(b.Activity), 80)]
 }
 func (s *Server) storeShelf(id string, b *windShelf) error {
+	if b.compact {
+		return errShelfConflict
+	}
 	p := s.shelfPath(id)
 	if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
 		return err
+	}
+	// A metadata-only write has no Notes and keeps the existing index.
+	for _, n := range b.Notes {
+		if m, ok := b.Marks[n.ID]; ok {
+			m.HeaderID = "memory"
+			if n.Card != nil {
+				m.HeaderID = procedureHeader(*n.Card)
+			}
+			b.Marks[n.ID] = m
+		}
 	}
 	raw, err := json.Marshal(shelfDisk{b.Learning, b.Marks, b.Archive, b.Activity})
 	if err != nil {
@@ -189,10 +233,7 @@ func (s *Server) replaceShelf(id string, b *windShelf, n shelfNote, action, text
 		text = ""
 	}
 	previous := slices.Clone(b.Archive)
-	n.Until = now.Add(30 * 24 * time.Hour).Unix()
-	b.Archive = slices.DeleteFunc(b.Archive, func(x shelfNote) bool { return x.ID == n.ID })
-	b.Archive = append(b.Archive, n)
-	if err := s.storeShelf(id, b); err != nil {
+	if err := s.archiveBeforeEdit(id, b, n, now); err != nil {
 		return err
 	}
 	if err := s.writeShelfNote(id, b, n, text); err != nil {
@@ -209,6 +250,13 @@ func (s *Server) replaceShelf(id string, b *windShelf, n shelfNote, action, text
 		return s.markEdited(id, b, action, now)
 	}
 	return nil
+}
+
+func (s *Server) archiveBeforeEdit(id string, b *windShelf, n shelfNote, now time.Time) error {
+	n.Until = now.Add(30 * 24 * time.Hour).Unix()
+	b.Archive = slices.DeleteFunc(b.Archive, func(x shelfNote) bool { return x.ID == n.ID })
+	b.Archive = append(b.Archive, n)
+	return s.storeShelf(id, b)
 }
 
 func (s *Server) writeShelfNote(id string, b *windShelf, n shelfNote, text string) error {

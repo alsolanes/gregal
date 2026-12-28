@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"gregal/internal/agent"
 	"gregal/internal/companion"
 	"gregal/internal/config"
 	"gregal/internal/events"
@@ -392,6 +391,10 @@ func (r *windDecisionRec) answersWindEffect(req *windAskReq, effect *windEffect,
 	if proposed.Kind != effect.Kind || (req.Kind == "rule" && r.Reason != req.Reason) {
 		return false
 	}
+	// The draft can be unchanged while someone edited the previous version.
+	if req.Kind == "skill_save" {
+		return r.What == req.What && r.Detail == req.Detail
+	}
 	// The same arguments may now refer to another account or page.
 	if req.Type == "approve" && (req.Name == "browser" || req.Name == "connector") {
 		return r.What == req.What
@@ -679,7 +682,7 @@ func (s *Server) windResumeExec(id string) runs.Executor {
 		if ws := strings.TrimSpace(rec.Resume.Workspace); ws != "" {
 			tctx = withWindWorkspaceScope(tctx, ws)
 		}
-		tctx = s.windDocsCtx(agent.WithSkillsDirs(tctx, s.windSkillsDir(wind.ID)))
+		tctx = s.windDocsCtx(agentSkills(tctx, s, wind.ID))
 		spot := &windParkSpot{wind: wind.ID, thread: rec.Resume.Thread, runID: run.ID}
 		tctx = withWindResume(withWindPark(tctx, spot), rec.ID)
 		turnShots := &tools.TurnShots{}

@@ -281,12 +281,12 @@ func (s *Server) executeJob(ctx context.Context, job jobs.Job, queued runs.Run) 
 			// El resum del matí és un missatge del vent a la persona (la seva
 			// veu, memòria i connexions), no un butlletí amb titulars.
 			brief = s.briefingBrief(wind, job.Prompt)
-			jobCtx = agent.WithSkillsDirs(jobCtx, s.windSkillsDir(wind.ID))
+			jobCtx = agentSkills(jobCtx, s, wind.ID)
 		} else {
 			brief += "\nWind: " + wind.Name + ". " + wind.Persona + windTradeBrief(wind) + s.windCalaixBrief(wind) + s.windMemorySystem(wind.ID) + companion.WindBrainSystem(s.currentBrain(wind.ID)) + s.windSkillsSystem(wind.ID)
 			// El que l'usuari ha ensenyat a aquesta rutina («fes-ho així»).
 			brief += rutinaHowtoBrief(job) + windOwnVoice(s.cfg.Lang())
-			jobCtx = agent.WithSkillsDirs(jobCtx, s.windSkillsDir(wind.ID))
+			jobCtx = agentSkills(jobCtx, s, wind.ID)
 		}
 	}
 	if runErr == nil {

@@ -52,7 +52,12 @@ type Skill struct {
 	// Hermes, Claude Code i Agent Skills), amb els seus fitxers de referència;
 	// buit per a una skill d'un sol fitxer.
 	Dir string
+	// Only the exact top-level marker written by DesaSkill identifies a
+	// replaceable file. It is not part of the serialized skill or its text.
+	agentCreated bool
 }
+
+func (s Skill) WrittenByAgent() bool { return s.agentCreated }
 
 // Curades són les habilitats especialistes del producte que l'usuari pot
 // activar. El cos només es retorna quan l'eina skill n'obre una.
@@ -166,38 +171,7 @@ func Integrades() []Skill {
 // (<nom>/SKILL.md, i també <categoria>/<nom>/SKILL.md com les desa Hermes).
 // Un directori que no hi és no és cap error: la majoria de projectes no en
 // tindran.
-func DeDir(dir string) []Skill {
-	if strings.TrimSpace(dir) == "" {
-		return nil
-	}
-	var out []Skill
-	rutes, _ := filepath.Glob(filepath.Join(dir, "*.md"))
-	for _, r := range rutes {
-		if raw, err := os.ReadFile(r); err == nil {
-			if s, ok := Parse(string(raw), r); ok {
-				out = append(out, s)
-			}
-		}
-	}
-	carpetes, _ := filepath.Glob(filepath.Join(dir, "*", "SKILL.md"))
-	mes, _ := filepath.Glob(filepath.Join(dir, "*", "*", "SKILL.md"))
-	for _, r := range append(carpetes, mes...) {
-		// Res de dins d'una carpeta amagada (còpies de seguretat, arxivades).
-		if rel, _ := filepath.Rel(dir, r); strings.HasPrefix(rel, ".") || strings.Contains(rel, string(filepath.Separator)+".") {
-			continue
-		}
-		raw, err := os.ReadFile(r)
-		if err != nil {
-			continue
-		}
-		folder := filepath.Dir(r)
-		if s, ok := ParseNamed(string(raw), r, filepath.Base(folder)); ok {
-			s.Dir = folder
-			out = append(out, s)
-		}
-	}
-	return out
-}
+func DeDir(dir string) []Skill { return documents(dir, false) }
 
 // Fitxers són els fitxers de referència d'una skill en carpeta (camins
 // relatius amb «/», sense SKILL.md ni res d'amagat), fins a 50.
@@ -252,7 +226,9 @@ func Fitxer(s Skill, rel string) (string, error) {
 // Una skill d'un directori tapa la integrada que es digui igual: així un
 // projecte pot corregir el que el gregal creu saber de si mateix, i
 // l'últim directori mana sobre els anteriors.
-func Cataleg(dirs ...string) []Skill {
+func Cataleg(dirs ...string) []Skill { return catalog(DeDir, dirs...) }
+
+func catalog(load func(string) []Skill, dirs ...string) []Skill {
 	per := map[string]Skill{}
 	for _, s := range Integrades() {
 		per[s.Nom] = s
@@ -261,7 +237,7 @@ func Cataleg(dirs ...string) []Skill {
 		per[s.Nom] = s
 	}
 	for _, d := range dirs {
-		for _, s := range DeDir(d) {
+		for _, s := range load(d) {
 			per[s.Nom] = s
 		}
 	}
@@ -276,7 +252,15 @@ func Cataleg(dirs ...string) []Skill {
 // Per busca una skill pel nom (sense distingir majúscules).
 func Per(nom string, dirs ...string) (Skill, bool) {
 	nom = Normalitza(nom)
-	for _, s := range Cataleg(dirs...) {
+	for i := len(dirs) - 1; i >= 0; i-- {
+		headers := HeadersIn(dirs[i])
+		for j := len(headers) - 1; j >= 0; j-- {
+			if headers[j].Nom == nom {
+				return OpenHeader(dirs[i], headers[j], 0)
+			}
+		}
+	}
+	for _, s := range Cataleg() {
 		if s.Nom == nom {
 			return s, true
 		}
@@ -286,7 +270,7 @@ func Per(nom string, dirs ...string) (Skill, bool) {
 
 // Noms són els noms del catàleg, ordenats.
 func Noms(dirs ...string) []string {
-	cat := Cataleg(dirs...)
+	cat := Headers(dirs...)
 	out := make([]string, 0, len(cat))
 	for _, s := range cat {
 		out = append(out, s.Nom)
@@ -321,6 +305,7 @@ func ParseNamed(raw, font, defName string) (Skill, bool) {
 	cos := strings.TrimLeft(text[4+fi+len("\n---"):], "\n")
 	s := Skill{Font: font, Cos: strings.TrimSpace(cos), Nom: Normalitza(defName)}
 	linies := strings.Split(cap, "\n")
+	seenAuthor := false
 	for i, linia := range linies {
 		clau, valor, tallat := strings.Cut(linia, ":")
 		if !tallat || strings.HasPrefix(linia, " ") || strings.HasPrefix(linia, "\t") {
@@ -328,6 +313,9 @@ func ParseNamed(raw, font, defName string) (Skill, bool) {
 		}
 		valor = valorCapcalera(strings.TrimSpace(valor), linies[i+1:])
 		switch strings.ToLower(strings.TrimSpace(clau)) {
+		case "created_by":
+			s.agentCreated = !seenAuthor && linia == "created_by: agent"
+			seenAuthor = true
 		case "nom", "name":
 			s.Nom = Normalitza(valor)
 		case "title", "titol", "títol":

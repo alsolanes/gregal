@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -86,12 +88,15 @@ func skillCheckHistory(result string) []llm.Message {
 func TestLearningRevisionEvidence(t *testing.T) {
 	s, id, n := learningFixture(t)
 	w := newWindWork()
-	out, _, err := agent.LlegeixSkillFitxer("", "receipts-test", "", s.windSkillsDir(id))
-	if err != nil {
-		t.Fatal(err)
+	for range 2 {
+		run := w.wrap("", func(ctx context.Context, name, args string) (string, []string, error) {
+			return s.runWindWorkspaceTool(ctx, "", name, args)
+		})
+		out, _, err := run(agentSkills(t.Context(), s, id), "skill", agendaJSON(map[string]string{"name": "receipts-test"}))
+		if err != nil || !strings.Contains(out, "Private procedure") {
+			t.Fatal(out, err)
+		}
 	}
-	w.add("skill", "", out, nil, "")
-	w.add("skill", "", out, nil, "")
 	s.recordSkillUses(id, w, true, "done", nil)
 	s.recordSkillUses(id, w, true, "done", skillCheckHistory("ok  demo 0.1s"))
 	s.recordSkillUses(id, w, false, "blocked", skillCheckHistory("ERROR: exit status 1"))
@@ -235,5 +240,98 @@ func TestLearningLibrarianVerdict(t *testing.T) {
 	}
 	if len(learningShelf(t, s, id).Learning.Drafts) != 0 {
 		t.Fatal("dismiss failed")
+	}
+}
+
+func TestWindDirectReadHonorsReviewAndScope(t *testing.T) {
+	s, id, n := learningFixture(t)
+	ctx := agentSkills(t.Context(), s, id)
+	read := func(work *windWork, cwd, args string) (string, error) {
+		run := work.wrap(cwd, func(ctx context.Context, name, args string) (string, []string, error) {
+			return s.runWindWorkspaceTool(ctx, cwd, name, args)
+		})
+		out, _, err := run(ctx, "skill", args)
+		return out, err
+	}
+	assertBlockedShelfReads(t, s, id, n, read)
+	b := learningShelf(t, s, id)
+	b.Marks[n.ID] = shelfMark{Kind: "stable"}
+	if err := s.storeShelf(id, b); err != nil {
+		t.Fatal(err)
+	}
+	project := t.TempDir()
+	dir := filepath.Join(project, ".gregal", "skills")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "receipts-test.md"), []byte("---\nname: receipts-test\ndescription: project\n---\nPrivate procedure"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	w := newWindWork()
+	out, err := read(w, project, agendaJSON(map[string]string{"name": "receipts-test"}))
+	if err != nil || !strings.Contains(out, "Private procedure") || len(w.opened) != 0 {
+		t.Fatal("wrong credit for project skill", out, err, w.opened)
+	}
+	out, err = read(w, "", agendaJSON(map[string]string{"nom": "receipts-test"}))
+	if err != nil || !strings.Contains(out, "Private procedure") || len(w.opened) != 1 || w.opened[0].revision != n.ID {
+		t.Fatal(out, err, w.opened)
+	}
+	// Even a title change alone is a new revision.
+	sk := *n.Card
+	sk.Titol = "Nou títol"
+	if err := s.saveWindSkill(id, sk); err != nil {
+		t.Fatal(err)
+	}
+	s.recordSkillUses(id, w, true, "done", nil)
+	if q := learningShelf(t, s, id).Learning.Quality; len(q) > 0 {
+		t.Fatal("wrong revision credited", q)
+	}
+}
+
+func TestWindSkillExcerptAccountsOncePreservingShelf(t *testing.T) {
+	s, w := importedWind(t)
+	sk := skills.Skill{Nom: "z-reconcile", Descripcio: "Conciliació bancària", Cos: strings.Repeat("pas ", 3000) + "últim"}
+	if err := s.saveWindSkill(w.ID, sk); err != nil {
+		t.Fatal(err)
+	}
+	b := learningShelf(t, s, w.ID)
+	b.Learning.Drafts = []skillCandidate{{ID: "pending", Created: time.Now().Unix()}}
+	b.Archive = []shelfNote{{ID: "former", Text: "before", Until: time.Now().Unix() + 3600}}
+	b.Learning.Semantic = true
+	if err := s.storeShelf(w.ID, b); err != nil {
+		t.Fatal(err)
+	}
+	ctx := s.withWindQuery(t.Context(), w.ID, procedureTask)
+	work := newWindWork()
+	p := windLoopPermissions{scope: s.windLoopScope(), interactive: true, runner: &windLoopTools{server: s, events: &windLoopEvents{}}}
+	for range 2 {
+		msgs := p.prepareProcedures(ctx, []llm.Message{{Role: "user", Content: procedureTask}}, work, 2048, windTraceEmitter{})
+		if len(msgs) != 3 || strings.Contains(msgs[2].Content, "últim") {
+			t.Fatal("missing or unbounded excerpt")
+		}
+	}
+	s.recordSkillUses(w.ID, work, true, "done", nil)
+	current := learningShelf(t, s, w.ID)
+	q := current.Learning.Quality[work.opened[0].revision]
+	if q.Uses != 1 || q.Passed != 0 || !current.Learning.Semantic || len(current.Archive) != 1 || len(current.Learning.Drafts) != 1 || len(current.Marks) != len(b.Marks) {
+		t.Fatal(q, "or changed unrelated state")
+	}
+}
+
+func assertBlockedShelfReads(t *testing.T, s *Server, id string, n shelfNote, read func(*windWork, string, string) (string, error)) {
+	t.Helper()
+	for _, mark := range []shelfMark{{Kind: "conflict"}, {Kind: "temporary", Due: 1}, {Kind: "watch", Due: 1}} {
+		b := learningShelf(t, s, id)
+		b.Marks[n.ID] = mark
+		if err := s.storeShelf(id, b); err != nil {
+			t.Fatal(err)
+		}
+		for _, param := range []string{"name", "nom"} {
+			w := newWindWork()
+			out, err := read(w, "", agendaJSON(map[string]string{param: "receipts-test"}))
+			if err == nil || strings.Contains(out, "Private procedure") || strings.Contains(err.Error(), "Private procedure") || len(w.opened) != 0 {
+				t.Fatal("withdrawn skill served", out, err)
+			}
+		}
 	}
 }

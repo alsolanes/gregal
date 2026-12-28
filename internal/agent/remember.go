@@ -193,6 +193,18 @@ func (r *Remember) Clear(scope string) {
 	delete(r.scopes, scope)
 }
 
+// loopFields preserves numeric identifiers, including IDs above 2^53.
+// Only used for comparing requests. Permission signatures are independent.
+func loopFields(args string) map[string]any {
+	var fields map[string]any
+	dec := json.NewDecoder(strings.NewReader(args))
+	dec.UseNumber()
+	if dec.Decode(&fields) != nil || strings.TrimSpace(args[dec.InputOffset():]) != "" {
+		return nil
+	}
+	return fields
+}
+
 // DoomSig és la signatura per al detector de bucles (DoomTracker), no per
 // als permisos. Sig agrupa write/edit/read per DIRECTORI (perquè un
 // «sempre» cobreixi el paquet), i això feia que quatre write de fitxers
@@ -202,8 +214,8 @@ func (r *Remember) Clear(scope string) {
 // escriptures iguals del mateix contingut sí que són repetició; dues de
 // fitxers diferents, no.
 func DoomSig(name, argsJSON string) string {
-	var m map[string]any
-	if err := json.Unmarshal([]byte(argsJSON), &m); err != nil {
+	m := loopFields(argsJSON)
+	if m == nil {
 		return Sig(name, argsJSON)
 	}
 	str := func(k string) string {
@@ -220,9 +232,7 @@ func DoomSig(name, argsJSON string) string {
 	case "patch":
 		raw, _ := json.Marshal(m["edits"])
 		return name + "\x00" + str("path") + "\x00" + string(raw)
-	case "read":
-		return name + "\x00" + str("path") + "\x00" + strings.TrimSpace(argsJSON)
-	case "glob", "grep", "browser":
+	case "read", "skill", "glob", "grep", "browser":
 		// Permission scopes may group searches by directory and pattern.
 		// For progress, distinguish pagination, filters and target controls.
 		ordered, _ := json.Marshal(m)
@@ -235,7 +245,8 @@ func DoomSig(name, argsJSON string) string {
 	if isMCP(name) {
 		// Sig agrupa les eines MCP pel nom (per als permisos); aquí, tres
 		// consultes diferents seguides a la mateixa eina no són un bucle.
-		return name + "\x00" + capRunes(strings.TrimSpace(argsJSON), 2000)
+		ordered, _ := json.Marshal(m)
+		return name + "\x00" + string(ordered)
 	}
 	return Sig(name, argsJSON)
 }

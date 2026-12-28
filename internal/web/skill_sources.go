@@ -3,7 +3,6 @@ package web
 import (
 	"encoding/json"
 	"fmt"
-	"gregal/internal/skillimport"
 	"io"
 	"net"
 	"net/http"
@@ -204,31 +203,36 @@ func localSkillSources() []skillSource {
 }
 
 type skillCard struct {
-	Name, Description, Body, Category string
-	Learned, Bundled                  bool
+	Name, Description, Category string
+	Body                        string `json:"Body,omitempty"`
+	Learned, Bundled            bool
+	Ref                         string `json:"Ref,omitempty"`
+	Size                        int64  `json:"Size,omitempty"`
+	Digest                      string `json:"Digest,omitempty"`
 }
 
+// Older clients consume complete cards and retain their original size limit.
 func (src skillSource) cards() []skillCard {
-	found, _ := skillimport.Discover(src.home)
+	root, err := os.OpenRoot(filepath.Join(src.home, "skills"))
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = root.Close() }()
 	var out []skillCard
-	total := 0
-	for _, f := range found {
-		if f.State == "archived" {
-			continue
-		}
-		raw, err := smallProfileFile(filepath.Join(f.Dir, "SKILL.md"), 256<<10)
-		if err != nil || len(raw) > 256<<10 {
-			continue
-		}
-		total += len(raw)
-		if total > 8<<20 {
+	var size int64
+	for _, e := range src.catalog() {
+		if size+e.Size > maxProfileBatch {
 			break
 		}
-		category, _ := filepath.Rel(filepath.Join(src.home, "skills"), filepath.Dir(f.Dir))
-		if category == "." {
-			category = ""
+		raw, err := e.read(root)
+		if err != nil {
+			continue
 		}
-		out = append(out, skillCard{f.Name, f.Description, string(raw), category, f.ByAgent, f.Bundled})
+		size += e.Size
+		card := e.skillCard
+		card.Body = raw
+		card.Ref, card.Size = "", 0
+		out = append(out, card)
 	}
 	return out
 }
@@ -258,6 +262,7 @@ type profileOffer struct {
 	skillSource
 	Revision string
 	Count    int
+	Wind     string `json:"Wind,omitempty"`
 }
 
 // The home screen needs file metadata only. Never expose bodies or paths here.
@@ -285,35 +290,81 @@ func (src skillSource) offer() profileOffer {
 			parts = append(parts, fmt.Sprintf("soul:%d:%d", fi.Size(), fi.ModTime().UnixNano()))
 		}
 	}
-	return profileOffer{src, respHash(parts...), count}
+	return profileOffer{skillSource: src, Revision: respHash(parts...), Count: count}
 }
 
 func (s *Server) offerPath(src skillSource) string {
 	return filepath.Join(s.windStateDir(), "agent-offers", src.ID)
 }
+
+// Only an explicit creation links a profile to a wind. Names and slugs alone
+// are insufficient: a different account may have an identically named wind.
+type profileReceipt struct {
+	Revision string
+	Wind     string
+	Created  string
+}
+
+func (s *Server) profileReceipt(src skillSource) profileReceipt {
+	var receipt profileReceipt
+	raw, err := os.ReadFile(s.offerPath(src))
+	if err != nil {
+		return receipt
+	}
+	if json.Unmarshal(raw, &receipt) != nil {
+		// Old receipts contained just the revision, including numeric hashes.
+		return profileReceipt{Revision: string(raw)}
+	}
+	if receipt.Wind != "" {
+		if wind, ok := s.winds.ByID(receipt.Wind); !ok || wind.Created == "" || wind.Created != receipt.Created {
+			receipt.Wind, receipt.Created = "", ""
+		}
+	}
+	return receipt
+}
+
 func (s *Server) profileOffers(sources []skillSource) []profileOffer {
 	var offers []profileOffer
 	for _, src := range sources {
 		o := src.offer()
-		if o.Count == 0 && !hasSoul(src.home) {
+		previous := s.profileReceipt(src)
+		o.Wind = previous.Wind
+		if o.Revision == previous.Revision || (o.Count == 0 && (o.Wind != "" || !hasSoul(src.home))) {
 			continue
 		}
-		old, _ := os.ReadFile(s.offerPath(src))
-		if string(old) != o.Revision {
-			offers = append(offers, o)
-		}
+		offers = append(offers, o)
 	}
 	return offers
 }
 func (s *Server) dismissProfile(src skillSource, revision string) error {
+	windLibraryMu.Lock()
+	defer windLibraryMu.Unlock()
 	if revision == "" || src.offer().Revision != revision {
 		return os.ErrInvalid
+	}
+	return s.recordProfile(src, revision, "")
+}
+
+// Caller holds windLibraryMu. Dismissing an update never removes the link.
+func (s *Server) recordProfile(src skillSource, revision, wind string) error {
+	saved := s.profileReceipt(src)
+	if wind != "" {
+		w, ok := s.winds.ByID(wind)
+		if !ok {
+			return os.ErrInvalid
+		}
+		saved.Wind, saved.Created = w.ID, w.Created
+	}
+	saved.Revision = revision
+	data, err := json.Marshal(saved)
+	if err != nil {
+		return err
 	}
 	path := s.offerPath(src)
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return err
 	}
-	return os.WriteFile(path, []byte(revision), 0600)
+	return writeFileAtomic(path, data)
 }
 
 func visitHermesProfiles(u *User, base string, add func(string, string)) {
