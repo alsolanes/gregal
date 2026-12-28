@@ -143,7 +143,7 @@ func TestAmpliacioInteractivaTopall(t *testing.T) {
 		// Pas de model amb una bash verda: cap ratxa, cap doom — només
 		// el comptador de trossos.
 		tn.RepPas("", pasBash(nom), nil)
-		verd := Execucio{Call: cridaProva("b-"+nom, "bash", `{"command":"ls ./`+nom+`"}`), Sortida: "ok"}
+		verd := Execucio{Call: pasBash(nom)[0], Sortida: "ok  " + nom}
 		finsAExecuta(t, tn, []Execucio{verd})
 
 		p := tn.Seguent()

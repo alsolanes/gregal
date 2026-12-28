@@ -136,3 +136,9 @@ func escriu(t *testing.T, dir, nom, cos string) {
 		t.Fatal(err)
 	}
 }
+
+func TestRoutineDrawerGuide(t *testing.T) {
+	if !strings.Contains(ProductBrief("Pot una rutina desar dades al calaix?"), "gregal-feines:") {
+		t.Fatal("missing drawer guide")
+	}
+}

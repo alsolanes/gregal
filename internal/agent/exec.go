@@ -314,6 +314,14 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 			return "", nil, err
 		}
+		if tools.RecursiveSearch(a.Command) {
+			// A timed-out scan must not keep walking in the background.
+			out, err := tools.BashCtx(ctx, dir, a.Command, min(BashTimeout(a.Timeout), 15*time.Second))
+			if err != nil && strings.Contains(err.Error(), "timeout") {
+				return out, nil, fmt.Errorf("search timeout: narrow the directory or use the bounded grep/glob tools, which skip dependencies and nested checkouts")
+			}
+			return out, nil, err
+		}
 		// The detached process store is available through bash_output. A
 		// command with vault values must finish on the path that masks them.
 		if bashDetachOn(ctx) && len(tools.ExtraEnv(ctx)) == 0 {

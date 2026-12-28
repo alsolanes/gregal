@@ -4,6 +4,11 @@
 
 - El navegador que engega Gregal es tanca sempre amb ell, també si el procés s’atura de cop. Abans podien quedar desenes de Chromes invisibles ocupant processador i memòria.
 
+## v2.1.91 - 2026-12-28 - Progrés a Codi i calaix de les rutines
+
+- **Codi.** Les dates ja no es confonen amb carpetes quan es reparteix una investigació. Les cerques eviten còpies Git internes i les exploracions llargues informen del progrés abans de demanar més passos.
+- **Rutines.** Cada vent pot actualitzar el seu calaix durant una rutina programada. Els fitxers personals continuen en mode de només lectura.
+
 ## v2.1.90 - 2026-12-28 - Gregal Sans Cala al web i a Android
 
 - **Gregal Sans Cala al web i a Android.** Els menús, les converses i els formularis fan servir els mateixos quatre pesos que a l’escriptori. El codi i les fórmules mantenen la lletra monoespaiada.
