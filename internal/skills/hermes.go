@@ -32,11 +32,13 @@ func BundleFor(s Skill) HermesBundle {
 	if err != nil {
 		return nil
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	if info, err := root.Lstat(".hermes-resources"); err != nil || !info.IsDir() {
 		return nil
 	}
-	file := BundlePath(s)
+	return readBundle(root, BundlePath(s))
+}
+func readBundle(root *os.Root, file string) HermesBundle {
 	fi, err := root.Lstat(file)
 	if err != nil || !fi.Mode().IsRegular() || fi.Size() > 8<<20 {
 		return nil
@@ -45,7 +47,7 @@ func BundleFor(s Skill) HermesBundle {
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(f, (8<<20)+1))
 	var files HermesBundle
 	if err != nil || len(raw) > 8<<20 || json.Unmarshal(raw, &files) != nil {

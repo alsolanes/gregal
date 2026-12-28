@@ -48,7 +48,7 @@ func run(src, dst string, apply bool) error {
 	if err != nil {
 		return err
 	}
-	defer target.Close()
+	defer func() { _ = target.Close() }()
 	all, err := skillimport.Discover(src)
 	if err != nil {
 		return err
@@ -65,50 +65,73 @@ func run(src, dst string, apply bool) error {
 			return fmt.Errorf("invalid or duplicate skill %q", name)
 		}
 		seen[name] = true
-		body, refs, err := collect(item)
-		if err != nil {
-			return fmt.Errorf("%s: %w", name, err)
-		}
-		doc, ok := skills.ParseNamed(body, "", name)
-		if !ok || doc.Nom != name || strings.ContainsAny(doc.Descripcio, "\r\n") || len(doc.Descripcio) > 4096 {
-			return fmt.Errorf("invalid skill %s", name)
-		}
-		text := []byte("---\nname: " + name + "\ndescription: " + doc.Descripcio + "\n---\n" + doc.Cos + "\n")
-		if len(text) > 256<<10 {
-			return fmt.Errorf("oversized skill %s", name)
-		}
-		doc.Font = filepath.Join(dst, name+".md")
-		if old, ok := skills.Per(name, dst); ok && filepath.IsAbs(old.Font) {
-			if old.Font != doc.Font || old.Cos != doc.Cos || old.Descripcio != doc.Descripcio {
-				conflicts++
-				continue
-			}
-			existing++
-			text = nil
-		} else if _, err := target.Lstat(name + ".md"); !os.IsNotExist(err) {
-			return fmt.Errorf("occupied destination %s", name)
-		}
-		data, err := json.Marshal(refs)
+		e, n, err := prepare(item, dst)
 		if err != nil {
 			return err
 		}
-		total += len(data) + len(text)
-		if len(data) > 8<<20 || total > 64<<20 {
+		ok, err := compatible(target, &e)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			conflicts++
+			continue
+		}
+		if e.text == nil {
+			existing++
+		}
+		total += len(e.resources) + len(e.text)
+		if total > 64<<20 {
 			return errors.New("resource budget exceeded")
 		}
-		if saved, err := target.ReadFile(skills.BundlePath(doc)); err == nil {
-			if !bytes.Equal(saved, data) {
-				conflicts++
-				continue
-			}
-			data = nil
-		} else if !os.IsNotExist(err) {
-			return err
-		}
-		plan = append(plan, entry{doc, text, data})
-		files += len(refs)
+		plan = append(plan, e)
+		files += n
 	}
-	fmt.Printf("active=%d accepted=%d existing=%d conflicts=%d resources=%d apply=%t\n", len(seen), len(plan), existing, conflicts, files, apply)
+	return applyPlan(target, plan, files, existing, conflicts, apply)
+}
+func prepare(item skillimport.Found, dst string) (entry, int, error) {
+	name := item.Name
+	body, refs, err := collect(item)
+	if err != nil {
+		return entry{}, 0, fmt.Errorf("%s: %w", name, err)
+	}
+	doc, ok := skills.ParseNamed(body, "", name)
+	if !ok || doc.Nom != name || strings.ContainsAny(doc.Descripcio, "\r\n") || len(doc.Descripcio) > 4096 {
+		return entry{}, 0, fmt.Errorf("invalid skill %s", name)
+	}
+	text := []byte("---\nname: " + name + "\ndescription: " + doc.Descripcio + "\n---\n" + doc.Cos + "\n")
+	if len(text) > 256<<10 {
+		return entry{}, 0, fmt.Errorf("oversized skill %s", name)
+	}
+	doc.Font = filepath.Join(dst, name+".md")
+	data, err := json.Marshal(refs)
+	if err != nil || len(data) > 8<<20 {
+		return entry{}, 0, errors.New("resource budget exceeded")
+	}
+	return entry{doc, text, data}, len(refs), nil
+}
+func compatible(target *os.Root, e *entry) (bool, error) {
+	dst, doc, name := target.Name(), e.doc, e.doc.Nom
+	if old, ok := skills.Per(name, dst); ok && filepath.IsAbs(old.Font) {
+		if old.Font != doc.Font || old.Cos != doc.Cos || old.Descripcio != doc.Descripcio {
+			return false, nil
+		}
+		e.text = nil
+	} else if _, err := target.Lstat(name + ".md"); !os.IsNotExist(err) {
+		return false, fmt.Errorf("occupied destination %s", name)
+	}
+	if saved, err := target.ReadFile(skills.BundlePath(doc)); err == nil {
+		if !bytes.Equal(saved, e.resources) {
+			return false, nil
+		}
+		e.resources = nil
+	} else if !os.IsNotExist(err) {
+		return false, err
+	}
+	return true, nil
+}
+func applyPlan(target *os.Root, plan []entry, files, existing, conflicts int, apply bool) error {
+	fmt.Printf("active=%d accepted=%d existing=%d conflicts=%d resources=%d apply=%t\n", len(plan)+conflicts, len(plan), existing, conflicts, files, apply)
 	if !apply {
 		return nil
 	}
@@ -163,7 +186,7 @@ func collect(item skillimport.Found) (string, skills.HermesBundle, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	refs := skills.HermesBundle{}
 	body := ""
 	size := 0
@@ -171,11 +194,8 @@ func collect(item skillimport.Found) (string, skills.HermesBundle, error) {
 		if err != nil {
 			return err
 		}
-		if path == "." {
-			return nil
-		}
 		first, _, _ := strings.Cut(path, "/")
-		if strings.HasPrefix(d.Name(), ".") || (!allowed[first] && path != "SKILL.md") {
+		if path != "." && (strings.HasPrefix(d.Name(), ".") || (!allowed[first] && path != "SKILL.md")) {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
@@ -187,29 +207,12 @@ func collect(item skillimport.Found) (string, skills.HermesBundle, error) {
 		if !d.Type().IsRegular() || strings.ContainsAny(path, "\\\n\r") || len(path) > 512 {
 			return fmt.Errorf("invalid reference %q", path)
 		}
-		f, err := root.Open(filepath.FromSlash(path))
+		raw, err := readResource(root, path)
 		if err != nil {
 			return err
-		}
-		defer f.Close()
-		raw, err := io.ReadAll(io.LimitReader(f, (256<<10)+1))
-		if err != nil {
-			return err
-		}
-		if len(raw) > 256<<10 {
-			return fmt.Errorf("oversized reference %s", path)
-		}
-		if strings.HasSuffix(path, ".pdf") {
-			cmd := exec.Command("pdftotext", "-", "-")
-			cmd.Stdin = bytes.NewReader(raw)
-			raw, err = cmd.Output()
-			if err != nil {
-				return fmt.Errorf("extract PDF: %w", err)
-			}
-			raw = append([]byte("[PDF text only]\n"), raw...)
 		}
 		size += len(raw)
-		if size > 8<<20 || len(raw) > 256<<10 || !utf8.Valid(raw) || bytes.IndexByte(raw, 0) >= 0 {
+		if size > 8<<20 {
 			return fmt.Errorf("invalid text or size %s", path)
 		}
 		if path == "SKILL.md" {
@@ -220,4 +223,32 @@ func collect(item skillimport.Found) (string, skills.HermesBundle, error) {
 		return nil
 	})
 	return body, refs, err
+}
+
+func readResource(root *os.Root, path string) ([]byte, error) {
+	f, err := root.Open(filepath.FromSlash(path))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	raw, err := io.ReadAll(io.LimitReader(f, (256<<10)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > 256<<10 {
+		return nil, fmt.Errorf("oversized reference %s", path)
+	}
+	if strings.HasSuffix(path, ".pdf") {
+		cmd := exec.Command("pdftotext", "-", "-")
+		cmd.Stdin = bytes.NewReader(raw)
+		raw, err = cmd.Output()
+		if err != nil {
+			return nil, fmt.Errorf("extract PDF: %w", err)
+		}
+		raw = append([]byte("[PDF text only]\n"), raw...)
+	}
+	if len(raw) > 256<<10 || !utf8.Valid(raw) || bytes.IndexByte(raw, 0) >= 0 {
+		return nil, fmt.Errorf("invalid text %s", path)
+	}
+	return raw, nil
 }
