@@ -4,6 +4,10 @@
 
 - El navegador que engega Gregal es tanca sempre amb ell, també si el procés s’atura de cop. Abans podien quedar desenes de Chromes invisibles ocupant processador i memòria.
 
+## v2.1.92 - 2026-12-28 - Gregal Sans Cala 1.1
+
+- **Gregal Sans Cala 1.1.** Al web, a Android i a l’escriptori, les lletres són més amples i menys altes. Hem ajustat els espais entre caràcters i l’amplada de les xifres per facilitar la lectura en pantalles petites.
+
 ## v2.1.91 - 2026-12-28 - Progrés a Codi i calaix de les rutines
 
 - **Codi.** Les dates ja no es confonen amb carpetes quan es reparteix una investigació. Les cerques eviten còpies Git internes i les exploracions llargues informen del progrés abans de demanar més passos.

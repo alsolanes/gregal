@@ -268,7 +268,7 @@ func TestWindAndroidCreateMenuDiscovery(t *testing.T) {
 
 func TestCalaDiscovery(t *testing.T) {
 	for _, q := range []string{"Quina tipografia fa servir l’escriptori de Gregal?", "Which font does the Gregal desktop app use?", "Quina és la tipografia del web?", "Can I use the same font on Android?"} {
-		if !strings.Contains(ProductBrief(q), "gregal-tipografia:") {
+		if brief := ProductBrief(q); !strings.Contains(brief, "gregal-tipografia:") || !strings.Contains(brief, "Gregal Sans Cala 1.1") {
 			t.Error(q)
 		}
 	}
