@@ -1611,14 +1611,7 @@ fun SessionsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     item { Spacer(Modifier.height(12.dp)) }
                 }
                 if (sessions.isNotEmpty()) item {
-                    OutlinedTextField(filtre, { filtre = it }, Modifier.fillMaxWidth(),
-                        placeholder = { Text(tr(lang, "app.sess.search"), color = Faint) }, singleLine = true,
-                        leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Muted) },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Superficie, unfocusedContainerColor = Superficie,
-                            unfocusedBorderColor = Color.Transparent, focusedBorderColor = Sea.copy(alpha = 0.6f),
-                        ))
+                    StudioSearch(lang, filtre, tr(lang, "app.sess.search"), Modifier) { filtre = it }
                     Spacer(Modifier.height(4.dp))
                 }
                 if (sessions.isEmpty() && active == null && carregant) item { LoadingBoard(lang) }
