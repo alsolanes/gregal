@@ -37,7 +37,14 @@ func documents(dir string, headers bool) []Skill {
 		return nil
 	}
 	defer func() { _ = root.Close() }()
-	return scanDocuments(root.FS(), dir, headers)
+	cat := scanDocuments(root.FS(), dir, headers)
+	if filepath.Base(filepath.Dir(dir)) == "wind-skills" {
+		terms := windTerms(root)
+		for i := range cat {
+			cat[i].SearchTerms = terms[cat[i].Nom]
+		}
+	}
+	return cat
 }
 func scanDocuments(files fs.FS, dir string, headers bool) []Skill {
 	var out []Skill
