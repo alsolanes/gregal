@@ -83,17 +83,29 @@ func writeVars(cmd string, vars map[string]shellVar) string {
 		case c == quote:
 			quote = 0
 		case c == '$' && quote != '\'':
-			if m := reVarUse.FindStringSubmatch(cmd[i:]); m != nil {
-				if v, ok := vars[m[1]+m[2]]; ok && v.value != "" && i >= v.from && (v.value != freshTemp || wholeWord(cmd, i, i+len(m[0]))) {
-					out.WriteString(v.value)
-					i += len(m[0]) - 1
-					continue
-				}
+			if value, n := valueAt(cmd, i, vars); n > 0 {
+				out.WriteString(value)
+				i += n - 1
+				continue
 			}
 		}
 		out.WriteByte(c)
 	}
 	return out.String()
+}
+
+// valueAt is what the variable at i is worth there and how long its name is;
+// 0 if it cannot be known.
+func valueAt(cmd string, i int, vars map[string]shellVar) (string, int) {
+	m := reVarUse.FindStringSubmatch(cmd[i:])
+	if m == nil {
+		return "", 0
+	}
+	v := vars[m[1]+m[2]]
+	if v.value == "" || i < v.from || v.value == freshTemp && !wholeWord(cmd, i, i+len(m[0])) {
+		return "", 0
+	}
+	return v.value, len(m[0])
 }
 
 // wholeWord: if mktemp fails the variable is empty and "$tmp"/etc is /etc, so
