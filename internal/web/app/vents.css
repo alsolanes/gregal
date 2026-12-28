@@ -241,11 +241,12 @@ html body.shell-winds .vw-feina-h { color:var(--ink); font-size:15px; margin:28p
 html body.shell-winds .vw-feina-n { padding:0; background:none; color:var(--muted); font-weight:500; font-size:14px; }
 html body.shell-winds .vw-feina-auto .auto-row { padding:14px 16px; border:1px solid var(--line); border-radius:16px; }
 html body.shell-winds .vw-feina-auto .auto-row + .auto-row { margin-top:10px; }
-html body.shell-winds .vw-feina-auto .auto-actions { margin-left:auto; justify-content:flex-end; }
-html body.shell-winds .vw-feina-auto .auto-btn { min-height:30px; padding:0 12px; border-radius:999px; font-size:13px; }
+html body.shell-winds :is(.vw-feina-auto,.vw-embed) .auto-row .auto-actions { margin-left:auto; justify-content:flex-end; }
+html body.shell-winds .resp-list > .auto-btn { justify-self:start; align-self:flex-start; }
+html body.shell-winds :is(.vw-feina-auto,.vw-embed) .auto-btn { min-height:30px; padding:0 12px; border-radius:999px; font-size:13px; }
 @media (hover:hover) {
-  html body.shell-winds .vw-feina-auto .auto-row .auto-btn.subtle { order:-1; opacity:0; transition:opacity .15s ease; }
-  html body.shell-winds .vw-feina-auto .auto-row:is(:hover,:focus-within) .auto-btn.subtle { opacity:1; }
+  html body.shell-winds :is(.vw-feina-auto,.vw-embed) .auto-row .auto-btn.subtle { order:-1; opacity:0; transition:opacity .15s ease; }
+  html body.shell-winds :is(.vw-feina-auto,.vw-embed) .auto-row:is(:hover,:focus-within) .auto-btn.subtle { opacity:1; }
 }
 html body.shell-winds .vw-feina-sec .vw-ask { border-radius:16px; }
 
