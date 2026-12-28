@@ -83,11 +83,17 @@ class CodiDrawerTest {
         ui.runOnIdle { assertTrue(vm.windAutonomous.value.isEmpty()) }
     }
 
+    @Test fun chatsOpenTheConversationList() {
+        val vm = vm()
+        drawer(vm)
+        ui.onNodeWithText(navLabel("ca", NavDest.Chats)).performScrollTo().performClick()
+        ui.runOnIdle { assertEquals(NavDest.Chats, vm.ventsPanel.value) }
+    }
+
     @Test fun websitesAreAccessibleFromTheDrawer() {
         val vm = vm()
         drawer(vm)
-        ui.onNodeWithTag("drawer-more").performScrollTo().performClick()
-        ui.onNodeWithText(webCopy("ca", "title")).performScrollTo().performClick()
+        ui.onNodeWithText(navLabel("ca", NavDest.Projects)).performScrollTo().performClick()
         ui.runOnIdle { assertEquals(Screen.Webs, vm.screen.value) }
     }
 

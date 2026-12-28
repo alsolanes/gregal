@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.84 - 2026-12-28 - Menús més ordenats al web, a l’escriptori i a Android
+
+- **Web i escriptori.** El selector d’espais mostra una llista amb icones, descripcions i una marca a l’espai actiu. Al menú de conversa de Codi, la vista i l’exportació van abans de les eines avançades i Desfés queda al final. Pots recórrer les opcions amb les fletxes.
+- **Android.** Nova conversa i Xats tenen accessos diferents. Projectes obre els projectes web des del menú lateral. Les eines queden agrupades i Configuració continua fixa al peu. Al menú del xat, Permisos apareix abans de l’autonomia.
+
 ## v2.1.83 - 2026-12-28 - Codi crea apps que funcionen de seguida i pantalles més polides
 
 - **Codi fa apps que funcionen de seguida.** En començar un projecte nou ja no tria serveis que demanen un compte o una clau que ningú li ha donat, tret que li ho demanis.

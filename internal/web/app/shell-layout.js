@@ -87,6 +87,7 @@
     for(const [b,key] of items.reverse()) if(b) {
       const icon=b.innerHTML;
       b.className='ghost calma-moved';
+      b.setAttribute('role','menuitem');
       b.innerHTML='<span class="calma-ico">'+icon+'</span> <span data-i18n="'+key+'">'+title(key)+'</span>';
       moreMenu.prepend(b);
     }

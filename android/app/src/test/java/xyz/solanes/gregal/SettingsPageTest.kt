@@ -64,11 +64,11 @@ class SettingsPageTest {
     // positionInRoot: boundsInRoot is clipped to 0 for rows scrolled out of the drawer.
     private fun top(text: String) = ui.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
 
-    @Test fun `the drawer keeps only what the bottom bar does not have, and Settings at the foot`() {
+    @Test fun `the drawer puts chats and projects before tools and pins Settings at the foot`() {
         drawer("ca")
         // La barra del mòbil deixa Avui i Feina al calaix.
         for (gone in listOf("Converses", "Totes les converses", "Tots els vents")) ui.onNodeWithText(gone).assertDoesNotExist()
-        val order = listOf("Nova conversa", "Inici", "Avui", "Feina", "Automatitzacions", "Desat")
+        val order = listOf("Nova conversa", "Xats", "Avui", "Projectes", "Feina", "Eines", "Automatitzacions", "Desat")
         val tops = order.map(::top)
         for (i in 1 until order.size) assertTrue("${order[i - 1]} above ${order[i]}: $tops", tops[i - 1] < tops[i])
         // Configuració is pinned at the foot: scrolling to the last space leaves it below, where it was.
