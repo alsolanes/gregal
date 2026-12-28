@@ -16,6 +16,14 @@ func TestProductDiscovery(t *testing.T) {
 		t.Fatal("unrelated prompt")
 	}
 }
+func TestMenuDiscovery(t *testing.T) {
+	for _, q := range []string{"On són els xats al menú lateral d’Android?", "How do I open the spaces menu?"} {
+		if !strings.Contains(ProductBrief(q), "gregal-menus:") {
+			t.Error(q)
+		}
+	}
+}
+
 func TestBudgetSearch(t *testing.T) {
 	t.Setenv("GREGAL_SKILL_INDEX_CHARS", "512")
 	var cat []Skill

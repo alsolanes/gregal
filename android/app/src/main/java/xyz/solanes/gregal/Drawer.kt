@@ -158,21 +158,25 @@ fun GregalDrawerContent(
                     if (!local && admin) DrawerRow(tr(lang, "app.nav.github"), false, { close(); vm.obreGithub() }, Icons.Rounded.Code)
                 } else {
                     // El que es fa servir cada dia, i prou. La resta, sota «Més», plegat.
-                    for (dest in listOf(NavDest.Home, NavDest.Today, NavDest.Projects, NavDest.Work)) {
-                        DrawerRow(navLabel(lang, dest), dest == NavDest.Work && screen == Screen.Feina,
+                    for (dest in listOf(NavDest.Chats, NavDest.Today, NavDest.Projects, NavDest.Work)) {
+                        DrawerRow(navLabel(lang, dest), when (dest) {
+                            NavDest.Work -> screen == Screen.Feina
+                            NavDest.Projects -> screen == Screen.Webs
+                            else -> home && panel == dest
+                        },
                             { close(); vm.openTab(dest) }, navIcon(dest),
                             badge = if (dest == NavDest.Work) feinaBadge(vm.windAsks.collectAsState().value.size, tasks) else 0)
                     }
+                    DrawerSection(if (en) "Tools" else "Eines")
                     val running = tasks.orEmpty().count { it.running }
                     DrawerRow(tr(lang, "nav.automations"), screen in setOf(Screen.Automatitzacions, Screen.Jobs, Screen.Flows), { nav(Screen.Automatitzacions) }, Icons.Rounded.Alarm, badge = running)
                     DrawerRow(tr(lang, "saved.title"), screen == Screen.Desat, { nav(Screen.Desat) }, Icons.Rounded.Bookmark)
-                    val moreScreens = setOf(Screen.Docs, Screen.Notes, Screen.Webs)
+                    val moreScreens = setOf(Screen.Docs, Screen.Notes)
                     var more by remember { mutableStateOf(screen in moreScreens || home && panel == "explore") }
                     DrawerMoreToggle(lang, more) { more = !more }
                     if (more) {
                         DrawerRow(tr(lang, "docs.home"), screen == Screen.Docs, { close(); vm.openDocsHome() }, Icons.AutoMirrored.Rounded.Article)
                         DrawerRow(tr(lang, "nav.notes"), screen == Screen.Notes, { nav(Screen.Notes); vm.loadNotes() }, Icons.Rounded.EditNote)
-                        DrawerRow(webCopy(lang, "title"), screen == Screen.Webs, { nav(Screen.Webs) }, Icons.Rounded.Language)
                         // Explora (biblioteca, wiki, regles, el que ha après…).
                         DrawerRow(ventsCopy(lang, "explore"), home && panel == "explore", { close(); vm.openVentsPanel("explore") }, Icons.Rounded.AutoAwesome)
                         DrawerRow(codeNewLabel(lang), false, { close(); vm.codeInVents() }, Icons.Rounded.Code)
@@ -211,8 +215,8 @@ internal fun drawerRecentSessions(sessions: List<SessionInfo>, project: String, 
 @Composable
 private fun DrawerSection(label: String) {
     Text(
-        label, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold, color = Faint,
-        modifier = Modifier.padding(start = 14.dp, top = 16.dp, bottom = 4.dp),
+        label, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold, color = Muted,
+        modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 4.dp),
     )
 }
 
@@ -224,19 +228,19 @@ private fun DrawerRow(label: String, selected: Boolean, onClick: () -> Unit, ico
 @Composable
 private fun DrawerRow(label: String, selected: Boolean, onClick: () -> Unit, muted: Boolean = false, badge: Int = 0,
                       trailing: (@Composable () -> Unit)? = null, icon: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(12.dp)
     Row(
         Modifier.fillMaxWidth().clip(shape)
-            .background(if (selected) SeaSoft(0.14f) else Color.Transparent)
+            .background(if (selected) SeaSoft(0.11f) else Color.Transparent)
             .clickable(onClick = onClick)
             .semantics { this.selected = selected }
             .heightIn(min = 48.dp).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CompositionLocalProvider(LocalContentColor provides when { selected -> Sea; muted -> Faint; else -> Muted }) {
-            Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { icon() }
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { icon() }
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Text(
             label, fontSize = GregalSize.body, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = when { selected -> Ink; muted -> Muted; else -> Tinta },

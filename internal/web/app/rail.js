@@ -38,13 +38,13 @@
         clic: () => { if (PRODUCT_ACTUAL !== 'vents') location.href = '/vents/'; else tancaDocs(); } },
       { id: 'codi', key: 'product.codi', alt: 'Codi', actiu: () => PRODUCT_ACTUAL === 'codi' && !docsOn(),
         clic: () => { if (PRODUCT_ACTUAL !== 'codi') location.href = window.gregalDesktop ? '/' : '/codi/'; else tancaDocs(); } },
+      { id: 'persistent', key: 'home.persistent', alt: 'Persistent', clic: () => window.gregalPersistent?.() },
       { id: 'docs', key: 'nav.docs', alt: 'Docs', actiu: docsOn,
         clic: () => window.gregalDocs && window.gregalDocs.home && window.gregalDocs.home() },
       { id: 'design', key: 'attach.design', alt: 'Estudi gràfic', clic: () => window.gregalDesign?.() },
-      { id: 'news', key: 'home.news', alt: 'Notícies', clic: () => window.gregalNews?.open() },
-      { id: 'persistent', key: 'home.persistent', alt: 'Persistent', clic: () => window.gregalPersistent?.() },
       { id: 'notes', key: 'notes.title', alt: 'Notes', premut: () => document.body.classList.contains('qn-on'),
         clic: () => window.gregalQuickNotes && window.gregalQuickNotes.toggle() },
+      { id: 'news', key: 'home.news', alt: 'Notícies', clic: () => window.gregalNews?.open() },
     ];
     if (!window.gregalDesktop) llista.unshift({ id:'general', key:'product.general', alt:'General', actiu:()=>PRODUCT_ACTUAL==='general'&&!docsOn(), clic:()=>{if (PRODUCT_ACTUAL === 'general') tancaDocs(); else location.href='/';} });
     llista.push({ id: 'navegador', key: 'nav.browser', alt: 'Navegador',
@@ -131,8 +131,7 @@
     const list = shown();
     const i = list.findIndex(({b}) => b === document.activeElement);
     const n = list.length;
-    const cols=getComputedStyle(nav).gridTemplateColumns.split(' ').length;
-    const dest = {ArrowDown:i+cols<n?i+cols:i%cols, ArrowUp:i>=cols?i-cols:i+Math.floor((n-1-i)/cols)*cols, ArrowRight:(i+1)%n, ArrowLeft:(i+n-1)%n, Home:0, End:n-1}[e.key];
+    const dest = {ArrowDown:(i+1)%n, ArrowUp:(i+n-1)%n, ArrowRight:(i+1)%n, ArrowLeft:(i+n-1)%n, Home:0, End:n-1}[e.key];
     if (typeof dest === 'number') { e.preventDefault(); list[dest].b.focus(); }
     if (e.key === 'Escape') { e.preventDefault(); nav.hidePopover(); anchor?.focus(); }
   });
@@ -153,10 +152,10 @@
       anchor = b;
       pinta();
       const r = b.getBoundingClientRect();
-      nav.style.left = Math.max(8,Math.min(innerWidth-584,r.left))+'px';
+      nav.showPopover({source:b});
+      nav.style.left = Math.max(8,Math.min(innerWidth-nav.offsetWidth-8,r.left))+'px';
       nav.style.top = r.bottom+6+'px';
       nav.style.maxHeight = Math.max(80,innerHeight-r.bottom-16)+'px';
-      nav.showPopover();
       (nav.querySelector('[aria-current="page"]:not([hidden])') || shown()[0].b).focus();
     });
     return b;

@@ -2,6 +2,9 @@ package xyz.solanes.gregal
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -76,6 +79,8 @@ internal fun GregalMenuItem(
     /** Al lloc de la icona: una cara, una miniatura. */
     leading: (@Composable () -> Unit)? = null,
 ) {
+    val row = modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(12.dp))
+        .background(if (checked && enabled) SeaSoft(0.11f) else Color.Transparent)
     val danger = tone == MenuTone.Danger
     val textColor = when {
         !enabled -> Faint
@@ -90,14 +95,14 @@ internal fun GregalMenuItem(
         else -> Muted
     }
     Row(
-        modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = 54.dp).padding(horizontal = 22.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp),
+        row.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 50.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (leading != null) leading()
-        else if (icon != null) Icon(icon, null, tint = iconTint, modifier = Modifier.size(23.dp))
+        else if (icon != null) Icon(icon, null, tint = iconTint, modifier = Modifier.size(21.dp))
         Column(Modifier.weight(1f)) {
-            Text(label, color = textColor, fontSize = GregalSize.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, color = textColor, fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal, fontSize = GregalSize.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (!help.isNullOrBlank()) Text(help, color = if (enabled) Muted else Faint,
                 fontSize = GregalSize.caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
