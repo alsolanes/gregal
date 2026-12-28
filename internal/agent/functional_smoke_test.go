@@ -165,10 +165,7 @@ func TestFunctionalAutonomousRunStopsAtToolBudget(t *testing.T) {
 			functionalReply(w, "", functionalCall(t, "read-"+functionalInputName(int(n)), "read", map[string]any{"path": path}))
 			return
 		}
-		if nonToolCalls.Add(1) == 1 {
-			functionalReply(w, "CONTINUA")
-			return
-		}
+		nonToolCalls.Add(1)
 		functionalReply(w, "bounded autonomous summary")
 	}))
 	defer server.Close()
@@ -188,8 +185,8 @@ func TestFunctionalAutonomousRunStopsAtToolBudget(t *testing.T) {
 	if got := toolCalls.Load(); got != 20 {
 		t.Fatalf("read calls=%d, want the configured 20-call budget (non-tool calls=%d, steps=%d, tools=%v, answer=%q, trace=%+v)", got, nonToolCalls.Load(), res.Steps, res.Tools, res.Answer, res.Trace)
 	}
-	if got := nonToolCalls.Load(); got != 2 {
-		t.Fatalf("non-tool model calls=%d, want one continue check and one bounded summary", got)
+	if got := nonToolCalls.Load(); got != 1 {
+		t.Fatalf("non-tool model calls=%d, want only the bounded summary", got)
 	}
 	for _, call := range res.Trace {
 		if call.Failed {

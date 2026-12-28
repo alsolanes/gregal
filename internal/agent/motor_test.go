@@ -422,3 +422,21 @@ func TestAmpliacioContinuaSiLaChecklistEsAMitges(t *testing.T) {
 		t.Fatal("sense checklist pendent i sense CONTINUA, síntesi")
 	}
 }
+
+// En autònom, el tros següent s'obre sense preguntar-ho al model, i sense
+// feina nova no se n'obre cap més.
+func TestAutonomAmpliaSensePreguntar(t *testing.T) {
+	tools.TodoClear()
+	tn := tornProva(ModeAutonomous, 1)
+	tn.Seguent()
+	c := cridaProva("r1", "read", `{"path":"a.go"}`)
+	tn.RepPas("", []llm.ToolCall{c}, nil)
+	finsAExecuta(t, tn, []Execucio{{Call: c, Sortida: "x"}})
+	if p := tn.Seguent(); p.Ordre != OrdrePasModel || p.Limit != 1+ChunkAmpliacio {
+		t.Fatalf("esperava un pas més, no l'ordre %d (límit %d)", p.Ordre, p.Limit)
+	}
+	tn.passos = tn.Limit()
+	if p := tn.Seguent(); p.Ordre != OrdreSintesi {
+		t.Fatalf("sense execucions noves toca tancar, no l'ordre %d", p.Ordre)
+	}
+}

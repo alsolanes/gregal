@@ -41,7 +41,7 @@ func Specs() []llm.ToolSpec {
 		{Name: "bash", Description: "Run a shell command and return its output. It waits up to timeout seconds (default 120, at most 600): for a build or a test run that can take minutes (a first cargo build, gradle, a big npm install) pass a larger timeout, e.g. 600, instead of letting it be cut off and starting again. Do NOT use it for anything that does not end by itself (a server, a watcher): use bash_background for that. When bash_output is available, a command still running when the wait ends (or silent for 30 seconds, or a server that says it is listening) is not killed: it moves to the background with an id for bash_output and bash_kill.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"command": str,
-				"timeout": map[string]any{"type": "integer", "description": "seconds to wait (default 120, max 600)"},
+				"timeout": map[string]any{"type": "integer", "description": "seconds to wait (default 120, or 15 for a recursive grep/find; max 600)"},
 				"bet":     betParam,
 			}, "required": []string{"command"}}},
 		{Name: "write", Description: "Write a whole file with the given content: for NEW files. To change an existing file use edit or patch: rewriting it whole is slow (every line is written again) and you can lose code you have not read. Write a file of more than ~300 lines in parts: the first part with write, then the rest with write and append: true (adds content to the end of the file), each call under ~8,000 tokens.",
@@ -139,7 +139,7 @@ func Specs() []llm.ToolSpec {
 		{Name: "bash_background", Description: "Start a long command in the background (server, build, test suite) and return an id. It does not wait: read its output with bash_output and stop it with bash_kill. Use it when a command may take longer than the 2 minutes of plain bash. To LOOK at a desktop app you are building, pass capture with part of its window title: it starts the command, waits for that new window (up to 45 seconds, so build first), attaches a screenshot and then stops the app. That is one call instead of kill + start + sleep + screenshot. settle is how many seconds to let the window draw before the capture (default 1.5); keep: true leaves the app running so you can interact with it.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"command": str,
-				"capture": str,
+				"capture": map[string]any{"type": "string", "description": "Part of the window title of a desktop app. Leave it out for servers and commands: their output is always kept for bash_output."},
 				"settle":  map[string]any{"type": "number"},
 				"keep":    map[string]any{"type": "boolean"},
 			}, "required": []string{"command"}}},

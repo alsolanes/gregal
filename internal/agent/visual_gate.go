@@ -33,7 +33,7 @@ func miraElResultat(c llm.ToolCall) bool {
 			Capture string `json:"capture"`
 		}
 		_ = json.Unmarshal([]byte(c.Function.Arguments), &a)
-		return strings.TrimSpace(a.Capture) != ""
+		return titolDeFinestra(a.Capture) != ""
 	}
 	return false
 }

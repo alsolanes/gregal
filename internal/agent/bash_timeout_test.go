@@ -56,3 +56,19 @@ func TestBashSpecOffersTheTimeout(t *testing.T) {
 	}
 	t.Fatal("no hi ha l'eina bash")
 }
+
+// Una cerca recursiva sense temps propi es talla aviat i diu com acotar-la;
+// si la crida demana temps, el té.
+func TestRecursiveSearchHasAShortDefault(t *testing.T) {
+	abans := searchTimeout
+	searchTimeout = time.Millisecond
+	defer func() { searchTimeout = abans }()
+	dir := t.TempDir()
+	_, _, err := ExecCtx(context.Background(), "", dir, "bash", `{"command":"find . -name x"}`)
+	if err == nil || !strings.Contains(err.Error(), "narrow the directory") {
+		t.Fatalf("la cerca s'havia de tallar amb guia: %v", err)
+	}
+	if _, _, err := ExecCtx(context.Background(), "", dir, "bash", `{"command":"find . -name x","timeout":60}`); err != nil {
+		t.Fatalf("amb temps propi no s'ha de tallar: %v", err)
+	}
+}

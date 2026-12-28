@@ -314,6 +314,15 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 			return "", nil, err
 		}
+		if len(a.Timeout) == 0 && tools.RecursiveSearch(a.Command) {
+			// A timed-out scan must not keep walking in the background. A
+			// deliberate long search says so with its own timeout.
+			out, err := tools.BashCtx(ctx, dir, a.Command, searchTimeout)
+			if err != nil && strings.Contains(err.Error(), "timeout") {
+				return out, nil, fmt.Errorf("search timeout (%s): narrow the directory or use the bounded grep/glob tools, which skip dependencies and nested checkouts. If the whole tree is really needed, pass a larger timeout", searchTimeout)
+			}
+			return out, nil, err
+		}
 		// The detached process store is available through bash_output. A
 		// command with vault values must finish on the path that masks them.
 		if bashDetachOn(ctx) && len(tools.ExtraEnv(ctx)) == 0 {
@@ -332,7 +341,7 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		if err := json.Unmarshal([]byte(argsJSON), &a); err != nil {
 			return "", nil, err
 		}
-		if t := strings.TrimSpace(a.Capture); t != "" {
+		if t := titolDeFinestra(a.Capture); t != "" {
 			return engegaICaptura(ctx, session, procDirOr(dir), a.Command, t, a.Settle, a.Keep)
 		}
 		p, err := Procs().StartCtx(ctx, session, procDirOr(dir), a.Command)

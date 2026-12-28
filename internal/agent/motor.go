@@ -587,6 +587,12 @@ func (t *Torn) Seguent() Pas {
 	if t.sintesiDemanada {
 		return t.pas(Pas{Ordre: OrdreSintesi, Hist: append(t.histAmbSys(), llm.Message{Role: "user", Content: t.finalPrompt()})})
 	}
+	// En autònom no es pregunta: el model ja tanca quan respon sense eines,
+	// i cada pregunta era una crida de més que, en dir FINAL, feia passar
+	// per esgotada una feina acabada. Els topalls són els de potAmpliar.
+	if t.passos >= t.Limit() && t.autonom() && t.potAmpliar() {
+		t.amplia(ChunkAmpliacio)
+	}
 	// Pressupost exhaurit: primer es pregunta al model si val la pena
 	// continuar; si no, síntesi final. Mai un torn buit. Quan el torn
 	// s'ha fet llarg (ampliacions gastades o ratxa de vermelles), la
@@ -776,6 +782,13 @@ func (t *Torn) potAmpliar() bool {
 		return false
 	}
 	return true
+}
+
+// amplia obre un tros més de n passos.
+func (t *Torn) amplia(n int) {
+	t.extres += n
+	t.ampliacions++
+	t.execsSnap = t.execs
 }
 
 // maxAmpliacions és el topall d'ampliacions del torn segons el mode.
@@ -1618,9 +1631,7 @@ func (t *Torn) RepCompactacio(room RoomResult) []Event {
 func (t *Torn) RepAmpliacio(resp string, err error) []Event {
 	if err == nil {
 		if n, ok := ParseAmpliacio(resp); ok {
-			t.extres += n
-			t.ampliacions++
-			t.execsSnap = t.execs
+			t.amplia(n)
 			return []Event{notaClau("app.ampliaSegueix", n, t.Limit())}
 		}
 	}
@@ -1630,9 +1641,7 @@ func (t *Torn) RepAmpliacio(resp string, err error) []Event {
 	// que protegeix del bucle etern és potAmpliar (execs noves des de
 	// l'última), no la paraula.
 	if fets, total := t.todoEstat(); total > 0 && fets < total {
-		t.extres += ChunkAmpliacio
-		t.ampliacions++
-		t.execsSnap = t.execs
+		t.amplia(ChunkAmpliacio)
 		motiu := "error"
 		if err == nil {
 			motiu = "«" + retallaText(resp, 60) + "»"
