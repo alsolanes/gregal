@@ -275,6 +275,9 @@ func procedureInContext(prompt []llm.Message, name, content string) bool {
 
 func procedureExcerpt(sk skills.Skill, room int) string {
 	body := "SKILL " + sk.Nom + "\n\n" + sk.Cos
+	if hint := skills.BundleFor(sk).Hint(); hint != "" {
+		body = "SKILL " + sk.Nom + "\n\n" + trimTrace(hint, 900) + "\n" + sk.Cos
+	}
 	shown := body
 	if len(body) > room {
 		shown = trimTrace(body, room) + "\n[Excerpt. Open the full skill by name before following incomplete steps.]"

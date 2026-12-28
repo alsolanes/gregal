@@ -100,14 +100,18 @@ func readSkillFile(ctx context.Context, cwd, nom, fitxer string, extra ...string
 			return "", nil, err
 		}
 	}
+	bundle := skills.BundleFor(s)
 	if fitxer = strings.TrimSpace(fitxer); fitxer != "" {
+		if text, ok := bundle[fitxer]; ok {
+			return "SKILL " + s.Nom + " · " + fitxer + "\n\n" + text, nil, nil
+		}
 		text, err := skills.Fitxer(s, fitxer)
 		if err != nil {
 			return "", nil, err
 		}
 		return "SKILL " + s.Nom + " · " + fitxer + "\n\n" + text, nil, nil
 	}
-	out := "SKILL " + s.Nom + "\n\n" + s.Cos
+	out := "SKILL " + s.Nom + "\n\n" + s.Cos + bundle.Hint()
 	if fs := skills.Fitxers(s); len(fs) > 0 {
 		out += "\n\nFILES in this skill (open one with the skill tool: name and file): " + strings.Join(fs, ", ")
 	}

@@ -8,6 +8,10 @@
 - **Els servidors de prova es mantenen oberts.** Si Codi demana una captura i no apareix cap finestra, el programa que ha engegat continua en marxa.
 - **Els clics arriben al botó.** A les pàgines amb desplaçament suau, l'agent podia clicar abans d'arribar-hi i pensar-se que el formulari no funcionava.
 
+## v2.1.93 - 2026-12-28 - Vents amb recursos d’Hermes
+
+- Vents pot consultar les plantilles i referències de les skills importades amb gregal-skill-pack. Millora la cerca per nom, els termes locals i la visibilitat dels catàlegs grans.
+
 ## v2.1.92 - 2026-12-28 - Gregal Sans Cala 1.1
 
 - **Gregal Sans Cala 1.1.** Al web, a Android i a l’escriptori, les lletres són més amples i menys altes. Hem ajustat els espais entre caràcters i l’amplada de les xifres per facilitar la lectura en pantalles petites.
