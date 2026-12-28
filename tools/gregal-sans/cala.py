@@ -110,7 +110,7 @@ def metrics(base, left, right, weight):
     # La caixa de la j es mesura des del pal, sense comptar la cua.
     if base == 'j':
         left = 57 - WEIGHTS[weight][1]/2
-    sx = .967
+    sx = 1.055
     gap = 49 if base in 'abcdegoqsuCGOQS' else 59
     if base in 'ijtflIı':
         gap = 66
@@ -119,10 +119,10 @@ def metrics(base, left, right, weight):
     if base == '·':
         gap = 25
     if base in '0123456789 ':
-        return sx, 558, (558-(right+left)*sx)/2
+        return sx, 588, (588-(right+left)*sx)/2
     if base.isspace():
         return sx, 170 if base in '  ' else 253, 0
-    gap -= (weight-400)/26
+    gap -= 4 + (weight-400)/26
     return sx, round((right-left)*sx+2*gap), gap-left*sx
 
 
@@ -157,7 +157,7 @@ def build(weight):
         p, left, right = outline(base, mark, paths[base], stroke)
         sx, advance, shift = metrics(base, left, right, weight)
         pen = TTGlyphPen(None)
-        p.draw(TransformPen(Cu2QuPen(pen,.6),(sx,0,0,1.08,shift,-51)))
+        p.draw(TransformPen(Cu2QuPen(pen,.6),(sx,0,0,1.025,shift,-48)))
         glyph = pen.glyph()
         gid = name(ch)
         if len(ch) == 1:
@@ -177,9 +177,9 @@ def build(weight):
         styleName='Regular' if weight in (500,600) else style,
         typographicFamily=FAMILY, typographicSubfamily=style,
         psName=slug, fullName=FAMILY+' '+style,
-        uniqueFontIdentifier=slug+' 1.0', version='Version 1.000'))
+        uniqueFontIdentifier=slug+' 1.1', version='Version 1.100'))
     fb.setupOS2(usWeightClass=weight, sTypoAscender=970, sTypoDescender=-295,
-                usWinAscent=1010, usWinDescent=315, sxHeight=510, sCapHeight=700,
+                usWinAscent=1010, usWinDescent=315, sxHeight=485, sCapHeight=663,
                 fsSelection=32 if weight==700 else 64 if weight==400 else 0)
     fb.font['head'].macStyle = 1 if weight==700 else 0
     fb.setupPost()

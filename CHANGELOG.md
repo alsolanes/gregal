@@ -8,6 +8,10 @@
 - **Els servidors de prova es mantenen oberts.** Si Codi demana una captura i no apareix cap finestra, el programa que ha engegat continua en marxa.
 - **Els clics arriben al botó.** A les pàgines amb desplaçament suau, l'agent podia clicar abans d'arribar-hi i pensar-se que el formulari no funcionava.
 
+## v2.1.92 - 2026-12-28 - Gregal Sans Cala 1.1
+
+- **Gregal Sans Cala 1.1.** Al web, a Android i a l’escriptori, les lletres són més amples i menys altes. Hem ajustat els espais entre caràcters i l’amplada de les xifres per facilitar la lectura en pantalles petites.
+
 ## v2.1.91 - 2026-12-28 - Progrés a Codi i calaix de les rutines
 
 - **Codi.** Les dates ja no es confonen amb carpetes quan es reparteix una investigació. Les cerques eviten còpies Git internes i les exploracions llargues informen del progrés abans de demanar més passos.
