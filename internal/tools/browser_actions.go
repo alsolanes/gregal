@@ -493,9 +493,41 @@ func (b *Browser) checkPersonalControl(element string) error {
 	return nil
 }
 
+// maxHold limita quanta estona es pot mantenir premuda una tecla.
+const maxHold = 10 * time.Second
+
+// pressFor prem una tecla. Amb segons la manté premuda i n'adjunta una captura
+// feta abans de deixar-la anar: és quan es veu què fa (un joc, un teclat).
+func (b *Browser) pressFor(key string, seconds float64, changes func(string) (string, []string, error)) (string, []string, error) {
+	if seconds <= 0 {
+		if err := b.pressCombo(key); err != nil {
+			return "", nil, err
+		}
+		return changes("pressed " + key)
+	}
+	hold := min(time.Duration(seconds*float64(time.Second)), maxHold)
+	var img string
+	err := b.holdCombo(key, func() {
+		time.Sleep(hold)
+		img, _, _ = b.ScreenshotRegion(nil)
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	msg := fmt.Sprintf("held %s for %.1f s", key, hold.Seconds())
+	if img == "" {
+		return changes(msg)
+	}
+	out, imgs, err := changes(msg + "; the attached screenshot was taken while it was still down")
+	return out, append(imgs, img), err
+}
+
 // pressCombo prem una tecla o combinació: «Enter», «Control+a», «Shift+Tab»,
 // «Meta+Enter», «F5», «x».
-func (b *Browser) pressCombo(combo string) error {
+func (b *Browser) pressCombo(combo string) error { return b.holdCombo(combo, nil) }
+
+// holdCombo prem la tecla i crida mentre, si n'hi ha, abans de deixar-la anar.
+func (b *Browser) holdCombo(combo string, mentre func()) error {
 	parts := strings.Split(combo, "+")
 	if strings.HasSuffix(combo, "++") || combo == "+" {
 		parts = append(strings.Split(strings.TrimSuffix(combo, "++"), "+"), "+")
@@ -549,6 +581,9 @@ func (b *Browser) pressCombo(combo string) error {
 	}
 	if _, err := b.call("Input.dispatchKeyEvent", down); err != nil {
 		return err
+	}
+	if mentre != nil {
+		mentre()
 	}
 	_, err := b.call("Input.dispatchKeyEvent", map[string]any{"type": "keyUp", "key": key, "code": code, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk, "modifiers": mods})
 	time.Sleep(250 * time.Millisecond)
@@ -799,10 +834,7 @@ func browserDo(b *Browser, action string, a browserArgs, quiet bool) (string, []
 		return changes(msg)
 	case "press", "key":
 		k := firstNonEmpty(a.str("key"), a.str("text"))
-		if err := b.pressCombo(k); err != nil {
-			return "", nil, err
-		}
-		return changes("pressed " + k)
+		return b.pressFor(k, a.num("seconds"), changes)
 	case "wait":
 		msg, err := b.Wait(a.str("text"), a.str("gone"), a.str("selector"), a.num("seconds"))
 		if err != nil {
