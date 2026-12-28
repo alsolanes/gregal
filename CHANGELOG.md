@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Android, menú de model de Codi.** S'obre des de baix com la resta de menús, i «Per defecte» diu quin nivell de raonament s'aplica ara.
+- **Android, «Importa un agent» refet.** Agents, skills i destinacions en targetes, amb files que es marquen tocant-les senceres i un resum clar abans d'importar.
+
 ## v2.1.82 - 2026-12-28 - Menys permisos i menús més clars
 
 - **Menys permisos en netejar.** Gregal ja pot esborrar els fitxers temporals que ell mateix acaba de crear sense demanar permís. En canvi, ara sí que revisa les ordres que esborren en acabar (`trap`), que se li escapaven.
