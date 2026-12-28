@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v2.1.87 - 2026-12-28 - Codi prova el que fa i les webs porten fotos
+
+- **Codi prova el que fa.** Quan treballa sol, Codi obre al navegador les pàgines locals que crea, hi clica i hi escriu, i pot mantenir una tecla premuda per provar un joc. Només pot obrir pàgines del mateix ordinador i no toca el teu Chrome.
+- **Webs amb fotos de debò.** En planificar una web, Codi busca fotos i tipografies lliures en comptes de deixar-hi dibuixos provisionals. El contingut provisional queda per al que només saps tu.
+- **Respostes finals senceres i en el teu idioma.** Quan un avís intern demana revisar el resultat, la resposta torna a explicar tota la feina i no canvia a l'anglès. L'avís tampoc no surt a la conversa com si l'haguessis escrit tu.
+- **La tecla espai arriba bé a les pàgines** quan l'agent fa servir el navegador.
+- **Escriptori.** El botó de conversa nova queda alineat amb la cerca, i els errors dels documents es llegeixen sense text tècnic.
+
 ## v2.1.86 - 2026-12-28 - Vents amb skills d’Hermes, memòria més precisa i converses que pots redirigir
 
 - **Importa un agent.** Al costat de «Crea un vent», pots triar entre els perfils d’Hermes detectats al servidor per al teu compte. Revisa les skills i la personalitat abans de crear un vent o ampliar-ne un d’existent.
