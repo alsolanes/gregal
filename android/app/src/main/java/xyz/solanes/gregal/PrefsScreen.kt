@@ -521,7 +521,7 @@ private fun ServerPowersCard(vm: GregalViewModel, lang: String) {
                 textStyle = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = GregalSize.small))
             Spacer(Modifier.height(6.dp))
             androidx.compose.material3.OutlinedButton(onClick = { saving = true; vm.setServerPowers(notes = notes) { saving = false } },
-                enabled = !saving && notes != p.notes, shape = RoundedCornerShape(14.dp)) { Text(tr(lang, "app.powers.save")) }
+                enabled = !saving && notes != p.notes) { Text(tr(lang, "app.powers.save")) }
         }
     }
 }
@@ -582,7 +582,7 @@ private fun ConnectionsCard(vm: GregalViewModel, lang: String, page: PrefsPage) 
             androidx.compose.material3.Button(onClick = {
                 vm.saveConnections(org.json.JSONObject().put("add_calendar", org.json.JSONObject().put("name", calName).put("url", calUrl)), tr(lang, "app.conn.calAdded"))
                 calName = ""; calUrl = ""
-            }, enabled = calUrl.isNotBlank(), shape = RoundedCornerShape(14.dp)) { Text(tr(lang, "app.conn.add")) }
+            }, enabled = calUrl.isNotBlank()) { Text(tr(lang, "app.conn.add")) }
 
             Spacer(Modifier.height(12.dp))
         }
@@ -599,7 +599,7 @@ private fun ConnectionsCard(vm: GregalViewModel, lang: String, page: PrefsPage) 
                 androidx.compose.material3.Button(onClick = {
                     vm.saveConnections(org.json.JSONObject().put("mail", org.json.JSONObject().put("host", "imap.gmail.com").put("port", 993).put("user", mailUser).put("password", mailPass)), tr(lang, "app.conn.mailOk"))
                     mailPass = ""
-                }, enabled = mailUser.isNotBlank() && (mailPass.isNotBlank() || cs.mailConnected), shape = RoundedCornerShape(14.dp)) {
+                }, enabled = mailUser.isNotBlank() && (mailPass.isNotBlank() || cs.mailConnected)) {
                     Text(tr(lang, if (cs.mailConnected) "app.conn.save" else "app.conn.connect"))
                 }
                 if (cs.mailConnected) TextButton(onClick = { vm.saveConnections(org.json.JSONObject().put("remove_mail", true), tr(lang, "app.conn.mailOff")) }) { Text(tr(lang, "app.conn.disconnect"), color = Sea) }
@@ -622,7 +622,7 @@ private fun ConnectionsCard(vm: GregalViewModel, lang: String, page: PrefsPage) 
             androidx.compose.material3.Button(onClick = {
                 vm.saveConnections(org.json.JSONObject().put("briefing", org.json.JSONObject().put("enabled", briefOn).put("time", briefTime).put("wind", briefWind)),
                     tr(lang, if (briefOn) "app.conn.briefOk" else "app.conn.briefOff"))
-            }, enabled = !briefOn || (briefWind.isNotBlank() && Regex("^\\d{2}:\\d{2}$").matches(briefTime)), shape = RoundedCornerShape(14.dp)) { Text(tr(lang, "app.conn.save")) }
+            }, enabled = !briefOn || (briefWind.isNotBlank() && Regex("^\\d{2}:\\d{2}$").matches(briefTime))) { Text(tr(lang, "app.conn.save")) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { vm.testConnections() }, contentPadding = PaddingValues(0.dp)) { Text(tr(lang, "app.conn.test"), color = Sea) }

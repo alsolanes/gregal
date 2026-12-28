@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Codi, panells estables.** Fitxers, Canvis, Terminal i la resta fan la mateixa amplada: canviar de pestanya ja no mou el xat.
+- **Android, formes coherents.** Els camps, els botons i les targetes tenen la mateixa forma a totes les pantalles, i les files del calaix queden alineades.
 - **Android, menú de model de Codi.** S'obre des de baix com la resta de menús, i «Per defecte» diu quin nivell de raonament s'aplica ara.
 - **Android, «Importa un agent» refet.** Agents, skills i destinacions en targetes, amb files que es marquen tocant-les senceres i un resum clar abans d'importar.
 

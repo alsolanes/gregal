@@ -311,7 +311,8 @@ object GregalChat {
 
 /** Les formes de Material alineades amb [GregalShape]. */
 fun gregalShapes() = Shapes(
-    extraSmall = GregalShape.xs, small = GregalShape.sm, medium = GregalShape.md,
+    // Material draws text fields, menus and snackbars with extraSmall.
+    extraSmall = RoundedCornerShape(14.dp), small = GregalShape.sm, medium = GregalShape.md,
     large = GregalShape.lg, extraLarge = GregalShape.xl,
 )
 

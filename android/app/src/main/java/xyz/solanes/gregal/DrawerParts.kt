@@ -48,10 +48,10 @@ internal fun NewConversationButton(lang: String, onClick: () -> Unit) {
 @Composable
 internal fun PersistentCard(lang: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(GregalShape.large)
-        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp).testTag("drawer-persistent"),
+        .clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 14.dp).testTag("drawer-persistent"),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.AllInclusive, null, tint = Muted, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
+        Icon(Icons.Rounded.AllInclusive, null, tint = Muted, modifier = Modifier.padding(horizontal = 2.dp).size(22.dp))
+        Spacer(Modifier.width(14.dp))
         Text(if (lang == "en") "Persistent tasks" else "Tasques persistents", color = Ink, fontSize = GregalSize.body)
     }
 }

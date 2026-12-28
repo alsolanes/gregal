@@ -44,7 +44,7 @@ class CodiShotsTest {
         ui.mainClock.autoAdvance = false
         ui.setContent {
             CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = pal.scheme()) {
+                MaterialTheme(colorScheme = pal.scheme(), typography = gregalTypography(), shapes = gregalShapes()) {
                     Box(Modifier.background(Pagina).fillMaxSize().testTag("shot")) { content() }
                 }
             }
