@@ -44,7 +44,7 @@ class CodiShotsTest {
         ui.mainClock.autoAdvance = false
         ui.setContent {
             CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = pal.scheme()) {
+                MaterialTheme(colorScheme = pal.scheme(), typography = gregalTypography(), shapes = gregalShapes()) {
                     Box(Modifier.background(Pagina).fillMaxSize().testTag("shot")) { content() }
                 }
             }
@@ -135,5 +135,36 @@ class CodiShotsTest {
             {"ID":"b2","Kind":"temporary","Card":{"Titol":"publica-web"},"Text":"1. Comprova els enllaços.\n2. Puja els canvis.","Due":1767700000}],
             "Learning":{"Drafts":[{"ID":"d1","Name":"copia","Description":"x"}],"Quality":{"b2":{"Uses":4,"Passed":3,"Helpful":2}},"Advice":{"b2":"recheck"}}}"""),
             "ca", false, { _, _, _ -> }) {}
+    }
+
+    @Test fun menuModelClar() = shot("menu-model-clar", LightPal) { modelMenu() }
+    @Test fun menuModelFosc() = shot("menu-model-fosc", DarkPal) { modelMenu() }
+
+    @Composable
+    private fun modelMenu() = Column {
+        ModelMenuContent("ca", listOf(ProviderInfo(name = "casa", key = "sí"), ProviderInfo(name = "nuvol", key = "sí")),
+            mapOf("casa" to listOf("mistral-nano", "qwen-coder"), "nuvol" to listOf("deepseek-v4.1-flash")),
+            ServerState(provider = "casa", model = "mistral-nano", thinkOptions = listOf("default", "no", "low", "high"), thinkEffective = "low"),
+            ModelMeta(caps = mapOf("casa/mistral-nano" to ModelCaps(true, true))), {}, {}, {}, {})
+    }
+
+    @Test fun importaAgentClar() = shot("importa-agent-clar", LightPal) { importAgent() }
+    @Test fun importaAgentFosc() = shot("importa-agent-fosc", DarkPal) { importAgent() }
+
+    @Composable
+    private fun importAgent() = Column(Modifier.padding(vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        ProfileNoticeCard(AgentOffer("a", "1", "Hermes · casa", 4), "ca", {}) {}
+        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ImportNote("Agents detectats. Tria quin vols importar.")
+            ImportGroup { ImportSource("Hermes · casa") {}; ImportSource("Hermes · feina") {} }
+            ImportGroup {
+                ImportCheck("Totes", false, {}, help = "1 de 2")
+                ImportCheck("publica-web", true, {}, help = "web", open = {})
+                ImportCheck("copia", false, {}, open = {})
+            }
+            ImportHeading("On les vols?")
+            ImportGroup { ImportChoice("Un vent nou", true) {}; ImportChoice("Vents concrets", false) {} }
+            ImportList("Ja hi són", listOf("copia"))
+        }
     }
 }

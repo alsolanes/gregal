@@ -83,7 +83,7 @@ class GalleryTest {
         ui.mainClock.autoAdvance = false
         ui.setContent {
             CompositionLocalProvider(LocalPal provides pal, LocalOffline provides vm.offline.collectAsState().value, LocalWindMotion provides false, LocalAvatarTheme provides "pelut") {
-                MaterialTheme(colorScheme = pal.scheme()) { GregalBg { key(now.value, instead.value) { instead.value?.invoke() ?: page(now.value, vm, pal) } } }
+                MaterialTheme(colorScheme = pal.scheme(), typography = gregalTypography(), shapes = gregalShapes()) { GregalBg { key(now.value, instead.value) { instead.value?.invoke() ?: page(now.value, vm, pal) } } }
             }
         }
         fun shoot(file: String, s: Screen, other: (@Composable () -> Unit)? = null, before: () -> Unit = {}) {

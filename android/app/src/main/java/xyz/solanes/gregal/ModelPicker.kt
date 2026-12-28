@@ -154,11 +154,11 @@ fun ModelPickerContent(lang: String, providers: List<ProviderInfo>, models: Map<
                        state: ServerState, onSelect: (String) -> Unit, onSettings: () -> Unit,
                        meta: ModelMeta = ModelMeta()) {
     var query by rememberSaveable { mutableStateOf("") }
-    Column(Modifier.width(320.dp)) {
+    Column(Modifier.fillMaxWidth()) {
         if (providers.none { it.canListModels() }) {
             ProviderSettingsCta(lang, onSettings)
         } else {
-            Column(Modifier.padding(horizontal = 10.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
                 val directory = ModelSearch(lang, query, { query = it }, providers, models, meta)
                 val groups = configuredModelChoices(providers, models, query, meta, directory.filters)
                 LazyColumn(Modifier.fillMaxWidth().height(280.dp)) {
@@ -175,7 +175,7 @@ fun ModelPickerContent(lang: String, providers: List<ProviderInfo>, models: Map<
                     }
                 }
             }
-            TextButton(onClick = onSettings, modifier = Modifier.padding(horizontal = 4.dp)) {
+            TextButton(onClick = onSettings, modifier = Modifier.padding(horizontal = 10.dp)) {
                 Text(tr(lang, "prefs.title"))
             }
         }

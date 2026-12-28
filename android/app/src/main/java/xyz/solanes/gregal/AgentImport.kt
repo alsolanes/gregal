@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -85,20 +86,30 @@ internal fun ProfileNotice(conn: Conn, lang: String, open: (AgentOffer) -> Unit)
     }
     val src = offer ?: return
     val ca = lang == "ca"
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Text(if (src.count == 0) (if (ca) "He trobat l’agent " else "I found the agent ") + src.label else (if (ca) "He trobat " else "I found ") + src.count + (if (ca) " skills de " else " skills from ") + src.label, color = Muted)
-        Row {
-            TextButton(onClick = { offer = null; open(src) }) { Text(if (ca) "Crea un vent" else "Create a wind") }
-            if (src.count > 0) TextButton(onClick = { offer = null; open(src.copy(create = false)) }) { Text(if (ca) "Importa skills" else "Import skills") }
-            TextButton(onClick = {
-                offer = null
-                scope.launch {
-                    val ok = withContext(Dispatchers.IO) { runCatching {
-                        conn.api().importAgent(JSONObject().put("Source", src.id).put("Revision", src.revision).put("Dismiss", true))
-                    }.isSuccess }
-                    if (!ok) offer = src
-                }
-            }) { Text(if (ca) "Descarta" else "Dismiss") }
+    ProfileNoticeCard(src, lang, open = { offer = null; open(it) }) {
+        offer = null
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching {
+                conn.api().importAgent(JSONObject().put("Source", src.id).put("Revision", src.revision).put("Dismiss", true))
+            }.isSuccess }
+            if (!ok) offer = src
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ProfileNoticeCard(src: AgentOffer, lang: String, open: (AgentOffer) -> Unit, dismiss: () -> Unit) {
+    val ca = lang == "ca"
+    Box(Modifier.padding(horizontal = 16.dp)) {
+        ImportGroup {
+            Text(if (src.count == 0) (if (ca) "He trobat l’agent " else "I found the agent ") + src.label else (if (ca) "He trobat " else "I found ") + src.count + (if (ca) " skills de " else " skills from ") + src.label,
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), color = Ink, fontSize = GregalSize.body)
+            FlowRow(Modifier.padding(horizontal = 4.dp)) {
+                TextButton(onClick = { open(src) }) { Text(if (ca) "Crea un vent" else "Create a wind") }
+                if (src.count > 0) TextButton(onClick = { open(src.copy(create = false)) }) { Text(if (ca) "Importa skills" else "Import skills") }
+                TextButton(onClick = dismiss) { Text(if (ca) "Descarta" else "Dismiss", color = Muted) }
+            }
         }
     }
 }
@@ -211,78 +222,81 @@ internal fun AgentImport(vm: GregalViewModel, conn: Conn, lang: String, offer: A
         }
     }
     Dialog(onDismissRequest = { if (!busy) close() }) {
-        Surface(shape = MaterialTheme.shapes.extraLarge) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = SuperficieOpaca) {
             Column(Modifier.fillMaxWidth().heightIn(max = 680.dp).padding(20.dp)) {
                 Text(t("Importa un agent", "Import an agent"), style = MaterialTheme.typography.titleLarge)
-                Column(Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(vertical = 10.dp)) {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val review = preview
                     if (scanning) {
-                        Text(t("Buscant agents d’Hermes…", "Looking for Hermes agents…"))
+                        ImportNote(t("Buscant agents d’Hermes…", "Looking for Hermes agents…"))
                     } else if (busy) {
-                        Text(t("Un moment…", "One moment…"))
+                        ImportNote(t("Un moment…", "One moment…"))
                     } else if (review != null) {
                         Text(when (target) {
                             0 -> name
                             1 -> winds.filter { it.id in targets }.joinToString { it.name }
                             else -> t("Tots els meus vents i Codi", "All my winds and Codi")
                         }, style = MaterialTheme.typography.titleMedium)
-                        Text(chosen.joinToString { it.name })
-                        if (target == 0 && copyPersona) Text(persona)
-                        Text(t("No es copien converses, memòria ni adjunts.", "Chats, memory and attachments are excluded."))
-                        Text(t("Còpies noves", "New copies") + " · " + review.optInt("Count"))
-                        for (key in listOf("Skipped", "Changed")) review.optJSONArray(key)?.let { list ->
-                            Text((if (key == "Skipped") t("Ja hi són", "Already present") else t("Versions que es conservaran", "Versions kept unchanged")) +
-                                "\n" + List(list.length()) { list.getString(it) }.joinToString("\n"))
+                        ImportNote(t("Còpies noves", "New copies") + ": " + review.optInt("Count"))
+                        if (chosen.isNotEmpty()) ImportList(t("S’importarà", "To import"), chosen.map { it.name })
+                        if (target == 0 && copyPersona) ImportList(t("Instruccions de personalitat", "Personality instructions"), listOf(persona))
+                        for (key in listOf("Skipped", "Changed")) review.optJSONArray(key)?.takeIf { it.length() > 0 }?.let { list ->
+                            ImportList(if (key == "Skipped") t("Ja hi són", "Already present") else t("Versions que es conservaran", "Versions kept unchanged"),
+                                List(list.length()) { list.getString(it) })
                         }
+                        ImportNote(t("No es copien converses, memòria ni adjunts.", "Chats, memory and attachments are excluded."))
                     } else if (!opened) {
-                        Text(if (sources.isEmpty()) t("No he trobat agents accessibles en aquest servidor.", "No accessible agents found on this server.")
+                        ImportNote(if (sources.isEmpty()) t("No he trobat agents accessibles en aquest servidor.", "No accessible agents found on this server.")
                              else t("Agents detectats. Tria quin vols importar.", "Detected agents. Choose one to import."))
-                        sources.forEach { src ->
-                            TextButton(enabled = !busy, onClick = { choose(src) }) { Text(src.getString("Label")) }
+                        if (sources.isNotEmpty()) ImportGroup {
+                            sources.forEach { src -> ImportSource(src.getString("Label")) { choose(src) } }
                         }
-                        TextButton(onClick = { scan++ }) { Text(t("Torna a buscar", "Search again")) }
-                        var manual by remember { mutableStateOf(false) }
-                        TextButton(onClick = { manual = !manual }) { Text(t("Altres opcions", "Other options")) }
-                        if (manual) TextButton(onClick = { picker.launch(null) }) { Text(t("Tria una carpeta", "Choose folder")) }
+                        ImportGroup {
+                            ImportSource(t("Tria una carpeta del mòbil", "Choose a folder on this phone")) { picker.launch(null) }
+                            ImportSource(t("Torna a buscar", "Search again")) { scan++ }
+                        }
                     } else {
-                        Text(t("Revisa les instruccions i els possibles secrets abans d’importar.", "Check instructions for secrets before importing."))
+                        ImportNote(t("Revisa les instruccions i els possibles secrets abans d’importar.", "Check instructions for secrets before importing."))
                         if (cards.isNotEmpty()) {
-                            OutlinedTextField(query, { query = it }, label = { Text(t("Cerca", "Search")) }, singleLine = true)
+                            if (cards.size > 6) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text(t("Cerca", "Search")) },
+                                singleLine = true, shape = RoundedCornerShape(16.dp))
                             val visible = cards.indices.filter { cards[it].folder.contains(query,true) || cards[it].name.contains(query,true) || cards[it].body.contains(query,true) }
-                            TextButton(onClick = { selected = if (selected.containsAll(visible)) selected - visible.toSet() else selected + visible }) {
-                                Text(t("Marca o desmarca les visibles", "Toggle visible") + " · " + selected.size)
-                            }
-                            if (cards.any { it.learned }) TextButton(onClick = { selected = cards.indices.filter { cards[it].learned }.toSet() }) { Text(t("Tria les apreses", "Select learned")) }
-                            visible.forEach { i ->
-                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    Checkbox(i in selected, { selected = if (it) selected + i else selected - i })
-                                    TextButton(onClick = { expanded = if (expanded == i) -1 else i }) { Text(listOf(cards[i].folder, cards[i].name).filter { it.isNotBlank() }.distinct().joinToString(" · ")) }
+                            ImportGroup {
+                                ImportCheck(t("Totes", "All"), visible.isNotEmpty() && selected.containsAll(visible),
+                                    { selected = if (it) selected + visible else selected - visible.toSet() },
+                                    help = "${selected.size} " + t("de", "of") + " ${cards.size}")
+                                HorizontalDivider(color = Line)
+                                visible.forEach { i ->
+                                    ImportCheck(cards[i].name, i in selected, { selected = if (it) selected + i else selected - i },
+                                        help = cards[i].folder.takeIf { it != cards[i].name }.orEmpty(), opened = expanded == i,
+                                        openLabel = t("Mostra ", "Show ") + cards[i].name, open = { expanded = if (expanded == i) -1 else i })
+                                    if (expanded == i) ImportNote(cards[i].body, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                                 }
-                                if (expanded == i) Text(cards[i].body, style = MaterialTheme.typography.bodySmall)
                             }
-                            HorizontalDivider()
-                            listOf(t("Un vent nou","A new wind"),t("Vents concrets","Selected winds"),t("Tots els meus vents i Codi","All my winds and Codi")).forEachIndexed { i, label ->
-                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    RadioButton(target == i, { target = i }); Text(label)
+                            if (cards.any { it.learned }) TextButton(onClick = { selected = cards.indices.filter { cards[it].learned }.toSet() }) { Text(t("Tria només les apreses", "Select only learned ones")) }
+                            ImportHeading(t("On les vols?", "Where should they go?"))
+                            ImportGroup {
+                                listOf(t("Un vent nou","A new wind"),t("Vents concrets","Selected winds"),t("Tots els meus vents i Codi","All my winds and Codi")).forEachIndexed { i, label ->
+                                    ImportChoice(label, target == i) { target = i }
                                 }
                             }
                         }
-                        if (target == 0) OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(t("Nom del vent","Wind name")) })
+                        if (target == 0) OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
+                            shape = RoundedCornerShape(16.dp), label = { Text(t("Nom del vent","Wind name")) })
                         if (target == 0 && persona.isNotEmpty()) {
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Checkbox(copyPersona, { copyPersona = it })
-                                Text(t("Copia les instruccions de personalitat", "Copy personality instructions"))
+                            ImportGroup {
+                                ImportCheck(t("Copia les instruccions de personalitat", "Copy personality instructions"), copyPersona, { copyPersona = it })
                             }
-                            OutlinedTextField(persona, { persona = it }, maxLines = 6, label = { Text("SOUL.md") })
+                            if (copyPersona) OutlinedTextField(persona, { persona = it }, Modifier.fillMaxWidth(), maxLines = 6,
+                                shape = RoundedCornerShape(16.dp), label = { Text(t("Instruccions", "Instructions")) })
                         }
-                        if (target == 1) winds.forEach { w ->
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Checkbox(w.id in targets, { targets = if (it) targets + w.id else targets - w.id }); Text(w.name)
-                            }
+                        if (target == 1) ImportGroup {
+                            winds.forEach { w -> ImportCheck(w.name, w.id in targets, { targets = if (it) targets + w.id else targets - w.id }) }
                         }
                     }
                 }
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (busy || scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(enabled = !busy, onClick = { if (preview != null) { preview = null; reviewedBatch = null } else if (opened) { loaded = false; selected = emptySet(); cards = emptyList(); persona = ""; profile = ""; copyPersona = false } else close() }) {

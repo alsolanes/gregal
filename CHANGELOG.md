@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v2.1.83 - 2026-12-28 - Codi crea apps que funcionen de seguida i pantalles més polides
+
+- **Codi fa apps que funcionen de seguida.** En començar un projecte nou ja no tria serveis que demanen un compte o una clau que ningú li ha donat, tret que li ho demanis.
+- **Escriptori, «Importa un agent» refet.** Primer tries per a qui és i després les skills, en una sola llista i amb el botó sempre a la vista.
+- **Escriptori, detalls polits.** El quadre d'escriure queda endreçat amb el panell obert, la graella de l'equip no deixa caselles soltes i la configuració d'habilitats té el botó d'importar al seu lloc.
+- **Codi, panells estables.** Fitxers, Canvis, Terminal i la resta fan la mateixa amplada: canviar de pestanya ja no mou el xat.
+- **Android, formes coherents.** Els camps, els botons i les targetes tenen la mateixa forma a totes les pantalles, i les files del calaix queden alineades.
+- **Android, menú de model de Codi.** S'obre des de baix com la resta de menús, i «Per defecte» diu quin nivell de raonament s'aplica ara.
+- **Android, «Importa un agent» refet.** Agents, skills i destinacions en targetes, amb files que es marquen tocant-les senceres i un resum clar abans d'importar.
+
 ## v2.1.82 - 2026-12-28 - Menys permisos i menús més clars
 
 - **Menys permisos en netejar.** Gregal ja pot esborrar els fitxers temporals que ell mateix acaba de crear sense demanar permís. En canvi, ara sí que revisa les ordres que esborren en acabar (`trap`), que se li escapaven.
