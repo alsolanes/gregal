@@ -13,6 +13,13 @@ class EncarrecsTest {
         val task = WindEncarrec(id = "a", state = "blocked", reason = "unverified", resumable = true)
         assertTrue(EncarrecLogic.line(task, "ca").startsWith("En pausa · pendent de comprovar"))
         assertTrue(EncarrecLogic.line(task.copy(reason = "stuck"), "ca").startsWith("En pausa · passos repetits"))
+        val failing = task.copy(reason = "tests", updated = iso(now - 48 * 3600000L))
+        assertTrue(EncarrecLogic.line(failing, "en").startsWith("Paused · test still failing"))
+        assertEquals(listOf(failing), EncarrecLogic.visible(listOf(failing), now))
+        val waiting = task.copy(reason = "test_pending")
+        assertTrue(EncarrecLogic.line(waiting, "ca").startsWith("En pausa · pendent del resultat d’una prova"))
+        assertTrue(EncarrecLogic.line(waiting, "en").startsWith("Paused · waiting for a test result"))
+        assertEquals("resume", EncarrecLogic.action(waiting))
         assertEquals("resume", EncarrecLogic.action(task))
     }
 

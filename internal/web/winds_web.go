@@ -291,9 +291,9 @@ func (s *Server) handleWinds(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]map[string]any, 0, len(list))
 	for _, w := range list {
-		out = append(out, map[string]any{"id": w.ID, "name": w.Name, "color": w.Color, "role": w.Role, "style": w.Style, "squad": w.Squad, "specialty": w.Specialty, "kit": kitOf(w), "followups": followupsLabel(w), "avatar": w.Avatar, "photo": s.windPhotoURL(w.ID)})
+		out = append(out, map[string]any{"id": w.ID, "created": w.Created, "name": w.Name, "color": w.Color, "role": w.Role, "style": w.Style, "squad": w.Squad, "specialty": w.Specialty, "kit": kitOf(w), "followups": followupsLabel(w), "avatar": w.Avatar, "photo": s.windPhotoURL(w.ID)})
 	}
-	writeJSON(w, map[string]any{"winds": out, "avatarTheme": s.avatarTheme()})
+	writeJSON(w, map[string]any{"winds": out, "avatarTheme": s.avatarTheme(), "draftScope": windDraftScope(userFrom(r))})
 }
 
 // El tema d'avatars és del compte i viu al costat de winds.json, com el nom
@@ -455,7 +455,7 @@ func (s *Server) freshWindID(req companion.Wind, create bool) (string, bool) {
 func (s *Server) windHasResidue(id string) bool {
 	// Un vent arxivat amb aquest id (la biblioteca el pot restaurar amb el seu
 	// historial): el nou no el pot trepitjar.
-	if items, err := s.archivedWinds(); err == nil {
+	if items, err := s.archiveViews(libraryRead{idsOnly: true}); err == nil {
 		for _, it := range items {
 			if it.Wind.ID == id {
 				return true

@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"time"
 
 	"gregal/internal/agent"
 	"gregal/internal/llm"
+	"gregal/internal/skills"
 	"gregal/internal/transcript"
 )
 
@@ -77,7 +79,7 @@ func (b *windShelf) reviewLearning(now time.Time) {
 			l.RecentUses++
 		case "skill-draft":
 			l.RecentDrafts++
-		case "edit", "merge", "update":
+		case "edit", "merge", "update", "skill-save", "skill-study":
 			l.RecentChanges++
 		}
 	}
@@ -113,36 +115,61 @@ func (s *Server) recordSkillUses(id string, work *windWork, complete bool, reply
 	windLibraryMu.Lock()
 	defer windLibraryMu.Unlock()
 	now := time.Now()
-	b, err := s.readShelf(id, now)
+	// Recording one consultation must not parse all the other documents or
+	// rebuild their review state. Only credit the revision that was read.
+	b, err := s.loadShelfState(id, now)
 	if err != nil {
 		return
 	}
-	changed := false
-	for _, n := range b.Notes {
-		if n.Card == nil || !slices.Contains(opened, respHash("SKILL "+n.Card.Nom+"\n\n"+n.Text)) {
+	root, err := os.OpenRoot(s.windSkillsDir(id))
+	if err != nil {
+		return
+	}
+	defer func() { _ = root.Close() }()
+	if b.Learning.Quality == nil {
+		b.Learning.Quality = map[string]skillQuality{}
+	}
+	seen := map[string]bool{}
+	for _, read := range opened {
+		if seen[read.name] {
 			continue
 		}
-		q := b.Learning.Quality[n.ID]
+		sk, ok := skills.ReadFlat(root, read.name, maxProcedureSize)
+		if !ok {
+			continue
+		}
+		key := procedureKey(id, sk)
+		if key != read.revision || !b.Marks[key].usable(now.Unix()) {
+			continue
+		}
+		seen[read.name] = true
+		if b.Marks == nil {
+			b.Marks = make(map[string]shelfMark)
+		}
+		m := b.Marks[key]
+		m.HeaderID = procedureHeader(sk)
+		b.Marks[key] = m
+		q := b.Learning.Quality[key]
 		q.Uses++
 		q.LastUsed = now.Unix()
-		checks := checksAfterSkill(outcomes, n.Card.Nom)
-		if outstandingWindTests(checks) {
+		checks := checksAfterSkill(outcomes, read.name)
+		issue := windTestIssue(checks)
+		if issue == "tests" {
 			q.Failed++
-		} else if complete && !unfinishedSkill.MatchString(reply) && slices.ContainsFunc(checks, confirmedTest) {
+		} else if issue == "" && complete && !unfinishedSkill.MatchString(reply) && slices.ContainsFunc(checks, confirmedTest) {
 			q.Passed++
 			q.Verified = now.Unix()
 		}
-		b.Learning.Quality[n.ID] = q
-		b.record("skill-use", n.ID, now)
-		changed = true
+		b.Learning.Quality[key] = q
+		b.record("skill-use", key, now)
 	}
-	if changed {
+	if len(seen) != 0 {
 		_ = s.storeShelf(id, b)
 	}
 }
 
 func confirmedTest(o agent.ToolOutcome) bool {
-	return o.IsCheck() && o.HasResult() && windTestCommand.MatchString(encarrecCommandKey(o.Call))
+	return o.IsCheck() && o.HasResult() && windSuite(o.Call) != ""
 }
 
 func checksAfterSkill(outcomes []agent.ToolOutcome, name string) []agent.ToolOutcome {

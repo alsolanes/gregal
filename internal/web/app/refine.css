@@ -1746,9 +1746,6 @@ html body #hero #heroTitle { font-size:clamp(28px,3vw,38px); letter-spacing:-.04
   outline:2px solid var(--accent-hi); outline-offset:2px;
 }
 .vw-home .vw-select:not([hidden]) { max-width:32%; }
-.vw-home .vw-select select {
-  color:var(--ink); background:var(--hover); border-radius:10px; padding-right:23px;
-}
 .vw-home .vw-start-winds button.vw-start-face { color:var(--muted); font-size:var(--t2); }
 .vw-home .vw-start-faces .winds-face { width:42px; height:42px; }
 .vw-home .vw-start-winds button.vw-start-all { color:var(--muted); min-height:32px; }
@@ -1762,7 +1759,6 @@ html body #hero #heroTitle { font-size:clamp(28px,3vw,38px); letter-spacing:-.04
 @media(max-width:600px) {
   .vw-home .vw-composer-foot { flex-wrap:wrap; }
   .vw-home .vw-select:not([hidden]) { max-width:100%; flex-basis:100%; }
-  .vw-home .vw-select select { min-height:40px; }
   #homeActions button { min-height:44px; }
 }
 
@@ -1792,8 +1788,6 @@ html body #hero #heroTitle { font-size:clamp(28px,3vw,38px); letter-spacing:-.04
 .vw-home .vw-portrait .winds-face {width:86px;height:86px;margin:0}
 .vw-content.vw-home:has(.vw-portrait) {padding-top:clamp(12px,4vh,58px)}
 @media(prefers-reduced-motion:no-preference) {
-  .vw-portrait > :first-child {animation:vw-float-home 5s ease-in-out infinite}
-  @keyframes vw-float-home {50%{transform:translateY(-5px) rotate(3deg)}}
   #main .step-chip.pending .chip-state {animation:gc-pulse 1.8s ease-in-out infinite}
   @keyframes gc-pulse {50%{opacity:.68}}
 }

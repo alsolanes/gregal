@@ -65,8 +65,8 @@
           <stop stop-color="var(--desk-teal)" stop-opacity="0"/>
           <stop offset=".18" stop-color="var(--desk-teal)" stop-opacity=".75"/>
           <stop offset=".43" stop-color="var(--desk-teal)" stop-opacity=".18"/>
-          <stop offset=".57" stop-color="var(--desk-coral)" stop-opacity=".27"/>
-          <stop offset=".79" stop-color="var(--desk-coral)" stop-opacity=".85"/>
+          <stop offset=".57" stop-color="var(--vw-host,var(--desk-coral))" stop-opacity=".27"/>
+          <stop offset=".79" stop-color="color-mix(in srgb,var(--vw-host,var(--desk-coral)) 64%,var(--desk-coral))" stop-opacity=".85"/>
           <stop offset="1" stop-color="var(--desk-coral)" stop-opacity="0"/>
         </linearGradient>
       </defs>

@@ -31,10 +31,19 @@ const (
 	windWorkCallMax = 200
 )
 
+type windSkillReadKey struct{}
+type windSkillRead struct{ name, revision string }
+
+func (w *windWork) noteRead(read windSkillRead) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.opened = append(w.opened, read)
+}
+
 type windWork struct {
 	mu     sync.Mutex
 	start  time.Time
-	opened []string
+	opened []windSkillRead
 	steps  []llm.WorkStep
 	total  int
 	kept   map[string]bool // files already copied in this turn
@@ -70,13 +79,12 @@ func (w *windWork) add(name, args, out string, err error, before string) {
 		if err != nil {
 			res = strings.TrimSpace("ERROR: " + err.Error() + "\n" + out)
 		}
-		st.Result = trimTrace(strings.TrimSpace(res), windWorkResultMax)
+		if name != "skill" {
+			st.Result = trimTrace(strings.TrimSpace(res), windWorkResultMax)
+		}
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if name == "skill" && err == nil && strings.HasPrefix(out, "SKILL ") {
-		w.opened = append(w.opened, respHash(out))
-	}
 	w.total++
 	w.steps = append(w.steps, st)
 	if len(w.steps) > windWorkStepsMax {
@@ -172,7 +180,16 @@ func (w *windWork) wrap(dir string, run func(ctx context.Context, name, args str
 	}
 	return func(ctx context.Context, name, args string) (string, []string, error) {
 		before := w.keepBefore(dir, name, args)
+		// Keep only the identity and revision the resolver actually read.
+		// An identically named account or project document earns no credit.
+		var read windSkillRead
+		if name == "skill" {
+			ctx = context.WithValue(ctx, windSkillReadKey{}, &read)
+		}
 		out, imgs, err := run(ctx, name, args)
+		if err == nil && read.revision != "" && strings.HasPrefix(out, "SKILL "+read.name+"\n\n") {
+			w.noteRead(read)
+		}
 		if name != loadToolName {
 			w.add(name, args, out, err, before)
 		}

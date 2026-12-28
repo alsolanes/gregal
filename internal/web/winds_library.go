@@ -26,9 +26,17 @@ type windLibraryItem struct {
 	Wind      companion.Wind `json:"wind"`
 	Memory    string         `json:"memory"`
 	Knowledge string         `json:"knowledge"`
-	Skills    []skills.Skill `json:"skills"`
 	Created   time.Time      `json:"created"`
 	Origin    string         `json:"origin,omitempty"`
+
+	SkillCount   int      `json:"skillCount"`
+	Compact      bool     `json:"compact,omitempty"`
+	HasMemory    bool     `json:"hasMemory,omitempty"`
+	HasKnowledge bool     `json:"hasKnowledge,omitempty"`
+	Revision     string   `json:"revision,omitempty"`
+	SkillKeys    []string `json:"skillKeys,omitempty"`
+	// Leave the large array last so list views can stop at its opening key.
+	Skills []skills.Skill `json:"skills"`
 }
 
 func windRecordID() string {
@@ -41,6 +49,10 @@ func windRecordID() string {
 func writeWindJSON(path string, value any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
+	}
+	if item, ok := value.(windLibraryItem); ok {
+		item.SkillCount = len(item.Skills)
+		value = item
 	}
 	raw, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
@@ -77,6 +89,10 @@ func (s *Server) saveWindSnapshot(w companion.Wind, kind string) (windLibraryIte
 	return item, writeWindJSON(filepath.Join(s.windArchiveDir(), item.ID+".json"), item)
 }
 func (s *Server) archivedWinds() ([]windLibraryItem, error) {
+	return s.archiveViews(libraryRead{})
+}
+
+func (s *Server) archiveViews(q libraryRead) ([]windLibraryItem, error) {
 	entries, err := os.ReadDir(s.windArchiveDir())
 	if os.IsNotExist(err) {
 		return []windLibraryItem{}, nil
@@ -86,15 +102,11 @@ func (s *Server) archivedWinds() ([]windLibraryItem, error) {
 	}
 	out := []windLibraryItem{}
 	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+		if !e.Type().IsRegular() || !strings.HasSuffix(e.Name(), ".json") {
 			continue
 		}
-		raw, err := os.ReadFile(filepath.Join(s.windArchiveDir(), e.Name()))
+		item, err := q.archive(filepath.Join(s.windArchiveDir(), e.Name()))
 		if err != nil {
-			return nil, err
-		}
-		var item windLibraryItem
-		if err = json.Unmarshal(raw, &item); err != nil {
 			return nil, err
 		}
 		out = append(out, item)
@@ -103,28 +115,42 @@ func (s *Server) archivedWinds() ([]windLibraryItem, error) {
 	return out, nil
 }
 func (s *Server) windLibrary() ([]windLibraryItem, error) {
+	return s.readLibrary(libraryRead{})
+}
+
+func (s *Server) readLibrary(q libraryRead) ([]windLibraryItem, error) {
 	winds, err := s.winds.List()
 	if err != nil {
 		return nil, err
 	}
-	archives, err := s.archivedWinds()
+	archives, err := s.archiveViews(q)
 	if err != nil {
 		return nil, err
 	}
 	out := []windLibraryItem{}
 	seen := map[string]bool{}
 	for _, w := range winds {
-		item := s.windSnapshot(w, "active")
-		item.ID = "active-" + w.ID
-		out = append(out, item)
+		if q.include("active-" + w.ID) {
+			item, err := q.live(s, w, "active")
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, item)
+		}
 		seen[w.ID] = true
 	}
-	out = append(out, archives...)
 	for _, item := range archives {
+		if q.include(item.ID) {
+			out = append(out, item)
+		}
 		if item.Kind == "archived" || item.Kind == "recovered" {
 			seen[item.Wind.ID] = true
 		}
 	}
+	return s.recoverLibrary(q, seen, out)
+}
+
+func (s *Server) recoverLibrary(q libraryRead, seen map[string]bool, out []windLibraryItem) ([]windLibraryItem, error) {
 	// Recover orphaned legacy files left by catalogue-only deletion.
 	for _, dir := range []string{companion.MemoryDir(s.windStateDir()), companion.BrainDir(s.windStateDir()), filepath.Join(s.windStateDir(), "wind-skills")} {
 		entries, err := os.ReadDir(dir)
@@ -135,6 +161,9 @@ func (s *Server) windLibrary() ([]windLibraryItem, error) {
 			return nil, err
 		}
 		for _, e := range entries {
+			if e.Type()&os.ModeSymlink != 0 {
+				continue
+			}
 			id := e.Name()
 			if !e.IsDir() {
 				if !strings.HasSuffix(id, ".md") {
@@ -146,8 +175,13 @@ func (s *Server) windLibrary() ([]windLibraryItem, error) {
 				continue
 			}
 			seen[id] = true
-			item := s.windSnapshot(companion.Wind{ID: id, Name: id, Color: "#C1B4DE", Style: "pso"}, "recovered")
-			item.ID = "recovered-" + id
+			if !q.include("recovered-" + id) {
+				continue
+			}
+			item, err := q.live(s, companion.Wind{ID: id, Name: id, Color: "#C1B4DE", Style: "pso"}, "recovered")
+			if err != nil {
+				return nil, err
+			}
 			out = append(out, item)
 		}
 	}
@@ -211,13 +245,21 @@ func (s *Server) storeWindInformation(source, before windLibraryItem, mem, brain
 	for _, sk := range before.Skills {
 		existing[sk.Nom] = sk
 	}
+	changed := mem != before.Memory || brain != before.Knowledge
 	for _, sk := range source.Skills {
 		if !validWindSkillName(sk.Nom) {
 			return fmt.Errorf("invalid knowledge name")
 		}
-		if old, ok := existing[sk.Nom]; ok && (old.Cos != sk.Cos || old.Descripcio != sk.Descripcio) {
+		if old, ok := existing[sk.Nom]; !ok {
+			changed = true
+		} else if old.Cos != sk.Cos || old.Descripcio != sk.Descripcio || old.Titol != sk.Titol {
 			return fmt.Errorf("knowledge conflict: %s; rename it before assigning", sk.Nom)
 		}
+	}
+	// A repeated assignment after a lost response must not accumulate
+	// copies of the destination. Restores also change the wind directory.
+	if !changed && source.Wind.ID != target.ID {
+		return nil
 	}
 	before.Origin = source.ID
 	if err := writeWindJSON(filepath.Join(s.windArchiveDir(), before.ID+".json"), before); err != nil {
@@ -250,63 +292,72 @@ func (s *Server) storeWindInformation(source, before windLibraryItem, mem, brain
 	}
 	return nil
 }
+
+type libraryRequest struct {
+	Action        string  `json:"action"`
+	Source        string  `json:"source"`
+	Target        string  `json:"target"`
+	TargetCreated *string `json:"targetCreated"`
+	Memory        bool    `json:"memory"`
+	Knowledge     bool    `json:"knowledge"`
+	Review        string  `json:"review"`
+	Query         string  `json:"query"`
+}
+
 func (s *Server) handleWindLibrary(w http.ResponseWriter, r *http.Request) {
-	windLibraryMu.Lock()
-	defer windLibraryMu.Unlock()
-	items, err := s.windLibrary()
-	if err != nil {
-		http.Error(w, "could not read wind library", 500)
-		return
-	}
 	if r.Method == http.MethodGet {
-		if id := r.URL.Query().Get("export"); id != "" {
-			for _, item := range items {
-				if item.ID == id {
-					w.Header().Set("Content-Disposition", "attachment; filename=wind-information.json")
-					writeJSON(w, item)
-					return
-				}
-			}
-			http.Error(w, "unknown archive", 404)
-			return
-		}
-		writeJSON(w, map[string]any{"items": items})
+		s.showWindLibrary(w, r)
 		return
 	}
 	if r.Method != http.MethodPost {
-		http.Error(w, "GET or POST required", 405)
+		http.Error(w, "GET or POST required", http.StatusMethodNotAllowed)
 		return
 	}
-	var req struct {
-		Action    string `json:"action"`
-		Source    string `json:"source"`
-		Target    string `json:"target"`
-		Memory    bool   `json:"memory"`
-		Knowledge bool   `json:"knowledge"`
-	}
+	var req libraryRequest
 	if !decodeSmall(w, r, &req) {
 		return
 	}
-	var source *windLibraryItem
-	for i := range items {
-		if items[i].ID == req.Source {
-			source = &items[i]
-			break
-		}
-	}
-	if source == nil {
-		http.Error(w, "unknown source", 404)
+	if req.Action == "search" {
+		s.searchWindLibrary(w, req.Query)
 		return
 	}
+	if req.Source == "" {
+		http.Error(w, "unknown source", http.StatusNotFound)
+		return
+	}
+	if code, msg := s.applyLibraryRequest(req); code != 0 {
+		http.Error(w, msg, code)
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true})
+}
+
+func (s *Server) applyLibraryRequest(req libraryRequest) (int, string) {
+	windLibraryMu.Lock()
+	defer windLibraryMu.Unlock()
+	items, err := s.readLibrary(libraryRead{item: req.Source})
+	if err != nil {
+		return http.StatusInternalServerError, "could not read wind library"
+	}
+	if len(items) != 1 {
+		return http.StatusNotFound, "unknown source"
+	}
+	source := &items[0]
+	if req.Review != "" && source.revision() != req.Review {
+		return http.StatusConflict, "library_changed"
+	}
+	return s.transferLibraryItem(req, source)
+}
+
+func (s *Server) transferLibraryItem(req libraryRequest, source *windLibraryItem) (int, string) {
+	var err error
 	switch req.Action {
 	case "restore":
 		if source.Kind != "archived" && source.Kind != "recovered" {
-			http.Error(w, "only archived winds can be restored", 400)
-			return
+			return http.StatusBadRequest, "only archived winds can be restored"
 		}
 		if _, ok := s.winds.ByID(source.Wind.ID); ok {
-			http.Error(w, "a wind with this identity is active; assign its information instead", 409)
-			return
+			return http.StatusConflict, "a wind with this identity is active; assign its information instead"
 		}
 		// Files are retained on archive. Restore the captured contents as well as identity.
 		if err = s.applyWindInformation(*source, source.Wind, true, true); err == nil {
@@ -315,21 +366,20 @@ func (s *Server) handleWindLibrary(w http.ResponseWriter, r *http.Request) {
 	case "assign":
 		target, ok := s.winds.ByID(req.Target)
 		if !ok || (!req.Memory && !req.Knowledge) {
-			http.Error(w, "choose a target and information", 400)
-			return
+			return http.StatusBadRequest, "choose a target and information"
+		}
+		if req.TargetCreated != nil && *req.TargetCreated != target.Created {
+			return http.StatusConflict, "library_changed"
 		}
 		if target.ID == source.Wind.ID {
-			http.Error(w, "choose another wind", 400)
-			return
+			return http.StatusBadRequest, "choose another wind"
 		}
 		err = s.applyWindInformation(*source, target, req.Memory, req.Knowledge)
 	default:
-		http.Error(w, "unknown action", 400)
-		return
+		return http.StatusBadRequest, "unknown action"
 	}
 	if err != nil {
-		http.Error(w, err.Error(), 409)
-		return
+		return http.StatusConflict, err.Error()
 	}
-	writeJSON(w, map[string]any{"ok": true})
+	return 0, ""
 }

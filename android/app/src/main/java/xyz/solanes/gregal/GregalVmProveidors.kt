@@ -323,9 +323,10 @@ fun GregalViewModel.connect(retries: Int = 0, onOk: () -> Unit = {}) {
         var left = retries
         // Amb còpia al mòbil, els vents surten de seguida (abans: la portada buida
         // «comença amb una colla» uns segons) i el servidor els posa al dia.
-        _conn.value.takeIf { !it.local && _winds.value.isEmpty() }?.let { src ->
-            withContext(Dispatchers.IO) { offlineStore(src)?.windsRaw() }?.let { if (isCompanionOrigin(src, epoch) && _winds.value.isEmpty()) showCachedWinds(it) }
-        }
+        val source = _conn.value
+        val cached = if (!source.local) cachedRoster(source) else null
+        if (!isCompanionOrigin(source, epoch)) return@launch
+        if (cached != null && _winds.value.isEmpty()) showRoster(cached)
         while (epoch == companionEpoch) {
             try {
                 if (_conn.value.local) ensureLocal()
@@ -333,10 +334,10 @@ fun GregalViewModel.connect(retries: Int = 0, onOk: () -> Unit = {}) {
                 // Amb còpia al mòbil, un servidor que no contesta no fa esperar
                 // tres temps d'espera seguits (45 s): una prova curta i, si res, la còpia.
                 val src = _conn.value
-                if (!src.local && offlineStore(src)?.windsRaw() != null &&
+                if (cached != null &&
                     !withContext(Dispatchers.IO) { src.api().forProbe().serverAnswers() }) {
                     if (!isCompanionOrigin(src, epoch)) return@launch
-                    enterOffline(src, onOk)
+                    enterOffline(src, cached, onOk)
                     return@launch
                 }
                 if (!isCompanionOrigin(src, epoch)) return@launch
@@ -375,8 +376,8 @@ fun GregalViewModel.connect(retries: Int = 0, onOk: () -> Unit = {}) {
                 // Servidor que no respon però amb còpia al mòbil: s'obre amb
                 // la còpia i es reprova sol (abans: pantalla de connexió).
                 val src = _conn.value
-                if (!src.local && isUnreachable(e) && offlineStore(src)?.windsRaw() != null) {
-                    enterOffline(src, onOk)
+                if (cached != null && isUnreachable(e)) {
+                    enterOffline(src, cached, onOk)
                     return@launch
                 }
                 val offline = (e.message ?: "").let { it.contains("failed to connect", true) || it.contains("timed out", true) || it.contains("refused", true) }
@@ -403,7 +404,10 @@ fun GregalViewModel.connect(retries: Int = 0, onOk: () -> Unit = {}) {
     }
     connectionAttempt = attempt
     attempt.invokeOnCompletion {
-        if (connectionAttempt === attempt) openingNotice.value = null
+        if (connectionAttempt === attempt) {
+            openingNotice.value = null
+            restoringSession.value = false
+        }
     }
 }
 
@@ -865,70 +869,79 @@ fun GregalViewModel.officeUpload(name: String, dataB64: String) {
  *  perquè el compositor hi posi «@ruta». El servidor n'afegeix el text en
  *  enviar i l'agent el pot llegir sencer (pdf_read) o editar (pdf_edit). */
 fun GregalViewModel.attachDocument(uri: Uri, onReady: (String) -> Unit) {
-    var name = "document"
-    try {
-        appContext.contentResolver.query(uri, null, null, null, null)?.use { c ->
-            val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-            if (c.moveToFirst() && i >= 0) name = c.getString(i) ?: name
-        }
-    } catch (_: Exception) {}
-    if (!isOfficeName(name)) { notify(appText("app.off.fileTypeError", name)); return }
-    viewModelScope.launch {
-        when (val r = readUriBase64(appContext, uri, 25L * 1024 * 1024)) {
-            is UriRead.Ok -> {
-                notify(appText("app.composer.docUploading", name))
-                val up = withContext(Dispatchers.IO) { _conn.value.api().officeUpload(name, r.base64) }
-                if (up.error.isNotBlank() || up.path.isBlank()) {
-                    notify(appText("app.composer.docError", up.error.ifBlank { name }))
-                    return@launch
-                }
-                _office.value = up.copy(result = "")
-                notify(appText("app.composer.docAdded", up.name.ifBlank { name }))
-                onReady(up.path)
-            }
-            is UriRead.TooLarge -> notify(appText("app.off.fileTooLarge", 25,
-                if (r.size > 0) r.size / 1024 / 1024 else 25))
-            UriRead.Unreadable -> notify(appText("app.off.fileReadError"))
-            is UriRead.Failed -> notify(appText("app.off.fileOpenError", r.message))
+    uploadForDraft(uri, false) { path ->
+        if (path != null) {
+            notify(appText("app.composer.docAdded", _office.value.name))
+            onReady(path)
         }
     }
 }
 
-/**
- * Una foto del mòbil: puja-la pel camí dels documents i deixa al camp la
- * imatge (perquè la vegis al xat) seguida de la ruta (perquè el vent pugui
- * obrir el fitxer amb les eines).
- */
 fun GregalViewModel.attachImage(uri: Uri, onReady: (String) -> Unit) {
-    var name = "imatge.jpg"
-    try {
-        appContext.contentResolver.query(uri, null, null, null, null)?.use { c ->
-            val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-            if (c.moveToFirst() && i >= 0) name = c.getString(i) ?: name
-        }
-    } catch (_: Exception) {}
-    if (!isImageName(name)) name = "imatge-" + System.currentTimeMillis() + ".jpg"
-    viewModelScope.launch {
-        when (val r = readUriBase64(appContext, uri, 20L * 1024 * 1024)) {
-            is UriRead.Ok -> {
-                notify(appText("app.composer.imageUploading", name))
-                // HEIC → JPEG al mòbil mateix (també val en mode local, sense servidor).
-                val jpeg = withContext(Dispatchers.Default) { heicToJpegBase64(r.base64) }
-                val data = jpeg ?: r.base64
-                if (jpeg != null) name = name.substringBeforeLast('.') + ".jpg"
-                val up = withContext(Dispatchers.IO) { _conn.value.api().officeUpload(name, data) }
-                if (up.error.isNotBlank() || up.path.isBlank() || up.id.isBlank()) {
-                    notify(appText("app.composer.docError", up.error.ifBlank { name }))
-                    return@launch
-                }
-                notify(appText("app.composer.imageAdded", up.name.ifBlank { name }))
-                val label = up.name.ifBlank { name }
-                onReady("![" + label + "](gregal-image:" + up.id + ") " + appendDocMention("", up.path).trim())
+    uploadForDraft(uri, true) { it?.let(onReady) }
+}
+
+/** Read the metadata off the UI thread, and always upload to the connection
+ * that owned the file picker. An upload cannot follow a later sign-in. */
+internal fun GregalViewModel.uploadForDraft(uri: Uri, image: Boolean, done: (String?) -> Unit): Job {
+    val conn = _conn.value
+    val owner = windDrafts
+    fun current() = owner === windDrafts && _conn.value == conn
+    return viewModelScope.launch {
+        var result: String? = null
+        // Base64 plus a decoded image can consume much of the Android heap.
+        // Keep only one file open at a time, even across different threads.
+        owner.uploadGate.lock()
+        try {
+            if (!current()) return@launch
+            var name = withContext(Dispatchers.IO) {
+                val column = android.provider.OpenableColumns.DISPLAY_NAME
+                runCatching {
+                    appContext.contentResolver.query(uri, arrayOf(column), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(column)) else null
+                    }
+                }.getOrNull().orEmpty()
             }
-            is UriRead.TooLarge -> notify(appText("app.off.fileTooLarge", 20,
-                if (r.size > 0) r.size / 1024 / 1024 else 20))
-            UriRead.Unreadable -> notify(appText("app.off.fileReadError"))
-            is UriRead.Failed -> notify(appText("app.off.fileOpenError", r.message))
+            if (!current()) return@launch
+            if (image && !isImageName(name)) name = "imatge-" + System.currentTimeMillis() + ".jpg"
+            if (!image && !isOfficeName(name)) {
+                notify(appText("app.off.fileTypeError", name))
+                return@launch
+            }
+            val limit = if (image) 20 else 25
+            val read = readUriBase64(appContext, uri, limit * 1024L * 1024L)
+            if (!current()) return@launch
+            when (read) {
+                is UriRead.Ok -> {
+                    val jpeg = if (image) withContext(Dispatchers.Default) { heicToJpegBase64(read.base64) } else null
+                    if (!current()) return@launch
+                    if (jpeg != null) name = name.substringBeforeLast('.') + ".jpg"
+                    val up = withContext(Dispatchers.IO) { conn.api().officeUpload(name, jpeg ?: read.base64) }
+                    if (!current()) return@launch
+                    if (up.error.isNotBlank() || up.path.isBlank() || image && up.id.isBlank()) {
+                        notify(appText("app.composer.docError", up.error.ifBlank { name }))
+                        return@launch
+                    }
+                    result = if (image) {
+                        val label = up.name.ifBlank { name }.filterNot { it in "[]\r\n" }
+                        "![$label](gregal-image:" + up.id + ") " + appendDocMention("", up.path).trim()
+                    } else {
+                        _office.value = up.copy(result = "")
+                        up.path
+                    }
+                }
+                is UriRead.TooLarge -> notify(appText("app.off.fileTooLarge", limit,
+                    if (read.size > 0) read.size / 1024 / 1024 else limit))
+                UriRead.Unreadable -> notify(appText("app.off.fileReadError"))
+                is UriRead.Failed -> notify(appText("app.off.fileOpenError", read.message))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (current()) notify(appText("app.off.fileReadError"))
+        } finally {
+            owner.uploadGate.unlock()
+            done(result.takeIf { current() })
         }
     }
 }

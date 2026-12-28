@@ -5,6 +5,13 @@ import org.junit.Test
 
 /** La targeta de permís pregunta en pla què farà, on i si es pot desfer (els botons són Permet / No). */
 class ApprovePlanTest {
+    @Test fun skillPreviewIncludesEveryStepEvenAfterALink() {
+        val ask = GregalApi.WindAsk("wa-2", "approve", name = "skill", kind = "skill_save",
+            what = "Desa la skill «resum» · Ada", detail = "https://example.org\n" + "instrucció\n".repeat(34))
+        assertEquals(AskPreview("skill", ask.what, ask.detail), askPreview("ca", ask))
+        assertEquals(ask.what, approvePlan("en", ask.kind, ask.what, ask.name).sub)
+    }
+
     @Test fun anEmbeddedUrlNeverReplacesTheCommandOrRecipient() {
         val ask = GregalApi.WindAsk("wa-1", "approve", name = "connector", what = "gmail_draft · personal",
             detail = """{"to":"anna@example.org","body":"https://example.org"}""")

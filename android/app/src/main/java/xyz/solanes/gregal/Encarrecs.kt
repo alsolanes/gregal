@@ -101,8 +101,9 @@ object EncarrecLogic {
     fun visible(items: List<WindEncarrec>, now: Long): List<WindEncarrec> {
         fun ms(s: String) = try { java.time.Instant.parse(s).toEpochMilli() } catch (_: Exception) { 0L }
         val on = items.filter { active(it.state) }
-        val off = items.filter { !active(it.state) && it.state != "done" && now - ms(it.updated) < RECENT_MS }.take(RECENT_DONE)
-        return on + off
+        fun paused(it: WindEncarrec) = it.state == "blocked" && it.resumable
+        val off = items.filter { !active(it.state) && !paused(it) && it.state != "done" && now - ms(it.updated) < RECENT_MS }.take(RECENT_DONE)
+        return on + items.filter(::paused) + off
     }
 
     fun spent(seconds: Long, lang: String): String {
@@ -121,7 +122,7 @@ object EncarrecLogic {
             "waiting" -> if (en) "Waiting for you" else "Espera la teva resposta"
             "done" -> if (en) "Done" else "Fet"
             "blocked" -> when (e.reason) {
-                "stuck", "unverified" -> if (en) "Paused" else "En pausa"
+                "stuck", "tests", "test_pending", "unverified" -> if (en) "Paused" else "En pausa"
                 else -> if (en) "Needs you" else "Et necessita"
             }
             "stopped" -> if (en) "Stopped" else "Aturat"
@@ -131,6 +132,8 @@ object EncarrecLogic {
         val why = when (e.reason) {
             "budget" -> if (en) " · reached its time or step limit" else " · ha arribat al límit de temps o de passos"
             "stuck" -> if (en) " · repeated steps" else " · passos repetits"
+            "test_pending" -> if (en) " · waiting for a test result" else " · pendent del resultat d’una prova"
+            "tests" -> if (en) " · test still failing" else " · prova pendent de superar"
             "unverified" -> if (en) " · pending verification" else " · pendent de comprovar"
             else -> ""
         }
@@ -290,7 +293,7 @@ internal fun EncarrecsStrip(
                     if (isOpen) TurnTracePanel(lang, accent, trace ?: TurnTrace(e.id.hashCode().toLong()), live = true)
                 } else if (trace != null && trace.steps > 0) {
                     // Espera o ha acabat: «N passos» torna a obrir el que ha fet.
-                    TurnStepsChip(lang, accent, trace.tools, open = isOpen) { onToggle(e) }
+                    TurnStepsChip(lang, accent, trace.tools, open = isOpen, trace = trace) { onToggle(e) }
                     if (isOpen) TurnTracePanel(lang, accent, trace, live = false)
                 }
             }

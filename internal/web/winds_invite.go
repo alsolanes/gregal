@@ -70,7 +70,7 @@ func (s *Server) handleWindInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), windTurnTimeout)
 	defer cancel()
-	reply, _, err := s.windAskOnceAs(ctx, guest, inviteBrief(host, recent, question))
+	reply, _, err := s.windAskOnceAs(ctx, guest, inviteBrief(host, recent, question), question)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return

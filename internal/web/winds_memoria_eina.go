@@ -146,7 +146,7 @@ func applyWindTidy(notes []string, out string) []string {
 			continue
 		}
 		merge, text := strings.EqualFold(m[1], "MERGE"), strings.TrimSpace(m[3])
-		if merge && text == "" {
+		if merge && companion.EmptyWindNote(text) {
 			continue
 		}
 		last := -1

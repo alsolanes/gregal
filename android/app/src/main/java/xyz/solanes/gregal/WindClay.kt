@@ -7,15 +7,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -41,14 +37,12 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
@@ -236,7 +230,7 @@ internal fun WindClayFace(size: Int, mood: WindMood, accent: Color, barretina: C
     // The look sheet is decoded the first time it looks, not for every face that never does.
     val lively = motion && mood == WindMood.IDLE && size >= 64
     val seed = remember(accent, family) { accent.toArgb() * 31 + family.hashCode() }
-    val lifeLook = remember { mutableIntStateOf(-1) }
+    val lifeLook = remember(seed, lively) { mutableIntStateOf(-1) }
     val touch = if (lively) windTouch.value ?: windAttention.value else null
     val centre = remember { object { var at = Offset.Zero } }
     val near = size * LocalDensity.current.density / 4
@@ -260,28 +254,20 @@ internal fun WindClayFace(size: Int, mood: WindMood, accent: Color, barretina: C
         was to Animatable(if (was == null) 1f else 0f)
     }
     if (glance.first != null) LaunchedEffect(glance) { glance.second.animateTo(1f, tween(WindSaccadeMs + 30)) }
-    val frame = remember(sheet) { mutableIntStateOf(if (motion) 0 else sheet.still) }
-    var started by remember { mutableStateOf(true) }
-    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
-    DisposableEffect(owner) {
-        val obs = LifecycleEventObserver { _, _ -> started = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
-        owner.lifecycle.addObserver(obs)
-        onDispose { owner.lifecycle.removeObserver(obs) }
-    }
-    if (motion && started) LaunchedEffect(sheet) {
-        // Back from the background it carries on from the frame it was on.
+    val frame = remember(sheet, motion) { mutableIntStateOf(if (motion) 0 else sheet.still) }
+    val owner = LocalLifecycleOwner.current
+    if (motion) LaunchedEffect(owner, sheet, seed, lively) {
         val nanos = 1_000_000_000L / sheet.fps
-        // A looping sheet never ends: like an infinite transition, tests and idling do not wait for it.
-        suspend fun <R> tick(f: (Long) -> R) = if (sheet.loop) withInfiniteAnimationFrameNanos(f) else withFrameNanos(f)
-        val start = tick { it } - frame.intValue * nanos
-        // At rest each 2 s turn of the sheet blinks or glances only when it wants to (windIdleFrame).
         val idle = sheet.loop && sheet.name.endsWith("/idle")
-        val glances = if (idle && size >= 64) windLifeGlances(seed) else null
-        while (true) {
-            val (n, ms) = tick { ((it - start) / nanos).toInt() to ((it - start) / 1_000_000L % WindLifeLoopMs).toInt() }
+        val glances = if (idle && lively) windLifeGlances(seed) else null
+        playWindFrames(owner.lifecycle, sheet.loop, { sheet.fps }) { elapsed ->
+            val n = (elapsed / nanos).toInt()
             frame.intValue = if (idle) windIdleFrame(n, seed, sheet.frames) else if (sheet.loop) n % sheet.frames else minOf(n, sheet.frames - 1)
-            if (glances != null) lifeLook.intValue = windLookFrameOf(windLifeGazeAt(ms, glances)) ?: -1
-            if (!sheet.loop && n >= sheet.frames - 1) break
+            if (glances != null) {
+                val ms = (elapsed / 1_000_000L % WindLifeLoopMs).toInt()
+                lifeLook.intValue = windLookFrameOf(windLifeGazeAt(ms, glances)) ?: -1
+            }
+            sheet.loop || n < sheet.frames - 1
         }
     }
     Canvas(modifier.semantics { set(WindClayKey, if (gaze != null) "${look?.name}/$gaze" else sheet.name) }.size(size.dp)

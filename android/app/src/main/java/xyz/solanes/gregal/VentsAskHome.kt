@@ -27,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -207,6 +206,8 @@ internal fun VentsOpening(
     halo: Boolean = true,
     /** Just a sobre del camp: la franja «2 feines en marxa». */
     aboveComposer: @Composable () -> Unit = {},
+    attachments: AttachmentActions? = null,
+    addressed: Boolean = true,
     /** Una portada pròpia en lloc de la presentació en forma de fil. Rep com
      *  omplir el camp amb un començament i posar-hi el cursor. */
     intro: (@Composable (prefill: (String) -> Unit) -> Unit)? = null,
@@ -217,7 +218,7 @@ internal fun VentsOpening(
     val prefill: (String) -> Unit = { t -> onText(t); runCatching { focus.requestFocus() } }
     fun send(t0: String = text) {
         val t = t0.trim()
-        if (t.isEmpty() || busy) return
+        if (t.isEmpty() || busy || !addressed || attachments?.blocked == true) return
         onSend(t)
     }
     Box(modifier.fillMaxSize().testTag("vents-opening")) {
@@ -232,8 +233,9 @@ internal fun VentsOpening(
                 else OpeningIntro(lang, name, assistant, showBelow = !focused && text.isBlank(), onPick = { send(it) }, below = below)
             }
             aboveComposer()
+            attachments?.Status(lang)
             AskComposer(
-                lang, text, onText, busy, onPhoto = onPhoto, onDoc = onDoc, onSend = { send() },
+                lang, text, onText, busy, filesPending = !addressed || attachments?.blocked == true, onPhoto = onPhoto, onDoc = onDoc, onSend = { send() },
                 onFocus = { focused = it }, focus = focus, hint = composerHint, thinking = thinking,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp, top = 4.dp),
             )
@@ -298,8 +300,9 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
     focus: FocusRequester? = null,
     hint: String? = null,
     thinking: @Composable () -> Unit = {},
+    filesPending: Boolean = false,
     onSend: () -> Unit) {
-    val can = text.isNotBlank() && !busy
+    val can = text.isNotBlank() && !busy && !filesPending
     val dictate = rememberDictation(lang) { onText(appendDictated(text, it)) }
     // Fotos adjuntes: miniatures a sobre i el camp només amb el que escrius (ImageRefs.kt).
     // El camp porta el cursor propi perquè una edició no toqui les referències amagades.
@@ -375,7 +378,3 @@ private fun Color.compositeOverSafe(bg: Color): Color = Color(
     red = red * alpha + bg.red * (1 - alpha), green = green * alpha + bg.green * (1 - alpha),
     blue = blue * alpha + bg.blue * (1 - alpha), alpha = maxOf(alpha, bg.alpha),
 )
-
-/** L'estat del camp de l'inici, perquè sobrevisqui a girar la pantalla. */
-@Composable
-internal fun rememberAskText(): MutableState<String> = rememberSaveable { mutableStateOf("") }

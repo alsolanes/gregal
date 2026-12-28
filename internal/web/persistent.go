@@ -89,21 +89,24 @@ type persistentModel struct {
 }
 
 type persistentRecord struct {
-	ID        string                 `json:"id"`
-	Workspace string                 `json:"workspace,omitempty"`
-	Worker    persistentModel        `json:"worker"`
-	Reviewer  persistentModel        `json:"reviewer"`
-	Spec      agent.PersistentSpec   `json:"spec"`
-	Result    agent.PersistentResult `json:"result"`
-	Notes     []string               `json:"notes,omitempty"`
-	Updated   time.Time              `json:"updated"`
-	Started   time.Time              `json:"started"`
-	Expires   time.Time              `json:"expires"`
-	First     int                    `json:"first"`
-	Phase     string                 `json:"phase,omitempty"`
-	Round     int                    `json:"round,omitempty"`
-	Step      int                    `json:"step,omitempty"`
-	Tools     []string               `json:"tools,omitempty"`
+	Wind        string                 `json:"wind,omitempty"`
+	WindName    string                 `json:"windName,omitempty"`
+	WindCreated string                 `json:"windCreated,omitempty"`
+	ID          string                 `json:"id"`
+	Workspace   string                 `json:"workspace,omitempty"`
+	Worker      persistentModel        `json:"worker"`
+	Reviewer    persistentModel        `json:"reviewer"`
+	Spec        agent.PersistentSpec   `json:"spec"`
+	Result      agent.PersistentResult `json:"result"`
+	Notes       []string               `json:"notes,omitempty"`
+	Updated     time.Time              `json:"updated"`
+	Started     time.Time              `json:"started"`
+	Expires     time.Time              `json:"expires"`
+	First       int                    `json:"first"`
+	Phase       string                 `json:"phase,omitempty"`
+	Round       int                    `json:"round,omitempty"`
+	Step        int                    `json:"step,omitempty"`
+	Tools       []string               `json:"tools,omitempty"`
 }
 
 type persistentDetail struct {
@@ -130,6 +133,7 @@ type persistentRenewal struct {
 }
 
 type persistentRequest struct {
+	Wind          string               `json:"wind,omitempty"`
 	Renew         *persistentRenewal   `json:"renew,omitempty"`
 	Action        string               `json:"action"`
 	ID            string               `json:"id"`
@@ -165,6 +169,7 @@ func persistentDescriptor(c *config.Config, r config.Role) persistentModel {
 }
 
 type persistentContext struct {
+	draftWind      agent.DraftWind
 	dir, workspace string
 	cfg            config.Config
 	roles          map[string]config.Role
@@ -346,7 +351,7 @@ func (p *persistentJobs) start(q *runs.Queue, path string, c persistentContext, 
 		p.mu.Unlock()
 		var lastNotes []string
 		outcome := agent.RunPersistent(ctx, llm.New(), &c.cfg, rec.Spec, agent.PersistentOptions{
-			Seed: rec.Result, Dir: rec.Workspace, Worker: c.roles[rec.Spec.Scope], Reviewer: c.roles["reviewer"],
+			DraftWind: c.draftWind, Seed: rec.Result, Dir: rec.Workspace, Worker: c.roles[rec.Spec.Scope], Reviewer: c.roles["reviewer"],
 			Approve: func(ctx context.Context, call llm.ToolCall, why string) bool {
 				// The same rule as in chat: what the chosen level already
 				// allows runs, everything else waits for the person.
@@ -537,7 +542,7 @@ func (s *Server) readPersistent(w http.ResponseWriter, r *http.Request, p *persi
 	if !filepath.IsAbs(ws) || !s.user.Allowed(ws) {
 		ws = ""
 	}
-	writeJSON(w, map[string]any{"tasks": tasks, "workspace": ws, "models": c.models, "hasLocal": c.hasLocalProvider(), "gated": c.gated, "maxMinutes": min(1440, limits.MaxMinutes), "maxRounds": agent.MaxPersistentRounds, "maxSteps": limits.MaxToolSteps, "maxCost": limits.MaxCostUSD, "checks": agent.PersistentChecks(), "verify_only": true})
+	writeJSON(w, map[string]any{"tasks": tasks, "workspace": ws, "models": c.models, "windDrafts": true, "hasLocal": c.hasLocalProvider(), "gated": c.gated, "maxMinutes": min(1440, limits.MaxMinutes), "maxRounds": agent.MaxPersistentRounds, "maxSteps": limits.MaxToolSteps, "maxCost": limits.MaxCostUSD, "checks": agent.PersistentChecks(), "verify_only": true})
 }
 
 type persistentProblem struct {
@@ -607,6 +612,9 @@ func (s *Server) applyPersistent(p *persistentJobs, q *runs.Queue, c persistentC
 	switch req.Action {
 	case "start", "resume":
 		if problem := s.preparePersistent(&d, req, &c, choices, active); problem != nil {
+			return d, problem
+		}
+		if problem := s.bindDraftWind(&d, req, &c); problem != nil {
 			return d, problem
 		}
 		if err := p.start(q, path, c, d.persistentRecord); err != nil {

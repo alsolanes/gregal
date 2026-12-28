@@ -22,7 +22,7 @@ internal data class PersistentIndex(
     val models: Map<String, PersistentModel> = emptyMap(),
     val workspace: String = "", val hasLocal: Boolean = false, val gated: Boolean = false,
     val maxMinutes: Int = 0, val maxRounds: Int = 0, val maxSteps: Int = 0, val maxCost: Double = 0.0,
-    val checks: List<String> = emptyList(),
+    val checks: List<String> = emptyList(), val windDrafts: Boolean = false,
 )
 
 @Serializable
@@ -56,7 +56,7 @@ internal data class PersistentResult(
     val status: String, val reason: String = "", val answer: String = "", val next: String = "",
     val rounds: Int = 0, val steps: Int = 0, val history: List<PersistentRound> = emptyList(),
     val unverified: List<String> = emptyList(), val improved: List<String> = emptyList(),
-    val calls: Int = 0, val tokens: Long = 0,
+    val calls: Int = 0, val tokens: Long = 0, val skills: List<String> = emptyList(),
     @SerialName("cost_usd") val costUSD: Double = 0.0,
 )
 
@@ -94,7 +94,7 @@ internal data class PersistentDetail(
     val workspace: String = "", val phase: String = "", val round: Int = 0, val step: Int = 0,
     val first: Int = 1, val started: String = "", val expires: String = "",
     val notes: List<String> = emptyList(), val approval: PersistentApproval? = null,
-    val activity: List<PersistentAction> = emptyList(),
+    val activity: List<PersistentAction> = emptyList(), val wind: String = "", val windName: String = "",
 )
 
 internal val persistentId = Regex("[0-9a-f]{32}")
@@ -104,7 +104,7 @@ internal fun persistentActive(status: String) = status in setOf("queued", "runni
  * A resumed run keeps the server's objective, checks and review history. */
 internal fun persistentRun(
     index: PersistentIndex, spec: PersistentSpec, worker: PersistentModel,
-    reviewer: PersistentModel = worker, resume: PersistentDetail? = null,
+    reviewer: PersistentModel = worker, resume: PersistentDetail? = null, wind: String = "",
 ): JSONObject? {
     fun allowed(choice: PersistentModel, role: String): Boolean {
         val configured = index.models[role] ?: return false
@@ -122,6 +122,10 @@ internal fun persistentRun(
         .put("reviewTarget", if (spec.reviewer) reviewer.target else worker.target)
         .put("localReviewer", spec.reviewer && reviewer.catalog)
         .put("workspace", if (spec.scope == "draft") "" else index.workspace)
+    if (wind.isNotEmpty()) {
+        if (spec.scope != "draft" || !index.windDrafts || resume != null) return null
+        body.put("wind", wind)
+    }
     val limits = JSONObject().put("minutes", spec.minutes).put("rounds", spec.rounds).put("reviewer", spec.reviewer)
     if (resume != null) {
         if (!persistentId.matches(resume.id) || resume.workspace != body.getString("workspace") ||

@@ -566,7 +566,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	ctx = tools.WithTurnShots(ctx, turnShots)
 	// I les eines que ha cridat, plegades damunt la resposta (winds_work.go).
 	turnWork := newWindWork()
-	ctx = withWindWork(ctx, turnWork)
+	ctx = withWindWork(s.withWindQuery(ctx, wind.ID, msg), turnWork)
 	consults := &windConsults{}
 	ctx = withWindConsults(ctx, consults)
 	isContinue := req.Continue && len(previous) > 0
@@ -654,12 +654,16 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			if proposal != "" {
 				goal = oneLine(proposal, 200)
 			}
-			enc = s.newWindEncarrec(ctx, wind, hist.name, goal, prompt, req.Model, think, userSaved)
+			enc, err = s.newWindEncarrec(ctx, wind, hist.name, goal, prompt, req.Model, think, userSaved)
+			if err != nil {
+				fail(http.StatusInternalServerError, s.windTurnFailedNote(err))
+				return
+			}
 			ctx = withWindEncarrec(ctx, enc)
 			encLive = encarrecLiveFor(enc.id())
 			defer encLive.endLeg(encLive.startLeg(0))
 		}
-		ctx = withWindPrompt(agent.WithSkillsDirs(ctx, s.windSkillsDir(wind.ID)), prompt)
+		ctx = withWindPrompt(ctx, prompt)
 		if stream {
 			ctx = withWindTrace(ctx)
 		}
@@ -699,10 +703,18 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	stuck := err == nil && res.parcial && res.motiu == agent.MotiuEncallat
 	repair := stuck && enc.recoverFailedTest()
 	stuck = stuck && !repair
-	handoff := enc != nil && !stuck && !tornAturat(err) && !errors.Is(err, errWindParked) &&
+	handoff := enc != nil && !stuck && !errors.Is(err, errWindCheckpoint) && !tornAturat(err) && !errors.Is(err, errWindParked) &&
 		(repair || res.esgotat || (deadline && (err != nil || res.parcial)) || (err == nil && res.parcial && motiuPassatger(res.motiu)) ||
 			// Vol acabar amb una prova fallida: continua fins que l'arregli.
 			(err == nil && !res.parcial && enc.needsCheck(res.hist, res.text)))
+	pauseReason := "stuck"
+	if enc != nil && err == nil && !handoff && !res.parcial {
+		if issue := windTestIssue(agent.ToolOutcomes(res.hist)); issue != "" && !strings.HasPrefix(strings.TrimSpace(res.text), "BLOCKED:") {
+			stuck, pauseReason = true, issue
+		} else if stripQuoteTrim(res.text) == s.windMissingAction() {
+			stuck, pauseReason = true, "unverified"
+		}
+	}
 	defer func() { tl.finishWind(err, res, parkedTurn, handoff, savedReply) }()
 	if handoff {
 		if deadline {
@@ -779,6 +791,10 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		return
 	}
 	if err != nil {
+		if enc != nil && errors.Is(err, errWindCheckpoint) {
+			enc.failDelivery("save")
+			defer forgetEncarrecLive(enc.id())
+		}
 		// El teu missatge i el que ja havia escrit es queden al fil (i, si ha
 		// fallat, l'avís): abans es perdia tot en recarregar.
 		note := ""
@@ -807,14 +823,19 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	log.Printf("vents xat %s: %.1fs (%s)", wind.ID, time.Since(turnStart).Seconds(), res.temps)
 	reply := stripQuoteTrim(res.text)
 	if handoff {
-		enc.update(func(r *windEncarrecRec) {
+		if err := enc.update(func(r *windEncarrecRec) {
 			r.Steps += res.temps.passos
 			r.Active += max(time.Since(turnStart)-encLive.waitedNow(), 0)
 			r.Legs++
-		})
+		}); err != nil {
+			enc.failDelivery("save")
+			forgetEncarrecLive(enc.id())
+			fail(http.StatusInternalServerError, s.windTurnFailedNote(errWindCheckpoint))
+			return
+		}
 		cur := enc.snapshot()
 		reply = s.encarrecHandoffText(cur.Checks > 0, cur.Goal, cur.Hist)
-	} else if enc != nil && !res.parcial {
+	} else if enc != nil && !res.parcial && !stuck {
 		// Ha acabat en directe: el que ha construït i no ha enviat, també.
 		reply += s.encarrecDeliver(ctx, enc, wind.ID, reply)
 	}
@@ -822,7 +843,12 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	// resum mecànic no és una resposta del vent. Una frase curta i
 	// accionable, en la seva llengua, sense adreces internes.
 	if stuck {
-		reply = s.windStuckReply(reply)
+		switch pauseReason {
+		case "stuck":
+			reply = s.windStuckReply(reply)
+		case "tests", awaitingTest:
+			reply = s.windTestPause(pauseReason)
+		}
 	} else if err == nil && res.parcial && esRespostaMecanica(reply) {
 		reply = fraseTornAturat(res.motiu, s.cfg.Lang())
 	}
@@ -839,7 +865,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	written := reply
 	// A handoff is an acknowledgement. Do not mount a half-finished
 	// page (or its permission-bearing link) twice while checks continue.
-	if !drafting && !handoff {
+	if !drafting && !handoff && !stuck {
 		reply = s.windCardImages(reply)
 		reply += s.windDocLinks(turnStart, reply)
 		reply = s.windWebReply(turnStart, reply, res.hist)
@@ -892,7 +918,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		// Resume, without launching another automatic background round.
 		defer forgetEncarrecLive(enc.id())
 		err = enc.update(func(r *windEncarrecRec) {
-			r.State, r.Reason, r.MessageID, r.Committed = encBlocked, "stuck", replyID, true
+			r.State, r.Reason, r.MessageID, r.Committed = encBlocked, pauseReason, replyID, true
 			r.Steps += res.temps.passos
 			r.Active += max(time.Since(turnStart)-encLive.waitedNow(), 0)
 			r.Legs++
@@ -903,6 +929,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			return
 		}
 	}
+	courtesy := !req.Continue && !req.Autonomous && windCourtesy(msg)
 	if handoff {
 		if err = s.encarrecHandoff(enc, replyID); err != nil {
 			note := s.tr("No he pogut iniciar l'encàrrec en segon pla. Obre Encàrrecs per reprendre'l.",
@@ -919,7 +946,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			recordWindNotice(s, wind, windNovetat{Source: replySource, MessageID: replyID, Text: reply, Session: hist.name})
 		}
 		if !drafting && !stuck {
-			if !windChangedMemory(res.hist) {
+			if !courtesy && !windChangedMemory(res.hist) {
 				s.startWindMemoryLearnInThread(wind, msg, reply, hist)
 			}
 			s.startWindOffer(wind, msg, reply)
@@ -951,7 +978,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	done["messageId"] = replyID
 	done["session"] = hist.name
 	// «X en sap més de …»: l'app ho pregunta amb aquesta clau (winds_suggest_other.go).
-	if !handoff && !drafting && !req.Tempesta && err == nil && !res.parcial {
+	if !handoff && !drafting && !req.Tempesta && err == nil && !res.parcial && !stuck && !courtesy {
 		if key := s.offerWindSuggest(wind, history); key != "" {
 			done["suggest"] = key
 		}
@@ -979,6 +1006,12 @@ func (s *Server) windTurnToEncarrec(ctx context.Context, e *windEncarrec, wind c
 		emit("done", map[string]any{"reply": reply, "wind": wind.ID, "parcial": false, "history": petHistoryJSON(current()), "background": bg})
 		return
 	}
+	// Persist before the auxiliary reply. The main loop may start its next
+	// tool step while the side model is still composing the acknowledgement.
+	if err := e.addPending(msg); err != nil {
+		fail(http.StatusInternalServerError, s.tr("No he pogut afegir el missatge a l’encàrrec.", "I couldn't add your message to the task."))
+		return
+	}
 	ack := s.encarrecSideReply(ctx, cur, msg)
 	if ack == "" {
 		ack = s.tr("Apuntat: ho tinc en compte en l'encàrrec que estic fent. T'aviso quan acabi.",
@@ -992,9 +1025,6 @@ func (s *Server) windTurnToEncarrec(ctx context.Context, e *windEncarrec, wind c
 		llm.Message{Role: "assistant", Kind: windProgressKind, Content: ack, Ts: now, ID: newMessageID()}); err != nil {
 		fail(http.StatusInternalServerError, s.tr("No s'ha pogut desar la conversa.", "The conversation could not be saved."))
 		return
-	}
-	if !windSteerQueue(turnKey{scope: s.sessDir(), kind: "wind", id: wind.ID}, msg, false) {
-		e.addPending(msg)
 	}
 	emit("done", map[string]any{"reply": ack, "wind": wind.ID, "parcial": false, "history": petHistoryJSON(current()), "background": bg})
 }
@@ -1260,7 +1290,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 				ctx, cancel := context.WithTimeout(turnCtx, rotllanaTurnTimeout)
 				defer cancel()
 				ctx = s.readOnlyWindCtx(s.interactiveWindCtx(s.withWindSteerKey(withLinkBase(ctx, r), "rotllana", rot.ID)))
-				ctx = agent.WithSkillsDirs(ctx, s.windSkillsDir(sp.ID))
+				ctx = s.withWindQuery(ctx, sp.ID, msg)
 				s.mu.Lock()
 				_, logRole := s.windRoleRef()
 				s.mu.Unlock()
@@ -1437,7 +1467,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 		_, logRole := s.windRoleRef()
 		s.mu.Unlock()
 		veuLog = startTurnLog("rotllana", rot.ID+":"+sp.ID, logRole)
-		ctx = veuLog.withUsage(ctx)
+		ctx = agentSkills(veuLog.withUsage(ctx), s, sp.ID)
 		if isContinue && si == 0 {
 			s.mu.Lock()
 			p, role := s.windRoleRef()
@@ -1448,7 +1478,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 				res, err = s.runReadOnlyLoopForRole(ctx, "", 6, p, role, rotllanaLabelled(conversation, sp))
 			}
 		} else {
-			ctx = agent.WithSkillsDirs(ctx, s.windSkillsDir(sp.ID))
+			ctx = s.withWindQuery(ctx, sp.ID, msg)
 			if stream {
 				res, err = rotllanaVoiceLoopStream(s, ctx, brief, emitTokens)
 			} else {
@@ -1593,7 +1623,7 @@ func (s *Server) handleRotllanaTurn(w http.ResponseWriter, r *http.Request, stre
 					} else {
 						ctx = s.readOnlyWindCtx(ctx)
 					}
-					ctx = agent.WithSkillsDirs(ctx, s.windSkillsDir(sp.ID))
+					ctx = s.withWindQuery(ctx, sp.ID, msg)
 					s.mu.Lock()
 					_, logRole := s.windRoleRef()
 					s.mu.Unlock()

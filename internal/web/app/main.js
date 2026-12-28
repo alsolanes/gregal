@@ -1903,6 +1903,7 @@ try {
 // token, o null si l'usuari tanca el diàleg. Com el prompt antic, només
 // surt quan una petició rep 401: si ja tens sessió, mai el veus.
 let loginPendent = null;
+let loginChanged = false;
 // Dues peticions amb 401 alhora: el guard es pren abans del primer await; si no,
 // sortien dues portes i, en entrar, una es quedava oberta a sobre de l'app.
 function demanaCredencials() {
@@ -1961,12 +1962,20 @@ async function obreCredencials() {
         if (!r.ok) { err.textContent = t('auth.bad'); f.password.value = ''; return; }
         const d = await r.json();
         try { localStorage.setItem('gregal_token', d.token); } catch (e) {}
+        // A pending Vents request (including an upload or an approval) belongs
+        // to the account that prepared it. Never replay it as another user.
+        if (window.gregalWindWorkspace?.accountChanged?.(d.draftScope)) {
+          loginChanged = true;
+          tanca(null);
+          window.location.reload();
+          return;
+        }
         tanca(d.token);
         // Les preferències del compte (profile-sync.js) s'apliquen ara, no al proper inici.
         document.dispatchEvent(new CustomEvent('gregal:login'));
       } catch (e) { err.textContent = t('auth.offline'); }
     });
-    f_user = card.querySelector('input[name=user]');
+    const f_user = card.querySelector('input[name=user]');
     if (f_user && !f_user.value) f_user.focus();
   });
   return porta;
@@ -1989,6 +1998,8 @@ function marcaOffline(on) {
   if (era && !on) { try { refresh(); } catch (e) {} }
 }
 async function api(url, opts, authRetried = false) {
+  if (loginChanged) throw new Error(window.gregalT('auth.required'));
+  const attempted = apiToken;
   opts = opts || {};
   opts.headers = Object.assign({}, opts.headers);
   if (apiToken) opts.headers['Authorization'] = 'Bearer ' + apiToken;
@@ -2017,7 +2028,8 @@ async function api(url, opts, authRetried = false) {
       }
       throw new Error(window.gregalT('auth.required'));
     }
-    if (authRetried) throw new Error(window.gregalT('auth.required'));
+    if (authRetried || loginChanged) throw new Error(window.gregalT('auth.required'));
+    if (apiToken && attempted !== apiToken) return api(url, opts, true);
     // La porta d'entrada són ara usuari i contrasenya, no el token:
     // el login els bescanvia per un token de sessió que viu al localStorage.
     apiToken = await demanaCredencials();

@@ -91,6 +91,27 @@ func windTraceTool(name, args string) windTrace {
 // The same summary is used in the live trace and the saved work history.
 func windToolPreview(name, args string, limit int) string {
 	args = strings.TrimSpace(args)
+	if name == "skill" {
+		var a struct{ Name, Nom, Action, File string }
+		if json.Unmarshal([]byte(args), &a) != nil {
+			return ""
+		}
+		if strings.EqualFold(strings.TrimSpace(a.Action), "search") {
+			return `{"action":"search"}`
+		}
+		if a.Name == "" {
+			a.Name = a.Nom
+		}
+		visible := map[string]string{"name": trimTrace(a.Name, 120)}
+		if a.Action != "" {
+			visible["action"] = trimTrace(a.Action, 24)
+		}
+		if a.File != "" {
+			visible["file"] = "…"
+		}
+		raw, _ := json.Marshal(visible)
+		return string(raw)
+	}
 	if len(args) <= limit {
 		return args
 	}
@@ -142,7 +163,7 @@ func windTraceResult(id, name, out string, err error) windTrace {
 		res = strings.TrimSpace("ERROR: " + err.Error() + "\n" + out)
 	}
 	t := windTrace{Kind: "tool_result", ID: id, Tool: trimTrace(name, 64), OK: &ok}
-	if !windTraceSecret(name) {
+	if !windTraceSecret(name) && name != "skill" {
 		t.Result = trimTrace(strings.TrimSpace(res), windTraceResultMax)
 	}
 	return t

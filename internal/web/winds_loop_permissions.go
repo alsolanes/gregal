@@ -18,6 +18,7 @@ type windLoopPermissions struct {
 	spot        *windParkSpot
 	notRun      string
 	skipped     []string
+	interrupted map[string]bool
 }
 
 // A fresh call keeps approval details and grants local to one decision.
@@ -28,6 +29,10 @@ type windPermissionCall struct {
 }
 
 func (p *windLoopPermissions) decide(ctx context.Context, name, args string) (string, string) {
+	// Waiting for a decision is interruptible. The tool itself receives
+	// the original context only after the batch rechecks the proposal.
+	ctx, done := p.runner.steer.interruptible(ctx)
+	defer done()
 	c := windPermissionCall{p, ctx, name, args}
 	return c.review()
 }
@@ -71,6 +76,9 @@ func (c windPermissionCall) review() (string, string) {
 	pol := c.scope.policy
 	if d, why, ok := pol.ConfiguredTool(name, argsJSON); ok && d == "deny" {
 		return d, why
+	}
+	if agent.IsSkillSave(name, argsJSON) {
+		return c.reviewSkillSave()
 	}
 	if dir := windDocsOf(ctx); dir != "" && windDocTool(name) {
 		if d, why := windDocDecide(dir, name, argsJSON); d != "allow" {
@@ -408,6 +416,13 @@ func (c windPermissionCall) checkRisk(decision, reason string) (string, string) 
 		}
 	}
 
+	if c.interrupted != nil && c.interrupted[agent.DoomSig(name, argsJSON)] {
+		why := s.tr("L’última execució es va interrompre. L’acció es podria haver fet. Comprova-ho abans de repetir-la.", "The previous run was interrupted. This action may have taken effect. Check before repeating it.")
+		if decision == "ask" && reason != "" {
+			why += " " + reason
+		}
+		return c.ask("interrupted", what, why)
+	}
 	if decision != "ask" {
 		return decision, reason
 	}

@@ -48,13 +48,42 @@ func memoryPath(stateDir, windID string) string {
 	return filepath.Join(MemoryDir(stateDir), slug(windID)+".md")
 }
 
+// EmptyWindNote recognises a standalone no-result marker, never a word
+// inside a fact ("El gat es diu None."). Some models put their NONE
+// response inside the requested bullet or add Markdown or punctuation.
+func EmptyWindNote(note string) bool {
+	s := strings.TrimSpace(note)
+	if strings.HasPrefix(s, "[") && strings.HasSuffix(s, "]") && strings.Trim(s, "[], 0123456789\t") == "" {
+		return true
+	}
+	s = strings.Trim(s, " \t\r\n-*•_`'\"«»“”‘’.,:;!?…()[]{}<>~")
+	switch strings.ToLower(strings.Join(strings.Fields(s), " ")) {
+	case "", "none", "null", "nil", "n/a", "no durable facts", "no durable facts about the user", "nothing to remember", "cap fet durador", "res a recordar":
+		return true
+	}
+	return false
+}
+
+// A read hides old sentinel bullets but does not mutate an existing file.
+// Preserve all other text, including manual headings and CRLF endings.
+func cleanWindMemory(text string) string {
+	var b strings.Builder
+	for line := range strings.SplitAfterSeq(text, "\n") {
+		if note, ok := strings.CutPrefix(strings.TrimSpace(line), "- "); ok && EmptyWindNote(note) {
+			continue
+		}
+		b.WriteString(line)
+	}
+	return b.String()
+}
+
 // LoadWindMemory torna el que el vent recorda de l'usuari ("" si res).
 func LoadWindMemory(stateDir, windID string) string {
 	raw, err := os.ReadFile(memoryPath(stateDir, windID))
 	if err != nil {
 		return ""
 	}
-	return string(raw)
+	return cleanWindMemory(string(raw))
 }
 
 // ReplaceWindMemory substitueix la memòria sencera (inclòs buidar-la).
@@ -124,13 +153,40 @@ func WindMemoryNotes(stateDir, windID string) []string {
 // obsolets. No ressuscita el que l'usuari ha editat mentrestant, i sense cap
 // fet nou no treu res.
 func UpdateWindMemoryIfRevision(stateDir, windID string, revision uint64, facts, superseded []string) error {
+	_, err := LearnWindMemory(stateDir, windID, revision, facts, superseded)
+	return err
+}
+
+// LearnWindMemory returns the notes actually inserted by this write. A
+// before/after diff around the model call could announce another thread's
+// private facts or a manual change as if this turn had learned them.
+func LearnWindMemory(stateDir, windID string, revision uint64, facts, superseded []string) ([]string, error) {
 	memoryMu.Lock()
 	defer memoryMu.Unlock()
 	if memoryRevisions[memoryRevisionKey(stateDir, windID)] != revision || len(facts) == 0 {
-		return nil
+		return nil, nil
 	}
-	notes, _ := changeNotes(WindMemoryNotes(stateDir, windID), facts, superseded)
-	return writeWindMemory(stateDir, windID, notesText(notes))
+	// A caller handing in a placeholder must never be able to remove a fact.
+	for _, fact := range facts {
+		if EmptyWindNote(fact) {
+			return nil, nil
+		}
+	}
+	before := WindMemoryNotes(stateDir, windID)
+	notes, _ := changeNotes(slices.Clone(before), facts, superseded)
+	if slices.Equal(before, notes) {
+		return nil, nil
+	}
+	if err := writeWindMemory(stateDir, windID, notesText(notes)); err != nil {
+		return nil, err
+	}
+	var added []string
+	for _, n := range notes {
+		if !slices.ContainsFunc(before, func(p string) bool { return sameNote(n, p) }) {
+			added = append(added, n)
+		}
+	}
+	return added, nil
 }
 
 // EditWindMemory és el canvi que fa el mateix vent durant un torn. Torna com
@@ -138,6 +194,9 @@ func UpdateWindMemoryIfRevision(stateDir, windID string, revision uint64, facts,
 func EditWindMemory(stateDir, windID string, add, remove []string) (notes, missing []string, err error) {
 	memoryMu.Lock()
 	defer memoryMu.Unlock()
+	if slices.ContainsFunc(add, EmptyWindNote) {
+		return nil, nil, fmt.Errorf("empty wind memory note")
+	}
 	notes, missing = changeNotes(WindMemoryNotes(stateDir, windID), add, remove)
 	if err = writeWindMemory(stateDir, windID, notesText(notes)); err == nil {
 		memoryRevisions[memoryRevisionKey(stateDir, windID)]++
@@ -151,7 +210,7 @@ func EditWindMemory(stateDir, windID string, add, remove []string) (notes, missi
 func SwapWindMemory(stateDir, windID, old string, notes []string) error {
 	memoryMu.Lock()
 	defer memoryMu.Unlock()
-	if len(notes) == 0 || LoadWindMemory(stateDir, windID) != old {
+	if len(notes) == 0 || slices.ContainsFunc(notes, EmptyWindNote) || LoadWindMemory(stateDir, windID) != old {
 		return nil
 	}
 	if err := writeWindMemory(stateDir, windID, notesText(notes)); err != nil {

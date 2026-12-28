@@ -9,13 +9,23 @@ import (
 	"gregal/internal/companion"
 )
 
-func (s *Server) writeWindProfile(w http.ResponseWriter, wind companion.Wind) {
+func (s *Server) writeWindProfile(w http.ResponseWriter, wind companion.Wind, compact bool) {
+	list := s.windSkills
+	if compact {
+		list = s.windHeaders
+	}
+	cards := list(wind.ID)
+	if compact {
+		for i := range cards {
+			cards[i].Font, cards[i].Dir = "", ""
+		}
+	}
 	writeJSON(w, map[string]any{
 		"wind":            wind,
 		"knowledge":       s.windBrain(wind.ID),
 		"personal_memory": s.personalMemory(),
 		"memory":          companion.LoadWindMemory(s.windStateDir(), wind.ID),
-		"skills":          s.windSkills(wind.ID),
+		"skills":          cards,
 		// L'ofici: fonts, nivell i vigilàncies que el vent ofereix (winds_trade.go).
 		"trade": s.tradeProfile(wind),
 	})
@@ -31,7 +41,7 @@ func (s *Server) handleWindProfile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown wind", http.StatusBadRequest)
 		return
 	}
-	s.writeWindProfile(w, wind)
+	s.writeWindProfile(w, wind, r.URL.Query().Get("compact") == "1")
 }
 
 func (s *Server) handleWindMemory(w http.ResponseWriter, r *http.Request) {
@@ -68,5 +78,5 @@ func (s *Server) handleWindMemory(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "cannot protect knowledge", 500)
 		return
 	}
-	s.writeWindProfile(w, wind)
+	s.writeWindProfile(w, wind, r.URL.Query().Get("compact") == "1")
 }

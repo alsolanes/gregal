@@ -195,8 +195,17 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	s.users.Encertat(ip)
 	writeJSON(w, map[string]any{
-		"token": tok, "user": u.Name, "roots": u.Arrels(), "admin": u.Admin,
+		"token": tok, "user": u.Name, "roots": u.Arrels(), "admin": u.Admin, "draftScope": windDraftScope(u),
 	})
+}
+
+// windDraftScope is an ownership hint for a tab's unsent draft, never an
+// authentication token. No account name or server path is exposed.
+func windDraftScope(u *User) string {
+	if u == nil {
+		return "local"
+	}
+	return respHash("vents-draft-v1", u.Name, u.Home)
 }
 
 // handleLogout oblida el token de qui el demana.

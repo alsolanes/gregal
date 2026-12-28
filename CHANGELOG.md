@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v2.1.86 - 2026-12-28 - Vents amb skills d’Hermes, memòria més precisa i converses que pots redirigir
+
+- **Importa un agent.** Al costat de «Crea un vent», pots triar entre els perfils d’Hermes detectats al servidor per al teu compte. Revisa les skills i la personalitat abans de crear un vent o ampliar-ne un d’existent.
+- **Skills a la conversa.** Cada vent selecciona les guies que li calen i mostra quines ha consultat. Pots escriure una skill, definir una frase d’activació, provar-la al xat i revisar qualsevol proposta de canvi abans de desar-la.
+- **Converses i encàrrecs.** «Redirigeix ara» permet canviar una instrucció mentre el vent espera permís. S’han limitat els intents repetits sense progrés i s’ha millorat la recuperació de tasques interrompudes. Escriu `/persistent` per activar o desactivar el mode a la conversa.
+- **Memòria.** Ja no apareix «Memòria guardada None» quan no hi ha res a recordar. Les notes vàlides es conserven.
+- **Web i Android.** Inici, equip i biblioteca reorganitzats, animacions més lleugeres i esborranys separats per conversa. A Android pots revisar els permisos amb el teclat obert.
+
 ## v2.1.85 - 2026-12-28 - Perfils i automatitzacions més nets
 
 - **Android, perfil del vent més net.** L'ofici va en una sola targeta i els botons porten el color del vent; els diàlegs dels projectes diuen què fan.

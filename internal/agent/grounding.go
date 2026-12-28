@@ -176,11 +176,12 @@ func CheckModelAnswer(ctx context.Context, c *llm.Client, cfg *config.Config, ba
 func checkTestClaim(turn []llm.Message, text string, note func(string, string)) {
 	if allPassed.MatchString(text) {
 		failed := map[string]bool{}
-		checked := false
+		checked, pending := false, false
 		for _, o := range ToolOutcomes(turn) {
 			if !o.IsCheck() {
 				continue
 			}
+			pending = pending || o.AwaitingProcess()
 			cmd := checkCommand(o.Call)
 			if o.Failed() {
 				failed[cmd] = true
@@ -190,7 +191,7 @@ func checkTestClaim(turn []llm.Message, text string, note func(string, string)) 
 				delete(failed, cmd)
 			}
 		}
-		if !checked || len(failed) > 0 {
+		if !checked || pending || len(failed) > 0 {
 			note("No consta que totes les proves hagin passat.", "The available results do not confirm that all tests passed.")
 		}
 	}

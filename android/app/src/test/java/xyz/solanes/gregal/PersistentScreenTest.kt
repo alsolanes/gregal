@@ -24,6 +24,20 @@ class PersistentScreenTest {
         ui.waitUntil(8000) { ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test fun aWindChatOpensTheSavedTaskAndShowsWhichSkillsWereConsultedWithoutResubmitting() {
+        val draft = result.replace("\"result\":{", "\"wind\":\"ada\",\"windName\":\"Ada\",\"result\":{\"skills\":[\"revisio\"],")
+        GregalTestServer { req, _ ->
+            if (req.contains("?id=")) draft else index
+        }.use { server ->
+            ui.setContent { MaterialTheme { PersistentScreen(server.conn(), "ca", taskId = id) {} } }
+            waitFor("persistent-copy")
+            ui.onNodeWithText("Ada").assertExists()
+            ui.onNodeWithText("Ha consultat revisio").assertExists()
+            assertTrue(server.requests.any { it.first.contains("?id=$id") })
+            assertFalse(server.requests.any { it.first.startsWith("POST") })
+        }
+    }
+
     @Test fun leavingForCodeKeepsTheDraftAndTheVerifiedResultWithoutReplay() {
         GregalTestServer { req, _ ->
             if (req.startsWith("POST") || req.contains("?id=")) result else index

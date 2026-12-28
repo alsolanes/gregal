@@ -46,7 +46,7 @@ internal fun StudioHeader(title: String, lang: String, onMenu: (() -> Unit)?, ac
 }
 
 @Composable
-internal fun StudioSearch(lang: String, query: String, update: (String) -> Unit) {
+internal fun StudioSearch(lang: String, query: String, hint: String? = null, update: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)
         .background(Ink.copy(alpha = .065f), RoundedCornerShape(16.dp)).heightIn(min = 46.dp).padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -54,7 +54,7 @@ internal fun StudioSearch(lang: String, query: String, update: (String) -> Unit)
         BasicTextField(query, update, Modifier.weight(1f), singleLine = true,
             textStyle = LocalTextStyle.current.copy(color = Ink, fontSize = 16.sp), cursorBrush = SolidColor(Ink),
             decorationBox = { input ->
-                if (query.isEmpty()) Text(if (lang == "en") "Search conversations" else "Cerca converses", color = Muted, fontSize = 16.sp)
+                if (query.isEmpty()) Text(hint ?: if (lang == "en") "Search conversations" else "Cerca converses", color = Muted, fontSize = 16.sp)
                 input()
             })
         if (query.isNotEmpty()) IconButton(onClick = { update("") }) {

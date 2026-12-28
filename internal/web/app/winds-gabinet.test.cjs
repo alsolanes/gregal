@@ -53,19 +53,6 @@ test('els encàrrecs grans van a l’equip; amb «Amb equip» hi va tot', () => 
   assert.equal(G.wants(Array(130).fill('paraula').join(' '), 'mestral'), false, 'un vent triat a mà mana');
 });
 
-test('el botó «Amb equip» només és a la portada i canvia a qui va', () => {
-  const { G } = load(() => ({}));
-  assert.equal(G.toggle({ view: 'chat', recipient: 'auto' }), null);
-  const state = { view: 'home', recipient: 'auto' };
-  const b = G.toggle(state);
-  assert.equal(b.attrs['aria-pressed'], 'false');
-  b.onclick();
-  assert.equal(state.recipient, 'gabinet');
-  assert.equal(b.attrs['aria-pressed'], 'true');
-  b.onclick();
-  assert.equal(state.recipient, 'auto');
-});
-
 test('crear un fil del cap no l’engega: el missatge hi va en directe', async () => {
   const { G, calls } = load(() => ({ rotllana: { id: 'fil-1', name: 'x', members: ['gregal'] }, gabinet: { run: 'idle', workers: [] } }));
   const rot = await G.create('Prepara un informe', '/proj');

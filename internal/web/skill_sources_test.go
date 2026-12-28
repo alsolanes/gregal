@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"gregal/internal/companion"
 )
 
 func TestLocalSkillSources(t *testing.T) {
@@ -149,5 +151,90 @@ func TestHermesImportPersonaOnly(t *testing.T) {
 	}
 	if len(s.profileOffers([]skillSource{src})) != 0 {
 		t.Fatal("notice after import")
+	}
+}
+
+func TestProfileLinkAndReviewConflicts(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("GREGAL_AGENT_PROFILES", "")
+	hermesFixture(t, home, "Ada")
+	s, _, _ := shelfTestServer(t, "")
+	s.user = &User{Name: "owner", Home: home, Roots: []string{home}}
+	src := s.skillSources(httptest.NewRequest("GET", "/", nil))[0]
+	dir := filepath.Join(src.home, "skills", "maps")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	raw := "---\nname: maps\ndescription: When drawing maps\n---\nPrivate instructions"
+	path := filepath.Join(dir, "SKILL.md")
+	if err := os.WriteFile(path, []byte(raw), 0600); err != nil {
+		t.Fatal(err)
+	}
+	req := skillBatch{Create: "Nova", Source: src.ID, Revision: src.offer().Revision, Items: []skillCard{{Body: raw}}}
+	post := func(code int) skillPlan {
+		t.Helper()
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest("POST", "/api/winds/import-skills", strings.NewReader(agendaJSON(req)))
+		r.Header.Set("Content-Type", "application/json")
+		s.handleSkillImport(w, r)
+		if w.Code != code {
+			t.Fatalf("got %d %q wanted %d", w.Code, w.Body.String(), code)
+		}
+		var p skillPlan
+		if code == 200 && json.Unmarshal(w.Body.Bytes(), &p) != nil {
+			t.Fatal(w.Body.String())
+		}
+		return p
+	}
+	preview := post(200)
+	if preview.Review == "" || preview.Count != 1 || s.profileReceipt(src).Wind != "" {
+		t.Fatal(preview)
+	}
+	req.Review, req.Confirm = preview.Review, true
+	req.Items[0].Body += " changed"
+	post(409)
+	req.Items[0].Body = raw
+	req.Revision = "old"
+	post(409)
+	req.Revision = src.offer().Revision
+	got := post(200)
+	post(409)
+	if _, ok := s.winds.ByID("nova-2"); ok {
+		t.Fatal("replayed import created a duplicate")
+	}
+	wind, ok := s.winds.ByID(got.Wind)
+	if !ok || wind.Color == "#FF9F00" || got.NoticePending || s.profileReceipt(src).Wind != got.Wind {
+		t.Fatal(wind, got)
+	}
+	assertProfileUpdates(t, s, src, wind, req, path, raw)
+
+}
+
+func assertProfileUpdates(t *testing.T, s *Server, src skillSource, wind companion.Wind, req skillBatch, path, raw string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(raw+" changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	offers := s.profileOffers([]skillSource{src})
+	if len(offers) != 1 || offers[0].Wind != wind.ID {
+		t.Fatal(offers)
+	}
+	if err := s.dismissProfile(src, offers[0].Revision); err != nil || s.profileReceipt(src).Wind != wind.ID {
+		t.Fatal(err)
+	}
+	copy, err := s.importSkills(skillBatch{Create: "More", Confirm: true, Items: req.Items})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotWind, _ := s.winds.ByID(copy.Wind)
+	if gotWind.Color == wind.Color {
+		t.Fatal("identical appearance")
+	}
+	bad := profileReceipt{Revision: "old", Wind: wind.ID, Created: "different"}
+	if err := os.WriteFile(s.offerPath(src), []byte(agendaJSON(bad)), 0600); err != nil || s.profileReceipt(src).Wind != "" {
+		t.Fatal("stale identity still linked")
+	}
+	if err := os.WriteFile(s.offerPath(src), []byte(offers[0].Revision), 0600); err != nil || len(s.profileOffers([]skillSource{src})) != 0 {
+		t.Fatal("legacy receipt ignored")
 	}
 }

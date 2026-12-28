@@ -15,7 +15,6 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"gregal/internal/agent"
 	"gregal/internal/companion"
 	"gregal/internal/llm"
 )
@@ -132,10 +131,10 @@ func (s *Server) rankWindSpecialists(winds []companion.Wind, task string) []spec
 			c.Score += 2
 			c.Why = append(c.Why, "role:"+m)
 		}
-		for _, sk := range s.windSkills(w.ID) {
+		for _, sk := range s.windHeaders(w.ID) {
 			c.Coneixements = append(c.Coneixements, map[string]any{"nom": sk.Nom, "titol": sk.Titol, "descripcio": sk.Descripcio})
 			if sk.Nom == windLessonsSkill {
-				c.Lessons = strings.Count(sk.Cos, "\n- ")
+				c.Lessons = s.windLessonCount(w.ID, sk)
 				continue
 			}
 			for _, m := range coincidencies(words, sk.Nom+" "+sk.Titol+" "+sk.Descripcio) {
@@ -324,12 +323,12 @@ func mustWinds(s *Server) []companion.Wind {
 // vent ni consumir-ne l'historial. Cada vent contesta només amb el seu
 // ofici i la seva memòria de coneixements.
 func (s *Server) windAskOnce(parent context.Context, wind companion.Wind, task string) (string, string, error) {
-	return s.windAskOnceAs(parent, wind, "[Question from the main agent] "+task)
+	return s.windAskOnceAs(parent, wind, "[Question from the main agent] "+task, task)
 }
 
 // windAskOnceAs és windAskOnce amb el missatge sencer (winds_invite.go hi
 // posa la conversa i la pregunta de la persona).
-func (s *Server) windAskOnceAs(parent context.Context, wind companion.Wind, msg string) (string, string, error) {
+func (s *Server) windAskOnceAs(parent context.Context, wind companion.Wind, msg, query string) (string, string, error) {
 	ctx, cancel := context.WithTimeout(parent, windTurnTimeout)
 	defer cancel()
 	if err := ctx.Err(); err != nil {
@@ -342,7 +341,7 @@ func (s *Server) windAskOnceAs(parent context.Context, wind companion.Wind, msg 
 	_, logRole := s.windRoleRef()
 	s.mu.Unlock()
 	tl := startTurnLog("wind-ask", wind.ID, logRole)
-	res, err := windLoopStream(s, agentSkills(tl.withUsage(ctx), s, wind.ID), windChatBrief(s, wind, nil, msg), nil)
+	res, err := windLoopStream(s, s.specialistPrompt(tl.withUsage(ctx), wind, nil, msg, query), windChatBrief(s, wind, nil, msg), nil)
 	tl.finish(err, tornAturat(err), res.parcial, &res.temps)
 	if err != nil {
 		return "", "", errors.New(redactError(err))
@@ -404,7 +403,9 @@ func (s *Server) windDelegate(parent context.Context, wind companion.Wind, task 
 	_, logRole := s.windRoleRef()
 	s.mu.Unlock()
 	tl := startTurnLog("wind-task", wind.ID, logRole)
-	res, err := windLoopStream(s, agentSkills(tl.withUsage(ctx), s, wind.ID), windChatBrief(s, wind, previous, msg), nil)
+	work := newWindWork()
+	ctx = withWindWork(s.specialistPrompt(tl.withUsage(ctx), wind, previous, msg, task), work)
+	res, err := windLoopStream(s, ctx, windChatBrief(s, wind, previous, msg), nil)
 	tl.finish(err, tornAturat(err), res.parcial, &res.temps)
 	if err != nil {
 		return "", "", errors.New(redactError(err))
@@ -419,7 +420,7 @@ func (s *Server) windDelegate(parent context.Context, wind companion.Wind, task 
 	reply = s.windWebReply(start, reply, res.hist)
 	history = append(history,
 		llm.Message{Role: "user", Content: handoffShown(s.cfg.Lang(), by.Name, task), Ts: time.Now().Unix(), SpeakerID: by.ID, SpeakerName: by.Name},
-		llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix()})
+		llm.Message{Role: "assistant", Content: reply, Ts: time.Now().Unix(), Work: work.message()})
 	hist.mu.Lock()
 	if hist.gen == gen {
 		if err := saveWindHistoryTo(s, wind, hist.name, history); err != nil {
@@ -430,13 +431,9 @@ func (s *Server) windDelegate(parent context.Context, wind companion.Wind, task 
 		hist.gen++
 	}
 	hist.mu.Unlock()
+	s.recordSkillUses(wind.ID, work, !res.parcial, reply, res.hist)
 	ws, _ := s.ventWorkspace()
 	return reply, ws, nil
-}
-
-// agentSkills posa els coneixements del vent al context del torn.
-func agentSkills(ctx context.Context, s *Server, windID string) context.Context {
-	return agent.WithSkillsDirs(ctx, s.windSkillsDir(windID))
 }
 
 // handoffTag és l'etiqueta per al model que porta l'encàrrec d'un vent.

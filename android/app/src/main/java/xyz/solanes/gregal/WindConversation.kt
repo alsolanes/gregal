@@ -135,12 +135,28 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     val chatFocus = androidx.compose.ui.platform.LocalFocusManager.current
     val editorFocus = remember(wind.id, thread) { androidx.compose.ui.focus.FocusRequester() }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val fieldState = androidx.compose.runtime.key(wind.id, thread) {
+    val fieldState = androidx.compose.runtime.key(drafts.instance, wind.id, thread) {
         rememberSaveable(stateSaver = TextFieldValue.Saver) {
             mutableStateOf(drafts.read(wind.id, thread) ?: TextFieldValue(""))
         }
     }
     var field by fieldState
+    val attachments = rememberAttachments(vm, wind.id to thread, { field.text }) {
+        field = TextFieldValue(it, TextRange(it.length))
+    }
+    val redirect = drafts.redirect(wind.id, thread)
+    LaunchedEffect(drafts, redirect) {
+        if (redirect?.missed == true) {
+            field = drafts.restoreRedirect(redirect, field)
+            vm.notify(if (lang == "en") "The turn is no longer active. Review your draft." else "El torn ja no és actiu. Revisa l’esborrany.")
+        }
+    }
+    val requestedSkill = drafts.pendingSkill(wind.id, thread)
+    LaunchedEffect(drafts, wind.id, thread, requestedSkill) {
+        if (requestedSkill != null) {
+            drafts.takeSkill(wind.id, thread, lang, field.text)?.let { field = it }
+        }
+    }
     DisposableEffect(drafts, wind.id, thread) {
         onDispose {
             drafts.save(wind.id, thread, fieldState.value)
@@ -154,7 +170,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     val mention = activeMention(field.text, field.selection.start, winds)
     // Mentrestant el vent treballa, enviar = steer: el missatge entra al
     // context del torn sense aturar-lo (el ViewModel ho decideix).
-    val canSend = field.text.isNotBlank()
+    val canSend = field.text.isNotBlank() && !attachments.blocked
     var profile by remember(wind.id) { mutableStateOf(false) }
     var askTransfer by remember(wind.id) { mutableStateOf(false) }
     var showPerm by remember(wind.id) { mutableStateOf(false) }
@@ -171,25 +187,6 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     val wallId = ChatLooks.wallpaperFor(look, wind.id)
     val wallPhoto = if (wallId == "photo") rememberWallpaperPhoto(wind.id, ChatLooks.photoIsOwn(look, wind.id), wallStamp) else null
     val st by vm.state.collectAsState()
-    val pickDocs = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()
-    ) { uris ->
-        uris.take(3).forEach { uri ->
-            vm.attachDocument(uri) { path ->
-                val next = appendDocMention(field.text, path)
-                field = TextFieldValue(next, TextRange(next.length))
-            }
-        }
-    }
-    // Una foto: es puja i queda al camp la imatge (es veu al xat) amb la ruta.
-    val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) vm.attachImage(uri) { next ->
-            val txt = (next + " " + field.text).trim()
-            field = TextFieldValue(txt, TextRange(txt.length))
-        }
-    }
     LaunchedEffect(wind.id) { vm.loadWindChat(wind.id) }
     // El separador de novetats no canvia la posició inicial del fil.
     val newMarks by vm.windNew.at.collectAsState()
@@ -297,7 +294,9 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     Box(Modifier.fillMaxSize().background(wash).onGloballyPositioned { perch.root = it.positionInRoot() }) {
         // El fons triat (WindChatLook.kt): cap, un predefinit o una foto amb vel.
         if (wallId != "none") ChatWallpaper(wallId, accent, wallPhoto, look.veil)
+        var headerPx by remember { mutableIntStateOf(0) }
         CompositionLocalProvider(LocalChatLook provides look, LocalChatOnWallpaper provides (wallId != "none" && (wallId != "photo" || wallPhoto != null))) {
+        val header = with(androidx.compose.ui.platform.LocalDensity.current) { maxOf(ChatHeaderInset, headerPx.toDp()) }
         var footerPx by remember { mutableIntStateOf(0) }
         val footer = with(androidx.compose.ui.platform.LocalDensity.current) { footerPx.toDp() }
         // La capçalera diu qui és; «què està fent» es diu al final del fil.
@@ -334,7 +333,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             Modifier.fillMaxSize().keepChatEnd(follow, footerPx).fadeUnderChatHeader(),
             state = listState,
             // El vent viu a la capçalera: el fil arriba fins al camp sense cap franja reservada a sota.
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = ChatHeaderInset, bottom = footer + 10.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = header, bottom = footer + 10.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             if (msgs.isEmpty()) {
@@ -361,18 +360,30 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                             WindHalo(size = 58, accent = accent, style = wind.faceStyle, mood = WindMood.HAPPY, clay = true)
                         }
                     }
-                    else ChatEmptyState(
-                        face = { WindHalo(size = 88, accent = accent, style = wind.faceStyle, mood = WindMood.HAPPY, tappable = true, clay = true) },
-                        title = tr(lang, "app.vents.emptyChatTitle"),
-                        hint = tr(lang, "app.company.windHello", wind.name),
-                        // Una proposta es pot revisar i personalitzar abans d'enviar.
-                        suggestions = if (field.text.isBlank()) windStarters(lang, wind.specialty) else emptyList(),
-                        onPick = { draft ->
-                            field = TextFieldValue(draft, TextRange(draft.length))
-                            editorFocus.requestFocus()
-                            keyboard?.show()
-                        },
-                    )
+                    else {
+                        val starters = rememberStarterNames(chatConn, wind.id)
+                        ChatEmptyState(
+                            face = { WindHalo(size = 88, accent = accent, style = wind.faceStyle, mood = WindMood.HAPPY, tappable = true, clay = true) },
+                            title = if (starters.isEmpty()) tr(lang, "app.vents.emptyChatTitle") else wind.name,
+                            hint = when {
+                                starters.isEmpty() -> tr(lang, "app.company.windHello", wind.name)
+                                lang == "en" -> "Try a skill. You can edit the question before sending."
+                                else -> "Prova una skill. Pots editar la pregunta abans d’enviar-la."
+                            },
+                            // Una proposta es pot revisar i personalitzar abans d'enviar.
+                            suggestions = when {
+                                field.text.isNotBlank() -> emptyList()
+                                starters.isNotEmpty() -> starters
+                                else -> windStarters(lang, wind.specialty)
+                            },
+                            onPick = { picked ->
+                                val draft = if (picked in starters) skillStarter(lang, picked) else picked
+                                field = TextFieldValue(draft, TextRange(draft.length))
+                                editorFocus.requestFocus()
+                                keyboard?.show()
+                            },
+                        )
+                    }
                 }
             }
             items(rows.size, key = { idx -> pageBase + idx }, contentType = { idx -> rows[idx].from }) { idx ->
@@ -418,7 +429,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                 // (encara buit, que es revela a poc a poc) era més baix que els punts i el fil hi saltava.
                 if (m.kind == "memory") {
                     val facts = remember(m.text) { m.text.lines().map { it.trim() }.filter { it.isNotEmpty() } }
-                    MemoryNotice(lang, facts) { vm.forgetLearned(wind.id, facts) }
+                    MemoryNotice(lang, facts) { vm.forgetLearned(wind.id, it) }
                 } else if (m.kind == "doc" && m.doc != null) {
                     DocCard(m.doc, lang) { vm.openDoc(m.doc) }
                 } else if (m.by != null) Column(Modifier.padding(top = gap)) {
@@ -494,7 +505,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     // El que va fer per arribar a aquesta resposta: «N passos» el torna a obrir.
                     traceAt[idx]?.let { t ->
                         val w = m.work
-                        TurnStepsChip(lang, accent, maxOf(t.tools, w?.total ?: 0), open = t.id in openTraces, workedMs = w?.ms) { toggleTrace(t.id) }
+                        TurnStepsChip(lang, accent, maxOf(t.tools, w?.total ?: 0), open = t.id in openTraces, workedMs = w?.ms, trace = t) { toggleTrace(t.id) }
                         if (t.id in openTraces) TurnTracePanel(lang, accent, t, live = false)
                     }
                 }
@@ -562,7 +573,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             LatestPill(lang, visible = follow.behind) { scope.launch { follow.toEnd() } }
         }
         }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { footerPx = it.height }) {
+        WindChatDock(header, { footerPx = it }) {
         // Conversa per veu: escolta, envia, llegeix la resposta i torna a escoltar.
         val lastReply = msgs.lastOrNull { it.from != "user" && it.kind != "memory" && !it.streaming }
         val replyKey = lastReply?.let { "${it.ts}:${it.text.hashCode()}" }.orEmpty()
@@ -662,24 +673,29 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     editLevels = false
                 })
         }
-        if (isBusy && canSend && !starting && threadAsks.isEmpty() && resolveMention(field.text, winds)?.let { it.id != wind.id } != true) {
-            TextButton(onClick = {
-                val correction = field.text.trim()
-                if (correction.isNotEmpty()) {
-                    sent()
-                    vm.sendSteer(wind.id, correction, rotllana = false, interrupt = true)
-                    field = TextFieldValue("")
-                }
-            }, modifier = Modifier.background(SuperficieOpaca, RoundedCornerShape(24.dp)), contentPadding = PaddingValues(horizontal = 12.dp)) {
-                Text(if (lang == "en") "Redirect this turn now" else "Redirigeix el torn ara")
-            }
-        }
         val persistentKey = "wind:" + wind.id + ":" + thread
+        val modes by vm.persistentChats.collectAsState()
+        val mode = modes[vm.companionEpoch.toString() + ":" + persistentKey]
+        val persistent = persistentAction(field.text, mode?.enabled == true)
+        val mayRedirect = persistent == null && isBusy && canSend && !starting && redirect == null &&
+            resolveMention(field.text, winds)?.let { it.id != wind.id } != true
         PersistentHint(vm, persistentKey, lang)
+        attachments.Status(lang)
         if (starting) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(24.dp), color = Sea)
         } else VentsComposer(lang, field, { field = it }, tr(lang, "app.company.windChatHint", wind.name), canSend,
             editorFocus = editorFocus,
+            sendLabel = persistent?.label(lang) ?: if (mayRedirect) {
+                if (lang == "en") "Add it to the work" else "Afegeix-ho a la feina"
+            } else null,
+            onRedirect = if (!mayRedirect) null else ({
+                val correction = field.text.trim()
+                if (correction.isNotEmpty() && !attachments.blocked && drafts.redirect(wind.id, thread) == null) {
+                    sent()
+                    vm.sendSteer(wind.id, correction, rotllana = false, interrupt = true)
+                    field = TextFieldValue("")
+                }
+            }),
             busy = busy.contains(wind.id), accent = accent, st = st,
             tempesta = tempestaOn, onTempesta = { vm.toggleTempesta() },
             modelLabel = prettyModelName(modelRef),
@@ -687,13 +703,14 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             onThink = { thinking.set(it); level = it },
             onEditThinking = if (available.size > 2) ({ editLevels = true }) else null,
             modelPicked = pickedModel.isNotBlank(), onModel = { modelPicker = true },
-            onAttachDoc = { pickDocs.launch("*/*") },
-            onAttachImage = { pickPhoto.launch("image/*") },
+            onAttachDoc = attachments.document,
+            onAttachImage = attachments.photo,
             onWorkspace = { vm.go(Screen.Carpeta) },
             onStop = if (isBusy) ({ if (followingTask) stopHere() else vm.cancelWindTurn(wind.id) }) else null,
             onVoiceTalk = voiceConv?.let { c -> { c.before = replyKey; c.toggle() } }) {
+            if (attachments.blocked) return@VentsComposer
             val body = field.text
-            if (vm.chatPersistence(persistentKey, body) { if (field.text == body) field = TextFieldValue("") }) return@VentsComposer
+            if (vm.chatPersistence(persistentKey, body, wind = wind.id, current = { field.text == body }) { if (field.text == body) field = TextFieldValue("") }) return@VentsComposer
             val target = resolveMention(body, winds)
             if (target != null && target.id != wind.id) {
                 if (busy.contains(target.id)) vm.notify(tr(lang, "app.vents.handoffBusy", target.name))
@@ -732,7 +749,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             autonomous = auto,
             onAutonomy = { if (auto) vm.setWindAutonomous(wind.id, false) else askAuto = true },
             access = st.access, onPerm = { showPerm = true },
-            modifier = Modifier.align(Alignment.TopCenter))
+            modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { headerPx = it.height })
         // Mentre la cara de la portada hi vola, la del xat l'espera amagada al forat i després baixa al seu lloc.
         if (present) QuietWhileScrolling(listState) {
             WindPresence(perch, mood = turnMood, accent = accent, style = wind.faceStyle,
@@ -937,7 +954,18 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     val pageBase = msgs.firstOrNull()?.pageStart ?: 0
     ViewerItemsFrom(remember(msgs) { msgs.mapNotNull { if (it.from != "user" && !it.streaming) it.text else null } })
     val clipboard = LocalClipboardManager.current
-    var field by rememberSaveable(rot.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
+    val drafts = vm.windDrafts
+    val key = "group:" + rot.id
+    val fieldState = androidx.compose.runtime.key(drafts.instance, key) {
+        rememberSaveable(stateSaver = TextFieldValue.Saver) {
+            mutableStateOf(drafts.read("", key) ?: TextFieldValue(""))
+        }
+    }
+    var field by fieldState
+    DisposableEffect(drafts, key) { onDispose { drafts.save("", key, fieldState.value) } }
+    val attachments = rememberAttachments(vm, "" to key, { field.text }) {
+        field = TextFieldValue(it, TextRange(it.length))
+    }
     var groupProfile by remember(rot.id) { mutableStateOf(false) }
     var askTransfer by remember(rot.id) { mutableStateOf(false) }
     var shareTarget by remember { mutableStateOf<ShareTarget?>(null) }
@@ -945,32 +973,13 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     var showPerm by remember(rot.id) { mutableStateOf(false) }
     var speakerProfile by remember(rot.id) { mutableStateOf<Wind?>(null) }
     val st by vm.state.collectAsState()
-    val pickDocs = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()
-    ) { uris ->
-        uris.take(3).forEach { uri ->
-            vm.attachDocument(uri) { path ->
-                val next = appendDocMention(field.text, path)
-                field = TextFieldValue(next, TextRange(next.length))
-            }
-        }
-    }
-    // Una foto: es puja i queda al camp la imatge (es veu al xat) amb la ruta.
-    val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) vm.attachImage(uri) { next ->
-            val txt = (next + " " + field.text).trim()
-            field = TextFieldValue(txt, TextRange(txt.length))
-        }
-    }
     val openDebates = remember(rot.id) { mutableStateListOf<Int>() }
     val (listState, follow) = rememberWindReading(vm, lang, true, rot.id, "", msgs, openDebates, msgs.isNotEmpty(), rot.id in busy)
     val faces = rot.members.mapNotNull { mid -> winds.firstOrNull { it.id == mid } }
     // Mencions @Nom: etiquetar un membre dirigeix el torn (només respon ell).
     val mention = activeMention(field.text, field.selection.start, faces)
     // Mentrestant la rotllana treballa, enviar = steer (el ViewModel decideix).
-    val canSend = field.text.isNotBlank()
+    val canSend = field.text.isNotBlank() && !attachments.blocked
     LaunchedEffect(rot.id) { vm.loadRotllanaChat(rot.id) }
     FollowChatJump(vm, "rot:" + rot.id, follow)
     var liveFrom by remember(rot.id) { mutableIntStateOf(Int.MAX_VALUE) }
@@ -982,6 +991,8 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     // línia que s'obre amb un toc. Clau: l'índex del primer missatge de la tirada.
     val pendingNotice by MessageFocus.request.collectAsState()
     Box(Modifier.fillMaxSize().background(Pagina)) {
+        var headerPx by remember { mutableIntStateOf(0) }
+        val header = with(androidx.compose.ui.platform.LocalDensity.current) { maxOf(ChatHeaderInset, headerPx.toDp()) }
         var footerPx by remember { mutableIntStateOf(0) }
         val footer = with(androidx.compose.ui.platform.LocalDensity.current) { footerPx.toDp() }
         val crewSteps by vm.crewStep.collectAsState()
@@ -992,7 +1003,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
         LazyColumn(
             Modifier.fillMaxSize().keepChatEnd(follow, footerPx).fadeUnderChatHeader(),
             state = listState,
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = ChatHeaderInset, bottom = footer + 10.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = header, bottom = footer + 10.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             if (msgs.isEmpty()) item {
@@ -1108,7 +1119,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             LatestPill(lang, visible = follow.behind) { scope.launch { follow.toEnd() } }
         }
         }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { footerPx = it.height }) {
+        WindChatDock(header, { footerPx = it }) {
         Column(Modifier.fillMaxWidth().background(SuperficieOpaca)) {
         // Aprovacions i preguntes dels vents del grup: el torn espera aquí la teva resposta.
         WindAskCards(vm, lang, rotAccent, busy.contains(rot.id))
@@ -1134,14 +1145,16 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             else -> tr(lang, "app.company.rotllanaHint")
         }
         PersistentHint(vm, "group:" + rot.id, lang)
+        attachments.Status(lang)
         VentsComposer(lang, field, { field = it }, hint, canSend,
             busy = busy.contains(rot.id), accent = rotAccent, st = st,
-            onAttachDoc = { pickDocs.launch("*/*") },
-            onAttachImage = { pickPhoto.launch("image/*") },
+            onAttachDoc = attachments.document,
+            onAttachImage = attachments.photo,
             onWorkspace = { vm.go(Screen.Carpeta) },
             onStop = if (busy.contains(rot.id)) ({ vm.cancelRotllanaTurn(rot.id) }) else null) {
+            if (attachments.blocked) return@VentsComposer
             val body = field.text
-            if (vm.chatPersistence("group:" + rot.id, body) { if (field.text == body) field = TextFieldValue("") }) return@VentsComposer
+            if (vm.chatPersistence("group:" + rot.id, body, current = { field.text == body }) { if (field.text == body) field = TextFieldValue("") }) return@VentsComposer
             val mentions = mentionedWinds(body, faces)
             val target = if (mentions.isEmpty()) recipient?.takeUnless { waitingAnswer || rotBusy } else mentions.singleOrNull()
             directed = ""
@@ -1161,7 +1174,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             onWiki = onWiki,
             onTransfer = if (vm.canTransferToServer()) ({ askTransfer = true }) else null,
             access = st.access, onPerm = { showPerm = true },
-            modifier = Modifier.align(Alignment.TopCenter))
+            modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { headerPx = it.height })
     }
     if (groupProfile) GroupProfileDialog(vm, lang, rot, winds) { groupProfile = false }
     speakerProfile?.let { WindProfileDialog(vm, lang, it) { speakerProfile = null } }

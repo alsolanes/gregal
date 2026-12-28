@@ -788,10 +788,10 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
     }
 
     fun getWindProfile(id: String): WindProfile = WindProfile.parse(
-        read("/api/winds/profile?wind=${URLEncoder.encode(id, "UTF-8")}"))
+        read("/api/winds/profile?compact=1&wind=${URLEncoder.encode(id, "UTF-8")}"))
 
     fun updateWindKnowledge(id: String, text: String): WindProfile = WindProfile.parse(
-        read("/api/winds/memory", "POST", JSONObject().put("wind", id).put("text", text).toString()))
+        read("/api/winds/memory?compact=1", "POST", JSONObject().put("wind", id).put("text", text).toString()))
 
     /** Proposta de persona i cara per a un vent nou (feta amb la IA). */
     fun suggestWind(name: String, role: String): Pair<String, String> {
@@ -848,7 +848,7 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
     }
 
     /** Coneixement d'un vent: resum de catàleg. */
-    data class Coneixement(val nom: String, val titol: String, val descripcio: String, val cos: String = "")
+    data class Coneixement(val nom: String, val titol: String, val descripcio: String, val cos: String = "", val revision: String = "")
 
     fun listConeixements(windId: String): List<Coneixement> =
         getAs<ConeixementsDto>("/api/winds/coneixements?wind=$windId").coneixements.map { it.toConeixement(withBody = false) }
@@ -871,11 +871,15 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
         val id: String, val kind: String, val wind: Wind,
         val memory: String = "", val knowledge: String = "",
         val skills: List<Coneixement> = emptyList(), val created: String = "", val origin: String = "",
+        val compact: Boolean = false, val revision: String = "", val windCreated: String = "",
+        val skillCount: Int = skills.size,
     ) {
         val restorable: Boolean get() = kind == "archived" || kind == "recovered"
+        val summary: Boolean get() = compact && revision.isEmpty()
         // Active/recovered snapshots get a new timestamp on every GET.
         fun sameInformation(other: WindLibraryItem): Boolean =
-            id == other.id && kind == other.kind && wind == other.wind && memory == other.memory &&
+            !summary && !other.summary && revision == other.revision && windCreated == other.windCreated &&
+                id == other.id && kind == other.kind && wind == other.wind && memory == other.memory &&
                 knowledge == other.knowledge && skills.sortedBy { it.nom } == other.skills.sortedBy { it.nom }
     }
 
@@ -926,26 +930,61 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
                 val windObj = requireNotNull(item.wind) { "Invalid library wind" }
                 val wind = Wind.parse(JsonObject(mapOf("winds" to JsonArray(listOf(windObj)))).toString()).single()
                 require(id.isNotBlank() && wind.id.isNotBlank()) { "Invalid library identity" }
+                if (item.compact && item.revision.isNotBlank()) {
+                    require(item.skillCount == item.skills.size && item.skillKeys.size == item.skills.size &&
+                        item.skillKeys.none { it.isBlank() }) { "Incomplete library entry" }
+                }
+                val windCreated = (windObj["created"] as? JsonPrimitive)?.content.orEmpty()
                 WindLibraryItem(id, kind, wind, item.memory, item.knowledge,
-                    item.skills.map { sk ->
+                    item.skills.mapIndexed { n, sk ->
                         val name = sk.name
                         require(name.isNotBlank()) { "Invalid library skill" }
-                        Coneixement(name, sk.titleText, sk.descriptionText, sk.bodyText)
-                    }, item.created, item.origin)
+                        Coneixement(name, sk.titleText, sk.descriptionText, sk.bodyText, item.skillKeys.getOrNull(n).orEmpty())
+                    }, item.created, item.origin, item.compact, item.revision, windCreated, item.skillCount ?: item.skills.size)
             }
         }
     }
 
-    fun getWindLibrary(): List<WindLibraryItem> = parseWindLibrary(read("/api/winds/library"))
+    fun getWindLibrary(): List<WindLibraryItem> = parseWindLibrary(read("/api/winds/library?compact=1"))
 
-    fun restoreWindLibrary(sourceId: String) {
-        val result = postAs<OkDto>("/api/winds/library", JSONObject().put("action", "restore").put("source", sourceId))
+    private fun libraryPath(record: WindLibraryItem) = "/api/winds/library?compact=1&item=" + enc(record.id)
+
+    internal fun libraryDetail(record: WindLibraryItem): WindLibraryItem {
+        if (!record.summary) return record
+        val detail = parseWindLibrary(read(libraryPath(record))).single()
+        check(detail.compact && !detail.summary && detail.id == record.id && detail.kind == record.kind &&
+            detail.wind.id == record.wind.id && detail.windCreated == record.windCreated) { "libraryChanged" }
+        return detail
+    }
+
+    internal fun librarySkill(record: WindLibraryItem, skill: Coneixement): String {
+        if (!record.compact) return skill.cos
+        require(skill.revision.isNotBlank() && skill in record.skills)
+        val data = get(libraryPath(record) + "&name=" + enc(skill.nom) + "&skill=" + enc(skill.revision))
+        check(data.getString("item") == record.id && data.getString("skill") == skill.revision) { "libraryChanged" }
+        return data.getString("text")
+    }
+
+    internal fun libraryMatches(query: String): Set<String> {
+        val body = JSONObject().put("action", "search").put("query", query)
+        val result = JSONObject(submitOnce("/api/winds/library", body)).getJSONArray("matches")
+        return (0 until result.length()).mapTo(mutableSetOf()) { result.getString(it) }
+    }
+
+    fun restoreWindLibrary(sourceId: String, review: String = "") {
+        val body = JSONObject().put("action", "restore").put("source", sourceId)
+        if (review.isNotBlank()) body.put("review", review)
+        val result = GregalJson.decodeFromString<OkDto>(submitOnce("/api/winds/library", body))
         check(result.ok == true) { "Restore was not acknowledged" }
     }
 
-    fun assignWindLibrary(sourceId: String, targetId: String, memory: Boolean, knowledge: Boolean) {
-        val result = postAs<OkDto>("/api/winds/library", JSONObject().put("action", "assign").put("source", sourceId)
-            .put("target", targetId).put("memory", memory).put("knowledge", knowledge))
+    fun assignWindLibrary(sourceId: String, targetId: String, memory: Boolean, knowledge: Boolean,
+                          review: String = "", targetCreated: String? = null) {
+        val body = JSONObject().put("action", "assign").put("source", sourceId)
+            .put("target", targetId).put("memory", memory).put("knowledge", knowledge)
+        if (review.isNotBlank()) body.put("review", review)
+        if (targetCreated != null) body.put("targetCreated", targetCreated)
+        val result = GregalJson.decodeFromString<OkDto>(submitOnce("/api/winds/library", body))
         check(result.ok == true) { "Assignment was not acknowledged" }
     }
 
@@ -2183,6 +2222,8 @@ internal class LibraryItemDto(
     val id: String? = null, val kind: String? = null, val wind: JsonObject? = null,
     val memory: String = "", val knowledge: String = "",
     val skills: List<LibrarySkillDto> = emptyList(), val created: String = "", val origin: String = "",
+    val compact: Boolean = false, val revision: String = "", val skillKeys: List<String> = emptyList(),
+    val skillCount: Int? = null,
 )
 
 @Serializable internal class LibraryDto(val items: List<LibraryItemDto>? = null)

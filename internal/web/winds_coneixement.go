@@ -45,27 +45,52 @@ func (s *Server) windSkills(windID string) []skills.Skill {
 	return cat
 }
 
+// Listing, routing and choosing a trade only need the labels. The historical
+// lessons file is the sole exception when calculating the old skill level.
+func (s *Server) windHeaders(id string) []skills.Skill {
+	headers := skills.HeadersIn(s.windSkillsDir(id))
+	sort.SliceStable(headers, func(i, j int) bool { return headers[i].Nom < headers[j].Nom })
+	return headers
+}
+
+func (s *Server) windLessonCount(id string, header skills.Skill) int {
+	sk, _ := skills.OpenHeader(s.windSkillsDir(id), header, 0)
+	return strings.Count(sk.Cos, "\n- ")
+}
+
 // windSkillsSystem és l'índex que va al prompt del vent: només noms i
 // descripcions. El cos només arriba via l'eina `skill`. Les lliçons que
 // Gregal apuntava sol abans de la 2.1.51 es conserven al perfil, però ja no
 // s'anuncien al model.
 func (s *Server) windSkillsSystem(windID string) string {
-	own := s.windSkills(windID)
-	marks := s.shelfMarks(windID)
+	dir := s.windSkillsDir(windID)
+	own := skills.HeadersIn(dir)
+	d, err := s.procedureShelf(windID)
+	if err != nil {
+		own = nil
+	}
+	now := time.Now().Unix()
+	checks := d.revisionChecks(now, false)
 	// Les que el vent es va desar per esquivar el prefix de les apps ja no
 	// valen: Gregal el posa i el treu sol (agent.AppPrefixWorkaround).
 	kept := own[:0:0]
 	for _, sk := range own {
-		key := respHash(windID, respHash(sk.Nom, sk.Titol, sk.Descripcio), sk.Cos)
-		if !marks[key].usable(time.Now().Unix()) {
-			continue
+		if checks.matches(sk) {
+			revision, ok := skills.OpenHeader(dir, sk, maxProcedureSize)
+			if !ok || !d.Marks[procedureKey(windID, revision)].usable(now) {
+				continue
+			}
 		}
 		if sk.Nom != windLessonsSkill && !agent.AppPrefixWorkaround(sk.Nom+" "+sk.Descripcio) {
 			kept = append(kept, sk)
 		}
 	}
 	own = kept
-	idx := skills.Index(windAndPersonalSkills(append(skills.ProductGuides(), own...), agent.DirsSkillsWith(s.userSkillsDirs(), "")))
+	priority := map[string]bool{}
+	for _, sk := range own {
+		priority[sk.Nom] = true
+	}
+	idx := skills.WindIndex(windAndPersonalSkills(append(skills.ProductGuides(), own...), agent.DirsSkillsWith(s.userSkillsDirs(), "")), priority)
 	if idx == "" {
 		return ""
 	}
@@ -149,7 +174,7 @@ func (s *Server) startWindMemoryLearn(w companion.Wind, question, answer string)
 // learnedReplaces: «[2, 5] fet nou» diu quines notes deixa velles.
 var learnedReplaces = regexp.MustCompile(`^\[([\d,\s]+)\]\s*(.+)$`)
 
-func (s *Server) windMemoryLearnRevision(w companion.Wind, question, answer string, revision uint64) {
+func (s *Server) windMemoryLearnRevision(w companion.Wind, question, answer string, revision uint64) (learned []string) {
 	// Even when a writing task also needed tools, example recipients and
 	// signatures should never be learned as a permanent user identity.
 	if _, explicit := draftText(question); explicit || windDraftStart.MatchString(foldText(strings.TrimSpace(question))) {
@@ -166,7 +191,7 @@ func (s *Server) windMemoryLearnRevision(w companion.Wind, question, answer stri
 	var b strings.Builder
 	b.WriteString("You track what " + w.Name + " knows ABOUT THE USER (tastes, preferences, durable personal facts — never topic facts, never chit-chat).\n")
 	b.WriteString("From the exchange below, extract DURABLE facts about the user. Reply ONLY with bullet lines starting with '- ', one fact per line, max 3 lines, in the user's language and the third person.\n")
-	b.WriteString("If nothing is durable about the user, reply NONE.\n")
+	b.WriteString("If nothing is durable about the user, reply exactly NONE on its own, without a bullet.\n")
 	// Amb DeepSeek, un informe sobre «un pis a Barcelona» que suposava 85 m²
 	// i gas va acabar desat com a «Té un pis de 85 m² amb calefacció de gas».
 	b.WriteString("Only what the USER states about themselves in their own words counts. Never describe the conversation (\"asks about…\", \"wants to know…\", \"was told…\"): a question or a topic they are curious about today is not a fact about them. " +
@@ -190,26 +215,44 @@ func (s *Server) windMemoryLearnRevision(w companion.Wind, question, answer stri
 	if err != nil {
 		return
 	}
-	var facts, superseded []string
-	for _, l := range strings.Split(out, "\n") {
-		fact, ok := strings.CutPrefix(strings.TrimSpace(l), "- ")
-		if !ok || len(facts) == 3 {
-			continue
-		}
-		if m := learnedReplaces.FindStringSubmatch(fact); m != nil {
-			fact = m[2]
-			for _, n := range noteNumbers(m[1], len(known)) {
-				superseded = append(superseded, known[n])
-			}
-		}
-		facts = append(facts, fact)
+	facts, superseded := windLearnedFacts(out, known)
+	learned, err = companion.LearnWindMemory(s.windStateDir(), w.ID, revision, facts, superseded)
+	if err != nil {
+		return nil
 	}
-	_ = companion.UpdateWindMemoryIfRevision(s.windStateDir(), w.ID, revision, facts, superseded)
 	// Endreçar-la és més llarg que aprendre'n un fet: límits propis.
 	role.MaxTokens = max(role.MaxTokens, 8192)
 	tctx, stop := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer stop()
 	s.tidyWindMemory(tctx, w, ask)
+	return learned
+}
+
+// Only count a validated fact and only then apply its replacement numbers.
+// "- [1] None" must not consume a slot or delete the user's first note.
+func windLearnedFacts(raw string, known []string) (facts, superseded []string) {
+	for line := range strings.SplitSeq(raw, "\n") {
+		fact, ok := strings.CutPrefix(strings.TrimSpace(line), "- ")
+		if !ok {
+			continue
+		}
+		var replaces string
+		if m := learnedReplaces.FindStringSubmatch(strings.TrimSpace(fact)); m != nil {
+			replaces, fact = m[1], m[2]
+		}
+		fact = strings.Join(strings.Fields(fact), " ")
+		if companion.EmptyWindNote(fact) || len([]rune(fact)) > windMemoryNoteMax {
+			continue
+		}
+		facts = append(facts, fact)
+		for _, n := range noteNumbers(replaces, len(known)) {
+			superseded = append(superseded, known[n])
+		}
+		if len(facts) == 3 {
+			break
+		}
+	}
+	return facts, superseded
 }
 
 // --- Endpoints (mòbil, escriptori i edició a mà comparteixen fitxers) ---
@@ -263,7 +306,7 @@ func (s *Server) handleWindConeixements(w http.ResponseWriter, r *http.Request) 
 			Descripcio string `json:"descripcio"`
 		}
 		var out []resum
-		for _, sk := range s.windSkills(id) {
+		for _, sk := range s.windHeaders(id) {
 			out = append(out, resum{sk.Nom, sk.Titol, sk.Descripcio})
 		}
 		writeJSON(w, map[string]any{"wind": id, "coneixements": out})
@@ -341,8 +384,12 @@ func (s *Server) handleWindConeixement(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown wind o nom", http.StatusBadRequest)
 		return
 	}
-	for _, sk := range s.windSkills(id) {
-		if sk.Nom == nom {
+	for _, h := range s.windHeaders(id) {
+		if h.Nom == nom {
+			sk, ok := skills.OpenHeader(s.windSkillsDir(id), h, 0)
+			if !ok {
+				break
+			}
 			writeJSON(w, map[string]any{"wind": id, "nom": sk.Nom, "titol": sk.Titol, "descripcio": sk.Descripcio, "cos": sk.Cos})
 			return
 		}
@@ -361,7 +408,7 @@ func (s *Server) handleWindsResum(w http.ResponseWriter, r *http.Request) {
 	out := make([]map[string]any, 0, len(winds))
 	for _, wind := range winds {
 		breus := make([]map[string]string, 0)
-		for _, c := range s.windSkills(wind.ID) {
+		for _, c := range skills.HeadersIn(s.windSkillsDir(wind.ID)) {
 			breus = append(breus, map[string]string{"nom": c.Nom, "titol": c.Titol, "descripcio": c.Descripcio})
 		}
 		out = append(out, map[string]any{"id": wind.ID, "nom": wind.Name, "rol": wind.Role, "coneixements": breus})
@@ -379,7 +426,7 @@ func windAndPersonalSkills(wind []skills.Skill, personal []string) []skills.Skil
 		per[sk.Nom] = sk
 	}
 	for _, d := range personal {
-		for _, sk := range skills.DeDir(d) {
+		for _, sk := range skills.HeadersIn(d) {
 			per[sk.Nom] = sk
 		}
 	}

@@ -19,6 +19,13 @@ private val MARKS = Regex("\\p{M}+")
 private fun searchable(text: String): String = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
     .replace(MARKS, "").lowercase(java.util.Locale.ROOT)
 
+internal fun directoryResults(lang: String, winds: List<Wind>, query: String): List<Wind> {
+    val term = searchable(query.trim())
+    return if (term.isEmpty()) winds else winds.filter {
+        term in searchable(it.name + " " + windRoleLabel(lang, it))
+    }
+}
+
 internal fun visibleWindSessions(
     sessions: List<WindSessionInfo>, selected: String, query: String,
     threads: Map<String, WindThread>, lang: String,

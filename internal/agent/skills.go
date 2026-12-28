@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -62,10 +63,23 @@ func SkillsDirsOf(ctx context.Context) []string {
 	return nil
 }
 
+type skillReadCheckKey struct{}
+
+// WithSkillReadCheck attaches a host's review policy to a turn. Apply it
+// after resolution to the very snapshot being returned, even for an
+// explicit read, aliases and a folder's reference files.
+func WithSkillReadCheck(ctx context.Context, check func(context.Context, skills.Skill) error) context.Context {
+	return context.WithValue(ctx, skillReadCheckKey{}, check)
+}
+
 // LlegeixSkillFitxer és LlegeixSkillDirs que, amb fitxer, torna un fitxer
 // de referència d'una skill en carpeta (com `skill_view` de Hermes) en
 // comptes del cos. Sense fitxer, el cos acaba dient quins fitxers té.
 func LlegeixSkillFitxer(cwd, nom, fitxer string, extra ...string) (string, []string, error) {
+	return readSkillFile(context.Background(), cwd, nom, fitxer, extra...)
+}
+
+func readSkillFile(ctx context.Context, cwd, nom, fitxer string, extra ...string) (string, []string, error) {
 	dirs := DirsSkillsWith(extra, cwd)
 	s, ok := skills.Per(nom, dirs...)
 	if ok && !skills.Habilitada(s.Nom) {
@@ -80,6 +94,11 @@ func LlegeixSkillFitxer(cwd, nom, fitxer string, extra ...string) (string, []str
 			return "", nil, fmt.Errorf("no hi ha cap skill")
 		}
 		return "", nil, fmt.Errorf("no hi ha cap skill que es digui %q; les que hi ha: %s", nom, strings.Join(disponibles, ", "))
+	}
+	if check, _ := ctx.Value(skillReadCheckKey{}).(func(context.Context, skills.Skill) error); check != nil {
+		if err := check(ctx, s); err != nil {
+			return "", nil, err
+		}
 	}
 	if fitxer = strings.TrimSpace(fitxer); fitxer != "" {
 		text, err := skills.Fitxer(s, fitxer)
@@ -114,7 +133,7 @@ func ContextProjecteExtra(cwd, session string, extraDirs ...string) string {
 	if mem := LoadProjectMemory(cwd); mem != "" {
 		parts = append(parts, mem)
 	}
-	if idx := skills.Index(skills.Cataleg(DirsSkillsWith(extraDirs, cwd)...)); idx != "" {
+	if idx := skills.Index(skills.Headers(DirsSkillsWith(extraDirs, cwd)...)); idx != "" {
 		parts = append(parts, idx)
 	}
 	if idx := IndexSubagents(cwd); idx != "" {
@@ -128,6 +147,25 @@ func ContextProjecteExtra(cwd, session string, extraDirs ...string) string {
 
 var nomSkillDesable = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$`)
 
+// IsSkillSave uses the same action comparison as ExecCtx, including old clients.
+func IsSkillSave(name, args string) bool {
+	return name == "skill" && strings.EqualFold(actionOf(args), "save")
+}
+
+// SkillToSave returns the exact text that must be shown for review.
+func SkillToSave(args string) (skills.Skill, error) {
+	var a struct{ Name, Nom, Description, Body string }
+	if err := json.Unmarshal([]byte(args), &a); err != nil || !IsSkillSave("skill", args) {
+		return skills.Skill{}, fmt.Errorf("invalid skill proposal")
+	}
+	return normalizedSkill(firstOf(a.Name, a.Nom), a.Description, a.Body)
+}
+
+func normalizedSkill(nom, desc, cos string) (skills.Skill, error) {
+	sk := skills.Skill{Nom: skills.Normalitza(nom), Descripcio: strings.Trim(strings.Join(strings.Fields(desc), " "), "\"'"), Cos: strings.TrimSpace(strings.ReplaceAll(cos, "\r\n", "\n"))}
+	return sk, validaSkill(sk.Nom, sk.Descripcio, sk.Cos)
+}
+
 // DesaSkill és l'acció save de l'eina `skill`: el que fa Hermes quan aprèn
 // una manera de fer. Escriu <nom>.md (o el SKILL.md d'una skill en carpeta
 // que ja hi era) a la primera carpeta extra del
@@ -136,26 +174,34 @@ var nomSkillDesable = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$`)
 // `created_by: agent` i només en torna a escriure una que també ho porti:
 // les de la persona no es toquen, ni les integrades es tapen.
 func DesaSkill(extra []string, nom, desc, cos string) (string, error) {
-	nom = skills.Normalitza(nom)
-	desc = strings.Join(strings.Fields(desc), " ")
-	cos = strings.TrimSpace(cos)
-	if err := validaSkill(nom, desc, cos); err != nil {
+	sk, err := normalizedSkill(nom, desc, cos)
+	if err != nil {
 		return "", err
 	}
-	path, err := destiSkill(extra, nom)
+	nom, desc, cos = sk.Nom, sk.Descripcio, sk.Cos
+	path, err := SkillDestination(extra, nom)
 	if err != nil {
 		return "", err
 	}
 	text := "---\nname: " + nom + "\ndescription: " + desc + "\ncreated_by: agent\nupdated: " + time.Now().Format("2006-01-02") + "\n---\n\n" + cos + "\n"
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return "", err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(text), 0o644); err != nil {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".skill-*.tmp")
+	if err != nil {
 		return "", err
 	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	if _, err = tmp.WriteString(text); err == nil {
+		err = tmp.Sync()
+	}
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return "", err
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
 		return "", err
 	}
 	return "Saved the skill " + nom + " (" + path + "). It is in the index from the next message.", nil
@@ -165,7 +211,7 @@ func validaSkill(nom, desc, cos string) error {
 	switch {
 	case !nomSkillDesable.MatchString(nom):
 		return fmt.Errorf("name: lowercase letters, digits and hyphens, 3 to 64 characters")
-	case desc == "" || len(desc) > 300:
+	case desc == "" || len(desc) > 300 || desc == ">" || desc == "|" || desc == ">-" || desc == "|-":
 		return fmt.Errorf("description: one line, up to 300 characters, saying when to use the skill")
 	case cos == "" || len(cos) > 20000:
 		return fmt.Errorf("body: the steps, traps and checks, up to 20000 characters")
@@ -222,10 +268,13 @@ func AppPrefixWorkaround(text string) bool {
 	return false
 }
 
-// destiSkill és el fitxer on va la skill: la que l'agent ja havia desat
+// SkillDestination és el fitxer on va la skill: la que l'agent ja havia desat
 // amb aquest nom o un <nom>.md nou, pla com els coneixements dels vents i
 // les skills d'usuari (les pantalles que les llisten el veuen igual).
-func destiSkill(extra []string, nom string) (string, error) {
+func SkillDestination(extra []string, nom string) (string, error) {
+	if !nomSkillDesable.MatchString(nom) {
+		return "", fmt.Errorf("invalid skill name")
+	}
 	dir := ""
 	if len(extra) > 0 {
 		dir = extra[0]
@@ -235,16 +284,27 @@ func destiSkill(extra []string, nom string) (string, error) {
 	if dir == "" {
 		return "", fmt.Errorf("no folder for skills")
 	}
+	return skillFileIn(dir, nom)
+}
+
+func skillFileIn(dir, nom string) (string, error) {
 	path := filepath.Join(dir, nom+".md")
-	for _, s := range skills.DeDir(dir) {
+	found := false
+	for _, s := range skills.HeadersIn(dir) {
 		if s.Nom != nom {
 			continue
 		}
-		raw, _ := os.ReadFile(s.Font)
-		if !strings.Contains(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\ncreated_by: agent\n") {
+		if found || !s.WrittenByAgent() {
 			return "", fmt.Errorf("the person wrote the skill %q: save yours under another name, or tell them what to change", nom)
 		}
-		path = s.Font
+		path, found = s.Font, true
+	}
+	if info, err := os.Lstat(path); err == nil {
+		if !found || !info.Mode().IsRegular() {
+			return "", fmt.Errorf("skill file already exists or is protected")
+		}
+	} else if !os.IsNotExist(err) || found {
+		return "", fmt.Errorf("cannot verify skill destination")
 	}
 	return path, nil
 }

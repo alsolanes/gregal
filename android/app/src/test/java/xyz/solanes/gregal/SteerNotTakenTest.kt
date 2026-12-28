@@ -65,6 +65,52 @@ class SteerNotTakenTest {
         }
     }
 
+    @Test fun rejectedRedirectGoesBackToTheOriginalDraftWithoutLaunchingAnotherTask() {
+        GregalTestServer(status = { _, _ -> 409 }) { _, _ -> "{}" }.use { server ->
+            val vm = vm().apply { setConn(server.conn()) }
+            val id = "mestral"
+            val thread = vm.shownWindThread(id)
+            val work = vm.windBusy as MutableStateFlow
+            work.value = setOf(id)
+            val msg = "Atura la publicació."
+            vm.sendSteer(id, msg, rotllana = false, interrupt = true)
+            val drafts = vm.windDrafts
+            val limit = System.nanoTime() + 5_000_000_000L
+            while (drafts.redirect(id, thread)?.missed != true && System.nanoTime() < limit) {
+                shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(5)
+            }
+            val missed = requireNotNull(drafts.redirect(id, thread))
+            assertTrue(missed.missed)
+            assertEquals(null, drafts.redirect(id, "different"))
+            assertTrue(vm.windChat.value[id].orEmpty().none { it.text == msg })
+            assertEquals(msg, drafts.snapshot().single().field.text)
+            val later = androidx.compose.ui.text.input.TextFieldValue("Ja en tinc un altre.")
+            val restored = drafts.restoreRedirect(missed, later)
+            assertEquals(msg + "\n" + later.text, restored.text)
+            assertEquals(later, drafts.restoreRedirect(missed, later))
+            assertEquals(null, drafts.redirect(id, thread))
+            val pending = GregalViewModel::class.java.getDeclaredField("lateSteer")
+                .apply { isAccessible = true }.get(vm) as Map<*, *>
+            assertTrue(pending.isEmpty())
+            val posts = synchronized(server.requests) { server.requests.filter { it.first.startsWith("POST /api/winds/") } }
+            assertTrue(org.json.JSONObject(posts.single().second).getBoolean("interrupt"))
+        }
+    }
+
+    @Test fun deletionAndSuccessfulDeliveryDiscardTheTicket() {
+        val d = ThreadDrafts()
+        val r = requireNotNull(d.beginRedirect("ada", "report", "earlier"))
+        assertEquals(null, d.beginRedirect("ada", "report", "duplicate"))
+        d.remove("ada", "report")
+        val current = requireNotNull(d.beginRedirect("ada", "report", "later"))
+        d.finishRedirect(r, rejected = true)
+        assertTrue(d.redirect("ada", "report") === current)
+        d.finishRedirect(current, rejected = false)
+        assertEquals(null, d.redirect("ada", "report"))
+        assertTrue(d.snapshot().isEmpty())
+    }
+
     @Test fun liveAnswerRemainsLastWhenUserAddsTwoInstructions() {
         val first = GregalViewModel.PetMsg("user", "Comença")
         val steer = GregalViewModel.PetMsg("user", "I revisa-ho", kind = "steer_sending")

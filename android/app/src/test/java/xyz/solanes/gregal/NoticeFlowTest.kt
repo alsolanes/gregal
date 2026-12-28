@@ -56,6 +56,52 @@ class NoticeFlowTest {
         }
     }
 
+    @Test fun changingServerDuringStartupCannotInstallTheOldRoster() {
+        val gate = CountDownLatch(1)
+        GregalTestServer { _, _ ->
+            gate.await(10, TimeUnit.SECONDS)
+            "{}"
+        }.use { server ->
+            val initial = server.conn()
+            val prefs = Prefs(app)
+            prefs.save(initial.host, initial.port, initial.token, initial.user)
+            prefs.target = Prefs.TARGET_REMOTE
+            vm.attachPrefs(prefs)
+            vm.offlineStore(initial)!!.saveWinds("""{"winds":[{"id":"ada","name":"Ada"}],"avatarTheme":"minairo"}""")
+            try {
+                vm.startSaved(prefs)
+                assertTrue(vm.restoringSession.value)
+                eventually { vm.winds.value.singleOrNull()?.id == "ada" && server.requests.isNotEmpty() }
+                assertEquals("minairo", vm._avatarTheme.value)
+                assertFalse(vm.connected.value)
+                val attempt = vm.connectionAttempt!!
+                vm.switchServer()
+                gate.countDown()
+                eventually { attempt.isCompleted }
+                assertFalse(vm.connected.value)
+                assertFalse(vm.restoringSession.value)
+                assertTrue(vm.winds.value.isEmpty())
+            } finally { gate.countDown() }
+        }
+    }
+
+    @Test fun expiredSavedSessionLeavesReconnectAndAsksForLogin() {
+        GregalTestServer(status = { _, _ -> 401 }) { _, _ -> "Unauthorized" }.use { server ->
+            val c = server.conn()
+            val prefs = Prefs(app)
+            prefs.save(c.host, c.port, c.token, c.user)
+            prefs.target = Prefs.TARGET_REMOTE
+            vm.attachPrefs(prefs)
+            vm.startSaved(prefs)
+            eventually { !vm.restoringSession.value }
+            assertTrue(vm.signInReason.value.isNotBlank())
+            assertFalse(vm.connected.value)
+            assertTrue(prefs.token.isEmpty())
+            vm.startSaved(prefs)
+            assertFalse(vm.restoringSession.value)
+        }
+    }
+
     private fun tap() = vm.openConversationFromNotification(origin, target, second, "m2")
 
     @Test fun deleteSelectedRemoteChatClearsOnlyItsOwnCopiesAfterConfirmation() {

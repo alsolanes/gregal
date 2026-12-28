@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -15,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,6 +44,41 @@ internal fun ImportSource(label: String, onClick: () -> Unit) = Row(
 ) {
     Text(label, Modifier.weight(1f), color = Ink, fontSize = GregalSize.body)
     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Muted)
+}
+
+/** Reflect only the filtered rows. Clearing all is a separate, explicit action. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ImportSelection(
+    lang: String, visible: List<Int>, selected: Set<Int>, learned: Set<Int>,
+    onChange: (Set<Int>) -> Unit,
+) {
+    val n = visible.count { it in selected }
+    val state = when (n) {
+        0 -> ToggleableState.Off
+        visible.size -> ToggleableState.On
+        else -> ToggleableState.Indeterminate
+    }
+    val en = lang == "en"
+    FlowRow(verticalArrangement = Arrangement.Center) {
+        Row(
+            Modifier.triStateToggleable(state, enabled = visible.isNotEmpty(), role = Role.Checkbox) {
+                onChange(if (state == ToggleableState.On) selected - visible.toSet() else selected + visible)
+            }.heightIn(min = 48.dp).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TriStateCheckbox(state, onClick = null, enabled = visible.isNotEmpty())
+            Text(if (en) "Visible · $n of ${visible.size}" else "Visibles · $n de ${visible.size}",
+                style = MaterialTheme.typography.labelLarge)
+        }
+        TextButton(enabled = selected.isNotEmpty(), onClick = { onChange(emptySet()) }) {
+            Text(if (en) "Clear all" else "Desmarca-ho tot")
+        }
+        if (learned.isNotEmpty()) TextButton(
+            enabled = visible.any { it in learned && it !in selected },
+            onClick = { onChange(selected + visible.filter { it in learned }) },
+        ) { Text(if (en) "Select learned" else "Tria les apreses") }
+    }
 }
 
 /** A row that is ticked by touching any part of it. [open] adds the arrow that shows its text. */

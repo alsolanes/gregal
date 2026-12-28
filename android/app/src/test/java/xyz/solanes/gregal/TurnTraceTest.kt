@@ -9,6 +9,34 @@ import xyz.solanes.gregal.GregalApi.WindStreamEvent
 
 /** Del flux d'un torn al rastre del punt: què hi entra, en quin ordre i com es diu. */
 class TurnTraceTest {
+    @Test fun procedureSummaryUsesConfirmedReadsOnly() {
+        val args = """{"name":"manual-lots"}"""
+        val step = tool("s", "skill", args)
+        val finished = run(step, result("s", "skill", ""))
+        assertEquals("Ha consultat manual-lots", TurnTraceLogic.readLabel("ca", finished))
+        assertEquals(null, TurnTraceLogic.readLabel("en", run(step)))
+        assertEquals(null, TurnTraceLogic.readLabel("en", TurnTraceLogic.finish(run(step))))
+        assertEquals(null, TurnTraceLogic.readLabel("en", run(step, result("s", "skill", "", false))))
+        val saved = MsgWork(1300L, 9, listOf(
+            MsgWorkStep("skill", args), MsgWorkStep("skill", args),
+            MsgWorkStep("skill", """{"nom":"altres"}"""),
+            MsgWorkStep("skill", """{"name":"ignored","file":"a"}"""),
+            MsgWorkStep("skill", """{"name":"hidden","action":" SEARCH "}"""),
+            MsgWorkStep("skill", """{"name":"failed"}""", failed = true),
+            MsgWorkStep("skill", """{"name":"out","action":"save"}"""),
+            MsgWorkStep("bash", args), MsgWorkStep("skill", "{...")
+        ))
+        assertEquals("Read manual-lots +1", TurnTraceLogic.readLabel("en", TurnTraceLogic.fromWork("r", saved)))
+    }
+
+    @Test fun skillActionsHaveDifferentLabelsAndNoBodyOrSearchTerm() {
+        val save = """{"action":"save","name":"manual-lots","body":"PRIVATE"}"""
+        val search = """{"action":"search","name":"PRIVATE"}"""
+        assertEquals("Ha desat la skill · manual-lots", TurnTraceLogic.toolLine("ca", "skill", save, false))
+        assertEquals("Searching skills", TurnTraceLogic.toolLine("en", "skill", search, true))
+        assertEquals("Could not save the skill", TurnTraceLogic.skillLine("en", save, StepState.Failed))
+    }
+
     @Test fun browserWaitExplainsTimedPausesAndConcealsConditions() {
         val timed = """{"action":"wait","seconds":21}"""
         assertEquals("Esperant la pàgina · 21 s", TurnTraceLogic.toolLine("ca", "browser", timed, true))

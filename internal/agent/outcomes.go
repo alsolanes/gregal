@@ -11,10 +11,12 @@ import (
 // A tool request alone proves nothing. Pair results within the same batch:
 // providers may reuse call IDs in later steps, or return results out of order.
 type ToolOutcome struct {
-	Call  llm.ToolCall
-	Batch int
-	state string
-	check bool
+	Call    llm.ToolCall
+	Batch   int
+	state   string
+	check   bool
+	paired  bool
+	process string
 }
 
 const (
@@ -36,6 +38,9 @@ func notExecuted(out string) bool {
 func (o ToolOutcome) HasResult() bool { return o.state == returned }
 func (o ToolOutcome) Failed() bool    { return o.state == toolFailed }
 func (o ToolOutcome) IsCheck() bool   { return o.check }
+
+// AwaitingProcess reports a detached command with no matching exit yet.
+func (o ToolOutcome) AwaitingProcess() bool { return o.process != "" }
 
 func unfinishedCommand(out string) bool {
 	return strings.Contains(out, "[Still running after ") || procesEnMarxa(out)
@@ -63,21 +68,24 @@ func turnMessages(hist []llm.Message) []llm.Message {
 // Missing results, masked output and running jobs cannot verify a change.
 func ToolOutcomes(hist []llm.Message) []ToolOutcome {
 	var outcomes []ToolOutcome
+	pending := pendingCommands{}
 	batch := 0
 	for _, m := range hist {
 		switch m.Role {
 		case "assistant":
 			batch = len(outcomes)
 			for _, c := range m.ToolCalls {
-				outcomes = append(outcomes, ToolOutcome{Call: c, Batch: batch, state: noResult, check: c.Function.Name == "bash" && esComprovacioCrida(c)})
+				outcomes = append(outcomes, newOutcome(c, batch))
 			}
 		case "tool":
 			for i := batch; i < len(outcomes); i++ {
 				item := &outcomes[i]
-				if item.state != noResult || item.Call.ID != m.ToolCallID || (m.Name != "" && item.Call.Function.Name != m.Name) {
+				if item.paired || item.Call.ID != m.ToolCallID || (m.Name != "" && item.Call.Function.Name != m.Name) {
 					continue
 				}
+				item.paired = true
 				item.record(m)
+				pending.observe(outcomes, i, m.Content)
 				break
 			}
 		}

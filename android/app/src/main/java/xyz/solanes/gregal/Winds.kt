@@ -79,6 +79,8 @@ data class Wind(
     val avatar: String = "",
     /** La foto que la persona hi ha posat (/api/winds/photo?wind=…&v=…), o buit: la cara dibuixada. */
     val photo: String = "",
+    /** A recreated wind can have the same ID as the one that owned a draft. */
+    val created: String = "",
 ) {
     /** Color ARGB per a Compose. */
     val argb: Long get() = run {
@@ -92,12 +94,13 @@ data class Wind(
         pack = avatar, character = studioCharacter(name), bearing = windDirection(id, name), windId = windId(id, name))
 
     companion object {
-        fun parse(raw: String): List<Wind> {
-            val o = JSONObject(raw)
+        fun parse(raw: String): List<Wind> = parseRoster(JSONObject(raw))
+
+        internal fun parseRoster(o: JSONObject): List<Wind> {
             val a = o.optJSONArray("winds") ?: JSONArray()
             return (0 until a.length()).mapNotNull { i ->
                 val w = a.optJSONObject(i) ?: return@mapNotNull null
-                Wind(w.optString("id"), w.optString("name"), w.optString("color"), w.optString("role"), w.optString("style").ifBlank { "pso" }, w.optString("persona"), w.optString("specialty"), w.optString("kit"), w.optString("squad"), w.optString("followups").ifBlank { "on" }, w.optString("avatar"), w.optString("photo"))
+                Wind(w.optString("id"), w.optString("name"), w.optString("color"), w.optString("role"), w.optString("style").ifBlank { "pso" }, w.optString("persona"), w.optString("specialty"), w.optString("kit"), w.optString("squad"), w.optString("followups").ifBlank { "on" }, w.optString("avatar"), w.optString("photo"), w.optString("created"))
             }
         }
     }

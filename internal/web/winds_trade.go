@@ -243,11 +243,11 @@ func (s *Server) tradeProfile(w companion.Wind) map[string]any {
 			// Les que només parlen el dia 1 es miren cada dia però són mensuals.
 			"monthly": strings.Contains(wt.PromptEN, "1st of the month")})
 	}
-	skills := s.windSkills(w.ID)
+	skills := s.windHeaders(w.ID)
 	lessons := 0
 	for _, sk := range skills {
 		if sk.Nom == windLessonsSkill {
-			lessons = strings.Count(sk.Cos, "\n- ")
+			lessons = s.windLessonCount(w.ID, sk)
 		}
 	}
 	knowledge := len(skills)

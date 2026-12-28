@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -172,7 +173,13 @@ object TurnTraceLogic {
     /** En acabar el torn: res no queda «en marxa». */
     fun finish(t: TurnTrace): TurnTrace =
         if (t.items.none { it.state == StepState.Running }) t
-        else t.copy(items = t.items.map { if (it.state == StepState.Running) it.copy(state = StepState.Ok) else it })
+        else t.copy(items = t.items.map {
+            when {
+                it.state != StepState.Running -> it
+                it.kind == TraceKind.Tool && it.tool == "skill" -> it.copy(state = StepState.Failed)
+                else -> it.copy(state = StepState.Ok)
+            }
+        })
 
     private fun add(t: TurnTrace, item: TraceItem): TurnTrace {
         val closed = close(t)
@@ -283,6 +290,47 @@ object TurnTraceLogic {
     }
 
     /** Una crida en paraules: el verb de la seva família i el que toca. */
+    private fun readName(args: String): String? {
+        val fields = MiniJson.obj(args) ?: return null
+        val action = fields["action"]?.toString()?.trim()?.lowercase()
+        if (action == "search" || action == "save" || !fields["file"]?.toString().isNullOrBlank()) return null
+        val name = (fields["name"] ?: fields["nom"]) as? String ?: return null
+        return name.trim().takeIf { it.isNotBlank() }
+    }
+
+    /** Only completed reads count. Searches, attachments and writes have different meanings. */
+    fun readLabel(lang: String, trace: TurnTrace): String? {
+        val names = trace.items.asSequence()
+            .filter { it.kind == TraceKind.Tool && it.tool == "skill" && it.state == StepState.Ok }
+            .mapNotNull { readName(it.args) }.distinct().toList()
+        if (names.isEmpty()) return null
+        return (if (lang == "en") "Read " else "Ha consultat ") + oneLine(names.first(), 44) +
+            if (names.size > 1) " +" + (names.size - 1) else ""
+    }
+
+    fun skillLine(lang: String, args: String, state: StepState): String {
+        val en = lang == "en"
+        val fields = MiniJson.obj(args)
+        val action = fields?.get("action")?.toString()?.trim()?.lowercase()
+        val name = oneLine((fields?.get("name") ?: fields?.get("nom")) as? String, 64)
+        val suffix = if (name.isBlank()) "" else " · $name"
+        if (state == StepState.Failed) return when (action) {
+            "save" -> if (en) "Could not save the skill" else "No ha pogut desar la skill"
+            "search" -> if (en) "Skill search failed" else "Ha fallat la cerca de skills"
+            else -> if (en) "Could not read the instructions" else "No ha pogut consultar les instruccions"
+        }
+        val running = state == StepState.Running
+        return when {
+            action == "search" -> if (en) (if (running) "Searching skills" else "Searched skills")
+                else (if (running) "Cercant skills" else "Ha cercat skills")
+            action == "save" -> (if (en) (if (running) "Saving skill" else "Saved skill")
+                else (if (running) "Desant la skill" else "Ha desat la skill")) + suffix
+            !fields?.get("file")?.toString().isNullOrBlank() -> if (en) "Skill attachment" else "Adjunt de la skill"
+            else -> (if (en) (if (running) "Reading instructions" else "Instructions read")
+                else (if (running) "Consultant instruccions" else "Consulta d’instruccions")) + suffix
+        }
+    }
+
     fun toolLine(lang: String, tool: String, args: String, running: Boolean): String {
         val en = lang == "en"
         if (tool == "todowrite" || tool == "todoread") {
@@ -292,10 +340,7 @@ object TurnTraceLogic {
                 else -> if (en) "Plan updated" else "Pla actualitzat"
             }
         }
-        if (tool == "skill") {
-            return if (en) (if (running) "Reading instructions" else "Instructions read")
-            else (if (running) "Consultant instruccions" else "Consulta d’instruccions")
-        }
+        if (tool == "skill") return skillLine(lang, args, if (running) StepState.Running else StepState.Ok)
         if (tool == "glob" && MiniJson.obj(args)?.get("pattern") in setOf("**/*", "**", "*")) {
             return if (en) (if (running) "Listing project files" else "Listed project files")
             else (if (running) "Llistant els fitxers del projecte" else "Ha llistat els fitxers del projecte")
@@ -608,8 +653,9 @@ internal fun WindWorkingRow(
 @Composable
 internal fun TurnStepsChip(lang: String, accent: Color, steps: Int, open: Boolean,
     /** Amb la feina desada: «Ha treballat 12s · N passos» en lloc de només «N passos». */
-    workedMs: Long? = null, onToggle: () -> Unit) {
-    val label = if (workedMs != null) TurnTraceLogic.workedLabel(lang, workedMs, steps) else TurnTraceLogic.stepsLabel(lang, steps)
+    workedMs: Long? = null, trace: TurnTrace? = null, onToggle: () -> Unit) {
+    val read = remember(lang, trace) { trace?.let { TurnTraceLogic.readLabel(lang, it) } }
+    val label = if (read != null) "$read · " + TurnTraceLogic.stepsLabel(lang, steps) else if (workedMs != null) TurnTraceLogic.workedLabel(lang, workedMs, steps) else TurnTraceLogic.stepsLabel(lang, steps)
     Row(
         Modifier.padding(start = 4.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onToggle)
             .semantics(mergeDescendants = true) {
@@ -620,8 +666,9 @@ internal fun TurnStepsChip(lang: String, accent: Color, steps: Int, open: Boolea
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Icon(Icons.Rounded.Build, null, tint = windNameColor(accent, Ink), modifier = Modifier.size(16.dp))
-        Text(label, color = Muted, style = GregalType.caption)
+        Icon(if (read == null) Icons.Rounded.Build else Icons.Rounded.MenuBook, null, tint = windNameColor(accent, Ink), modifier = Modifier.size(16.dp))
+        Text(label, color = Muted, style = GregalType.caption, maxLines = 2,
+            modifier = Modifier.weight(1f, fill = false), overflow = TextOverflow.Ellipsis)
         Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Faint, modifier = Modifier.size(13.dp).rotate(if (open) 180f else 0f))
     }
 }
@@ -720,7 +767,7 @@ private fun TraceRow(lang: String, accent: Color, item: TraceItem, open: Boolean
         TraceKind.Text -> traceCopy(lang, "wrote")
         TraceKind.Tool -> when {
             item.state == StepState.Failed -> when (item.tool) {
-                "skill" -> if (lang == "en") "Could not read the instructions" else "No ha pogut consultar les instruccions"
+                "skill" -> TurnTraceLogic.skillLine(lang, item.args, item.state)
                 "publish" -> if (lang == "en") "Publication failed" else "No ha pogut publicar"
                 else -> "Error · " + summarizeTool(item.tool, item.args, lang).label
             }
@@ -772,6 +819,11 @@ private fun TraceRow(lang: String, accent: Color, item: TraceItem, open: Boolean
         if (open && item.kind == TraceKind.Tool) Column(Modifier.padding(start = 36.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for ((index, step) in group.withIndex()) {
                 if (group.size > 1) Text("${index + 1} / ${group.size}", color = Muted, style = GregalType.caption)
+                if (step.tool == "skill") {
+                    Text(if (lang == "en") "Skill contents are private." else "El contingut de la skill és privat.",
+                        style = GregalType.caption, color = Muted)
+                    continue
+                }
                 if (step.args.isNotBlank()) TraceBlock(traceCopy(lang, "args"), prettyArgs(step.args, lang))
                 if (step.state != StepState.Running) {
                     val out = toolOutputShown(step.tool, step.text).trim()
