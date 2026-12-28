@@ -342,7 +342,7 @@ func TestRunNonInteractiveAmpliacio(t *testing.T) {
 		}
 		if !strings.Contains(body.String(), `"tools"`) {
 			senseEines++
-			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"CONTINUA 2"},"finish_reason":"stop"}]}`)
+			_, _ = fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"CONTINUA 2"},"finish_reason":"stop"}]}`)
 			return
 		}
 		// Dues lectures d'un fitxer que no hi és (cap avenç: es pregunta) i
@@ -353,7 +353,7 @@ func TestRunNonInteractiveAmpliacio(t *testing.T) {
 			return
 		}
 		if eines > 9 {
-			fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"fet i prou"},"finish_reason":"stop"}]}`)
+			_, _ = fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"fet i prou"},"finish_reason":"stop"}]}`)
 			return
 		}
 		innerW, _ := json.Marshal(map[string]string{"path": wf, "content": fmt.Sprintf("v%d", eines)})
