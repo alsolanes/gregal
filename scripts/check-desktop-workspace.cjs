@@ -77,6 +77,27 @@ async function run(){
      session.send('Page.screencastFrameAck',{sessionId}).catch(()=>{});
    });
    await session.send('Page.startScreencast',{format:'jpeg',quality:20,maxWidth:260,maxHeight:170});
+   if(process.argv.includes('--typography')){
+     for(const [route,title] of [['codi','#heroTitle'],['vents','.vw-welcome h1']]){
+       await p.goto(origin+'/'+route+'/');
+       await p.locator(title).waitFor();
+       const typography=await p.evaluate(async selector=>{
+         await document.fonts.ready;
+         const family='Gregal Sans Cala';
+         const loaded=[...document.fonts].some(f=>f.family.includes(family)&&f.status==='loaded');
+         const faces=await Promise.all([400,500,600,700].map(w=>document.fonts.load(w+' 16px "'+family+'"','Gregal')));
+         return {
+           families:[document.body,document.querySelector(selector)].map(el=>getComputedStyle(el).fontFamily),
+           loaded,weights:faces.map(group=>group.length)
+         };
+       },title);
+       for(const family of typography.families)assert.match(family,/^["']?Gregal Sans Cala/);
+       assert.ok(typography.loaded);
+       assert.deepEqual(typography.weights,[1,1,1,1]);
+       console.log('OK Gregal Sans Cala in '+route);
+     }
+     return;
+   }
    await require('./check-mode-switch.cjs').exercisePage(p,origin,true);
    await session.send('Page.stopScreencast');
    await session.detach();
