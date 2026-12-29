@@ -26,6 +26,7 @@ import (
 	"gregal/internal/llm"
 	"gregal/internal/mcp"
 	"gregal/internal/session"
+	"gregal/internal/tools"
 )
 
 // runMCP implementa `gregal mcp serve`: Gregal com a servidor MCP per
@@ -89,7 +90,9 @@ func runMCP(args []string) {
 			return agent.RunAmbVerificacio(ctx, cli, cfg, o, verify, 2)
 		}}
 	logf("serving on stdio (workspace %s)", ws)
-	if err := mcp.Serve(ctx, os.Stdin, proto, mcp.ServeOptions{Name: "gregal", Version: version, Tools: srv.tools(), Log: logf}); err != nil && err != io.EOF && ctx.Err() == nil {
+	err = mcp.Serve(ctx, os.Stdin, proto, mcp.ServeOptions{Name: "gregal", Version: version, Tools: srv.tools(), Log: logf})
+	tools.StopOwnedBrowsers()
+	if err != nil && err != io.EOF && ctx.Err() == nil {
 		logf("%v", err)
 		os.Exit(1)
 	}

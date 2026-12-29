@@ -436,6 +436,7 @@ func Main(b Build) {
 			}
 		}
 		if err := srv.Run(addr); err != nil {
+			tools.StopOwnedBrowsers()
 			fmt.Fprintln(os.Stderr, "gregal serve:", err)
 			os.Exit(1)
 		}
@@ -480,6 +481,7 @@ func Main(b Build) {
 	restauraLog()
 	// Els Jupyter Servers dels notebooks no han de sobreviure el TUI.
 	jupyter.Shared().Close()
+	tools.StopOwnedBrowsers()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "gregal:", err)
 		os.Exit(1)
@@ -537,7 +539,9 @@ func runTelegram(cfg *config.Config, cfgPath, dir string) {
 		// qualsevol que trobés el bot).
 		fmt.Fprintln(os.Stderr, "gregal telegram: ningú autoritzat. Escriu al bot i et dirà el teu id; afegeix-lo a telegram.allowed_users del config i torna'l a engegar.")
 	}
-	if err := bot.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+	err := bot.Run(ctx)
+	tools.StopOwnedBrowsers()
+	if err != nil && !errors.Is(err, context.Canceled) {
 		fmt.Fprintln(os.Stderr, "gregal telegram:", err)
 		os.Exit(1)
 	}
@@ -575,6 +579,7 @@ func runEvals(cfg *config.Config, dir, tasks string, maxSteps, repeat int, desaB
 	client := llm.New()
 	cfg.ConfigureClient(client)
 	agent.SetupDelegate(cfg, client)
+	defer tools.StopOwnedBrowsers()
 	var noms []string
 	if strings.TrimSpace(tasks) != "" {
 		noms = strings.Split(tasks, ",")
@@ -677,6 +682,7 @@ func runHeadless(cfg *config.Config, task, output string, autoApprove bool, maxS
 	// Els servidors de llenguatge que hagi engegat l'eina lsp s'aturen amb
 	// la tirada (shutdown/exit), no queden orfes.
 	defer lsp.Default.Close()
+	defer tools.StopOwnedBrowsers()
 	cli := llm.New()
 	cfg.ConfigureClient(cli)
 	agent.SetupDelegate(cfg, cli)

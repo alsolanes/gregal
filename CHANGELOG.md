@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- El navegador que engega Gregal es tanca sempre amb ell, també si el procés s’atura de cop. Abans podien quedar desenes de Chromes invisibles ocupant processador i memòria.
+
 ## v2.1.98 - 2026-12-29 - Persistent al fil i Objectiu en segon pla
 
 - Al web, a l’escriptori i a Android, el selector del xat permet triar Normal, Persistent o Objectiu. Amb /persistent, Codi i els vents en converses privades mantenen el context, les eines i els permisos del fil i poden revisar la resposta abans de mostrar-la. Amb /normal tornes al mode habitual.

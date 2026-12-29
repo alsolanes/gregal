@@ -24,7 +24,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"os"
@@ -38,6 +37,7 @@ import (
 	"time"
 
 	"gregal/internal/identity"
+	"gregal/internal/procs"
 	"gregal/internal/sandbox"
 )
 
@@ -271,16 +271,13 @@ var startOwnerChrome = func(exe, profileDir string, headless bool) (*ownerChrome
 	args = append(args, "about:blank")
 	cmd := exec.Command(exe, args...)
 	cmd.Env = chromeEnv(os.Environ())
-	cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
-	if err := cmd.Start(); err != nil {
+	// Lligat a la vida del Gregal: si el maten, el Chrome i tots els seus
+	// processos se'n van amb ell en lloc de quedar orfes.
+	proc, err := procs.StartBound(cmd)
+	if err != nil {
 		return nil, fmt.Errorf("browser: no s'ha pogut engegar %s: %v", filepath.Base(exe), err)
 	}
-	done := make(chan struct{})
-	go func() { _ = cmd.Wait(); close(done) }()
-	return &ownerChrome{
-		port: port, headless: headless, done: done,
-		kill: func() { _ = cmd.Process.Kill(); <-done },
-	}, nil
+	return &ownerChrome{port: port, headless: headless, done: proc.Done(), kill: proc.Kill}, nil
 }
 
 // acquireOwnerChrome torna el Chrome del propietari, engegant-lo si cal.

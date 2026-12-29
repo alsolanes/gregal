@@ -13,6 +13,7 @@ import (
 	"gregal/internal/drassana"
 	"gregal/internal/llm"
 	"gregal/internal/profile"
+	"gregal/internal/tools"
 )
 
 const drassanaUsage = `usage:
@@ -126,7 +127,9 @@ func drassanaRun(root string, args []string) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	fmt.Fprintf(os.Stderr, "drassana: working in %s with the %s forge (Ctrl+C stops; `gregal drassana run` resumes)\n", root, d.ForgeName())
-	if err := d.Run(ctx); err != nil {
+	err = d.Run(ctx)
+	tools.StopOwnedBrowsers()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "gregal drassana:", err)
 		os.Exit(1)
 	}

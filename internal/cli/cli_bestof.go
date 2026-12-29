@@ -12,6 +12,7 @@ import (
 	"gregal/internal/config"
 	"gregal/internal/llm"
 	"gregal/internal/mcp"
+	"gregal/internal/tools"
 )
 
 // runBestOfHeadless és `gregal -p "…" --best-of N`: la tasca N vegades en
@@ -48,6 +49,7 @@ func runBestOfHeadless(cfg *config.Config, task, output string, n int, models st
 	cli := llm.New()
 	cfg.ConfigureClient(cli)
 	agent.SetupDelegate(cfg, cli)
+	defer tools.StopOwnedBrowsers()
 	cwd, _ := os.Getwd()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
