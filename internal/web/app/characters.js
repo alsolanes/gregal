@@ -157,7 +157,7 @@
     ctx.drawImage(shown.canvas, f * size, 0, size, size, 0, 0, size, size);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     if (p.badge) badge(ctx, size, p.badge, p.color);
-    if (p.mood === 'waiting') waiting(ctx, size, p.color);
+    if (p.mood === 'waiting' && !p.w?.plainHeader) waiting(ctx, size, p.color);
   }
   // 159: a wind's trade on its clay figure, the trade chip's icon on a disc at
   // the bottom-right corner, where the figure leaves room beside its feet.

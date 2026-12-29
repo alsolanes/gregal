@@ -278,7 +278,7 @@ html body.shell-winds .vw-search { max-width:520px; min-height:40px; padding:0 1
 html body.shell-winds :is(.notes-saved-list > p.vw-muted:only-child, .vw-feina-done .auto-empty) { margin:8px 0 0; padding:40px 24px; border:1px dashed var(--line); border-radius:20px; text-align:center; color:var(--muted); font-size:14px; }
 
 /* Grups: les cares de la colla una mica més grans i, sota el nom, qui hi és. Als missatges, qui parla es veu. */
-html body.shell-winds .vw-top .vw-owner-faces > .winds-face { width:28px; height:28px; margin-right:-9px; box-shadow:0 0 0 2px var(--bg); }
+html body.shell-winds .vw-top .vw-owner-faces > .winds-face { width:28px; height:28px; margin-right:0; box-shadow:none; }
 html body.shell-winds .vw-top .vw-owner-faces > .winds-face:last-child { margin-right:10px; }
 html body.shell-winds .vw-owner-group { display:flex; flex-direction:column; min-width:0; line-height:1.2; }
 html body.shell-winds .vw-owner-group strong { font-size:15px; font-weight:600; color:var(--ink); }
