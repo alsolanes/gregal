@@ -84,7 +84,7 @@ func (s *Server) expireShelf(id string, now time.Time) (bool, error) {
 		if n.Pinned {
 			continue
 		}
-		if n.Kind == "pending" {
+		if n.Kind == "pending" || n.Kind == "conflict" && n.Due > 0 && n.Due <= now.Unix() {
 			pending = true
 		}
 		if n.Kind == "temporary" && n.Due > 0 && n.Due <= now.Unix() {

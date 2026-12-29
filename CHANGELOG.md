@@ -4,6 +4,11 @@
 
 - El navegador que engega Gregal es tanca sempre amb ell, també si el procés s’atura de cop. Abans podien quedar desenes de Chromes invisibles ocupant processador i memòria.
 
+## v2.1.94 - 2026-12-29 - Bibliotecari i avatars de Vents
+
+- El Bibliotecari compara notes de diferents revisions i pot conservar la versió més completa encara que sigui més breu. Els duplicats arxivats es poden recuperar durant 30 dies.
+- Els avatars de la capçalera del xat es mostren sense anells ni insígnies superposades. Als grups es veuen fins a tres retrats de costat.
+
 ## v2.1.93 - 2026-12-28 - Vents amb recursos d’Hermes
 
 - Vents pot consultar les plantilles i referències de les skills importades amb gregal-skill-pack. Millora la cerca per nom, els termes locals i la visibilitat dels catàlegs grans.

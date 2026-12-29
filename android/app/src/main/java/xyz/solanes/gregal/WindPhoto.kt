@@ -57,8 +57,8 @@ val LocalWindPhotos = compositionLocalOf { emptyMap<String, ImageBitmap>() }
  * treballa, un arc que gira (la foto no fa cares, però es veu que hi és).
  */
 @Composable
-internal fun WindPhotoFace(photo: ImageBitmap, size: Int, mood: WindMood, accent: Color, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
-    val working = mood in windWorkMoods
+internal fun WindPhotoFace(photo: ImageBitmap, size: Int, mood: WindMood, accent: Color, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, plain: Boolean = false) {
+    val working = !plain && mood in windWorkMoods
     val motion = windMotionEnabled()
     val spin = if (working && motion) rememberInfiniteTransition(label = "photo-spin")
         .animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "spin") else null
@@ -67,13 +67,13 @@ internal fun WindPhotoFace(photo: ImageBitmap, size: Int, mood: WindMood, accent
     Box(modifier.size(size.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).testTag("wind-photo"),
         contentAlignment = Alignment.Center) {
         Image(photo, null, contentScale = ContentScale.Crop,
-            modifier = Modifier.size(inner).clip(CircleShape).border(maxOf(1f, size / 40f).dp, accent.copy(alpha = .55f), CircleShape))
+            modifier = Modifier.size(inner).clip(CircleShape).then(if (plain) Modifier else Modifier.border(maxOf(1f, size / 40f).dp, accent.copy(alpha = .55f), CircleShape)))
         if (working) Canvas(Modifier.size(inner + 6.dp)) {
             val sweep = 80f
             drawArc(accent, startAngle = (spin?.value ?: 0f) - 90f, sweepAngle = sweep, useCenter = false,
                 style = Stroke(width = 2.5f * density, cap = androidx.compose.ui.graphics.StrokeCap.Round))
         }
-        if (mood == WindMood.FAILED) Box(Modifier.align(Alignment.BottomEnd).size((size / 4).coerceAtLeast(8).dp).background(Color(0xFFE5484D), CircleShape))
+        if (!plain && mood == WindMood.FAILED) Box(Modifier.align(Alignment.BottomEnd).size((size / 4).coerceAtLeast(8).dp).background(Color(0xFFE5484D), CircleShape))
     }
 }
 

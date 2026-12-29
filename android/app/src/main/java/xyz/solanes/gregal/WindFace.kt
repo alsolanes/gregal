@@ -453,10 +453,12 @@ fun WindFace(
     clay: Boolean = false,
     /** False for the chat's corner wind, which shakes its head on a failed turn instead (WindPresence), as on the web. */
     shrugs: Boolean = true,
+    /** The chat header already shows status beside the portrait. */
+    plain: Boolean = false,
 ) {
     // La foto que la persona hi ha posat (WindPhoto.kt, /api/winds/photo) mana sobre qualsevol pack.
     if (style.windId.isNotEmpty()) LocalWindPhotos.current[style.windId]?.let { photo ->
-        WindPhotoFace(photo, size, mood, accent, modifier.semantics { set(WindFaceKey, accent) }, onClick)
+        WindPhotoFace(photo, size, mood, accent, modifier.semantics { set(WindFaceKey, accent) }, onClick, plain)
         return
     }
     val compact = size < 64
@@ -479,16 +481,16 @@ fun WindFace(
     val standardFace = style.eyes == WindEyes.DOTS && style.mouth == WindMouth.SMILE
     val portrait = pelut && standardFace && style.shape == WindShape.BALL
     val studio = portrait && studioCharacter(style.character.ifBlank { style.windId }).isNotEmpty()
-    if (portrait && !studio && WindClayFace(size, mood, accent, accent, "pelut", motion, packCued)) return
+    if (portrait && !studio && WindClayFace(size, mood, accent, accent, "pelut", motion, packCued, plain = plain)) return
     // The minairó is a Cares figure in costume: the same eyes, poses and springs, its own body.
     val minairo = pack == "minairo"
     // A face that wears its trade is clay too, the trade's icon on a badge (159); without the sheets, the Canvas figure with its kit. The minairó wears none and has its own sheets (119).
-    val wearsKit = !minairo && (size >= 80 || showKit) && windKits[style.kit] != null
+    val wearsKit = !plain && !minairo && (size >= 80 || showKit) && windKits[style.kit] != null
     if (clay && !pelut && standardFace && WindClayFace(size, mood, accent, minairoLook(style, accent).cap,
-            if (minairo) "minairo" else style.shape.key, motion, packCued, badge = if (wearsKit) windKitIcon(style.kit) else null)) return
+            if (minairo) "minairo" else style.shape.key, motion, packCued, plain = plain, badge = if (wearsKit) windKitIcon(style.kit) else null)) return
     // A smaller Cares face (a list row, the chat header) holds its sheet's still frame, like the pelut (167); below 28 dp the badge would be a dot.
-    if (!clay && compact && standardFace && pack == "cares" && WindClayFace(size, mood, accent, accent, style.shape.key, false, packCued,
-            badge = if (size >= 28 && windKits[style.kit] != null) windKitIcon(style.kit) else null)) return
+    if (!clay && compact && standardFace && pack == "cares" && WindClayFace(size, mood, accent, accent, style.shape.key, false, packCued, plain = plain,
+            badge = if (!plain && size >= 28 && windKits[style.kit] != null) windKitIcon(style.kit) else null)) return
     // La forma reacciona quan el dit toca la cara i torna amb molla en deixar-la.
     val touch = if (tappable && motion) remember { MutableInteractionSource() } else null
     val pressScale = if (touch != null) {
@@ -552,14 +554,14 @@ fun WindFace(
     // The large figure (profile, creator, a crew strip with tools) wears its kit
     // and is drawn a little smaller to make room for it, as `full` on the web;
     // the stored specialty stays intact when a small avatar does not show it.
-    val full = size >= 80 || showKit
+    val full = !plain && (size >= 80 || showKit)
     // Paral·laxi de volum només a les cares grans (perfil, creador, xat buit):
     // a les llistes petites seria soroll i sensor per a res.
     val lean = rememberWindLean(motion && !compact && !studio)
     val bodyPaint = remember(style.shape, accent, minairo) { WindBodyPaint(if (minairo) WindShape.BALL else style.shape.drawn, accent) }
     val look = remember(style, accent) { minairoLook(style, accent) }
     // L'aura entra i surt amb un fos quan el vent comença o acaba la feina.
-    val aura by animateFloatAsState(if (windShowsAura(mood, size)) 1f else 0f, tween(450), label = "wind-aura")
+    val aura by animateFloatAsState(if (!plain && windShowsAura(mood, size)) 1f else 0f, tween(450), label = "wind-aura")
     val motionLayer = if (motion) Modifier.graphicsLayer {
         val p = pose(time())
         val (hop, hopX, hopY) = doneHop?.takeIf { it.value < 1f }?.let { windDoneHop(it.value) } ?: Triple(0f, 1f, 1f)
@@ -580,7 +582,7 @@ fun WindFace(
     if (studio && StudioWind(style, size, accent, motion, animated)) return
     Canvas(animated.size(size.dp)) {
         with(WindFigure) {
-            draw(time(), size, mood, accent, style, minairo, full, motion, ::pose, blinks, aura, lean.value, cheer?.value, doneHop?.value, breath(), look, bodyPaint, ::fade, pelut)
+            draw(time(), size, mood, accent, style, minairo, full, motion, ::pose, blinks, aura, lean.value, cheer?.value, doneHop?.value, breath(), look, bodyPaint, ::fade, pelut, plain)
         }
     }
 }
@@ -596,6 +598,7 @@ internal object WindFigure {
         /** Quant es veu cada humor mentre passa d'un a l'altre. */
         fade: (WindMood) -> Float = { if (it == mood) 1f else 0f },
         pelut: Boolean = false,
+        plain: Boolean = false,
     ) {
         val kit = if (full && !minairo && !pelut) windKits[style.kit] else null
         val ink = windInk(accent)
@@ -633,6 +636,7 @@ internal object WindFigure {
         }
         // La insígnia de cada humor que es veu, amb el seu pes.
         fun badges(skip: WindMood?) {
+            if (plain) return
             for (m in WindMood.entries) if (m != skip) faded(fade(m)) { drawBadge(m, t, motion, doneHop ?: 1f, tone) }
         }
 
