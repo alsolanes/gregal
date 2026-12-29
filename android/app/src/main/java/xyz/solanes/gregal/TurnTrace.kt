@@ -574,11 +574,10 @@ internal fun activityIcon(trace: TurnTrace?, live: WindLive?, fallbackTool: Stri
 }
 
 @Composable
-internal fun ActivityOrbit(accent: Color, icon: ImageVector) {
+internal fun ActivitySymbol(accent: Color, icon: ImageVector) {
     val thinking = icon == Icons.Rounded.Lightbulb
-    val tint = if (thinking) Color(0xFFFFBD52) else accent
-    Box(Modifier.size(46.dp).testTag("wind-work-dot"), contentAlignment = Alignment.Center) {
-        WindFlow(tint, Modifier.size(46.dp), compact = true, busy = true)
+    val tint = if (LocalPal.current.dark) ChatMint else if (thinking) Sea else accent
+    Box(Modifier.size(32.dp).testTag("wind-work-dot"), contentAlignment = Alignment.Center) {
         val ink = if (LocalPal.current.dark) androidx.compose.ui.graphics.lerp(tint, Ink, .16f) else windNameColor(tint, Ink)
         androidx.compose.animation.Crossfade(icon, animationSpec = tween(if (windMotionEnabled()) 200 else 0),
             label = "activity-icon") { symbol ->
@@ -609,17 +608,17 @@ internal fun WindWorkDot(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ActivityOrbit(accent, icon)
+        ActivitySymbol(accent, icon)
         if (asking != null) WindFace(size = 32, accent = Color(asking.argb), style = asking.faceStyle, clay = true,
             modifier = Modifier.testTag("wind-asking-face"))
-        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
-            Text(label, color = Ink, style = GregalType.bodySmall, fontWeight = FontWeight.SemiBold,
+        Column(Modifier.weight(1f, fill = false).padding(horizontal = 4.dp)) {
+            Text(label, color = if (LocalPal.current.dark) ChatMint else Ink, style = GregalType.bodySmall, fontWeight = FontWeight.SemiBold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("wind-work-label"))
             if (extra.isNotEmpty()) Text(extra, color = Muted, style = GregalType.caption,
                 modifier = Modifier.testTag("wind-work-extra"))
         }
         Icon(Icons.Rounded.KeyboardArrowDown, traceCopy(lang, if (open) "hide" else "show"),
-            tint = windNameColor(accent, Ink), modifier = Modifier.size(19.dp).rotate(if (open) 180f else 0f))
+            tint = if (LocalPal.current.dark) ChatMint else windNameColor(accent, Ink), modifier = Modifier.size(19.dp).rotate(if (open) 180f else 0f))
     }
 }
 

@@ -32,6 +32,13 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @LooperMode(LooperMode.Mode.PAUSED)
 class WindHeaderReactTest {
+    @Test fun activePortraitLeavesProgressToTheLabel() {
+        for (mood in WindMood.entries) {
+            assertEquals(mood, windPortraitMood(mood, plain = false))
+            assertEquals(if (mood in windWorkMoods) WindMood.IDLE else mood, windPortraitMood(mood, plain = true))
+        }
+    }
+
     @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val gregal = Wind("gregal", "Gregal", "#5AA9E6", "Assistent")
     private val xaloc = Wind("xaloc", "Xaloc", "#EFA68F", "Música i concerts")
@@ -61,15 +68,19 @@ class WindHeaderReactTest {
     private fun header(wind: Wind, lang: String): List<String> {
         show { WindConversation(vmWith(wind, chat), lang, wind, onBack = {}) }
         ui.onNode(hasText(wind.name) and hasAnyAncestor(hasTestTag("chat-header-pill")), useUnmergedTree = true).assertExists()
-        // Només el nom i l'estat: l'ofici en pastilla de color sobrava a la capçalera.
-        ui.onNode(hasTestTag("role-pill") and hasAnyAncestor(hasTestTag("chat-header")), useUnmergedTree = true).assertDoesNotExist()
-        // El vent seu a la capçalera, al costat del nom: el seu forat hi és sempre.
+        val header = ui.onNodeWithTag("chat-header").getBoundsInRoot()
+        val role = ui.onNodeWithTag("role-pill", useUnmergedTree = true).getBoundsInRoot()
+        val slot = ui.onNodeWithTag("chat-header-face", useUnmergedTree = true).getBoundsInRoot()
+        assertEquals((header.left + header.right).value, (slot.left + slot.right).value, 1f)
+        org.junit.Assert.assertTrue(role.top > slot.bottom)
         ui.onNodeWithTag("chat-header-face", useUnmergedTree = true).getBoundsInRoot().let { assertEquals(44f, (it.right - it.left).value, .5f) }
         ui.mainClock.autoAdvance = true
         ui.onNodeWithTag("chat-more").performClick()
         ui.waitForIdle()
         return menuItems()
     }
+
+    @Test fun centeredIdentity() { header(gregal, "ca") }
 
     @Test fun tocarLaCaraObreElPerfil() {
         show { WindConversation(vmWith(xaloc, chat), "ca", xaloc, onBack = {}) }

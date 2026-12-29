@@ -158,7 +158,7 @@ class VentsChatModelTest {
         assertTrue(parseInline("[docs](https://example.com/docs)").filterIsInstance<Seg.Link>().single().label == "docs")
     }
 
-    @Test fun `the model chip shows while writing or when a model is picked, and opens the picker`() {
+    @Test fun `the model chip is visible at rest and opens the picker`() {
         var opened = 0
         val picked = androidx.compose.runtime.mutableStateOf(false)
         show {
@@ -166,7 +166,8 @@ class VentsChatModelTest {
             VentsComposer("ca", field, { field = it }, "Parla amb Xaloc…", canSend = field.text.isNotBlank(),
                 modelLabel = "Fake Pro", modelPicked = picked.value, onModel = { opened++ }) {}
         }
-        ui.onNodeWithTag("vents-model-chip").assertDoesNotExist()
+        ui.onNodeWithTag("vents-model-chip").assertExists()
+        ui.onNodeWithText("Auto").assertExists()
         picked.value = true
         ui.waitForIdle()
         ui.onNodeWithTag("vents-model-chip").performClick()
@@ -196,7 +197,8 @@ class VentsChatModelTest {
         ui.onNodeWithTag("vents-send").performClick()
         ui.waitForIdle()
         assertEquals("Comprova la web", sent)
-        ui.onNodeWithTag("vents-model-chip").assertDoesNotExist()
+        ui.onNodeWithTag("vents-model-chip").assertExists()
+        ui.onNodeWithText("Auto").assertExists()
     }
 
     @Test fun `picking a model in the dialog is for this chat only`() {

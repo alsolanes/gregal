@@ -456,6 +456,18 @@ fun WindFace(
     /** The chat header already shows status beside the portrait. */
     plain: Boolean = false,
 ) {
+    WindPortrait(size, windPortraitMood(mood, plain), accent, style, tappable, showKit, modifier, onClick, clay, shrugs, plain)
+}
+
+// Work sheets include props and particles. The chat already names the active task.
+internal fun windPortraitMood(mood: WindMood, plain: Boolean) =
+    if (plain && mood in windWorkMoods) WindMood.IDLE else mood
+
+@Composable
+private fun WindPortrait(
+    size: Int, mood: WindMood, accent: Color, style: WindStyle, tappable: Boolean, showKit: Boolean,
+    modifier: Modifier, onClick: (() -> Unit)?, clay: Boolean, shrugs: Boolean, plain: Boolean,
+) {
     // La foto que la persona hi ha posat (WindPhoto.kt, /api/winds/photo) mana sobre qualsevol pack.
     if (style.windId.isNotEmpty()) LocalWindPhotos.current[style.windId]?.let { photo ->
         WindPhotoFace(photo, size, mood, accent, modifier.semantics { set(WindFaceKey, accent) }, onClick, plain)
@@ -472,7 +484,7 @@ fun WindFace(
     if (pack == "folk" && FolkFace(size, mood, accent, style.windId, motion || mood in windWorkMoods && motionAllowed, packCued)) return
     when (pack) {
         "esperit" -> return EsperitFace(size, mood, accent, style.bearing, motion, packCued)
-        "cap" -> return CapFace(size, mood, accent, style.bearing, motion, packCued)
+        "cap" -> return CapFace(size, mood, accent, style.bearing, motion, packCued, plain)
         "rosa" -> return RosaFace(size, mood, accent, style.bearing, motion, packCued)
         "mapa" -> return MapFace(size, mood, accent, style, motion, packCued)
     }
@@ -1164,7 +1176,7 @@ private val capPuffs by lazy { listOf("M0-5C6-7 12-4 18-6", "M0 6C6 8 12 5 18 7"
  * [motion]; while the wind works it flows faster even without it.
  */
 @Composable
-private fun CapFace(size: Int, mood: WindMood, accent: Color, bearing: Int, motion: Boolean, modifier: Modifier) {
+private fun CapFace(size: Int, mood: WindMood, accent: Color, bearing: Int, motion: Boolean, modifier: Modifier, plain: Boolean) {
     val busy = mood in windWorkMoods
     // La feina mou la cara també als avatars petits, però mai amb el moviment apagat (com el web i el mapa).
     val loop = windClock(motion || busy && windMotionEnabled(), mood)
@@ -1172,13 +1184,13 @@ private fun CapFace(size: Int, mood: WindMood, accent: Color, bearing: Int, moti
     val lean = rememberWindLean(motion && size >= 64)
     val bodyPaint = remember(accent) { WindBodyPaint(WindShape.BALL, accent) }
     Canvas(modifier.size(size.dp)) {
-        with(CapFigure) { draw(loop.windSeconds(seed), loop != null, size, mood, accent, bearing, lean.value, bodyPaint) }
+        with(CapFigure) { draw(loop.windSeconds(seed), loop != null, size, mood, accent, bearing, lean.value, bodyPaint, plain) }
     }
 }
 
 /** A Cap de vent at one instant [t]: the live face and the still avatar of a notification draw it the same way. */
 internal object CapFigure {
-    fun DrawScope.draw(t: Float, moving: Boolean, size: Int, mood: WindMood, accent: Color, bearing: Int, lean: Offset, bodyPaint: WindBodyPaint) {
+    fun DrawScope.draw(t: Float, moving: Boolean, size: Int, mood: WindMood, accent: Color, bearing: Int, lean: Offset, bodyPaint: WindBodyPaint, plain: Boolean = false) {
         val busy = mood in windWorkMoods
         val ink = windInk(accent)
         val tone = lerp(accent, Color(0xFF1B1530), .8f)
@@ -1212,7 +1224,7 @@ internal object CapFigure {
                     drawPath(eyes, ink, style = Stroke(2.3f, cap = StrokeCap.Round))
                     drawOval(ink, Offset(mx - 3.4f, my - 3.9f), Size(6.8f, 7.8f))
                 }
-                withTransform({ translate(hx - ux * (r + 3f), hy - uy * (r + 3f)); rotate(bearing + 90f, Offset.Zero) }) {
+                if (!plain) withTransform({ translate(hx - ux * (r + 3f), hy - uy * (r + 3f)); rotate(bearing + 90f, Offset.Zero) }) {
                     val breath = lerp(accent, Color.White, .25f)
                     val brush = Brush.horizontalGradient(0f to breath, 1f to breath.copy(alpha = 0f), startX = 0f, endX = if (small) 18f else 36f)
                     // Dashes 12/6 flowing outward (wf-flow: offset 18 to 0); the short pair is solid.
@@ -1222,7 +1234,7 @@ internal object CapFigure {
             }
         }
         val unit = min(this.size.width, this.size.height) / 80f
-        withTransform({ scale(unit, unit, Offset.Zero) }) { drawBadge(mood, t, moving, 1f, tone) }
+        if (!plain) withTransform({ scale(unit, unit, Offset.Zero) }) { drawBadge(mood, t, moving, 1f, tone) }
     }
 }
 

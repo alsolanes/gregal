@@ -132,6 +132,7 @@ internal fun VentsChatHeader(
     wind: Wind? = null,
     /** Xat d'un vent: la cara no és aquí sinó un forat on hi vola la del xat (109), que és una de sola. */
     faceSlot: Modifier? = null,
+    recovering: Boolean = false,
     /** «Fons del xat» al «…» (WindChatLook.kt). */
     onWallpaper: (() -> Unit)? = null,
     /** «Tasca persistent» al «…»: obre Feina → Persistent amb el que hi ha escrit. */
@@ -153,60 +154,52 @@ internal fun VentsChatHeader(
             onWiki, onSessions, onTransfer, menu, compact)
         return
     }
-    // Barra transparent: el fil passa per sota i només les pastilles (tornar,
-    // cara + nom, «…») tenen fons. Així el mòbil guanya l'alçada d'una franja.
-    Row(modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp).testTag("chat-header"),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        IconButton(onClick = onBack, modifier = Modifier.floatingPill()) {
+    val primary = if (LocalPal.current.dark) ChatMint else Sea
+    Box(modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp).testTag("chat-header")) {
+        IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(lang, "app.vents.back"), tint = Ink)
         }
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            Row(Modifier.floatingPill().clickable(onClick = onProfile, role = Role.Button)
-                .padding(start = 6.dp, end = 14.dp, top = 3.dp, bottom = 3.dp).testTag("chat-header-pill"),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    if (faceSlot != null) Box(faceSlot.height(44.dp).testTag("chat-header-face"))
-                    else if (wind != null) WindFace(size = 42, accent = accent, style = style, mood = mood, clay = true, plain = true)
-                    else HeaderPortraits(accent, style, 38, mood, faces)
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                    // El nom es mesura primer: la pastilla es queda amb el que sobra.
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(title, color = Ink, fontSize = GregalSize.body, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (autonomous) Icon(Icons.Rounded.Bolt, tr(lang, "app.autonomous.menu"), tint = Sand,
-                            modifier = Modifier.size(16.dp).testTag("chat-header-autonomous"))
-                    }
-                    // «Pensant…», «Cercant al web…»: l'estat canvia sovint mentre treballa; llisca i es fon
-                    // en lloc de saltar, i la pastilla s'eixampla o s'encongeix suau.
-                    val subMotion = windMotionEnabled()
-                    AnimatedContent(subtitle, label = "chat-header-subtitle",
-                        transitionSpec = {
-                            if (!subMotion) EnterTransition.None togetherWith ExitTransition.None
-                            else ((slideInVertically(tween(260, easing = LinearOutSlowInEasing)) { it / 2 } + fadeIn(tween(200, 60))) togetherWith
-                                (slideOutVertically(tween(160)) { -it / 2 } + fadeOut(tween(120))))
-                                .using(SizeTransform(clip = false) { _, _ -> spring(dampingRatio = .8f, stiffness = 500f) })
-                        }) { sub ->
-                        if (sub.isNotBlank()) Text(sub, color = Muted, fontSize = GregalSize.label, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
+        Column(Modifier.align(Alignment.Center).padding(horizontal = if (onTasks != null) 96.dp else 48.dp)
+            .clip(GregalShape.card).clickable(onClick = onProfile, role = Role.Button)
+            .padding(horizontal = 4.dp).testTag("chat-header-pill"),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            if (faceSlot != null) Box(faceSlot.height(44.dp).testTag("chat-header-face"))
+            else if (wind != null) WindFace(size = 42, accent = accent, style = style, mood = mood, clay = true, plain = true)
+            else HeaderPortraits(accent, style, 38, mood, faces)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = Ink, fontSize = 17.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (autonomous) Icon(Icons.Rounded.Bolt, tr(lang, "app.autonomous.menu"), tint = Sand,
+                    modifier = Modifier.size(16.dp).testTag("chat-header-autonomous"))
+            }
+            val role = wind?.let { windRoleLabel(lang, it).substringBefore(' ').trimEnd(',', ':') }.orEmpty()
+            if (recovering || wind == null) {
+                if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else if (role.isNotBlank()) {
+                Text(role, color = primary, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 3.dp).background(primary.copy(alpha = .14f), CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 2.dp).testTag("role-pill"))
             }
         }
-        if (onTasks != null) {
-            IconButton(onClick = onTasks, modifier = Modifier.floatingPill().testTag("chat-activity")) {
-                Icon(Icons.Rounded.History, if (lang == "en") "Activity and long tasks" else "Activitat i tasques llargues",
-                    tint = Ink, modifier = Modifier.size(22.dp))
-            }
-        }
-        if (onCode != null || onWiki != null || onSessions != null || onTransfer != null || onComputer != null || onWallpaper != null || onAutonomy != null || onPerm != null) {
-            var more by remember { mutableStateOf(false) }
-            Box {
-                IconButton(onClick = { more = true }, modifier = Modifier.floatingPill().testTag("chat-more")) {
-                    Icon(Icons.Rounded.MoreHoriz, tr(lang, "app.vents.more"), tint = Ink)
+        Row(Modifier.align(Alignment.CenterEnd)) {
+            if (onTasks != null) {
+                IconButton(onClick = onTasks, modifier = Modifier.testTag("chat-activity")) {
+                    Icon(Icons.Rounded.History, if (lang == "en") "Activity and long tasks" else "Activitat i tasques llargues",
+                        tint = Ink, modifier = Modifier.size(22.dp))
                 }
-                ChatActionsMenu(lang, more, { more = false }, onProfile, title, accent, style,
-                    onSessions = onSessions, onWiki = onWiki, onComputer = onComputer, onWallpaper = onWallpaper,
-                    autonomous = autonomous, onAutonomy = onAutonomy, access = access, onPerm = onPerm,
-                    onTransfer = onTransfer, onCode = onCode, onPersistent = onPersistent, onMaintenance = onMaintenance)
+            }
+            if (onCode != null || onWiki != null || onSessions != null || onTransfer != null || onComputer != null || onWallpaper != null || onAutonomy != null || onPerm != null) {
+                var more by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { more = true }, modifier = Modifier.testTag("chat-more")) {
+                        Icon(Icons.Rounded.MoreHoriz, tr(lang, "app.vents.more"), tint = Ink)
+                    }
+                    ChatActionsMenu(lang, more, { more = false }, onProfile, title, accent, style,
+                        onSessions = onSessions, onWiki = onWiki, onComputer = onComputer, onWallpaper = onWallpaper,
+                        autonomous = autonomous, onAutonomy = onAutonomy, access = access, onPerm = onPerm,
+                        onTransfer = onTransfer, onCode = onCode, onPersistent = onPersistent, onMaintenance = onMaintenance)
+                }
             }
         }
     }
@@ -314,15 +307,25 @@ internal fun BoxScope.WindChatDock(
         .verticalScroll(scroll, reverseScrolling = true).testTag("wind-chat-dock"), content = content)
 }
 
-internal fun Modifier.fadeUnderChatHeader(): Modifier =
+internal val ChatMint = Color(0xFF9AE8CE)
+internal val ChatPetrol = Color(0xFF04191C)
+
+internal fun Modifier.chatEdges(header: androidx.compose.ui.unit.Dp, footer: androidx.compose.ui.unit.Dp): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
-        val end = ChatHeaderInset.toPx()
-        drawRect(
-            // Buit fins a sota dels botons (54 dp) i el fil reapareix just després.
-            Brush.verticalGradient(0f to Color.Transparent, 0.87f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = end),
-            size = Size(size.width, end), blendMode = BlendMode.DstIn,
-        )
+        val top = header.toPx()
+        val bottom = footer.toPx()
+        val feather = minOf(16.dp.toPx(), ((size.height - top - bottom) / 4).coerceAtLeast(0f))
+        val end = top + feather
+        drawRect(Brush.verticalGradient(0f to Color.Transparent, .64f to Color.Transparent,
+            .80f to Color.Black.copy(alpha = .10f), 1f to Color.Black, endY = end),
+            size = Size(size.width, end), blendMode = BlendMode.DstIn)
+        if (bottom > 0) {
+            val start = size.height - bottom - feather
+            drawRect(Brush.verticalGradient(0f to Color.Black, .35f to Color.Black.copy(alpha = .25f),
+                .68f to Color.Black.copy(alpha = .07f), 1f to Color.Transparent, startY = start, endY = size.height),
+                topLeft = Offset(0f, start), size = Size(size.width, bottom + feather), blendMode = BlendMode.DstIn)
+        }
     }
 
 /** El fons de la conversa d'un vent: la superfície amb un vel suau del seu color. */
@@ -660,8 +663,11 @@ internal fun VentsComposer(
     editorFocus: FocusRequester? = null,
     sendLabel: String? = null,
     onRedirect: (() -> Unit)? = null,
+    frost: Frost? = null,
     onSend: () -> Unit,
 ) {
+    val sendSurface = if (LocalPal.current.dark) ChatMint else SendBg
+    val sendInk = if (LocalPal.current.dark) ChatPetrol else SendFg
     val hasTools = onAttachDoc != null || onAttachImage != null || onWorkspace != null || onVoiceTalk != null || onTempesta != null
     var showPlus by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
@@ -700,8 +706,12 @@ internal fun VentsComposer(
         ImageRefStrip(field.text, { t -> onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length))) })
         // El mode encès, a la vista i es treu d'un toc: al «+» no es veuria.
         val redirect = onRedirect?.takeIf { busy && canSend && field.text.isNotBlank() }
-        val showModel = redirect == null && onModel != null && modelLabel.isNotBlank() && (focused || field.text.isNotBlank() || modelPicked || think != "default")
-        val editing = !ImageRefs.visibleEmpty(field.text) || showModel || redirect != null
+        val showModel = redirect == null && onModel != null
+        val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val availableWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+        val stackedModel = showModel && (modelPicked || focused || scale > 1.15f || availableWidth < 355)
+        val compactModel = showModel && !stackedModel && ImageRefs.visibleEmpty(field.text)
+        val editing = !ImageRefs.visibleEmpty(field.text) || stackedModel || redirect != null
         if (tempesta && onTempesta != null) Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.testTag("tempesta-chip")) {
@@ -719,17 +729,19 @@ internal fun VentsComposer(
         }
         val bulb = thinkOptions.isNotEmpty() && onThink != null
         val quickVoice = onVoiceTalk != null && !busy && field.text.isBlank() && !editing && !focused &&
-            androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= (if (bulb) 388 else 340)
+            androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= (if (bulb) 388 else 340) + (if (compactModel) 68 else 0)
         val frame = RoundedCornerShape(if (editing) 24.dp else 28.dp)
         Box(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
-                .floatingPill(frame, if (focused) androidx.compose.ui.graphics.lerp(LineHi, ringColor, .72f) else null)
+                .clip(frame).chatGlass(frost)
+                .background((if (LocalPal.current.dark) Color(0xFF202C2E) else SuperficieOpaca).copy(alpha = if (LocalPal.current.dark) .89f else .96f))
+                .border(1.dp, if (focused) ringColor.copy(alpha = .65f) else Ink.copy(alpha = .15f), frame)
                 .padding(start = if (hasTools) 4.dp else 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                 .onGloballyPositioned { bar.centre = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }
                 .testTag("vents-composer-bar"),
         ) {
             // Mantén el mateix camp quan canvia el focus i deixa les accions sota l'esborrany.
-            val left = if (hasTools) 48.dp else 0.dp
+            val left = (if (hasTools) 52.dp else 0.dp) + (if (compactModel) 72.dp else 0.dp)
             Box(Modifier.fillMaxWidth()
                     .padding(start = if (editing && hasTools) 12.dp else left,
                         end = if (editing) 12.dp else (if (quickVoice) 100.dp else 52.dp) + (if (bulb) 52.dp else 0.dp), top = if (editing) 8.dp else 0.dp,
@@ -763,7 +775,7 @@ internal fun VentsComposer(
                             onClick = { showPlus = true },
                             modifier = Modifier.size(48.dp).clip(CircleShape),
                         ) {
-                            Box(Modifier.size(36.dp).background(SuperficieAlta, CircleShape), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Rounded.Add, tr(lang, "app.mode.more"), tint = Ink, modifier = Modifier.size(22.dp))
                             }
                         }
@@ -812,19 +824,20 @@ internal fun VentsComposer(
                     }
                 } else if (!showModel) Spacer(Modifier.weight(1f))
                 if (showModel && onModel != null) {
-                    val tint = if (modelPicked) windNameColor(ringColor, Ink) else Ink
-                    Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                    val tint = if (LocalPal.current.dark) ChatMint else Sea
+                    Box((if (compactModel) Modifier.width(68.dp) else Modifier.weight(1f)).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
                         Row(Modifier.clip(RoundedCornerShape(50))
-                            .background(if (modelPicked) androidx.compose.ui.graphics.lerp(Superficie, ringColor, .16f) else SuperficieAlta)
-                            .clickable(onClick = onModel).padding(horizontal = 10.dp, vertical = 7.dp).testTag("vents-model-chip")
+                            .background(tint.copy(alpha = .14f))
+                            .clickable(onClick = onModel).padding(horizontal = 7.dp, vertical = 5.dp).testTag("vents-model-chip")
                             .semantics { contentDescription = tr(lang, if (modelPicked) "app.vents.chatModelPicked" else "app.vents.chatModelDefault", modelLabel) },
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(composerModelLabel(modelLabel), color = tint, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = if (modelPicked) FontWeight.SemiBold else FontWeight.Normal,
+                            Text(if (modelPicked) composerModelLabel(modelLabel) else "Auto", color = tint, fontSize = 13.sp, lineHeight = 20.sp, fontWeight = if (modelPicked) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                             Icon(Icons.Rounded.ExpandMore, null, tint = tint, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
+                if (compactModel) Spacer(Modifier.weight(1f))
                 if (thinkOptions.isNotEmpty() && onThink != null) {
                     ThinkingButton(lang, think, thinkOptions, windNameColor(ringColor, Ink), onThink, onEditThinking)
                 }
@@ -843,8 +856,8 @@ internal fun VentsComposer(
                         Icon(Icons.Rounded.Mic, voiceCopy(lang, "dictate"), tint = Muted, modifier = Modifier.size(22.dp))
                     }
                     IconButton(onClick = onVoiceTalk, modifier = Modifier.size(GregalChat.send)
-                        .clip(CircleShape).background(SendBg).testTag("voice-talk")) {
-                        Icon(Icons.Rounded.GraphicEq, voiceTalkCopy(lang, "talk"), tint = SendFg, modifier = Modifier.size(23.dp))
+                        .clip(CircleShape).background(sendSurface).testTag("voice-talk")) {
+                        Icon(Icons.Rounded.GraphicEq, voiceTalkCopy(lang, "talk"), tint = sendInk, modifier = Modifier.size(23.dp))
                     }
                 } else {
                     // Mentre el vent treballa: amb text, enviar (el missatge entra
@@ -869,8 +882,8 @@ internal fun VentsComposer(
                         Box(Modifier.graphicsLayer { rotationZ = spin.value }) {
                             when (which) {
                                 0 -> if (onStop != null) IconButton(onClick = onStop,
-                                    modifier = Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape).background(SendBg)) {
-                                    Icon(Icons.Rounded.Stop, tr(lang, "app.vents.stop"), tint = SendFg, modifier = Modifier.size(20.dp))
+                                    modifier = Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape).background(sendSurface)) {
+                                    Icon(Icons.Rounded.Stop, tr(lang, "app.vents.stop"), tint = sendInk, modifier = Modifier.size(20.dp))
                                 }
                                 1 -> if (dictate != null) IconButton(onClick = dictate,
                                     modifier = Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape).background(Ink.copy(alpha = .07f))) {
@@ -882,9 +895,9 @@ internal fun VentsComposer(
                                     focusManager.clearFocus()
                                 }, enabled = canSend,
                                     modifier = Modifier.testTag("vents-send").minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape)
-                                        .background(if (canSend) SendBg else Ink.copy(alpha = .12f))) {
+                                        .background(if (canSend) sendSurface else Ink.copy(alpha = .12f))) {
                                     // La fletxa de la maqueta i de la portada, no un avió de paper girat.
-                                    Icon(Icons.Rounded.ArrowUpward, sendLabel ?: tr(lang, "app.vents.send"), tint = if (canSend) SendFg else Muted,
+                                    Icon(Icons.Rounded.ArrowUpward, sendLabel ?: tr(lang, "app.vents.send"), tint = if (canSend) sendInk else Muted,
                                         modifier = Modifier.size(21.dp))
                                 }
                             }
