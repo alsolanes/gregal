@@ -78,6 +78,7 @@ func windHistoryFor(s *Server, name string) *windHistoryEntry {
 	entry.loadOnce.Do(func() {
 		if saved, err := session.Load(s.sessDir(), name); err == nil {
 			entry.messages = append([]llm.Message(nil), saved.Convo...)
+			restoreAutomaticKinds(name, entry.messages, visibleNovetats(s, loadNovetats(s)))
 			// Els encàrrecs desats abans que es guardessin llegibles portaven
 			// l'etiqueta per al model: es mostren com els d'ara, sense reescriure el fitxer.
 			for i, m := range entry.messages {

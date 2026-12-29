@@ -420,6 +420,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                 val prev = rows.getOrNull(idx - 1)
                 val next = rows.getOrNull(idx + 1)
                 val sameRun = { a: GregalViewModel.PetMsg, b: GregalViewModel.PetMsg -> side(a) == side(b) &&
+                    !a.kind.startsWith("auto-") && !b.kind.startsWith("auto-") &&
                     (a.kind == "progress") == (b.kind == "progress") &&
                     !((a.kind == "consult" || b.kind == "consult") && (a.kind != b.kind || a.speakerId != b.speakerId)) }
                 val firstOfRun = prev == null || !sameRun(m, prev)
@@ -429,8 +430,8 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                 // Mentre la resposta és en directe la fila només creix: el primer fotograma del text
                 // (encara buit, que es revela a poc a poc) era més baix que els punts i el fil hi saltava.
                 if (m.kind == "memory") {
-                    val facts = remember(m.text) { m.text.lines().map { it.trim() }.filter { it.isNotEmpty() } }
-                    MemoryNotice(lang, facts) { vm.forgetLearned(wind.id, it) }
+                    val facts = remember(m.text) { visibleMemoryFacts(m.text) }
+                    if (facts.isNotEmpty()) MemoryNotice(lang, facts) { vm.forgetLearned(wind.id, it) }
                 } else if (m.kind == "doc" && m.doc != null) {
                     DocCard(m.doc, lang) { vm.openDoc(m.doc) }
                 } else if (m.by != null) Column(Modifier.padding(top = gap)) {
@@ -441,6 +442,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                     }
                 } else Column(Modifier.padding(top = gap).testTag("chat-row").liveRowHeight(m)) {
                     if (idx == newFrom && fold != idx) ThreadDivider(threadCopy(lang, "new"), accent = true)
+                    automaticLabel(lang, m.kind)?.let { WindByline(it, Sea, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp)) }
                     if (m.kind == "guest" && m.speakerName.isNotBlank()) GuestJoinsLine(lang, m.speakerName)
                     val cap = rememberBubbleCapture()
                     // Un torn que no ha arribat també el diu el vent (WindBubble).

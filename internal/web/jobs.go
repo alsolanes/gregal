@@ -23,7 +23,9 @@ const jobSystem = "You are the writer of a bulletin. You work in inspect mode: r
 // windRoutineSystem és la consigna d'una rutina d'un vent: el resultat entra
 // al seu xat i sona com a novetat, així que no és un butlletí (windOwnVoice
 // en dona la forma).
-const windRoutineSystem = "User files and documents are read-only. You may update your own drawer with calaix. Save requested data as soon as it is verified, before further research. Only report a save after a successful tool result. Give the result with links to sources. For change-only alerts, reply exactly (res) when nothing qualifies. For a requested periodic report, lead with the current status even when unchanged."
+const windRoutineSystem = "User files and documents are read-only. You may update your own drawer with calaix. Save requested data as soon as it is verified, before further research. Only report a save after a successful tool result. Give the result with links to sources. For change-only alerts, reply exactly (res) when nothing qualifies. For a requested periodic report, lead with the current status even when unchanged. " +
+	"Write a natural chat message, normally two or three short sentences unless more detail was requested. Prioritize what changed and why it matters. Skip repeated context, tool logs and unrelated benchmarks. " +
+	"Distinguish running, installed, source checkout and published versions. A source tag or VERSION file does not establish what is running. If the running version cannot be verified, say so briefly before comparing versions. Never substitute a checkout version for it."
 
 // ExternalJobScheduler diu si els jobs programats els dispara algú de fora
 // (GREGAL_JOBS_SCHEDULER=external): l'app Android programa una alarma del
@@ -300,10 +302,17 @@ func (s *Server) executeJob(ctx context.Context, job jobs.Job, queued runs.Run) 
 	out := res.text
 	if job.Wind != "" && !isBriefingJob(job.ID) {
 		out = s.windRoutineText(job, out)
+		if out != "" && strings.Contains(strings.ToLower(job.Prompt), "(res)") && s.repeatedWindAlert(job, out) {
+			out = ""
+		}
 	}
-	if res.parcial {
+	if res.parcial && (job.Wind == "" || out != "") {
 		// Un job desatès no pot continuar sol: el butlletí diu que és parcial.
-		out = "[partial: " + res.motiu + "]\n\n" + out
+		if job.Wind != "" {
+			out = s.tr("Informe parcial", "Partial report") + "\n\n" + out
+		} else {
+			out = "[partial: " + res.motiu + "]\n\n" + out
+		}
 	}
 	end := time.Now()
 	run := jobs.Run{
@@ -606,6 +615,10 @@ func (s *Server) windRoutineVisibleID(id string) bool {
 
 func (s *Server) windRoutineText(job jobs.Job, out string) string {
 	if jobOutputSilent(out) {
+		return ""
+	}
+	out = conciseNotice(out)
+	if out == "" {
 		return ""
 	}
 	text := windUpdateText(out)

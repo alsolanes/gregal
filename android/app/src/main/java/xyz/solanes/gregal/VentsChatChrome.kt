@@ -172,7 +172,7 @@ internal fun VentsChatHeader(
                 if (autonomous) Icon(Icons.Rounded.Bolt, tr(lang, "app.autonomous.menu"), tint = Sand,
                     modifier = Modifier.size(16.dp).testTag("chat-header-autonomous"))
             }
-            val role = wind?.let { windRoleLabel(lang, it).substringBefore(' ').trimEnd(',', ':') }.orEmpty()
+            val role = wind?.let { chatRoleLabel(lang, it) }.orEmpty()
             if (recovering || wind == null) {
                 if (subtitle.isNotBlank()) Text(subtitle, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else if (role.isNotBlank()) {
