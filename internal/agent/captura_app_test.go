@@ -1,8 +1,12 @@
 package agent
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"runtime"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,6 +27,9 @@ func TestPortaVisualComptaLaCapturaDeLApp(t *testing.T) {
 	}
 	if miraElResultat(cridaDe("bash_background", `{"command":"npm run dev"}`)) {
 		t.Fatal("un bash_background sense capture no mira res")
+	}
+	if miraElResultat(cridaDe("bash_background", `{"command":"python -m http.server","capture":"stdout"}`)) {
+		t.Fatal("capture: stdout no és cap finestra")
 	}
 	if miraElResultat(cridaDe("bash_background", `{"command":"x","capture":"  "}`)) {
 		t.Fatal("un capture buit no mira res")
@@ -60,5 +67,49 @@ func TestTempsDePintar(t *testing.T) {
 	}
 	if tempsDePintar(999) != capturaPintaMax {
 		t.Fatal("amb sostre")
+	}
+}
+
+func ordreLlarga() string {
+	if runtime.GOOS == "windows" {
+		return "ping -n 30 127.0.0.1"
+	}
+	return "sleep 30"
+}
+
+// Un servidor engegat amb capture:"stdout" ha d'arrencar com qualsevol altre:
+// ni esperar cap finestra ni quedar tancat.
+func TestCaptureDeSortidaNoEsUnaFinestra(t *testing.T) {
+	ini := time.Now()
+	args, _ := json.Marshal(map[string]any{"command": ordreLlarga(), "capture": "stdout"})
+	out, _, err := execCtxEina(context.Background(), t.Name(), t.TempDir(), "bash_background", string(args))
+	if err != nil || !strings.Contains(out, "engegat en segon pla amb id ") {
+		t.Fatalf("out=%q err=%v", out, err)
+	}
+	p := Procs().GetForSession(t.Name(), strings.Fields(strings.SplitN(out, "amb id ", 2)[1])[0])
+	if p == nil || !p.IsRunning() {
+		t.Fatalf("el procés ha de continuar en marxa: %q", out)
+	}
+	p.Kill()
+	p.Wait(5 * time.Second)
+	if d := time.Since(ini); d > 20*time.Second {
+		t.Fatalf("ha esperat una finestra: %s", d)
+	}
+}
+
+// Si no surt cap finestra, el procés que encara corre es queda.
+func TestSenseFinestraElProcesContinua(t *testing.T) {
+	p, err := Procs().StartCtx(context.Background(), t.Name(), t.TempDir(), ordreLlarga())
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := senseFinestra(context.Background(), p, errors.New("cap finestra"))
+	if err != nil || !p.IsRunning() || !strings.Contains(out, p.ID) {
+		t.Fatalf("out=%q err=%v viu=%v", out, err, p.IsRunning())
+	}
+	p.Kill()
+	p.Wait(5 * time.Second)
+	if _, err := senseFinestra(context.Background(), p, errors.New("cap finestra")); err == nil {
+		t.Fatal("un procés tancat ha de tornar l'error")
 	}
 }

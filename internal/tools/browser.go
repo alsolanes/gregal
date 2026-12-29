@@ -740,7 +740,7 @@ func (b *Browser) Click(target string) (string, error) {
 	res, err := b.evalString(fmt.Sprintf(`(() => {
 	  const e = document.querySelector(%s);
 	  if (!e) return "no hi és";
-	  e.scrollIntoView({block: 'center'});
+	  e.scrollIntoView({block: 'center', behavior: 'instant'});
 	  const r = e.getBoundingClientRect();
 	  const control = e.closest('button,a,[role=button],input[type=submit],input[type=button]') || e;
 	  const caption = control.matches('input[type=submit],input[type=button]') ? control.value : '';

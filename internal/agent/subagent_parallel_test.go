@@ -29,6 +29,7 @@ func TestScoutFocuses(t *testing.T) {
 			[]string{"internal/web/app/workshop.js", "internal/agent/delegate.go"}},
 		{"one folder is one area", "Fix internal/agent/scout.go and internal/agent/delegate.go", nil},
 		{"urls are not areas", "Read https://example.com/a/b and fix main.go", nil},
+		{"dates are not areas", "Merged 25/12 and released 10/11: check the CHANGELOG", nil},
 		{"plain task", "Add a describe() function to the stats module", nil},
 		{"list inside a question", "Without changing anything: how does each surface (the TUI, the web server and the Telegram bot) enforce the step budget?",
 			[]string{"the TUI", "the web server", "the Telegram bot"}},

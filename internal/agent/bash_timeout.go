@@ -16,6 +16,11 @@ import (
 // minuts per defecte i fins a deu si la crida ho demana.
 const MaxBashTimeout = 10 * time.Minute
 
+// searchTimeout és el d'una cerca recursiva que no demana temps: tres
+// grep/find sobre un repositori ple de worktrees es van menjar dos minuts
+// cadascun sense tornar res (variable perquè els tests no l'esperin sencer).
+var searchTimeout = 15 * time.Second
+
 // BashTimeout llegeix el paràmetre timeout d'una crida a bash (segons, com a
 // número o com a text: els models no sempre respecten el tipus). Sense, o amb
 // un valor que no s'entén, el de sempre; mai més de MaxBashTimeout.

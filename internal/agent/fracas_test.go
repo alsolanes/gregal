@@ -130,8 +130,8 @@ func TestRatxaVermellaBloquejaAmpliacio(t *testing.T) {
 }
 
 // El topall d'ampliacions interactiu: tres trossos i a parar, amb síntesi
-// honesta. Més enllà no hi ha quart tros encara que el model digui
-// CONTINUA: toca parlar amb qui mira la pantalla.
+// honesta. Més enllà no hi ha quart tros encara que hi hagi
+// avenços: toca parlar amb qui mira la pantalla.
 func TestAmpliacioInteractivaTopall(t *testing.T) {
 	tools.TodoClear()
 	tn := tornProva(ModeCode, 1)
@@ -148,11 +148,10 @@ func TestAmpliacioInteractivaTopall(t *testing.T) {
 
 		p := tn.Seguent()
 		if n < MaxAmpliacionsInteractiu {
-			if p.Ordre != OrdreAmplia {
-				t.Fatalf("ampliació %d: esperava la pregunta, no %d", n+1, p.Ordre)
+			if p.Ordre != OrdrePasModel {
+				t.Fatalf("ampliació %d: esperava un altre pas, no %d", n+1, p.Ordre)
 			}
-			tn.RepAmpliacio("CONTINUA 1", nil)
-			tn.Seguent() // obre el pas següent per a la volta que ve
+			tn.passos = tn.Limit() // la volta que ve és l'última del tros
 			continue
 		}
 		if p.Ordre != OrdreSintesi {

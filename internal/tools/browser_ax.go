@@ -771,7 +771,7 @@ func (b *Browser) ClickRef(r axRef, button string, count, modifiers int) (string
 	}
 	if err != nil {
 		b.emitRef(ComputerClick, r, computerPoint{})
-		if _, e2 := b.callOn(r.node, `function() { this.scrollIntoView({block: 'center'}); this.click(); }`); e2 != nil {
+		if _, e2 := b.callOn(r.node, `function() { this.scrollIntoView({block: 'center', behavior: 'instant'}); this.click(); }`); e2 != nil {
 			return "", err
 		}
 		return "clicked " + what + " (by script: " + err.Error() + ")", nil
@@ -813,7 +813,7 @@ var ErrCredentialField = fmt.Errorf("browser: this is a password, card or one-ti
 const jsFocusClear = `function(clear) {
   const check = (` + jsCredential + `);
   if (check.call(this) !== 'ok') return 'blocked';
-  this.scrollIntoView({block: 'center'});
+  this.scrollIntoView({block: 'center', behavior: 'instant'});
   this.focus();
   // A focus handler may redirect to a different input.
   if (this.getRootNode().activeElement !== this) return 'unfocused';
