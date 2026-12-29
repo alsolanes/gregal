@@ -2045,7 +2045,7 @@ async function stream(url, payload, onEvent, onLegacyEvent) {
   // opcions. Amb servidors actuals cau al lector SSE legacy sense duplicar el
   // torn ni perdre aprovacions.
   if (url === '/api/agent' && window.gregalRuns) {
-    const used = await window.gregalRuns.run(payload.task, payload.images || [], payload.mode || state.mode || '', onEvent);
+    const used = await window.gregalRuns.run(payload.task, payload.images || [], payload.mode || state.mode || '', onEvent, payload.persistent);
     if (used) return;
   }
   return new Promise((resolve, reject) => {
@@ -2145,7 +2145,7 @@ async function doChat() {
   activityItem('xat',gregalT('act.consulta'),text.slice(0,70),'warn');
   const paint=()=>{ if(paintTimer)return; paintTimer=setTimeout(()=>{paintTimer=null;mdLive(box.querySelector('.body'),acc);lastPaintAt=Date.now();fixaFinal();},Math.max(0,120-(Date.now()-lastPaintAt))); };
   try {
-    await stream('/api/chat',{message:text},(ev,d)=>{
+    await stream('/api/chat',{message:text,...(window.gregalPersistentChat?.active?.('code:'+(window.gregalSession||'default'))?{persistent:true}:{})},(ev,d)=>{
       if(ev==='token'){acc+=d.text;paint();}
       else if(ev==='done'){if(paintTimer){clearTimeout(paintTimer);paintTimer=null;}acc=d.reply;box.querySelector('.body').innerHTML=md(d.reply);mdBo(d.reply,box);activityItem('xat',gregalT('act.resposta'),'', 'ok');}
       else if(ev==='verify_start')activityItem('revisor',gregalT('act.revisant.resp'),'', 'warn');
@@ -2251,6 +2251,7 @@ function showGateBtns(){
 async function doAgent(task, resumed) {
   if (sending && !resumed) return;
   const runSession = window.gregalSession || 'default';
+  const persistent=window.gregalPersistentChat?.active?.('code:'+runSession);
   const visualToken = {};
   const text = (task === undefined ? input.value : task).trim(); if (!text) return;
   if (!resumed) window.gregalPreview?.begin(runSession);
@@ -2537,7 +2538,7 @@ async function doAgent(task, resumed) {
       (resumed.pending || []).forEach(({event,value}) => onRunEvent(event,value));
     }
     if (resumed) await window.gregalRuns.attach(resumed.active.id, resumed.after, onRunEvent, runSession);
-    else await stream('/api/agent',{task:text,images:imgs},onRunEvent,(ev,d)=>{
+    else await stream('/api/agent',{task:text,images:imgs,...(persistent?{persistent:true}:{})},onRunEvent,(ev,d)=>{
       if (!legacySummary) legacySummary = window.gregalRuns?.createSummary?.();
       legacySummaryActive = true;
       legacySummary?.record?.(ev,d);

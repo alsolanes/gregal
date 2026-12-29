@@ -81,7 +81,7 @@ internal fun GregalViewModel.newVentsChat(windId: String) {
  * s'ha pogut començar (el vent treballa); si falla, [onFailed] torna el text
  * perquè no es perdi.
  */
-fun GregalViewModel.startWindConversation(windId: String, text: String?, project: String = "", parentThread: String = "", initialThinking: String = "default", onFailed: (String) -> Unit = {}): Boolean {
+fun GregalViewModel.startWindConversation(windId: String, text: String?, project: String = "", parentThread: String = "", initialThinking: String = "default", persistent: Boolean = false, onFailed: (String) -> Unit = {}): Boolean {
     if (windId in _windBusy.value || startingThread(windId)) return false
     val source = _conn.value; val epoch = companionEpoch
     // Sense servidor no es pot crear la sessió: el missatge va a la cua del
@@ -124,6 +124,7 @@ fun GregalViewModel.startWindConversation(windId: String, text: String?, project
                     WindThinking(appContext, source, windId, name, model).set(initialThinking)
             }
             selectWindThread(windId, name, emptyList())
+            if (persistent) persistentChats.update { it + ("$epoch:wind:$windId:$name" to ChatPersistence(inline = true)) }
             if (parentThread.isNotBlank()) consultationParents[windId to name] = parentThread
             windNewPending.remove(windId)
             if (pending.isNotEmpty()) sendWindMessage(windId, pending) else loadWindSessions(windId)
@@ -669,6 +670,7 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
     var requeued = false
     val thread = selectedWindThreads[windId].orEmpty()
     val notificationThread = shownWindThread(windId)
+    val persistent = !maintenance && inlineMode("wind:$windId:$notificationThread")
     var replyThread = notificationThread
     val automatic = maintenance || windId in _windAutonomous.value
     val model = _windChatModel.value[windId].orEmpty()
@@ -695,7 +697,7 @@ internal fun GregalViewModel.sendWindMessage(windId: String, text: String, queue
                 // El client gestiona la compatibilitat amb servidors sense flux.
                 val buf = WindStreamText()
                 val r = withContext(Dispatchers.IO) {
-                    source.api(_idioma.value).windChatStream(windId, msg, session = thread, tempesta = !maintenance && _tempesta.value, autonomous = automatic, model = model, think = think) { e ->
+                    source.api(_idioma.value).windChatStream(windId, msg, session = thread, tempesta = !maintenance && _tempesta.value, autonomous = automatic, model = model, think = think, persistent = persistent) { e ->
                         reached = true
                         if (!isCompanionOrigin(source, epoch)) return@windChatStream
                         when (e) {

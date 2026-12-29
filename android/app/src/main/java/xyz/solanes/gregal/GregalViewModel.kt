@@ -1113,7 +1113,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
 
     // Cua de missatges escrits mentre un altre client ocupa l'agent (via
     // antiga): no se'n perd cap i hi ha un sol vigilant.
-    internal val queuedTasks = ArrayDeque<String>()
+    internal data class QueuedTurn(val text: String, val persistent: Boolean)
+    internal val queuedTasks = ArrayDeque<QueuedTurn>()
     internal var waiter: Job? = null
 
     /** La conversa de Codi que es veu (sessió reemprès o nova): la llista en recorda la posició. */
@@ -1142,8 +1143,8 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     val autonomyHint: StateFlow<String?> = _autonomyHint
 
     /** Cua de missatges escrits mentre l'agent treballa: surten sols en acabar el torn. */
-    internal val _queue = MutableStateFlow<List<String>>(emptyList())
-    val queue: StateFlow<List<String>> = _queue
+    internal val _queue = MutableStateFlow<List<QueuedTurn>>(emptyList())
+    internal val queue: StateFlow<List<QueuedTurn>> = _queue
 
     /** Missatges que el torn ja no ha pogut llegir: s'envien en acabar. */
     internal val afterTurn = mutableListOf<String>()

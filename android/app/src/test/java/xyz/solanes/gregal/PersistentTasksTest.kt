@@ -198,4 +198,12 @@ class PersistentTasksTest {
             assertEquals(4, s.requests.size)
         }
     }
+    @Test fun modeCommandsStaySeparate() {
+        val inline = ChatPersistence().selectMode("/persistent")
+        assertTrue(inline.inline && !inline.enabled)
+        val goal = inline.selectMode("/objectiu")
+        assertTrue(goal.enabled && !goal.inline)
+        val normal = goal.selectMode("/normal")
+        assertTrue(!normal.inline && !normal.enabled)
+    }
 }

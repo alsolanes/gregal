@@ -135,7 +135,7 @@ class CodiDrawerTest {
     @Test fun windChatBindsTheDraftOnceAndTheReceiptOpensThatTask() {
         val id = "a".repeat(32)
         val model = """{"name":"Local model","target":"it","allowed":true}"""
-        val index = """{"windDrafts":true,"models":{"draft":$model},"maxMinutes":90,"maxRounds":12}"""
+        val index = """{"windDrafts":true,"draftRecovery":true,"models":{"draft":$model},"maxMinutes":90,"maxRounds":12}"""
         val result = """{"id":"$id","wind":"ada","windName":"Ada","spec":{"scope":"draft","task":"Prova","minutes":30,"rounds":4},"worker":$model,"reviewer":$model,"result":{"status":"queued"}}"""
         GregalTestServer { req, _ -> if (req.startsWith("POST")) result else index }.use { server ->
             val vm = vm()
@@ -144,7 +144,7 @@ class CodiDrawerTest {
             var cleared = 0
             ui.setContent { MaterialTheme { PersistentHint(vm, key, "ca") } }
             ui.runOnIdle {
-                vm.chatPersistence(key, "/persistent") {}
+                vm.chatPersistence(key, "/objectiu") {}
                 vm.chatPersistence(key, "Prova", wind = "ada") { cleared++ }
                 vm.chatPersistence(key, "Prova", wind = "ada") { cleared++ }
             }
@@ -157,7 +157,8 @@ class CodiDrawerTest {
             assertEquals(1, cleared)
             val sent = server.requests.single { it.first.startsWith("POST /api/persistent") }
             assertEquals("ada", org.json.JSONObject(sent.second).getString("wind"))
-            ui.onNodeWithText("Persistent · Veure la feina").performClick()
+            assertTrue(org.json.JSONObject(sent.second).getBoolean("autoRecover"))
+            ui.onNodeWithText("Veure la feina").performClick()
             ui.runOnIdle {
                 assertEquals(Screen.Feina, vm.screen.value)
                 assertEquals(id, vm.persistentTaskId)
@@ -172,7 +173,9 @@ class CodiDrawerTest {
         val vm = vm()
         var consumed = 0
         assertTrue(vm.chatPersistence("wind:one", " /persistent ") { consumed++ })
-        assertTrue(vm.persistentChats.value.values.single().enabled)
+        assertTrue(vm.inlineMode("wind:one"))
+        assertFalse(vm.inlineMode("wind:two"))
+        assertFalse(vm.chatPersistence("wind:one", "Hello") { consumed++ })
         assertFalse(vm.chatPersistence("wind:two", "Hello") { consumed++ })
         assertTrue(vm.chatPersistence("wind:one", "/persistent") { consumed++ })
         assertFalse(vm.chatPersistence("wind:one", "Hello") { consumed++ })

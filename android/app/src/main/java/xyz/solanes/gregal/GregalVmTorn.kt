@@ -310,8 +310,8 @@ internal fun GregalViewModel.push(m: ChatMsg) {
     _msgs.value = _msgs.value + stamped
 }
 
-internal fun GregalViewModel.queueAfterBusy(text: String, alreadyShown: Boolean = false) {
-    queuedTasks.addLast(text)
+internal fun GregalViewModel.queueAfterBusy(text: String, alreadyShown: Boolean = false, persistent: Boolean = false) {
+    queuedTasks.addLast(GregalViewModel.QueuedTurn(text, persistent))
     _queued.value = true
     if (!alreadyShown) push(ChatMsg("user", text))
     push(ChatMsg("assistant", appText("app.chat.queuedNotice"), "activity"))
@@ -332,7 +332,7 @@ fun GregalViewModel.waitUntilFree() {
                 _queued.value = queuedTasks.isNotEmpty()
                 if (pending == null) return@launch
                 push(ChatMsg("assistant", appText("app.chat.continueQueued"), "activity"))
-                runTurn(pending, emptyList())
+                runTurn(pending.text, emptyList(), persistent = pending.persistent)
                 if (queuedTasks.isEmpty()) return@launch
             }
         }
@@ -345,9 +345,9 @@ fun GregalViewModel.waitUntilFree() {
  * amb l'event terminal del registre (i, si cal, confirmant /runs/{id}).
  * Els talls de xarxa curts no fan fallar el torn: es reintenta amb espera.
  */
-internal suspend fun GregalViewModel.runV2Turn(text: String, mode: String, images: List<String>): Boolean {
+internal suspend fun GregalViewModel.runV2Turn(text: String, mode: String, images: List<String>, persistent: Boolean): Boolean {
     val api = _conn.value.api()
-    val run = submitRetrying(api, text, mode, images)
+    val run = submitRetrying(api, text, mode, images, persistent)
     turnAccepted = true
     if (run.id <= 0L) throw ApiException("no run returned by the server")
     // El registre és de tota la sessió: el que hi havia abans no és d'aquest torn.
@@ -361,12 +361,12 @@ internal suspend fun GregalViewModel.runV2Turn(text: String, mode: String, image
  * reaprofitada que el túnel ja havia tancat) deia «no s'ha enviat» amb el
  * servidor funcionant.
  */
-private suspend fun GregalViewModel.submitRetrying(api: GregalApi, text: String, mode: String, images: List<String>): RunV2 {
+private suspend fun GregalViewModel.submitRetrying(api: GregalApi, text: String, mode: String, images: List<String>, persistent: Boolean): RunV2 {
     val key = UUID.randomUUID().toString()
     var tries = 0
     while (true) {
         try {
-            return withContext(Dispatchers.IO) { api.submitRun(text, mode, images, key) }
+            return withContext(Dispatchers.IO) { api.submitRun(text, mode, images, key, persistent) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -778,14 +778,14 @@ fun GregalViewModel.setReviewer(on: Boolean) {
 
 /** Envia segons el composer: a Planifica, primer el pla.
  *  Si l'agent ja treballa, el missatge li arriba ara (steer). */
-fun GregalViewModel.submit(text: String, interrupt: Boolean = false) {
+fun GregalViewModel.submit(text: String, interrupt: Boolean = false, persistent: Boolean = false) {
     when {
         // Amb l'agent treballant, escriure posa el missatge a la cua (com a la web amb
         // Alt+Enter); toca'l o prem «Ara» per dir-li ja (steer). Mantenir premut interromp.
         _sending.value && interrupt && workId != 0L -> steer(text, true)
-        _sending.value -> enqueue(text)
+        _sending.value -> enqueue(text, persistent)
         _state.value.mode == "plan" -> requestPlan(text)
-        else -> send(text)
+        else -> send(text, persistent = persistent)
     }
 }
 
@@ -814,10 +814,10 @@ fun GregalViewModel.steer(text: String, interrupt: Boolean = false) {
     }
 }
 
-fun GregalViewModel.enqueue(text: String) {
+fun GregalViewModel.enqueue(text: String, persistent: Boolean = false) {
     val t = text.trim()
     if (t.isEmpty()) return
-    _queue.value = _queue.value + t
+    _queue.value = _queue.value + GregalViewModel.QueuedTurn(t, persistent)
 }
 
 fun GregalViewModel.removeQueued(index: Int) {
@@ -826,7 +826,7 @@ fun GregalViewModel.removeQueued(index: Int) {
 
 /** «Ara»: el missatge de la cua passa a ser un steer del torn en curs. */
 fun GregalViewModel.steerQueued(index: Int) {
-    val t = _queue.value.getOrNull(index) ?: return
+    val t = _queue.value.getOrNull(index)?.text ?: return
     if (!_sending.value || workId == 0L) return // sense torn viu es queda a la cua
     removeQueued(index)
     steer(t, false)
