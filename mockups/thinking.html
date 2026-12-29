@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gregal · Thinking, propostes visuals</title>
+<style>
+:root{color-scheme:dark;--bg:#0c0e12;--panel:#12151b;--surface:#171b22;--surface2:#1d222b;--line:#292f39;--text:#eceef2;--muted:#9aa3af;--faint:#697382;--accent:#aab4ff;--lila:#c4a7f0;--wind:#f5c451;--ok:#6fcf97;--warn:#f2c46d;--user:#242a34;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+body.light{color-scheme:light;--bg:#f3f1ec;--panel:#fbfaf7;--surface:#fffefb;--surface2:#eeeae2;--line:#ddd8ce;--text:#20201e;--muted:#6f6a61;--faint:#989186;--accent:#565dc8;--lila:#8061b3;--wind:#a86b00;--ok:#2f8a57;--warn:#9a6400;--user:#e8e3da}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI Variable","Segoe UI",Inter,system-ui,sans-serif}
+button{font:inherit;color:inherit}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:13px 24px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(16px)}
+.heading{margin-right:auto;min-width:220px}
+.heading h1{margin:0;font-size:16px;line-height:1.25;font-weight:650;letter-spacing:-.01em}
+.heading p{margin:3px 0 0;color:var(--faint);font-size:11.5px}
+.control{display:flex;align-items:center;gap:7px}
+.control>span{color:var(--faint);font-size:11px;text-transform:uppercase;letter-spacing:.07em}
+.seg{display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
+.seg button{border:0;border-radius:8px;background:transparent;color:var(--muted);padding:6px 10px;font-size:12px;cursor:pointer;white-space:nowrap}
+.seg button:hover{color:var(--text);background:var(--surface2)}
+.seg button[aria-pressed=true]{background:var(--surface2);color:var(--text);box-shadow:0 1px 2px #0002}
+.seg button .star{color:var(--wind)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;max-width:1240px;margin:0 auto;padding:28px 24px 50px;align-items:start}
+.stage{display:flex;justify-content:center;min-width:0}
+.device{width:min(100%,780px);overflow:hidden;border:1px solid var(--line);border-radius:24px;background:var(--panel);box-shadow:0 24px 70px #0003;transition:width .25s ease}
+.device.mobile{width:390px;max-width:100%;border-radius:34px;box-shadow:0 0 0 6px var(--surface2),0 24px 70px #0004}
+.appbar{height:64px;display:flex;align-items:center;gap:11px;padding:0 20px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--panel) 94%,var(--surface))}
+.appbar .brand{width:32px;height:32px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(145deg,color-mix(in srgb,var(--wind) 22%,var(--surface)),color-mix(in srgb,var(--accent) 15%,var(--surface)));color:var(--wind)}
+.appbar .brand svg{width:21px;height:21px}
+.appbar .title{min-width:0;flex:1}
+.appbar strong{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.appbar small{display:block;color:var(--faint);font-size:11px}
+.appbar .model{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11.5px;white-space:nowrap}
+.appbar .model i{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.thread{display:flex;flex-direction:column;gap:18px;min-height:560px;padding:26px 28px 30px}
+.device.mobile .thread{min-height:640px;padding:22px 16px 26px;gap:16px}
+.device.mobile .appbar{padding:0 15px}
+.device.mobile .appbar .model{display:none}
+.user{align-self:flex-end;max-width:82%;padding:11px 15px;border-radius:18px 18px 6px 18px;background:var(--user);color:var(--text);font-size:13.5px;line-height:1.55}
+.device.mobile .user{max-width:90%}
+.assistant{display:flex;flex-direction:column;gap:11px;min-width:0}
+.assistant-head{display:flex;align-items:center;gap:9px}
+.avatar{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#f7d774,#d99b45);color:#2b2118;box-shadow:inset 0 0 0 1px #fff3}
+.avatar svg{width:19px;height:19px}
+.assistant-head strong{font-size:12.5px;font-weight:600;color:var(--muted)}
+.assistant-head small{color:var(--faint);font-size:11px}
+.answer{padding:2px 0 0 39px;color:var(--text);font-size:14px;line-height:1.7;animation:answerIn .35s ease both}
+.answer p{margin:0 0 8px}
+.answer .result{display:inline-flex;align-items:center;gap:6px;margin-top:3px;padding:5px 9px;border-radius:8px;background:color-mix(in srgb,var(--ok) 10%,transparent);color:var(--ok);font-size:12px;font-weight:600}
+.answer .result svg{width:14px;height:14px}
+.device.mobile .answer{padding-left:0}
+.composer{display:flex;align-items:center;gap:10px;margin:0 20px 20px;padding:13px 14px;border:1px solid var(--line);border-radius:17px;background:var(--surface);color:var(--faint);font-size:12.5px}
+.composer span{flex:1}
+.composer i{width:27px;height:27px;display:grid;place-items:center;border-radius:50%;background:var(--surface2);color:var(--muted);font-style:normal}
+.device.mobile .composer{margin:0 12px 14px}
+.notes{position:sticky;top:96px;padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--panel);box-shadow:0 12px 35px #0002}
+.notes .eyebrow{color:var(--accent);font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.notes h2{margin:5px 0 7px;font-size:21px;line-height:1.2;letter-spacing:-.025em}
+.notes .desc{margin:0 0 17px;color:var(--muted);font-size:13px;line-height:1.6}
+.notes h3{margin:16px 0 6px;color:var(--faint);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase}
+.notes p,.notes li{font-size:12.5px;line-height:1.55}
+.notes p{margin:0;color:var(--muted)}
+.notes ul{margin:0;padding-left:17px;color:var(--muted)}
+.notes li{margin:4px 0;padding-left:2px}
+.notes li::marker{color:var(--accent)}
+.recommend{margin-top:17px;padding:11px 12px;border:1px solid color-mix(in srgb,var(--wind) 28%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--wind) 7%,var(--panel));color:var(--muted);font-size:12px;line-height:1.5}
+.recommend strong{color:var(--wind)}
+.summary{list-style:none;cursor:pointer;user-select:none}
+.summary::-webkit-details-marker{display:none}
+.chev{width:14px;height:14px;flex:none;color:var(--faint);transition:transform .18s ease}
+.chev svg{width:14px;height:14px}
+details[open]>.summary .chev,details[open]>.flow-head .chev,details[open]>.notebook-head .chev,details[open]>.orbit-head .chev{transform:rotate(180deg)}
+.current{border-radius:12px;color:var(--muted)}
+.current-head{display:flex;align-items:center;gap:8px;min-height:34px;padding:4px 7px;border-radius:9px}
+.current-head:hover{background:var(--surface2);color:var(--text)}
+.current-head .spark{width:15px;height:15px;color:var(--lila);animation:softPulse 1.8s ease-in-out infinite}
+.current-title{font-weight:550;background:linear-gradient(90deg,var(--muted) 0%,var(--muted) 35%,var(--text) 50%,var(--muted) 65%,var(--muted) 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 2.2s linear infinite}
+.current-meta{color:var(--faint);font-size:11.5px;font-variant-numeric:tabular-nums}
+.current-head .chev{margin-left:auto}
+.current-body{margin:3px 0 8px 13px;padding:3px 0 3px 14px;border-left:2px solid color-mix(in srgb,var(--lila) 28%,var(--line))}
+.reasoning{margin:0 0 10px;color:var(--muted);font-size:12.5px;line-height:1.6;white-space:pre-wrap}
+.flow{position:relative;border:1px solid color-mix(in srgb,var(--accent) 20%,var(--line));border-radius:18px;background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 7%,var(--surface)),var(--surface) 55%,color-mix(in srgb,var(--lila) 5%,var(--surface)));box-shadow:0 8px 28px #0001;overflow:hidden}
+.flow::after{content:"";position:absolute;left:0;top:16px;bottom:16px;width:2px;border-radius:2px;background:linear-gradient(transparent,var(--accent),var(--lila),transparent);opacity:.65}
+.flow-head{display:flex;align-items:flex-start;gap:12px;padding:14px 15px 13px 17px}
+.flow-icon{position:relative;width:32px;height:32px;flex:none;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--accent) 24%,var(--line));border-radius:11px;background:color-mix(in srgb,var(--accent) 9%,var(--surface2));color:var(--accent)}
+.flow-icon::after{content:"";position:absolute;inset:-5px;border-radius:15px;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 13%,transparent),transparent 70%);z-index:-1}
+.flow-icon svg{width:21px;height:21px;overflow:visible}
+.flow-icon path{stroke-dasharray:22 7;animation:windFlow 2.4s linear infinite}
+.flow-copy{flex:1;min-width:0}
+.flow-title{display:flex;align-items:baseline;gap:8px;min-height:22px}
+.flow-title strong{font-size:13.5px;font-weight:600;background:linear-gradient(90deg,var(--muted),var(--text),var(--muted));background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 2.6s linear infinite}
+.flow-title span{color:var(--faint);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.flow-tail{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;margin-top:4px;color:var(--muted);font-size:12.5px;line-height:1.5;-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
+.flow-foot{display:flex;align-items:center;gap:6px;margin-top:8px;color:var(--faint);font-size:11px}
+.flow-foot i{width:5px;height:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 10%,transparent);animation:softPulse 1.8s ease-in-out infinite}
+.flow-head>.chev{margin-top:8px}
+.flow-body{margin:0 15px 14px 61px;padding-top:11px;border-top:1px solid color-mix(in srgb,var(--accent) 13%,var(--line))}
+.device.mobile .flow-body{margin-left:15px}
+.device.mobile .flow-head{padding-left:14px;gap:10px}
+.device.mobile .flow-title{flex-wrap:wrap;gap:2px 8px}
+.notebook{border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:0 10px 30px #0002;overflow:hidden}
+.notebook-head{display:flex;align-items:center;gap:11px;padding:14px 15px;background:linear-gradient(100deg,color-mix(in srgb,var(--lila) 8%,var(--surface)),var(--surface))}
+.notebook-head:hover{background-color:var(--surface2)}
+.compass{width:35px;height:35px;flex:none;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--lila) 30%,var(--line));border-radius:12px;background:var(--surface2);color:var(--lila)}
+.compass svg{width:21px;height:21px;animation:compass 5s ease-in-out infinite}
+.notebook-title{flex:1;min-width:0}
+.notebook-title strong{display:block;font-size:13px;font-weight:650}
+.notebook-title small{display:block;margin-top:1px;color:var(--faint);font-size:11px;font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;align-items:center;min-height:23px;padding:3px 8px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--muted);font:10.5px var(--mono);white-space:nowrap}
+.notebook-body{padding:0 14px 14px}
+.notebook-reasoning{margin:0 0 12px;padding:11px 12px;border:1px solid color-mix(in srgb,var(--lila) 12%,var(--line));border-radius:12px;background:var(--bg);color:var(--muted);font-size:12.5px;line-height:1.58}
+.notebook .trace{padding:2px 3px 0}
+.notebook-foot{display:flex;align-items:center;gap:7px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);color:var(--faint);font-size:11px}
+.notebook-foot span:last-child{margin-left:auto;color:var(--muted)}
+.orbit{position:relative;border:1px solid color-mix(in srgb,var(--lila) 22%,var(--line));border-radius:22px;background:radial-gradient(circle at 10% 0%,color-mix(in srgb,var(--lila) 13%,transparent),transparent 42%),radial-gradient(circle at 95% 100%,color-mix(in srgb,var(--accent) 9%,transparent),transparent 45%),var(--surface);overflow:hidden;box-shadow:0 12px 34px #0002}
+.orbit-head{display:flex;align-items:center;gap:16px;padding:19px 18px}
+.orbit-visual{position:relative;width:66px;height:66px;flex:none;display:grid;place-items:center}
+.orbit-ring{position:absolute;inset:1px;border:1px solid color-mix(in srgb,var(--lila) 30%,transparent);border-radius:50%;animation:spin 7s linear infinite}
+.orbit-ring::before{content:"";position:absolute;left:50%;top:-3px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--lila);box-shadow:0 0 12px var(--lila)}
+.orbit-ring.second{inset:9px;border-color:color-mix(in srgb,var(--accent) 28%,transparent);animation-direction:reverse;animation-duration:4.5s}
+.orbit-ring.second::before{width:5px;height:5px;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.orbit-avatar{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#f7d774,#d99b45);color:#2b2118;box-shadow:0 0 24px color-mix(in srgb,var(--wind) 22%,transparent)}
+.orbit-avatar svg{width:23px;height:23px}
+.orbit-copy{flex:1;min-width:0}
+.orbit-copy strong{display:block;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.orbit-status{display:block;margin-top:2px;color:var(--lila);font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.orbit-tail{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;margin-top:7px;color:var(--muted);font-size:12px;line-height:1.5}
+.orbit-head>.chev{align-self:flex-start;margin-top:4px}
+.orbit-body{margin:0 18px 17px 100px;padding-top:12px;border-top:1px solid color-mix(in srgb,var(--lila) 15%,var(--line))}
+.device.mobile .orbit-head{gap:12px;padding:16px 14px}
+.device.mobile .orbit-visual{width:56px;height:56px}
+.device.mobile .orbit-avatar{width:34px;height:34px}
+.device.mobile .orbit-tail{-webkit-line-clamp:3}
+.device.mobile .orbit-body{margin-left:18px}
+.trace{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.trace li{position:relative;display:grid;grid-template-columns:23px minmax(0,1fr) auto;gap:9px;align-items:center;min-height:38px;padding:5px 0}
+.trace li:not(:last-child)::before{content:"";position:absolute;left:11px;top:29px;bottom:-5px;width:1px;background:var(--line)}
+.trace-icon{position:relative;z-index:1;width:23px;height:23px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:var(--surface2);color:var(--muted)}
+.trace-icon svg{width:12px;height:12px}
+.trace-copy{min-width:0}
+.trace-copy strong{display:block;overflow:hidden;color:var(--text);font-size:12px;font-weight:550;text-overflow:ellipsis;white-space:nowrap}
+.trace-copy small{display:block;overflow:hidden;color:var(--faint);font-size:10.5px;text-overflow:ellipsis;white-space:nowrap}
+.trace-time{color:var(--faint);font:10px var(--mono);font-variant-numeric:tabular-nums}
+.trace li.done .trace-icon{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 24%,var(--line))}
+.trace li.active .trace-icon{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 8%,transparent);animation:softPulse 1.8s ease-in-out infinite}
+.trace li.active .trace-copy strong{color:var(--accent)}
+.is-done .current-title,.is-done .flow-title strong{background:none;color:var(--muted);animation:none;-webkit-text-fill-color:currentColor}
+.is-done .flow-icon path,.is-done .flow-foot i,.is-done .current-head .spark{animation:none}
+.is-done .flow-foot i{background:var(--ok);box-shadow:none}
+.is-done .orbit-ring{animation:none;opacity:.35}
+.is-done .orbit-ring::before{display:none}
+.is-done .orbit-status{color:var(--ok)}
+.is-done .compass svg{animation:none;color:var(--ok)}
+@keyframes shimmer{from{background-position:110% 0}to{background-position:-110% 0}}
+@keyframes softPulse{50%{opacity:.45}}
+@keyframes windFlow{to{stroke-dashoffset:-29}}
+@keyframes compass{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes answerIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media(max-width:1050px){.layout{grid-template-columns:1fr}.notes{position:static;max-width:780px;width:100%;margin:0 auto}.topbar{position:static}.heading{width:100%}}
+@media(max-width:620px){.topbar{padding:12px 14px;gap:10px}.control>span{display:none}.layout{padding:16px 10px 35px}.seg{max-width:100%;overflow-x:auto}.seg button{padding:6px 8px}.device{border-radius:18px}.thread{min-height:520px;padding:20px 15px}.notes{margin:0 4px;padding:17px}.appbar .model{display:none}.flow-body,.orbit-body{margin-left:14px}.notebook-head{flex-wrap:wrap}.badge{margin-left:46px}.current-meta{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}.current-title,.flow-title strong{background:none;color:var(--muted);-webkit-text-fill-color:currentColor}.flow-tail,.orbit-tail{-webkit-mask-image:none;mask-image:none}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="heading"><h1>Thinking · propostes visuals</h1><p>Gregal 2.1.94 · mockup interactiu amb dades sintètiques</p></div>
+  <div class="control"><span>Proposta</span><div class="seg" id="concepts"></div></div>
+  <div class="control"><span>Estat</span><div class="seg" id="states"></div></div>
+  <div class="control"><span>Detall</span><div class="seg" id="detail"></div></div>
+  <div class="control"><span>Pantalla</span><div class="seg" id="devices"></div></div>
+  <div class="control"><span>Tema</span><div class="seg" id="themes"></div></div>
+</header>
+<main class="layout">
+  <section class="stage" aria-label="Vista prèvia del mockup"><div class="device" id="device"></div></section>
+  <aside class="notes" id="notes"></aside>
+</main>
+<script>
+const S={concept:'flow',state:'live',open:true,device:'desktop',theme:'dark'};
+const CONCEPTS=[['current','Actual'],['flow','★ A · Corrents'],['notebook','B · Quadern'],['orbit','C · Òrbita']];
+const STATES=[['live','Pensant'],['tool','Executant'],['done','Acabat']];
+const NOTES={
+  current:{eyebrow:'Punt de partida',title:'L’actual',desc:'Una línia que brilla i un desplegable amb el raonament i les eines.',change:'Reconegut i compacte, però la cua del pensament i el rastre competeixen en el mateix nivell visual.',good:'Quan cal mínima presència i zero contenidors nous.',watch:'La brillantor ho és tot: no hi ha jerarquia entre ara, abans i després.'},
+  flow:{eyebrow:'Proposta recomanada',title:'A · Corrents',desc:'Un petit corrent de vent acompanya l’estat; la cua apareix com a textura, no com un bloc de text.',change:'Icona viva, estat llegible i una transició natural cap a la cronologia quan obrim el detall.',good:'Vents i Codi. Especialment útil en converses llargues i pantalles petites.',watch:'Cal limitar la cua a dues línies i mantenir el moviment molt suau.',recommend:'La meva recomanació: preservar la lleugeresa actual, però donar identitat de Gregal a l’espera i més jerarquia al detall.'},
+  notebook:{eyebrow:'Més estructura',title:'B · Quadern',desc:'Una targeta de procés amb metadades, raonament i cronologia en un sol objecte.',change:'La brúixola i les dades tècniques fan que l’estat sembli mesurable i fàcil de seguir.',good:'Codi, depuració i encàrrecs llargs on l’usuari vol controlar cada pas.',watch:'Ocupa més espai i pot donar massa protagonisme al procés respecte a la resposta.',recommend:'Es pot combinar amb A: indicador Corrents plegat i cronologia Quadern en obrir-lo.'},
+  orbit:{eyebrow:'Més expressiva',title:'C · Òrbita',desc:'L’avatar es converteix en el centre d’una petita òrbita mentre Gregal pensa.',change:'És la proposta més emocional i clara com a transició del personatge cap a la resposta.',good:'Vents, pantalles de benvinguda i moments en què no hi ha eines pel mig.',watch:'Pot resultar teatral en feina tècnica repetida; cal una versió estàtica molt curosa.'}
+};
+const TAIL='Comparo el nou indicador amb els estats existents. Vull que la transició cap a la resposta sigui suau i que el detall no competeixi amb el missatge final.';
+function icon(name){
+  const paths={
+    wind:'<path d="M3 8h11c3.5 0 3.5-5 0-5-1.5 0-2.3.8-2.5 1.7M3 12h15c4 0 4 6 0 6-1.7 0-2.7-.9-3-2M3 16h7"/>',
+    spark:'<path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>',
+    chev:'<path d="M6 9l6 6 6-6"/>',
+    check:'<path d="M5 12.5l4.2 4.2L19 7"/>',
+    read:'<path d="M4 5.5A2.5 2.5 0 016.5 3H11v16H6.5A2.5 2.5 0 004 21.5v-16zM20 5.5A2.5 2.5 0 0017.5 3H13v16h4.5a2.5 2.5 0 012.5 2.5v-16z"/>',
+    edit:'<path d="M4 20l4.5-1 10-10a2.1 2.1 0 00-3-3l-10 10L4 20zM13.5 7.5l3 3"/>',
+    test:'<path d="M9 3h6M10 3v6l-5 9c-.8 1.5.2 3 2 3h10c1.8 0 2.8-1.5 2-3l-5-9V3M8 15h8"/>',
+    think:'<path d="M9.5 4.5A3 3 0 004 7a3 3 0 00.4 1.5A3.5 3.5 0 006 15a3 3 0 005.5 1.5V4.8a3 3 0 00-2-.3zM14.5 4.5A3 3 0 0120 7a3 3 0 01-.4 1.5A3.5 3.5 0 0118 15a3 3 0 01-5.5 1.5"/>',
+    arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>'
+  };
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||paths.spark}</svg>`;
+}
+function buttons(id,items,key){const node=document.getElementById(id);node.innerHTML=items.map(([v,label])=>`<button type="button" data-value="${v}" aria-pressed="${S[key]===v}">${label}</button>`).join('');node.onclick=e=>{const b=e.target.closest('button');if(!b)return;S[key]=key==='open'?b.dataset.value==='true':b.dataset.value;if(key==='state'&&b.dataset.value==='done')S.open=false;sync();render();};}
+function sync(){buttons('concepts',CONCEPTS,'concept');buttons('states',STATES,'state');buttons('detail',[[true,'Obert'],[false,'Tancat']],'open');buttons('devices',[['desktop','Escriptori'],['mobile','Mòbil']],'device');buttons('themes',[['dark','Fosc'],['light','Clar']],'theme');document.body.classList.toggle('light',S.theme==='light');}
+function traceItems(){
+  const read=`<li class="done"><span class="trace-icon">${icon('check')}</span><span class="trace-copy"><strong>Ha llegit l’estructura</strong><small>3 fitxers revisats</small></span><span class="trace-time">2s</span></li>`;
+  if(S.state==='live')return read+`<li class="active"><span class="trace-icon">${icon('think')}</span><span class="trace-copy"><strong>Pensant sobre els canvis</strong><small>12,4k caràcters de raonament</small></span><span class="trace-time">8s</span></li>`;
+  const edit=`<li class="done"><span class="trace-icon">${icon('check')}</span><span class="trace-copy"><strong>Ha ajustat el component</strong><small>winds-trace.js</small></span><span class="trace-time">6s</span></li>`;
+  if(S.state==='tool')return read+edit+`<li class="active"><span class="trace-icon">${icon('test')}</span><span class="trace-copy"><strong>Executant les proves</strong><small>go test ./internal/web</small></span><span class="trace-time">4s</span></li>`;
+  return read+edit+`<li class="done"><span class="trace-icon">${icon('check')}</span><span class="trace-copy"><strong>Proves completades</strong><small>42 proves · cap error</small></span><span class="trace-time">16s</span></li>`;
+}
+function trace(){return `<ol class="trace">${traceItems()}</ol>`;}
+function stateCopy(){
+  if(S.state==='live')return {title:'Pensant',meta:'12,4k caràcters · 8s',foot:'2 passos',tail:TAIL};
+  if(S.state==='tool')return {title:'Executant les proves',meta:'go test · 12s',foot:'3 passos',tail:''};
+  return {title:'Ha treballat 24s',meta:'3 passos',foot:'Tot completat',tail:''};
+}
+function current(c){return `<details class="current ${S.state==='done'?'is-done':''}" ${S.open?'open':''}><summary class="summary current-head">${icon('spark').replace('<svg','<svg class="spark"')}<span class="current-title">${c.title}</span><span class="current-meta">${c.meta}</span><span class="chev">${icon('chev')}</span></summary><div class="current-body">${c.tail?`<p class="reasoning">${c.tail}</p>`:''}${trace()}</div></details>`;}
+function flow(c){return `<details class="flow ${S.state==='done'?'is-done':''}" ${S.open?'open':''}><summary class="summary flow-head"><span class="flow-icon">${icon('wind')}</span><span class="flow-copy"><span class="flow-title"><strong>${c.title}</strong><span>${c.meta}</span></span>${c.tail?`<span class="flow-tail">${c.tail}</span>`:''}<span class="flow-foot"><i></i>${c.foot} · ${S.open?'amaga el detall':'mostra el detall'}</span></span><span class="chev">${icon('chev')}</span></summary><div class="flow-body">${trace()}</div></details>`;}
+function notebook(c){return `<details class="notebook ${S.state==='done'?'is-done':''}" ${S.open?'open':''}><summary class="summary notebook-head"><span class="compass">${icon(S.state==='done'?'check':'think')}</span><span class="notebook-title"><strong>${c.title}</strong><small>${S.state==='live'?'Raonament en curs':S.state==='tool'?'Eina en curs':'Resum del torn'}</small></span><span class="badge">${c.meta}</span><span class="chev">${icon('chev')}</span></summary><div class="notebook-body">${c.tail?`<p class="notebook-reasoning">${c.tail}</p>`:''}${trace()}<div class="notebook-foot"><span>${c.foot}</span><span>${S.state==='done'?'42/42':'en curs'}</span></div></div></details>`;}
+function orbit(c){const title=S.state==='live'?'Gregal està pensant':S.state==='tool'?'Gregal està treballant':'Gregal ha acabat';return `<details class="orbit ${S.state==='done'?'is-done':''}" ${S.open?'open':''}><summary class="summary orbit-head"><span class="orbit-visual"><span class="orbit-ring"></span><span class="orbit-ring second"></span><span class="orbit-avatar">${icon('wind')}</span></span><span class="orbit-copy"><strong>${title}</strong><span class="orbit-status">${c.title} · ${c.meta}</span>${c.tail?`<span class="orbit-tail">${c.tail}</span>`:''}</span><span class="chev">${icon('chev')}</span></summary><div class="orbit-body">${trace()}</div></details>`;}
+function render(){
+  const c=stateCopy();
+  const component=S.concept==='current'?current(c):S.concept==='notebook'?notebook(c):S.concept==='orbit'?orbit(c):flow(c);
+  const answer=S.state==='done'?`<div class="answer"><p>He revisat els canvis i les proves passen. Només queda ajustar un detall d’espaiat en mòbil abans de tancar.</p><span class="result">${icon('check')} 42 proves superades</span></div>`:'';
+  document.getElementById('device').className='device'+(S.device==='mobile'?' mobile':'');
+  document.getElementById('device').innerHTML=`<div class="appbar"><span class="brand">${icon('wind')}</span><span class="title"><strong>Revisa el projecte</strong><small>Conversa de proves · dades sintètiques</small></span><span class="model"><i></i>Mistral · Alt</span></div><div class="thread"><div class="user">Revisa els canvis, executa les proves i explica’m què queda pendent.</div><div class="assistant"><div class="assistant-head"><span class="avatar">${icon('wind')}</span><strong>Gregal</strong><small>${S.state==='done'?'ara':'en curs'}</small></div>${component}${answer}</div></div><div class="composer"><span>Escriu un missatge…</span><i>↑</i></div>`;
+  document.querySelectorAll('#device details').forEach(d=>d.addEventListener('toggle',()=>{S.open=d.open;sync();const foot=d.querySelector('.flow-foot');if(foot)foot.innerHTML=`<i></i>${stateCopy().foot} · ${d.open?'amaga el detall':'mostra el detall'}`;}));
+  const n=NOTES[S.concept];document.getElementById('notes').innerHTML=`<div class="eyebrow">${n.eyebrow}</div><h2>${n.title}</h2><p class="desc">${n.desc}</p><h3>Què canvia</h3><p>${n.change}</p><h3>Ideal per a</h3><p>${n.good}</p><h3>A tenir en compte</h3><p>${n.watch}</p>${n.recommend?`<div class="recommend"><strong>Recomanació.</strong> ${n.recommend}</div>`:''}<h3>Comú a totes</h3><ul><li>Les mateixes dades de l’API actual</li><li>Moviment reduït respectat</li><li>Estats en català i anglès</li><li>Sense canvis de producció</li></ul>`;
+}
+sync();render();
+</script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1100" viewBox="0 0 1440 1100" role="img" aria-labelledby="title desc">
+  <title id="title">Gregal: tres propostes visuals per mostrar el thinking</title>
+  <desc id="desc">Comparació de les propostes Corrents, Quadern i Òrbita amb dades sintètiques. Corrents és la recomanada.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0b0d11"/><stop offset="1" stop-color="#11141b"/></linearGradient>
+    <linearGradient id="flowBg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1b2030"/><stop offset=".55" stop-color="#171b22"/><stop offset="1" stop-color="#211b2a"/></linearGradient>
+    <linearGradient id="noteBg" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#211c2b"/><stop offset="1" stop-color="#171b22"/></linearGradient>
+    <radialGradient id="orbitBg" cx="0" cy="0" r="1" gradientTransform="translate(1010 550) rotate(35) scale(390 330)"><stop stop-color="#2b2140"/><stop offset=".48" stop-color="#171b22"/><stop offset="1" stop-color="#151c28"/></radialGradient>
+    <linearGradient id="avatar" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7d774"/><stop offset="1" stop-color="#d99b45"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="16" stdDeviation="22" flood-color="#000" flood-opacity=".28"/></filter>
+    <style>
+      text{font-family:Inter,"Segoe UI",Arial,sans-serif;fill:#eceef2}
+      .muted{fill:#9aa3af}.faint{fill:#697382}.accent{fill:#aab4ff}.lila{fill:#c4a7f0}.ok{fill:#6fcf97}.wind{fill:#f5c451}
+      .label{font-size:11px;font-weight:700;letter-spacing:2px}.title{font-size:27px;font-weight:650;letter-spacing:-.5px}.desc{font-size:13px;fill:#9aa3af}
+      .body{font-size:13px}.small{font-size:11px}.tiny{font-size:10px}.strong{font-weight:600}.mono{font-family:Consolas,monospace}
+      .stroke{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+    </style>
+  </defs>
+  <rect width="1440" height="1100" fill="url(#bg)"/>
+  <circle cx="1290" cy="40" r="330" fill="#aab4ff" opacity=".025"/>
+  <circle cx="120" cy="1040" r="300" fill="#c4a7f0" opacity=".025"/>
+  <g transform="translate(64 48)">
+    <rect width="42" height="42" rx="14" fill="#f5c451" opacity=".12" stroke="#f5c451" stroke-opacity=".25"/>
+    <g transform="translate(9 9)" color="#f5c451"><path class="stroke" d="M3 8h11c3.5 0 3.5-5 0-5-1.5 0-2.3.8-2.5 1.7M3 12h15c4 0 4 6 0 6-1.7 0-2.7-.9-3-2M3 16h7"/></g>
+    <text x="58" y="19" class="title">Thinking, amb més intenció</text>
+    <text x="58" y="41" class="desc">Tres direccions per fer l’espera més atractiva sense robar protagonisme a la resposta.</text>
+  </g>
+  <g transform="translate(1132 54)"><rect width="244" height="34" rx="17" fill="#171b22" stroke="#292f39"/><circle cx="18" cy="17" r="4" fill="#6fcf97"/><text x="32" y="21" class="small muted">DADES SINTÈTIQUES · v2.1.94</text></g>
+
+  <g filter="url(#shadow)">
+    <rect x="64" y="150" width="416" height="840" rx="26" fill="#12151b" stroke="#292f39"/>
+    <rect x="512" y="150" width="416" height="840" rx="26" fill="#12151b" stroke="#292f39"/>
+    <rect x="960" y="150" width="416" height="840" rx="26" fill="#12151b" stroke="#292f39"/>
+  </g>
+
+  <g transform="translate(88 178)">
+    <text class="label accent">A · RECOMANADA</text><text y="42" class="title">Corrents</text>
+    <text y="70" class="desc">Lleugeresa actual + identitat de vent.</text>
+    <text y="90" class="desc">La cua es llegeix com a textura.</text>
+  </g>
+  <g transform="translate(536 178)">
+    <text class="label lila">B · MÉS ESTRUCTURA</text><text y="42" class="title">Quadern</text>
+    <text y="70" class="desc">Un procés clar, mesurable i tècnic.</text>
+    <text y="90" class="desc">Ideal per seguir feina de Codi.</text>
+  </g>
+  <g transform="translate(984 178)">
+    <text class="label wind">C · MÉS EXPRESSIVA</text><text y="42" class="title">Òrbita</text>
+    <text y="70" class="desc">L’avatar guia la transició emocional.</text>
+    <text y="90" class="desc">Més caràcter, amb moviment mesurat.</text>
+  </g>
+
+  <g>
+    <rect x="84" y="310" width="376" height="580" rx="24" fill="#0f1217" stroke="#292f39"/>
+    <rect x="532" y="310" width="376" height="580" rx="24" fill="#0f1217" stroke="#292f39"/>
+    <rect x="980" y="310" width="376" height="580" rx="24" fill="#0f1217" stroke="#292f39"/>
+    <path d="M84 368h376M532 368h376M980 368h376" stroke="#292f39"/>
+  </g>
+  <g transform="translate(104 326)">
+    <rect width="30" height="30" rx="10" fill="#f5c451" opacity=".13"/><g transform="translate(6 6) scale(.75)" color="#f5c451"><path class="stroke" d="M3 8h11c3.5 0 3.5-5 0-5-1.5 0-2.3.8-2.5 1.7M3 12h15c4 0 4 6 0 6-1.7 0-2.7-.9-3-2M3 16h7"/></g>
+    <text x="42" y="13" class="small strong">Revisa el projecte</text><text x="42" y="29" class="tiny faint">Conversa de proves</text>
+  </g>
+  <g transform="translate(552 326)">
+    <rect width="30" height="30" rx="10" fill="#f5c451" opacity=".13"/><g transform="translate(6 6) scale(.75)" color="#f5c451"><path class="stroke" d="M3 8h11c3.5 0 3.5-5 0-5-1.5 0-2.3.8-2.5 1.7M3 12h15c4 0 4 6 0 6-1.7 0-2.7-.9-3-2M3 16h7"/></g>
+    <text x="42" y="13" class="small strong">Revisa el projecte</text><text x="42" y="29" class="tiny faint">Conversa de proves</text>
+  </g>
+  <g transform="translate(1000 326)">
+    <rect width="30" height="30" rx="10" fill="#f5c451" opacity=".13"/><g transform="translate(6 6) scale(.75)" color="#f5c451"><path class="stroke" d="M3 8h11c3.5 0 3.5-5 0-5-1.5 0-2.3.8-2.5 1.7M3 12h15c4 0 4 6 0 6-1.7 0-2.7-.9-3-2M3 16h7"/></g>
+    <text x="42" y="13" class="small strong">Revisa el projecte</text><text x="42" y="29" class="tiny faint">Conversa de proves</text>
+  </g>
+
+  <g>
+    <rect x="154" y="392" width="286" height="64" rx="18" fill="#242a34"/><text x="172" y="418" class="body">Revisa els canvis i executa</text><text x="172" y="438" class="body">les proves del projecte.</text>
+    <rect x="602" y="392" width="286" height="64" rx="18" fill="#242a34"/><text x="620" y="418" class="body">Revisa els canvis i executa</text><text x="620" y="438" class="body">les proves del projecte.</text>
+    <rect x="1050" y="392" width="286" height="64" rx="18" fill="#242a34"/><text x="1068" y="418" class="body">Revisa els canvis i executa</text><text x="1068" y="438" class="body">les proves del projecte.</text>
+  </g>
+  <g transform="translate(104 482)"><circle cx="15" cy="15" r="15" fill="url(#avatar)"/><g transform="translate(5 5) scale(.85)" color="#2b2118"><path class="stroke" d="M3 8h11c3.5 0 3.5-5 0-5-1.5 0-2.3.8-2.5 1.7M3 12h15c4 0 4 6 0 6-1.7 0-2.7-.9-3-2M3 16h7"/></g><text x="40" y="20" class="small muted strong">Gregal</text></g>
+  <g transform="translate(552 482)"><circle cx="15" cy="15" r="15" fill="url(#avatar)"/><g transform="translate(5 5) scale(.85)" color="#2b2118"><path class="stroke" d="M3 8h11c3.5 0 3.5-5 0-5-1.5 0-2.3.8-2.5 1.7M3 12h15c4 0 4 6 0 6-1.7 0-2.7-.9-3-2M3 16h7"/></g><text x="40" y="20" class="small muted strong">Gregal</text></g>
+  <g transform="translate(1000 482)"><circle cx="15" cy="15" r="15" fill="url(#avatar)"/><g transform="translate(5 5) scale(.85)" color="#2b2118"><path class="stroke" d="M3 8h11c3.5 0 3.5-5 0-5-1.5 0-2.3.8-2.5 1.7M3 12h15c4 0 4 6 0 6-1.7 0-2.7-.9-3-2M3 16h7"/></g><text x="40" y="20" class="small muted strong">Gregal</text></g>
+
+  <g>
+    <rect x="100" y="530" width="344" height="292" rx="18" fill="url(#flowBg)" stroke="#3b4257"/>
+    <path d="M101 552v242" stroke="#aab4ff" stroke-width="2" opacity=".55"/>
+    <rect x="116" y="546" width="34" height="34" rx="11" fill="#aab4ff" opacity=".1" stroke="#aab4ff" stroke-opacity=".25"/>
+    <g transform="translate(123 553) scale(.9)" color="#aab4ff"><path class="stroke" stroke-dasharray="22 7" d="M3 8h11c3.5 0 3.5-5 0-5-1.5 0-2.3.8-2.5 1.7M3 12h15c4 0 4 6 0 6-1.7 0-2.7-.9-3-2M3 16h7"/></g>
+    <text x="162" y="561" class="body strong">Pensant</text><text x="162" y="580" class="small faint">12,4k caràcters · 8s</text>
+    <text x="116" y="612" class="small muted">Comparo el nou indicador amb els estats</text><text x="116" y="631" class="small muted">existents. Vull que la transició sigui suau…</text>
+    <circle cx="120" cy="655" r="3" fill="#aab4ff"/><text x="131" y="659" class="tiny faint">2 passos · amaga el detall</text>
+    <path d="M116 678h312" stroke="#aab4ff" stroke-opacity=".13"/>
+    <path d="M127 704v42" stroke="#292f39"/>
+    <circle cx="127" cy="700" r="11" fill="#1d222b" stroke="#6fcf97" stroke-opacity=".35"/><path d="M122 700l3 3 6-7" fill="none" stroke="#6fcf97" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="148" y="698" class="small strong">Ha llegit l’estructura</text><text x="148" y="715" class="tiny faint">3 fitxers revisats</text><text x="401" y="700" class="tiny faint mono">2s</text>
+    <circle cx="127" cy="742" r="15" fill="#aab4ff" opacity=".06"/><circle cx="127" cy="742" r="11" fill="#1d222b" stroke="#aab4ff" stroke-opacity=".55"/><path d="M123 742h8M127 738v8" stroke="#aab4ff" stroke-width="1.4" stroke-linecap="round"/>
+    <text x="148" y="740" class="small strong accent">Pensant sobre els canvis</text><text x="148" y="757" class="tiny faint">12,4k caràcters de raonament</text><text x="401" y="742" class="tiny faint mono">8s</text>
+    <text x="116" y="798" class="tiny faint">Estat → detall → resposta, sense salts.</text>
+  </g>
+
+  <g>
+    <rect x="548" y="530" width="344" height="332" rx="18" fill="#171b22" stroke="#353044"/>
+    <path d="M548 548a18 18 0 0118-18h308a18 18 0 0118 18v58H548z" fill="url(#noteBg)"/>
+    <rect x="564" y="546" width="35" height="35" rx="12" fill="#c4a7f0" opacity=".1" stroke="#c4a7f0" stroke-opacity=".3"/>
+    <g transform="translate(572 554) scale(.8)" color="#c4a7f0"><path class="stroke" d="M9.5 4.5A3 3 0 004 7a3 3 0 00.4 1.5A3.5 3.5 0 006 15a3 3 0 005.5 1.5V4.8a3 3 0 00-2-.3zM14.5 4.5A3 3 0 0120 7a3 3 0 01-.4 1.5A3.5 3.5 0 0118 15a3 3 0 01-5.5 1.5"/></g>
+    <text x="611" y="560" class="body strong">Pensant</text><text x="611" y="578" class="tiny faint">Raonament en curs</text>
+    <rect x="798" y="548" width="78" height="25" rx="12.5" fill="#12151b" stroke="#292f39"/><text x="808" y="565" class="tiny muted mono">12,4k · 8s</text>
+    <rect x="564" y="620" width="312" height="76" rx="12" fill="#0f1217" stroke="#353044"/>
+    <text x="578" y="642" class="small muted">Comparo el nou indicador amb els estats</text><text x="578" y="661" class="small muted">existents. Vull que la transició cap a la</text><text x="578" y="680" class="small muted">resposta sigui suau i el detall discret.</text>
+    <path d="M575 724v42" stroke="#292f39"/>
+    <circle cx="575" cy="720" r="11" fill="#1d222b" stroke="#6fcf97" stroke-opacity=".35"/><path d="M570 720l3 3 6-7" fill="none" stroke="#6fcf97" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="596" y="718" class="small strong">Ha llegit l’estructura</text><text x="596" y="735" class="tiny faint">3 fitxers revisats</text><text x="837" y="720" class="tiny faint mono">2s</text>
+    <circle cx="575" cy="762" r="15" fill="#aab4ff" opacity=".06"/><circle cx="575" cy="762" r="11" fill="#1d222b" stroke="#aab4ff" stroke-opacity=".55"/><path d="M571 762h8M575 758v8" stroke="#aab4ff" stroke-width="1.4" stroke-linecap="round"/>
+    <text x="596" y="760" class="small strong accent">Pensant sobre els canvis</text><text x="596" y="777" class="tiny faint">12,4k caràcters</text><text x="837" y="762" class="tiny faint mono">8s</text>
+    <path d="M564 800h312" stroke="#292f39"/><text x="564" y="826" class="tiny faint">2 passos</text><text x="826" y="826" class="tiny muted">EN CURS</text>
+  </g>
+
+  <g>
+    <rect x="996" y="530" width="344" height="292" rx="22" fill="url(#orbitBg)" stroke="#453854"/>
+    <circle cx="1044" cy="582" r="34" fill="none" stroke="#c4a7f0" stroke-opacity=".35"/><circle cx="1044" cy="548" r="4" fill="#c4a7f0"/>
+    <circle cx="1044" cy="582" r="25" fill="none" stroke="#aab4ff" stroke-opacity=".3"/><circle cx="1069" cy="582" r="3" fill="#aab4ff"/>
+    <circle cx="1044" cy="582" r="20" fill="url(#avatar)"/><g transform="translate(1034 572) scale(.85)" color="#2b2118"><path class="stroke" d="M3 8h11c3.5 0 3.5-5 0-5-1.5 0-2.3.8-2.5 1.7M3 12h15c4 0 4 6 0 6-1.7 0-2.7-.9-3-2M3 16h7"/></g>
+    <text x="1092" y="561" class="body strong">Gregal està pensant</text><text x="1092" y="583" class="tiny lila strong">PENSANT · 12,4K · 8S</text>
+    <text x="1014" y="641" class="small muted">Comparo el nou indicador amb els estats</text><text x="1014" y="660" class="small muted">existents. Vull que la transició sigui suau…</text>
+    <path d="M1014 684h308" stroke="#c4a7f0" stroke-opacity=".15"/>
+    <path d="M1025 710v42" stroke="#292f39"/>
+    <circle cx="1025" cy="706" r="11" fill="#1d222b" stroke="#6fcf97" stroke-opacity=".35"/><path d="M1020 706l3 3 6-7" fill="none" stroke="#6fcf97" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="1046" y="704" class="small strong">Ha llegit l’estructura</text><text x="1046" y="721" class="tiny faint">3 fitxers revisats</text><text x="1299" y="706" class="tiny faint mono">2s</text>
+    <circle cx="1025" cy="748" r="15" fill="#c4a7f0" opacity=".06"/><circle cx="1025" cy="748" r="11" fill="#1d222b" stroke="#c4a7f0" stroke-opacity=".55"/><path d="M1021 748h8M1025 744v8" stroke="#c4a7f0" stroke-width="1.4" stroke-linecap="round"/>
+    <text x="1046" y="746" class="small strong lila">Pensant sobre els canvis</text><text x="1046" y="763" class="tiny faint">12,4k caràcters</text><text x="1299" y="748" class="tiny faint mono">8s</text>
+    <text x="1014" y="798" class="tiny faint">El personatge es queda; l’òrbita s’apaivaga.</text>
+  </g>
+
+  <g>
+    <rect x="104" y="846" width="336" height="28" rx="12" fill="#171b22" stroke="#292f39"/><text x="118" y="865" class="tiny faint">Escriu un missatge…</text><circle cx="420" cy="860" r="9" fill="#1d222b"/><text x="417" y="864" class="tiny muted">↑</text>
+    <rect x="552" y="846" width="336" height="28" rx="12" fill="#171b22" stroke="#292f39"/><text x="566" y="865" class="tiny faint">Escriu un missatge…</text><circle cx="868" cy="860" r="9" fill="#1d222b"/><text x="865" y="864" class="tiny muted">↑</text>
+    <rect x="1000" y="846" width="336" height="28" rx="12" fill="#171b22" stroke="#292f39"/><text x="1014" y="865" class="tiny faint">Escriu un missatge…</text><circle cx="1316" cy="860" r="9" fill="#1d222b"/><text x="1313" y="864" class="tiny muted">↑</text>
+  </g>
+
+  <g transform="translate(88 918)"><circle cx="5" cy="5" r="5" fill="#aab4ff"/><text x="20" y="9" class="small muted">Discreta, pròpia i fàcil d’adoptar a Vents i Codi.</text><text y="36" class="tiny faint">MENYS SOROLL · MÉS JERARQUIA · MOVIMENT SUAU</text></g>
+  <g transform="translate(536 918)"><circle cx="5" cy="5" r="5" fill="#c4a7f0"/><text x="20" y="9" class="small muted">La cronologia guanya claredat i control.</text><text y="36" class="tiny faint">MÉS ESTRUCTURA · MÉS ESPAI · MÉS DETALL TÈCNIC</text></g>
+  <g transform="translate(984 918)"><circle cx="5" cy="5" r="5" fill="#f5c451"/><text x="20" y="9" class="small muted">La millor opció quan el personatge és el centre.</text><text y="36" class="tiny faint">MÉS EMOCIÓ · CAL DOSIFICAR LA REPETICIÓ</text></g>
+
+  <path d="M64 1020h1312" stroke="#292f39"/>
+  <text x="64" y="1060" class="body muted">Mateixes dades. Menys soroll. Una transició natural cap a la resposta.</text>
+  <text x="1376" y="1060" text-anchor="end" class="small faint">Fosc / clar · escriptori / mòbil · moviment reduït</text>
+</svg>
