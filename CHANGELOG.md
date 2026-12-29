@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.95 - 2026-12-29 - Nou xat de Gregal Vents per a Android
+
+- Gregal Vents per a Android estrena una capçalera centrada amb el rol del vent i un camp d’escriptura flotant amb selector de model. Els missatges s’esvaeixen sota els controls durant el desplaçament.
+- El tema fosc combina verd petroli i menta. Les icones del fil indiquen què fa el vent sense anells giratoris ni partícules sobre l’avatar.
+
 ## v2.1.94 - 2026-12-29 - Bibliotecari i avatars de Vents
 
 - El Bibliotecari compara notes de diferents revisions i pot conservar la versió més completa encara que sigui més breu. Els duplicats arxivats es poden recuperar durant 30 dies.

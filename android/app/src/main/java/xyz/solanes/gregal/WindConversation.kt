@@ -260,7 +260,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         if (isBusy) done = false
         wasBusy = isBusy
     }
-    val wash = windWash(accent, Pagina)
+    val wash = if (LocalPal.current.dark && !LocalPal.current.dots) ChatPetrol else windWash(accent, Pagina)
     // A direct turn can also appear in the server's task list before its
     // first token. Only one owner renders progress and handles Stop.
     val here = EncarrecLogic.here(encarrecs, thread)
@@ -297,6 +297,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         var headerPx by remember { mutableIntStateOf(0) }
         CompositionLocalProvider(LocalChatLook provides look, LocalChatOnWallpaper provides (wallId != "none" && (wallId != "photo" || wallPhoto != null))) {
         val header = with(androidx.compose.ui.platform.LocalDensity.current) { maxOf(ChatHeaderInset, headerPx.toDp()) }
+        val frost = rememberFrost(enabled = true)
         var footerPx by remember { mutableIntStateOf(0) }
         val footer = with(androidx.compose.ui.platform.LocalDensity.current) { footerPx.toDp() }
         // La capçalera diu qui és; «què està fent» es diu al final del fil.
@@ -330,10 +331,10 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         }
         val keyboardUp = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
         LazyColumn(
-            Modifier.fillMaxSize().keepChatEnd(follow, footerPx).fadeUnderChatHeader(),
+            Modifier.fillMaxSize().keepChatEnd(follow, footerPx).chatEdges(header, footer).frostSource(frost),
             state = listState,
             // El vent viu a la capçalera: el fil arriba fins al camp sense cap franja reservada a sota.
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = header, bottom = footer + 10.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = header + 16.dp, bottom = footer + 16.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             if (msgs.isEmpty()) {
@@ -581,7 +582,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             sent()
             vm.sendWindMessage(wind.id, said)
         }
-        Column(Modifier.fillMaxWidth().background(SuperficieOpaca)) {
+        Column(Modifier.fillMaxWidth()) {
         // Keep recovery next to the composer even when the user has scrolled
         // away. Do not overwrite another draft or resend anything on stop.
         if (stoppedHere && field.text.isBlank()) stopped?.let { task ->
@@ -698,7 +699,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             }),
             busy = busy.contains(wind.id), accent = accent, st = st,
             tempesta = tempestaOn, onTempesta = { vm.toggleTempesta() },
-            modelLabel = prettyModelName(modelRef),
+            frost = frost, modelLabel = prettyModelName(modelRef).ifBlank { "Auto" },
             thinkOptions = levels, think = level.takeIf { it in levels } ?: "default",
             onThink = { thinking.set(it); level = it },
             onEditThinking = if (available.size > 2) ({ editLevels = true }) else null,
@@ -741,7 +742,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             onSessions = { sessionsOpen = true; vm.loadWindSessions(wind.id) },
             onTransfer = if (vm.canTransferToServer()) ({ askTransfer = true }) else null,
             onComputer = { computerOpen = true },
-            wind = wind,
+            wind = wind, recovering = pendingNotice?.target == "wind:${wind.id}",
             // El vent seu sempre aquí, al costat del nom: a la cantonada de baix tapava el fil
             // i hi reservava una franja. Al forat hi aterra la cara de la portada (FaceLanding).
             faceSlot = if (present || landFrom != null) Modifier.width(44.dp).onGloballyPositioned { perch.header = it.positionInRoot() } else null,
@@ -990,9 +991,10 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     // El debat de la colla (discussió i progrés) es plega: cada tirada és una
     // línia que s'obre amb un toc. Clau: l'índex del primer missatge de la tirada.
     val pendingNotice by MessageFocus.request.collectAsState()
-    Box(Modifier.fillMaxSize().background(Pagina)) {
+    Box(Modifier.fillMaxSize().background(if (LocalPal.current.dark && !LocalPal.current.dots) ChatPetrol else Pagina)) {
         var headerPx by remember { mutableIntStateOf(0) }
         val header = with(androidx.compose.ui.platform.LocalDensity.current) { maxOf(ChatHeaderInset, headerPx.toDp()) }
+        val frost = rememberFrost(enabled = true)
         var footerPx by remember { mutableIntStateOf(0) }
         val footer = with(androidx.compose.ui.platform.LocalDensity.current) { footerPx.toDp() }
         val crewSteps by vm.crewStep.collectAsState()
@@ -1001,9 +1003,9 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
         val scope = rememberCoroutineScope()
         Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier.fillMaxSize().keepChatEnd(follow, footerPx).fadeUnderChatHeader(),
+            Modifier.fillMaxSize().keepChatEnd(follow, footerPx).chatEdges(header, footer).frostSource(frost),
             state = listState,
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = header, bottom = footer + 10.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = header + 16.dp, bottom = footer + 16.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             if (msgs.isEmpty()) item {
@@ -1097,7 +1099,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
                     ) {
                         val speaking = faces.firstOrNull { it.name == liveRot?.speaker }
                         if (speaking != null) WindByline(speaking.name, Color(speaking.argb), speaking)
-                        ActivityOrbit(speaking?.let { Color(it.argb) } ?: rotAccent, activityIcon(null, liveRot))
+                        ActivitySymbol(speaking?.let { Color(it.argb) } ?: rotAccent, activityIcon(null, liveRot))
                         Text(what ?: traceCopy(lang, "thinking"), modifier = Modifier.padding(start = 6.dp),
                             style = GregalType.bodySmall, color = Ink)
                     }
@@ -1120,7 +1122,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
         }
         }
         WindChatDock(header, { footerPx = it }) {
-        Column(Modifier.fillMaxWidth().background(SuperficieOpaca)) {
+        Column(Modifier.fillMaxWidth()) {
         // Aprovacions i preguntes dels vents del grup: el torn espera aquí la teva resposta.
         WindAskCards(vm, lang, rotAccent, busy.contains(rot.id))
         mention?.let { q ->
@@ -1146,7 +1148,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
         }
         PersistentHint(vm, "group:" + rot.id, lang)
         attachments.Status(lang)
-        VentsComposer(lang, field, { field = it }, hint, canSend,
+        VentsComposer(lang, field, { field = it }, hint, canSend, frost = frost,
             busy = busy.contains(rot.id), accent = rotAccent, st = st,
             onAttachDoc = attachments.document,
             onAttachImage = attachments.photo,
