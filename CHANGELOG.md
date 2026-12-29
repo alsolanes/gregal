@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.97 - 2026-12-29 - Privacitat als xats compartits i selector de model a Android
+
+- Els xats compartits de Vents separen les instruccions i el rol privats del perfil públic. El cap de gabinet fa servir la identitat del grup. Una salutació senzilla ja no reprèn temes anteriors i les opcions suggerides pels vents queden fora del context de la conversa.
+- A Android, el selector de model apareix quan actives el camp d’escriptura i s’amaga en tancar el teclat o enviar el missatge. El xat conserva el model triat.
+
 ## v2.1.96 - 2026-12-29 - Avisos més clars i més espai per als xats de Vents
 
 - A Gregal Vents, els avisos automàtics porten una etiqueta que en diu l’origen. Les rutines i els avisos de calendari prioritzen les novetats i els passos útils. Es filtren els marcadors interns sense contingut.

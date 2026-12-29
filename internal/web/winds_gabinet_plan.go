@@ -55,7 +55,7 @@ const gabinetPlanSystem = "You are %s, the user's chief of staff in a chat. The 
 // gabinetPlanFor demana al model què toca. Sense resposta llegible, un sol
 // treballador fa la feina sencera: millor que quedar-se quiet.
 func (s *Server) gabinetPlanFor(ctx context.Context, th gabinetThread, st gabinetState, previous []llm.Message, msg string) gabinetPlan {
-	chief := s.gabinetChief()
+	chief := th.chief()
 	var b strings.Builder
 	b.WriteString("CURRENT TEAM IN THIS CHAT:\n")
 	for _, w := range st.Workers {
@@ -144,7 +144,7 @@ func (s *Server) gabinetRoster(pool []companion.Wind, st *gabinetState, plan gab
 
 // gabinetUsed: noms i colors que ja fan servir els vents, el cap i l'equip.
 func (s *Server) gabinetUsed(pool []companion.Wind, st *gabinetState) map[string]bool {
-	used := map[string]bool{strings.ToLower(s.gabinetChief().Name): true}
+	used := map[string]bool{}
 	for _, w := range pool {
 		used[strings.ToLower(w.Name)], used[w.Color] = true, true
 	}

@@ -14,6 +14,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.input.TextFieldValue
@@ -158,7 +160,7 @@ class VentsChatModelTest {
         assertTrue(parseInline("[docs](https://example.com/docs)").filterIsInstance<Seg.Link>().single().label == "docs")
     }
 
-    @Test fun `the model chip is visible at rest and opens the picker`() {
+    @Test fun `the model chip only appears while editing and opens the picker`() {
         var opened = 0
         val picked = androidx.compose.runtime.mutableStateOf(false)
         show {
@@ -166,7 +168,8 @@ class VentsChatModelTest {
             VentsComposer("ca", field, { field = it }, "Parla amb Xaloc…", canSend = field.text.isNotBlank(),
                 modelLabel = "Fake Pro", modelPicked = picked.value, onModel = { opened++ }) {}
         }
-        ui.onNodeWithTag("vents-model-chip").assertExists()
+        ui.onNodeWithTag("vents-model-chip").assertDoesNotExist()
+        ui.onNodeWithTag("vents-composer-field").performClick()
         ui.onNodeWithText("Auto").assertExists()
         picked.value = true
         ui.waitForIdle()
@@ -197,8 +200,30 @@ class VentsChatModelTest {
         ui.onNodeWithTag("vents-send").performClick()
         ui.waitForIdle()
         assertEquals("Comprova la web", sent)
-        ui.onNodeWithTag("vents-model-chip").assertExists()
-        ui.onNodeWithText("Auto").assertExists()
+        ui.onNodeWithTag("vents-model-chip").assertDoesNotExist()
+    }
+
+    @Test fun dismissingKeyboardHidesPickedModelWithoutLosingDraft() {
+        var keyboardOpen by mutableStateOf(false)
+        show {
+            CompositionLocalProvider(LocalKeyboardOpen provides keyboardOpen) {
+                VentsComposer("ca", TextFieldValue("Esborrany"), {}, "Parla…", canSend = true,
+                    modelLabel = "Fake Pro", modelPicked = true, onModel = {}) {}
+            }
+        }
+        val editor = ui.onNodeWithTag("vents-composer-field")
+        val chip = ui.onNodeWithTag("vents-model-chip")
+        chip.assertDoesNotExist()
+        editor.performSemanticsAction(SemanticsActions.RequestFocus)
+        keyboardOpen = true
+        ui.waitForIdle()
+        chip.assertExists()
+        keyboardOpen = false
+        ui.waitForIdle()
+        chip.assertDoesNotExist()
+        ui.onNodeWithText("Esborrany").assertExists()
+        editor.performSemanticsAction(SemanticsActions.RequestFocus)
+        ui.onNodeWithText("Fake Pro").assertExists()
     }
 
     @Test fun `picking a model in the dialog is for this chat only`() {

@@ -27,7 +27,7 @@ const gabinetMergeSystem = "You are %s, the user's chief of staff. Your team jus
 // gabinetMerge: una crida sense eines que ajunta els resultats. Torna el text
 // per a la persona i, si n'hi ha, la volta següent o la pregunta.
 func (s *Server) gabinetMerge(ctx context.Context, th gabinetThread, st gabinetState, previous []llm.Message, msg string, ids []string, results map[string]string) (text, next, question string, options []string) {
-	chief := s.gabinetChief()
+	chief := th.chief()
 	var b strings.Builder
 	fmt.Fprintf(&b, "%sCONVERSATION SO FAR (context):\n%s\n\nTHE REQUEST:\n%s\n\n", th.audience(), agent.TranscriptDigestSpeakers(previous, 5000), msg)
 	var only string
