@@ -391,6 +391,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		// Tempesta: diversos agents a la vegada i una sola resposta (winds_tempesta.go).
 		Tempesta bool `json:"tempesta"`
 		// «Treballa sol»: el torn no demana permís per a cada pas (autonomousWindCtx).
+		Persistent bool `json:"persistent"`
 		Autonomous bool `json:"autonomous"`
 		// Model d'aquest torn («provider/model»), triat al compositor; buit = el
 		// model per defecte dels vents.
@@ -480,6 +481,11 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	// Termini per ronda i sense comptar les esperes de la persona (winds_clock.go).
 	ctx, cancel := withWindTurnClock(context.Background())
 	defer cancel()
+	if req.Persistent {
+		var finish context.CancelFunc
+		ctx, finish = withFollow(ctx, s.cfg.AutonomousConfig().MaxMinutes)
+		defer finish()
+	}
 	ctx, doneTurn := s.beginWindThreadTurn("wind", wind.ID, hist.name, ctx)
 	defer doneTurn()
 	unqueue()
@@ -512,7 +518,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	}
 	ctx = withWindPark(ctx, spot)
 	_, explicitDraft := draftText(msg)
-	drafting := !req.Continue && (explicitDraft || !req.Tempesta && !req.Autonomous && windDraftTurn(wind, msg, previous))
+	drafting := !req.Continue && (explicitDraft || !req.Tempesta && !req.Persistent && !req.Autonomous && windDraftTurn(wind, msg, previous))
 	if drafting {
 		req.Tempesta = false
 	}

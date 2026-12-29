@@ -194,3 +194,49 @@ func TestPersistentActivityStaysLiveAndImmutable(t *testing.T) {
 		t.Fatal("live activity leaked to storage")
 	}
 }
+
+func TestPersistentReconnectRestoresOnlyOptedInDraft(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "unavailable", http.StatusBadRequest)
+	}))
+	defer srv.Close()
+	s := goalTestServer(t)
+	s.cfg.Providers["p"] = config.Provider{BaseURL: srv.URL, APIKey: "private-key"}
+	s.Hub()
+	c := s.persistentContext()
+	now := time.Now().UTC()
+	d := persistentRecord{ID: newPersistentID(), First: 1, AutoRecover: true, Started: now, Expires: now.Add(5 * time.Minute), Worker: c.models["draft"], Reviewer: c.models["draft"], Spec: agent.PersistentSpec{Scope: "draft", Task: "Prova de represa", Minutes: 5, Rounds: 6}, Result: agent.PersistentResult{Status: "running", Rounds: 1, Steps: 1}}
+	save := func(d persistentRecord) {
+		if err := persistentSave(filepath.Join(c.dir, d.ID+".json"), d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save(d)
+	stale := d
+	stale.ID = newPersistentID()
+	stale.Worker.Target = "changed"
+	save(stale)
+	queued := d
+	queued.ID = newPersistentID()
+	queued.Result.Status = "queued"
+	save(queued)
+	s.recoverDrafts()
+	s.recoverDrafts()
+	got := testPersistentHTTP(t, s, 200, d.ID, nil)
+	if got.Result.Reason == "restart" || got.AutoRecover || got.Spec.Rounds != 4 || got.Spec.Minutes > 4 {
+		t.Fatalf("invalid recovery %+v", got)
+	}
+	for _, id := range []string{queued.ID, stale.ID} {
+		if other := testPersistentHTTP(t, s, 200, id, nil); other.Result.Reason != "restart" {
+			t.Fatal("unexpected recovery", other)
+		}
+	}
+	p := &s.hub.persistent
+	p.mu.Lock()
+	job := p.live[filepath.Join(c.dir, d.ID+".json")]
+	p.mu.Unlock()
+	if job != nil {
+		<-s.hub.Queue().Done(job.run)
+	}
+}

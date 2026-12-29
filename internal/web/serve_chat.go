@@ -22,7 +22,8 @@ import (
 
 func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Message string `json:"message"`
+		Persistent bool   `json:"persistent"`
+		Message    string `json:"message"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Message) == "" {
 		http.Error(w, "missatge buit", 400)
@@ -51,7 +52,7 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	mode := s.mode
 	s.mu.Unlock()
 	if mode != agent.ModeGoal {
-		body, _ := json.Marshal(map[string]string{"task": req.Message})
+		body, _ := json.Marshal(map[string]any{"task": req.Message, "persistent": req.Persistent})
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		s.handleAgent(w, r)
 		return

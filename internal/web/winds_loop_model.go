@@ -13,6 +13,7 @@ import (
 // windLoopModel owns the provider-facing part of a single Vents or Plan loop.
 // The loop retains the original history for evidence checks and persistence.
 type windLoopModel struct {
+	follow     *followTurn
 	server     *Server
 	provider   config.Provider
 	role       config.Role
@@ -50,7 +51,18 @@ func (p *windDraftPace) take(budget int, h []llm.Message) bool {
 
 func (m *windLoopModel) step(ctx context.Context, history []llm.Message) (string, []llm.ToolCall, error) {
 	attempt, finish := m.steer.interruptible(ctx)
-	text, calls, err := m.answer(attempt, history, false)
+	request := m.follow.prompt(history)
+	hold := m.follow.pending()
+	text, calls, err := m.answer(attempt, request, false)
+	if review, ok := m.follow.check(request, text, calls, err); ok && attempt.Err() == nil && !m.retried {
+		m.events.activity("refocusing", "")
+		text, calls, err = m.answer(agent.WithStepEvidence(attempt, history), review, false)
+		if repeatsFollowCall(request, calls) {
+			text, calls, err = "", nil, errFollowReplay
+		}
+	} else if hold && err == nil && text != "" && attempt.Err() == nil && (!m.work || !outstandingWindTests(agent.ToolOutcomes(agent.StepEvidence(attempt, history)))) {
+		m.events.emit("token", text)
+	}
 	if finish() {
 		m.events.emit("refocus", "")
 		m.events.activity("refocusing", "")
@@ -117,7 +129,7 @@ func (m *windLoopModel) answer(ctx context.Context, history []llm.Message, final
 			}
 			// A failed check may still trigger a repair leg. Never stream a
 			// speculative completion before that decision is made.
-			if !e.pendingTests {
+			if !e.pendingTests && !m.follow.pending() {
 				m.events.emit("token", text)
 			}
 			break
@@ -166,7 +178,7 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 	var onToken func(string)
 	switch {
 	case m.events.send != nil:
-		text, calls, onToken, err = m.stream(ctx, messages, specs, sheet, budget, e.hold())
+		text, calls, onToken, err = m.stream(ctx, messages, specs, sheet, budget, e.hold() || m.follow.pending())
 	case final:
 		text, _, err = s.client.ChatFO(ctx, primary, fallback, messages, role.Temperature, role.MaxTokens, nil)
 	default:

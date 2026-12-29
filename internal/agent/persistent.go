@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"gregal/internal/config"
@@ -545,7 +546,7 @@ func (p *persistentRun) work(ctx, roundCtx context.Context, a *persistentAttempt
 	if steps <= 0 {
 		steps = 40
 	}
-	system := s.workInstructions()
+	system := s.workInstructions() + p.remainingTime(ctx)
 	if a.brief {
 		system += "\n" + briefReport
 	}
@@ -719,6 +720,10 @@ func (p *persistentRun) conclude(ctx context.Context, a *persistentAttempt, comp
 	}
 	out.Next = p.nextAction(gap, changedPath, row.Review)
 	repeated := compare && len(out.History) > 0 && out.History[len(out.History)-1].Progress == row.Progress
+	if compare && gap == "" && len(out.History) >= 2 && row.N-p.opts.Seed.Rounds >= 3 {
+		previous := out.History[len(out.History)-2:]
+		repeated = repeated || samePendingReview(previous[0], row) && samePendingReview(previous[1], row)
+	}
 	out.round(row, gap)
 	if row.Review != nil {
 		switch row.Review.Verdict {
@@ -799,4 +804,50 @@ func (p *persistentRun) nextAction(gap, changedPath string, review *verify.Persi
 		}
 		return ""
 	}
+}
+
+// A reworded next step is weak evidence. Require matching criterion IDs,
+// states and quotes, and unchanged observations over three reviews.
+func samePendingReview(a, b PersistentRound) bool {
+	x, y := a.Review, b.Review
+	if x == nil || y == nil || x.Verdict != verify.PersistentMore || y.Verdict != verify.PersistentMore || len(x.Criteria) == 0 || len(x.Criteria) != len(y.Criteria) || a.Check != b.Check || !slices.Equal(a.Sources, b.Sources) || !slices.Equal(a.Tools, b.Tools) {
+		return false
+	}
+	left, right := x.Next, y.Next
+	for i, c := range x.Criteria {
+		other := y.Criteria[i]
+		if c.ID != other.ID || c.Status != other.Status || c.Quote != other.Quote {
+			return false
+		}
+		left += " " + c.Detail
+		right += " " + other.Detail
+	}
+	return similarReviewText(left, right)
+}
+
+func similarReviewText(left, right string) bool {
+	words := func(s string) map[string]bool {
+		m := map[string]bool{}
+		for _, w := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }) {
+			if len(w) > 2 || strings.IndexFunc(w, unicode.IsNumber) >= 0 {
+				m[w] = true
+			}
+		}
+		return m
+	}
+	l, r := words(left), words(right)
+	common := 0
+	for term := range l {
+		if r[term] {
+			common++
+		}
+	}
+	return common >= 4 && common*100 >= 85*max(len(l), len(r))
+}
+
+func (p *persistentRun) remainingTime(ctx context.Context) string {
+	if deadline, ok := ctx.Deadline(); ok {
+		return fmt.Sprintf("\nTime remaining: %d seconds. At most %d rounds including this one. Prioritize missing evidence and finish early when complete.", max(0, int(time.Until(deadline).Seconds())), p.spec.Rounds-(p.out.Rounds-p.opts.Seed.Rounds))
+	}
+	return ""
 }

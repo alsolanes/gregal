@@ -241,7 +241,13 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	sudo := newWindSudoSession()
 	defer sudo.close()
 	var temps loopTemps
+	follow := followFor(ctx)
+	if follow != nil {
+		// Nested wind consultations retain the deadline but do not recursively review.
+		ctx = context.WithValue(ctx, followKey{}, nil)
+	}
 	model := windLoopModel{
+		follow: follow,
 		server: s, provider: p, role: role, workspace: scope.workspace,
 		specs: specsNow, events: events, trace: tracer, times: &temps,
 	}

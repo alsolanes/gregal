@@ -637,7 +637,7 @@ workspace roots.
 | `/api/v2/events` | GET | `?after=<cursor>&limit=1..500&session=<id>` → `{events:[{id,at,session_id,run_id,kind,text,payload?}],cursor,next}`; durable reads can resume after a disconnect. |
 | `/api/v2/events/stream` | GET **SSE** | `?after=<cursor>&limit=1..500&session=<id>` → streams subsequent events and stays open; also accepts `Last-Event-ID`. Each message has `id: <cursor>`, `event: <kind>` and the same event JSON (including `payload` when present); sends `: heartbeat` every 15 seconds. |
 | `/api/v2/events`, `/api/v2/events/stream` (B7) | GET | `scope=user` reads all of the caller's events (not one session); `kinds=a,b` returns only those kinds while the cursor still advances past the rest. Voices emit `novetat` (`payload {id, message_id, wind, source, quiet, ts}`, no text) and `novetat_read`. |
-| `/api/v2/runs` | POST | `{task, images?, mode?, idempotency_key?, workspace?}` → 202 `{run:{id,state,session,workspace,...},cursor}` when queued. `workspace` is the absolute directory the turn runs in (tools, map, verify); empty = the session cwd. It must exist and pass the user's guard (400 if relative/missing, 403 outside their roots). `cursor` is the last event before this run, so a client can follow its stream without replaying older history. Returns 200 with an existing run if the idempotency key was already used; 423 if strict review has blocked; 429 if the session queue is full. |
+| `/api/v2/runs` | POST | `{task, images?, mode?, persistent?, idempotency_key?, workspace?}` → 202 `{run:{id,state,session,workspace,...},cursor}` when queued. `workspace` is the absolute directory the turn runs in (tools, map, verify); empty = the session cwd. It must exist and pass the user's guard (400 if relative/missing, 403 outside their roots). `cursor` is the last event before this run, so a client can follow its stream without replaying older history. Returns 200 with an existing run if the idempotency key was already used; 423 if strict review has blocked; 429 if the session queue is full. |
 | `/api/steer` | POST | `{text, interrupt?}` → 200 `{ok:true}`: a message for the turn that is running in this session. It is added at the next safe point (after the current tool batch) and the agent takes it into account in its next step; if the agent had already written its final answer, the turn reopens. With `interrupt:true` the model call in progress is cut and redone with the message (running tools are never cut). The turn emits a `steer` event `{text}` when the message enters, and `steer_restart` when a model call was cut. 409 if no turn is running (send it as a normal message instead); 400 if empty. |
 | `/api/v2/runs` | GET | `{runs:[...]}`: runs in the session, newest first. |
 | `/api/v2/runs/{id}` | GET | `{run}` with state and timestamps; 404 if it does not exist or belongs to another session. |
@@ -1188,6 +1188,10 @@ The agent's browser profile belongs to the owner, not to the task: every session
 
 ## Persistent work
 
+The private wind chat and stream, agent, chat and v2 run creation endpoints accept an optional boolean `persistent`. It applies to one interactive turn. The normal model, tools and approval policy remain in effect. The model may check a tentative answer once more within the turn deadline. This setting grants no autonomous permissions. Explicit draft requests still use the text-only path. Group and shared conversations have no inline option.
+
+The clients handle `/persistent` locally for inline work, `/goal` or `/objectiu` for independent jobs and `/normal` to reset the composer. Mode changes leave existing work alone.
+
 | Route | Request | Result |
 | --- | --- | --- |
 | `/api/persistent` | GET | Per-profile tasks, workspace, bounded budgets, model destinations and the allowed list of `checks`. Use `?active=1` for inexpensive live status. |
@@ -1207,7 +1211,7 @@ For `code` only, `spec.check` may be empty (confirm each command), `"none"` (dis
 
 Project approvals require excerpts from individual observations. Each review's `sources` array on the round is ordered like its criteria. Successful reads use the original file content for quotes and include a source line when available. A file that changes during review invalidates approval and triggers another round within the budget. A read of a large file tracks its first 4 MiB, size and modification time. External changes after verification remain possible.
 
-Closing a panel leaves work running while the server is alive. An interrupted job is paused after a process restart and needs an explicit resume. Pending approvals are memory-only and apply to one exact tool invocation. History includes the last 16 rounds. Responses are private and non-cacheable. Changed targets, stale approvals and invalid state transitions return 409.
+Closing a panel leaves work running while the server is alive. Interrupted jobs normally need explicit resume after a process restart. If GET advertises `draftRecovery:true`, a new tool-free draft can opt into one restart with `autoRecover:true`. The chat Goal shortcut requests this option. On the first profile state connection, only a previously running draft with matching targets and wind identity, no cost cap and enough time, rounds and steps can resume. The interrupted round counts against the remaining budget and the original deadline still applies. Queued and stopping jobs stay paused. Pending approvals are memory-only and apply to one exact tool invocation. History includes the last 16 rounds. Responses are private and non-cacheable. Changed targets, stale approvals and invalid state transitions return 409.
 
 ## News
 

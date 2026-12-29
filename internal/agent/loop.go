@@ -168,6 +168,12 @@ func (l *Loop) saveStep(hist []llm.Message) error {
 
 type stepEvidenceKey struct{}
 
+// WithStepEvidence preserves the original observations while a provider
+// reviews a draft. A synthetic review message is never proof of work.
+func WithStepEvidence(ctx context.Context, h []llm.Message) context.Context {
+	return context.WithValue(ctx, stepEvidenceKey{}, StepEvidence(ctx, h))
+}
+
 // StepEvidence is for local checks only. The provider receives the bounded
 // request while checkpoints and verification keep the actual tool outputs.
 func StepEvidence(ctx context.Context, fallback []llm.Message) []llm.Message {
