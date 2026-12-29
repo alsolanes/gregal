@@ -3659,6 +3659,12 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
  function paintHistory(){const top=messages.scrollTop,follow=state.toEnd||nearChatEnd(messages),out=[],add=n=>out.push(n),reuse=new Map();for(const n of [...messages.children])if(n.key)reuse.set(n.key,[...(reuse.get(n.key)||[]),n]);let live=messages.querySelector('.vw-pending');let voice='',asked=false;const solo=soloWind(),H=state.history,lastAt=H.findLastIndex(m=>m.kind!=='memory'),who=m=>m?(m.from==='user'?'user':(m.speaker_id||m.from||'')):null;for(let hi=0;hi<H.length;hi++){const item=H[hi];if(item.kind==='memory'){const notice=memoryRow(item);if(notice)add(notice);continue;}if(item.by){asked=true;const r=handoffRow(item);add(reuse.get(r.key)?.shift()||r);continue;}if(item.kind==='progress'){let end=hi;while(end+1<H.length&&H[end+1].kind==='progress')end++;const r=updatesRun(H.slice(hi,end+1));add(reuse.get(r.key)?.shift()||r);hi=end;continue;}if(item.kind==='worker'&&root.gregalGabinet){add(root.gregalGabinet.workerRow(item,state.active?.id));continue;}if(item.kind==='debate'){let end=hi;while(end+1<H.length&&H[end+1].kind==='debate')end++;add(debateRun(H.slice(hi,end+1)));hi=end;continue;}const user=item.from==='user';
   // 162: el que han respost els vents que aquest ha consultat, plegat com una discussió.
   if(item.kind==='consult'){let end=hi;while(end+1<H.length&&H[end+1].kind==='consult')end++;const run=H.slice(hi,end+1),ids=[...new Set(run.map(m=>m.speaker_id))],one=state.winds.find(w=>w.id===ids[0])?.name||run[0].speaker_name;add(debateRun(run,ids.length===1?t('Ha preguntat a '+one,'Asked '+one):t('Ha preguntat a '+ids.length+' vents','Asked '+ids.length+' winds')));hi=end;continue;}
+  if(!user && item.kind?.startsWith('auto-')){
+    const label={'auto-prep':t('Cita propera','Upcoming event'),'auto-job':t('Informe programat','Scheduled report'),
+      'auto-remind':t('Recordatori','Reminder'),'auto-local':t('Informació local','Local update'),
+      'auto-curiosity':t('Descoberta','Discovery')}[item.kind] || t('Seguiment automàtic','Automatic follow-up');
+    add(el('p','vw-handoff',label));
+  }
   // Un vent convidat amb «Pregunta-li»: una línia diu que s'hi afegeix.
   if(item.kind==='guest'){const g=state.winds.find(x=>x.id===item.speaker_id);const n=g?.name||item.speaker_name||'';if(n)add(el('p','vw-handoff',t('→ '+n+" s'hi afegeix",'→ '+n+' joins in')));}
   // Un altre vent agafa el fil després d'un missatge teu: una línia ho diu, en lloc que el vent ho expliqui.

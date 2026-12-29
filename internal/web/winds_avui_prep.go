@@ -71,8 +71,9 @@ func (s *Server) prepBrief(w companion.Wind, e calEvent, title string, now time.
 		fmt.Sprintf("\n\nTHE USER HAS A MEETING SOON: «%s», %s%s (calendar %s).\nIt is now %s (%s).\n",
 			title, e.Start.In(now.Location()).Format("Monday 2 January, 15:04"), where, e.Calendar,
 			now.Format("Monday 2 January 2006, 15:04"), now.Location().String()) +
-		"Prepare them in a few short lines: what it is about and with whom, what the latest mails with those people say, open questions and what to bring. " +
-		"Look at the calendar, the mail and your memory; search the web only if it helps (the company or person they meet). " +
+		"Write a natural reminder in one or two short sentences. Start with the event and local time, then the location if useful. " +
+		"Add only a confirmed change, something to bring or a concrete next step. Do not list invitees, calendar metadata, unrelated emails, private history or missing information. " +
+		"Use only calendar details and directly relevant correspondence or memory. " +
 		"Only facts you read; never invent. Do not send, write or change anything. Answer with only the prep, no greeting." +
 		"\n\n" + config.LanguageDirective(s.cfg.Lang())
 }
@@ -158,7 +159,7 @@ func (s *Server) executePrep(ctx context.Context, job jobs.Job) (jobs.Run, error
 		if err != nil {
 			return finish("error", strings.Join(titles, "\n"), friendlyRunError(err.Error()))
 		}
-		body := strings.TrimSpace(res.text)
+		body := conciseNotice(res.text)
 		if body == "" {
 			continue
 		}

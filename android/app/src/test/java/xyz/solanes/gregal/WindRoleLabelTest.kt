@@ -10,6 +10,17 @@ import org.junit.Test
  * es tradueix l'especialitat o, si no, el kit.
  */
 class WindRoleLabelTest {
+    @Test fun laCapcaleraMostraUnOficiSenseArticles() {
+        fun label(role: String) = chatRoleLabel("ca", Wind("gregal", "Gregal", "#7FB2E5", role))
+        assertEquals("Assistent", label("El teu assistent"))
+        assertEquals("Cuina", label("La cuina catalana, però lleugera"))
+        assertEquals("Temps", chatRoleLabel("ca", Wind("w", "Vent", "#7FB2E5", "", specialty = "weather")))
+        assertEquals("IA", label("La IA, i els LLM"))
+        assertEquals("Assistent", label("L’assistent personal"))
+        assertEquals("Assistant", label("Your assistant"))
+        assertEquals("", label("El teu"))
+    }
+
     @Test fun rolManaSobreLEspecialitat() {
         val w = Wind("w-1", "Garbí", "#29BCA3", "Compres i preus", specialty = "shopping")
         assertEquals("Compres i preus", windRoleLabel("ca", w))

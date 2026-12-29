@@ -207,6 +207,22 @@ internal fun windKitIcon(kit: String): ImageVector? = when (kit) {
     else -> null
 }
 
+private val roleIntro = setOf(
+    "el", "la", "els", "les", "un", "una", "uns", "unes", "teu", "teva", "teus", "teves",
+    "meu", "meva", "meus", "meves", "de", "del", "per", "a", "i", "soc", "sóc",
+    "the", "an", "your", "my", "and", "of", "for", "tu", "mi", "los", "las", "soy",
+)
+private val roleWord = Regex("""[\p{L}\p{N}][\p{L}\p{M}\p{N}·+#-]*""")
+private val roleElision = Regex("""(?i)\b[ld]['’]""")
+
+/** Una paraula a la capçalera. El directori i la cerca conserven el rol complet. */
+internal fun chatRoleLabel(lang: String, wind: Wind): String {
+    val label = windRoleLabel(lang, wind).replace(roleElision, "")
+    val word = roleWord.findAll(label).map { it.value.trimEnd('-') }
+        .firstOrNull { it.lowercase() !in roleIntro } ?: return ""
+    return word.replaceFirstChar { it.titlecase() }
+}
+
 /** Etiquetes curtes dels oficis del paquet (claus de `windKits`), en català i anglès. */
 private val tradeLabelsCa = mapOf(
     "shopping" to "compres", "books" to "llibres", "sports" to "esports", "music" to "música",
