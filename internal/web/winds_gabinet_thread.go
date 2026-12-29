@@ -18,6 +18,7 @@ import (
 )
 
 type gabinetThread interface {
+	chief() companion.Wind
 	threadID() string
 	statePath() string // on es desa l'estat del cap (i la clau en memòria)
 	history() []llm.Message
@@ -52,10 +53,11 @@ type gabinetRot struct {
 
 func (s *Server) gabinetOn(rot Rotllana) gabinetRot { return gabinetRot{s: s, rot: rot} }
 
-func (g gabinetRot) threadID() string  { return g.rot.ID }
-func (g gabinetRot) statePath() string { return gabinetPath(g.s, g.rot.ID) }
-func (g gabinetRot) busy() bool        { return g.s.windTurnBusy("rotllana", g.rot.ID) }
-func (g gabinetRot) audience() string  { return "" }
+func (g gabinetRot) chief() companion.Wind { return g.s.gabinetChief() }
+func (g gabinetRot) threadID() string      { return g.rot.ID }
+func (g gabinetRot) statePath() string     { return gabinetPath(g.s, g.rot.ID) }
+func (g gabinetRot) busy() bool            { return g.s.windTurnBusy("rotllana", g.rot.ID) }
+func (g gabinetRot) audience() string      { return "" }
 func (g gabinetRot) winds() []companion.Wind {
 	return mustWinds(g.s)
 }

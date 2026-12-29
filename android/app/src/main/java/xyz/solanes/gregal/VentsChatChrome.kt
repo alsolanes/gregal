@@ -651,8 +651,7 @@ internal fun VentsComposer(
     /** «A fons» (Tempesta, winds_tempesta.go): diversos vents alhora i una sola resposta. */
     tempesta: Boolean = false,
     onTempesta: (() -> Unit)? = null,
-    /** El model que respondrà (nom curt) i el selector a la fila d'accions sota el text
-     *  mentre escrius; sempre a la vista si n'has triat un que no és el per defecte ([modelPicked]). */
+    /** El selector només apareix a la fila d'accions mentre el camp té el focus. */
     modelLabel: String = "",
     modelPicked: Boolean = false,
     onModel: (() -> Unit)? = null,
@@ -673,6 +672,16 @@ internal fun VentsComposer(
     var focused by remember { mutableStateOf(false) }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    // En tancar el teclat amb Enrere, Android pot deixar el cursor al camp.
+    // Esperem que s'hagi obert per no excloure els teclats físics.
+    if (focused && onModel != null) {
+        val keyboardOpen = rememberKeyboardOpen()
+        var wasOpen by remember { mutableStateOf(false) }
+        LaunchedEffect(keyboardOpen) {
+            if (keyboardOpen) wasOpen = true
+            else if (wasOpen) focusManager.clearFocus()
+        }
+    }
     // El «+» sempre a la vista, com a Grok, als dots o a iMessage: adjuntar, la
     // carpeta o parlar no s'han de descobrir tocant el camp.
     val ringColor = if (accent != Color.Unspecified) accent else Sea
@@ -706,12 +715,8 @@ internal fun VentsComposer(
         ImageRefStrip(field.text, { t -> onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length))) })
         // El mode encès, a la vista i es treu d'un toc: al «+» no es veuria.
         val redirect = onRedirect?.takeIf { busy && canSend && field.text.isNotBlank() }
-        val showModel = redirect == null && onModel != null
-        val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-        val availableWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
-        val stackedModel = showModel && (modelPicked || focused || scale > 1.15f || availableWidth < 355)
-        val compactModel = showModel && !stackedModel && ImageRefs.visibleEmpty(field.text)
-        val editing = !ImageRefs.visibleEmpty(field.text) || stackedModel || redirect != null
+        val showModel = focused && redirect == null && onModel != null
+        val editing = !ImageRefs.visibleEmpty(field.text) || showModel || redirect != null
         if (tempesta && onTempesta != null) Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.testTag("tempesta-chip")) {
@@ -729,7 +734,7 @@ internal fun VentsComposer(
         }
         val bulb = thinkOptions.isNotEmpty() && onThink != null
         val quickVoice = onVoiceTalk != null && !busy && field.text.isBlank() && !editing && !focused &&
-            androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= (if (bulb) 388 else 340) + (if (compactModel) 68 else 0)
+            androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= (if (bulb) 388 else 340)
         val frame = RoundedCornerShape(if (editing) 24.dp else 28.dp)
         Box(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
@@ -741,7 +746,7 @@ internal fun VentsComposer(
                 .testTag("vents-composer-bar"),
         ) {
             // Mantén el mateix camp quan canvia el focus i deixa les accions sota l'esborrany.
-            val left = (if (hasTools) 52.dp else 0.dp) + (if (compactModel) 72.dp else 0.dp)
+            val left = if (hasTools) 52.dp else 0.dp
             Box(Modifier.fillMaxWidth()
                     .padding(start = if (editing && hasTools) 12.dp else left,
                         end = if (editing) 12.dp else (if (quickVoice) 100.dp else 52.dp) + (if (bulb) 52.dp else 0.dp), top = if (editing) 8.dp else 0.dp,
@@ -786,7 +791,7 @@ internal fun VentsComposer(
                             if (onAttachDoc != null) GregalMenuItem(tr(lang, "app.composer.attachDoc"), { showPlus = false; onAttachDoc() },
                                 icon = Icons.Rounded.Description)
                             if (onWorkspace != null || onVoiceTalk != null || onTempesta != null) MenuDivider()
-                            if (redirect != null && onModel != null && modelLabel.isNotBlank())
+                            if (focused && redirect != null && onModel != null && modelLabel.isNotBlank())
                                 GregalMenuItem(modelLabel, { showPlus = false; onModel() }, icon = Icons.Rounded.ExpandMore)
                             if (onWorkspace != null) GregalMenuItem(tr(lang, "app.carpeta.title"), { showPlus = false; onWorkspace() },
                                 icon = Icons.Rounded.FolderOpen,
@@ -825,7 +830,7 @@ internal fun VentsComposer(
                 } else if (!showModel) Spacer(Modifier.weight(1f))
                 if (showModel && onModel != null) {
                     val tint = if (LocalPal.current.dark) ChatMint else Sea
-                    Box((if (compactModel) Modifier.width(68.dp) else Modifier.weight(1f)).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
                         Row(Modifier.clip(RoundedCornerShape(50))
                             .background(tint.copy(alpha = .14f))
                             .clickable(onClick = onModel).padding(horizontal = 7.dp, vertical = 5.dp).testTag("vents-model-chip")
@@ -837,7 +842,6 @@ internal fun VentsComposer(
                         }
                     }
                 }
-                if (compactModel) Spacer(Modifier.weight(1f))
                 if (thinkOptions.isNotEmpty() && onThink != null) {
                     ThinkingButton(lang, think, thinkOptions, windNameColor(ringColor, Ink), onThink, onEditThinking)
                 }

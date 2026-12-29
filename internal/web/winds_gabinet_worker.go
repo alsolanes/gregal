@@ -139,7 +139,7 @@ func (s *Server) gabinetWorkerWind(th gabinetThread, wk gabinetWorker) (companio
 // gabinetWorkerBrief és la consigna del treballador: qui és, l'equip, la
 // conversa, l'encàrrec del cap i els resultats que esperava.
 func (s *Server) gabinetWorkerBrief(th gabinetThread, wk gabinetWorker, wind companion.Wind, real bool, userMsg string, deps map[string]string) string {
-	chief := s.gabinetChief()
+	chief := th.chief()
 	st, _ := gabinetLoadAt(th.statePath())
 	var b strings.Builder
 	fmt.Fprintf(&b, "- %s (chief of staff, leads the team)\n", chief.Name)
