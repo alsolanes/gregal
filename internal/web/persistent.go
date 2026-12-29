@@ -28,10 +28,11 @@ import (
 )
 
 // Persistent tasks belong to a profile, not to the browser or the lifetime
-// of one SSE connection. Only explicit start/resume calls enqueue work.
+// of one SSE connection. Drafts may opt into one bounded recovery after restart.
 type persistentJobs struct {
-	mu   sync.Mutex
-	live map[string]*persistentJob // keyed by profile path AND task ID
+	scanned sync.Map // profile directories checked on first connection
+	mu      sync.Mutex
+	live    map[string]*persistentJob // keyed by profile path AND task ID
 }
 
 type persistentJob struct {
@@ -89,6 +90,8 @@ type persistentModel struct {
 }
 
 type persistentRecord struct {
+	AutoRecover bool `json:"autoRecover,omitempty"`
+	hardStop    time.Time
 	Wind        string                 `json:"wind,omitempty"`
 	WindName    string                 `json:"windName,omitempty"`
 	WindCreated string                 `json:"windCreated,omitempty"`
@@ -133,6 +136,8 @@ type persistentRenewal struct {
 }
 
 type persistentRequest struct {
+	AutoRecover   bool `json:"autoRecover,omitempty"`
+	recovering    bool
 	Wind          string               `json:"wind,omitempty"`
 	Renew         *persistentRenewal   `json:"renew,omitempty"`
 	Action        string               `json:"action"`
@@ -237,6 +242,9 @@ func (p *persistentJobs) load(path string) (persistentDetail, error) {
 	b, err := os.ReadFile(path)
 	if err != nil || json.Unmarshal(b, &detail.persistentRecord) != nil || detail.ID+".json" != filepath.Base(path) {
 		return detail, os.ErrNotExist
+	}
+	if detail.Result.Status != "running" {
+		detail.AutoRecover = false
 	}
 	if persistentActive(detail.Result.Status) {
 		detail.Result.Status, detail.Result.Reason, detail.Phase = "paused", "restart", ""
@@ -347,7 +355,16 @@ func (p *persistentJobs) start(q *runs.Queue, path string, c persistentContext, 
 		j.record.Result.Status = "running"
 		j.record.Started = time.Now().UTC()
 		j.record.Expires = j.record.Started.Add(time.Duration(rec.Spec.Minutes) * time.Minute)
+		if !rec.hardStop.IsZero() {
+			j.record.Expires = rec.hardStop
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithDeadline(ctx, rec.hardStop)
+			defer cancel()
+		}
 		j.record.Phase = "work"
+		if rec.AutoRecover && persistentSave(path, j.record) != nil {
+			j.record.AutoRecover = false
+		}
 		p.mu.Unlock()
 		var lastNotes []string
 		outcome := agent.RunPersistent(ctx, llm.New(), &c.cfg, rec.Spec, agent.PersistentOptions{
@@ -542,7 +559,7 @@ func (s *Server) readPersistent(w http.ResponseWriter, r *http.Request, p *persi
 	if !filepath.IsAbs(ws) || !s.user.Allowed(ws) {
 		ws = ""
 	}
-	writeJSON(w, map[string]any{"tasks": tasks, "workspace": ws, "models": c.models, "windDrafts": true, "hasLocal": c.hasLocalProvider(), "gated": c.gated, "maxMinutes": min(1440, limits.MaxMinutes), "maxRounds": agent.MaxPersistentRounds, "maxSteps": limits.MaxToolSteps, "maxCost": limits.MaxCostUSD, "checks": agent.PersistentChecks(), "verify_only": true})
+	writeJSON(w, map[string]any{"tasks": tasks, "workspace": ws, "models": c.models, "windDrafts": true, "draftRecovery": limits.MaxCostUSD <= 0, "hasLocal": c.hasLocalProvider(), "gated": c.gated, "maxMinutes": min(1440, limits.MaxMinutes), "maxRounds": agent.MaxPersistentRounds, "maxSteps": limits.MaxToolSteps, "maxCost": limits.MaxCostUSD, "checks": agent.PersistentChecks(), "verify_only": true})
 }
 
 type persistentProblem struct {
@@ -611,6 +628,18 @@ func (s *Server) applyPersistent(p *persistentJobs, q *runs.Queue, c persistentC
 	active := j != nil && persistentActive(j.record.Result.Status)
 	switch req.Action {
 	case "start", "resume":
+		if req.recovering {
+			if active || !d.recoveryBudget(time.Now(), c.cfg.AutonomousConfig().MaxCostUSD) {
+				return d, &persistentProblem{http.StatusConflict, "changed"}
+			}
+			remainingSteps := c.cfg.AutonomousConfig().MaxToolSteps - d.Result.Steps - 1
+			if remainingSteps <= 0 {
+				return d, &persistentProblem{http.StatusConflict, "changed"}
+			}
+			d.Spec.Rounds = min(d.Spec.Rounds, remainingSteps)
+			req.Target, req.ReviewTarget = d.Worker.Target, d.Reviewer.Target
+		}
+		d.AutoRecover = req.Action == "start" && req.AutoRecover && req.Spec.Scope == "draft" && !req.LocalWorker && !req.LocalReviewer && c.cfg.AutonomousConfig().MaxCostUSD <= 0
 		if problem := s.preparePersistent(&d, req, &c, choices, active); problem != nil {
 			return d, problem
 		}
@@ -703,6 +732,15 @@ func (p *persistentJobs) controlPersistent(q *runs.Queue, path string, req persi
 		if !active || j.stop != "" {
 			return &persistentProblem{http.StatusConflict, "changed"}
 		}
+		if j.record.AutoRecover {
+			rec := j.record
+			rec.AutoRecover = false
+			rec.Result.Status = "stopping"
+			if persistentSave(path, rec) != nil {
+				return &persistentProblem{http.StatusInternalServerError, "storage"}
+			}
+			j.record = rec
+		}
 		j.stop = "paused"
 		if req.Action == "stop" {
 			j.stop = "stopped"
@@ -758,4 +796,50 @@ func (d *persistentDetail) addPersistentNote(path, raw string, j *persistentJob)
 		j.record = d.persistentRecord
 	}
 	return nil
+}
+
+// Charge even the interrupted round and retain the absolute deadline across
+// queue delays. A cost lease cannot be reconstructed after process loss.
+func (d *persistentDetail) recoveryBudget(now time.Time, capUSD float64) bool {
+	if !d.AutoRecover || capUSD > 0 || d.Spec.Scope != "draft" || d.Workspace != "" || d.Result.Status != "paused" || d.Result.Reason != "restart" || d.First < 1 || d.Started.IsZero() || d.Started.After(now) || d.Expires.After(d.Started.Add(time.Duration(d.Spec.Minutes)*time.Minute)) {
+		return false
+	}
+	minutes := int(d.Expires.Sub(now) / time.Minute)
+	rounds := d.Spec.Rounds - max(1, d.Result.Rounds-d.First+2)
+	if minutes < 1 || rounds < 1 {
+		return false
+	}
+	d.Spec.Minutes, d.Spec.Rounds = minutes, rounds
+	d.hardStop = d.Expires
+	return true
+}
+
+func (s *Server) recoverDrafts() {
+	if s.hub == nil {
+		return
+	}
+	dir := s.windStateDir()
+	if dir == "" {
+		return
+	}
+	dir = filepath.Join(dir, "persistent")
+	p := &s.hub.persistent
+	if _, seen := p.scanned.LoadOrStore(dir, true); seen {
+		return
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) == 0 {
+		return
+	}
+	c := s.persistentContext()
+	if c.dir != dir || c.gated {
+		return
+	}
+	for _, e := range entries {
+		id, ok := strings.CutSuffix(e.Name(), ".json")
+		if !ok || !persistentID.MatchString(id) {
+			continue
+		}
+		s.applyPersistent(p, s.hub.Queue(), c, persistentRequest{Action: "resume", ID: id, recovering: true}, nil)
+	}
 }

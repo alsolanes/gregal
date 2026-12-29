@@ -278,8 +278,9 @@ func verdictStr(v verify.Verdict) string {
 
 func (s *Server) handleAgent(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Task   string   `json:"task"`
-		Images []string `json:"images"`
+		Persistent bool     `json:"persistent"`
+		Task       string   `json:"task"`
+		Images     []string `json:"images"`
 		// Mode, opcional, pot restringir el torn (chat/inspect) o activar el
 		// contracte autònom. Office continua enviant inspect explícitament.
 		Mode string `json:"mode"`
@@ -338,7 +339,7 @@ func (s *Server) handleAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	started := make(chan struct{})
 	exec := s.turnExecutor(turnOpts{
-		task: strings.TrimSpace(req.Task), imgs: imgs, mode: req.Mode,
+		task: strings.TrimSpace(req.Task), imgs: imgs, mode: req.Mode, persistent: req.Persistent,
 		emit: emit, rawEmit: rawEmit,
 		onStart: func() { close(started) },
 	})
@@ -364,9 +365,10 @@ func (s *Server) handleAgent(w http.ResponseWriter, r *http.Request) {
 // turnOpts és el torn que la cua ha d'executar: les dades de la petició i
 // per on han de sortir els events.
 type turnOpts struct {
-	task string
-	imgs []string
-	mode string
+	persistent bool
+	task       string
+	imgs       []string
+	mode       string
 	// workspace és el directori on corre el torn (eines, mapa, verificació).
 	// Buit = el de la sessió en engegar el torn.
 	workspace string
@@ -445,7 +447,13 @@ func (s *Server) turnExecutor(o turnOpts) func(ctx context.Context, run runs.Run
 			}()
 			// La resposta ja ha sortit per emit dins el bucle: aquí només
 			// interessa l'error, que marca l'execució com a fallida.
-			_, execErr = s.runTurn(ctx, o.task, o.imgs, o.mode, ws, o.emit, o.rawEmit)
+			turnCtx := ctx
+			if o.persistent {
+				var cancel context.CancelFunc
+				turnCtx, cancel = withFollow(ctx, s.cfg.AutonomousConfig().MaxMinutes)
+				defer cancel()
+			}
+			_, execErr = s.runTurn(turnCtx, o.task, o.imgs, o.mode, ws, o.emit, o.rawEmit)
 		}()
 		// Els que no han arribat a entrar (el torn ha acabat o fallat abans)
 		// tornen al client perquè els enviï com a missatge nou.
