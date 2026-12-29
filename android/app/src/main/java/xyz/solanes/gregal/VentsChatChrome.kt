@@ -165,10 +165,9 @@ internal fun VentsChatHeader(
                 .padding(start = 6.dp, end = 14.dp, top = 3.dp, bottom = 3.dp).testTag("chat-header-pill"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(contentAlignment = Alignment.Center) {
-                    WindFlow(if (wind?.id == "gregal") DotsLime else accent, Modifier.width(58.dp).height(44.dp), compact = true, busy = mood == WindMood.THINKING)
                     if (faceSlot != null) Box(faceSlot.height(44.dp).testTag("chat-header-face"))
-                    else if (wind != null) WindFace(size = 42, accent = accent, style = style, mood = mood, clay = true)
-                    else WindHalo(accent, style, size = 30, mood = mood, stacked = faces.drop(1), online = false, showKit = faces.size <= 1)
+                    else if (wind != null) WindFace(size = 42, accent = accent, style = style, mood = mood, clay = true, plain = true)
+                    else HeaderPortraits(accent, style, 38, mood, faces)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     // El nom es mesura primer: la pastilla es queda amb el que sobra.
@@ -479,7 +478,7 @@ internal fun BoxScope.WindPresence(perch: WindPerch, mood: WindMood, accent: Col
     // Vida: mentre et llegeix una resposta en veu alta, parla (la boca es mou amb les paraules).
     val reading by VentsSpeaker.speaking.collectAsState()
     val held = rememberHeldMood(mood)
-    WindFace(size = WindPresenceSize, mood = windSpeakingMood(held, reading != null), accent = accent, style = style, showKit = true, tappable = true,
+    WindFace(size = WindPresenceSize, mood = windSpeakingMood(held, reading != null), accent = accent, style = style, plain = true, tappable = true,
         onClick = onClick, clay = true, shrugs = false,
         modifier = Modifier.align(Alignment.TopStart).graphicsLayer {
             val root = perch.root
@@ -511,6 +510,18 @@ internal fun BoxScope.WindPresence(perch: WindPerch, mood: WindMood, accent: Col
                 WindReaction.SHAKE -> translationX = swing
             }
         }.semantics { contentDescription = label }.testTag("wind-presence"))
+}
+
+/** Els retrats comparteixen una fila, sense cercles ni comptadors al damunt. */
+@Composable
+private fun HeaderPortraits(accent: Color, style: WindStyle, size: Int, mood: WindMood, faces: List<Wind>) {
+    val side = if (faces.size > 1) 24 else size
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        WindFace(size = side, accent = accent, style = style, mood = mood, plain = true)
+        faces.drop(1).take(2).forEach {
+            WindFace(size = side, accent = Color(it.argb), style = it.faceStyle, plain = true)
+        }
+    }
 }
 
 /** Mida (dp) de la cara a la capçalera del xat. */
@@ -561,7 +572,7 @@ private fun CenteredChatHeader(
                 .padding(vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            WindHalo(accent, style, size = if (compact) 34 else GregalChat.headerAvatar, mood = mood, stacked = faces.drop(1), online = false, showKit = faces.size <= 1)
+            HeaderPortraits(accent, style, if (compact) 42 else GregalChat.headerAvatar + 8, mood, faces)
             if (!compact) Text(title, color = Ink, fontSize = GregalSize.small, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotBlank()) Text(subtitle, color = Muted, style = GregalType.chatMeta,

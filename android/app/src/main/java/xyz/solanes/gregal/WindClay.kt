@@ -221,7 +221,7 @@ internal fun windLookFrame(dx: Float, dy: Float, near: Float): Int {
  */
 @Composable
 internal fun WindClayFace(size: Int, mood: WindMood, accent: Color, barretina: Color, family: String, motion: Boolean, modifier: Modifier,
-    badge: ImageVector? = null): Boolean {
+    badge: ImageVector? = null, plain: Boolean = false): Boolean {
     val assets = LocalContext.current.assets
     val dir = LocalWindClay.current
     val sheet = remember(dir, family, mood) { WindClay.sheet(assets, dir, family, windClayMood(mood)) } ?: return false
@@ -287,7 +287,7 @@ internal fun WindClayFace(size: Int, mood: WindMood, accent: Color, barretina: C
             shown.drawn = sheet to f
         }
         if (icon != null) drawBadge(icon, accent)
-        if (mood == WindMood.WAITING) drawWaiting(accent)
+        if (!plain && mood == WindMood.WAITING) drawWaiting(accent)
     }
     return true
 }
