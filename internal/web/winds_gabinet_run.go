@@ -231,7 +231,7 @@ func (s *Server) gabinetRunMention(ctx context.Context, th gabinetThread, id, re
 // ajuntar-ho. Torna l'estat amb què acaba i, si cal, què ha de fer la volta
 // següent.
 func (s *Server) gabinetRound(ctx context.Context, th gabinetThread, round int, previous []llm.Message, msg string) (run, next string) {
-	chief := s.gabinetChief()
+	chief := th.chief()
 	st := s.gabinetSetRun(th, "planning", func(st *gabinetState) { st.Round, st.Question = round, "" })
 	ask := func(q string, options []string) (string, string) {
 		_ = th.say("question", chief, crewQuestionText(q, options))
@@ -250,7 +250,7 @@ func (s *Server) gabinetRound(ctx context.Context, th gabinetThread, round int, 
 	}
 	var ids []string
 	st, _ = gabinetUpdateAt(th.statePath(), true, func(st *gabinetState) {
-		ids = s.gabinetRoster(th.winds(), st, plan, msg)
+		ids = s.gabinetRoster(append(th.winds(), chief), st, plan, msg)
 		st.Run = "working"
 	})
 	say := strings.TrimSpace(plan.Say)

@@ -48,6 +48,14 @@ type gabinetShared struct {
 	writer string
 }
 
+// Never use the guest's private assistant as the group's chief.
+func (g gabinetShared) chief() companion.Wind {
+	if w, ok := g.s.sharedWindStore(g.chat.Owner).ByID(gregalWindID); ok {
+		return sharedWindProfile(w)
+	}
+	return companion.Wind{ID: gregalWindID, Name: "Gregal"}
+}
+
 func (g gabinetShared) threadID() string        { return g.chat.ID }
 func (g gabinetShared) statePath() string       { return g.s.sharedGabinetPath(g.chat.ID) }
 func (g gabinetShared) winds() []companion.Wind { return g.s.sharedWinds(g.chat) }
@@ -80,7 +88,7 @@ func (g gabinetShared) exists() bool {
 
 func (g gabinetShared) audience() string {
 	return "\nTHIS IS A SHARED GROUP CHAT between several people (" + strings.Join(sharedHumans(g.chat), ", ") + "); the latest message is from " + g.writer +
-		". \"The user\" means them. Workers here can only search and read the web: never set \"acts\". Nobody's memory, notes or files are available here.\n"
+		". \"The user\" means them. Workers here can only search and read the web: never set \"acts\". Nobody's memory, notes or files are available here.\n" + sharedPrivacyRule
 }
 
 // history: la conversa del xat en el format d'una rotllana; cada persona
@@ -91,7 +99,7 @@ func (g gabinetShared) history() []llm.Message {
 	sharedMu.Unlock()
 	out := make([]llm.Message, 0, len(hist))
 	for _, m := range hist {
-		msg := llm.Message{Role: "assistant", Content: m.AuthorName + ": " + m.Text, SpeakerID: m.Author, SpeakerName: m.AuthorName, Ts: m.Ts, Kind: m.Tag}
+		msg := llm.Message{Role: "assistant", Content: m.AuthorName + ": " + sharedContextText(m), SpeakerID: m.Author, SpeakerName: m.AuthorName, Ts: m.Ts, Kind: m.Tag}
 		if m.Kind == "human" {
 			msg.Role, msg.SpeakerID = "user", "user:"+m.Author
 		}
@@ -135,10 +143,7 @@ func (s *Server) sharedChiefView(c SharedChat) (map[string]string, bool) {
 	if _, on := gabinetLoadAt(s.sharedGabinetPath(c.ID)); !on {
 		return nil, false
 	}
-	chief, ok := s.sharedWindStore(c.Owner).ByID(gregalWindID)
-	if !ok {
-		chief = companion.Wind{ID: gregalWindID, Name: "Gregal"}
-	}
+	chief := (gabinetShared{s: s, chat: c}).chief()
 	return map[string]string{"id": chief.ID, "name": chief.Name, "color": chief.Color, "style": chief.Style}, true
 }
 
@@ -196,7 +201,7 @@ func (s *Server) sharedChiefWakes(c SharedChat, me, msg string) (gabinetShared, 
 	if !on {
 		return th, false
 	}
-	if wk, _ := gabinetMention(st, msg); wk != nil || sharedMentions(strings.ToLower(msg), strings.ToLower(s.gabinetChief().Name)) || len(windsNamedIn(th.winds(), msg)) > 0 {
+	if wk, _ := gabinetMention(st, msg); wk != nil || sharedMentions(strings.ToLower(msg), strings.ToLower(th.chief().Name)) || len(windsNamedIn(th.winds(), msg)) > 0 {
 		return th, true
 	}
 	sharedMu.Lock()

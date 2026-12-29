@@ -106,14 +106,13 @@ class TurnTraceUiTest {
         ui.mainClock.advanceTimeBy(500)
     }
 
-    @Test fun darkChatKeepsActivityAndModelVisible() {
+    @Test fun darkChatKeepsActivityVisibleAndModelHiddenAtRest() {
         open(dark = true, chat = listOf(history.first().copy(text = "Bon dia")),
             trace = traceOf(working.take(1)), live = WindLive(phase = "thinking"))
         val icon = ui.onNodeWithTag("wind-work-dot", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val label = ui.onNodeWithTag("wind-work-label", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val chip = ui.onNodeWithTag("vents-model-chip", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val field = ui.onNodeWithTag("vents-composer-field", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        org.junit.Assert.assertTrue(icon.right <= label.left && chip.right <= field.left)
+        ui.onNodeWithTag("vents-model-chip", useUnmergedTree = true).assertDoesNotExist()
+        org.junit.Assert.assertTrue(icon.right <= label.left)
         save("vents-chat-dark")
     }
 

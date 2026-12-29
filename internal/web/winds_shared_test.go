@@ -158,9 +158,12 @@ func TestSharedChatIsolation(t *testing.T) {
 	sharedCall(t, rig.carla, (*Server).handleSharedAnswer, "POST", "/", `{"id":"`+id+`","accept":true}`)
 	sharedCall(t, rig.carla, (*Server).handleSharedChat, "POST", "/", `{"id":"`+id+`","message":"Què saps de l'Aleix?"}`)
 
-	// Ni memòria personal de l'Aleix ni la persona d'un vent que no és al xat.
+	if len(rig.briefs) != 1 {
+		t.Fatal("missing shared prompt")
+	}
+	// Both invited and uninvited winds must keep personal instructions private.
 	for _, b := range rig.briefs {
-		if strings.Contains(b, "SECRET-ALEIX") || strings.Contains(b, "4321") {
+		if strings.Contains(b, "Parla de muntanya") || strings.Contains(b, "SECRET-ALEIX") || strings.Contains(b, "4321") {
 			t.Fatal("la memòria personal del propietari ha arribat al brief del xat compartit")
 		}
 		if strings.Contains(b, "PERSONA-PRIVADA-GARBI") || strings.Contains(b, "Garbí") {
@@ -259,4 +262,59 @@ func TestSharedChatDeclineLeaveDelete(t *testing.T) {
 func itoa64(n int64) string {
 	b, _ := json.Marshal(n)
 	return string(b)
+}
+
+func TestSharedProfileDoesNotExposePrivateFields(t *testing.T) {
+	w := companion.Wind{ID: "vent", Name: "Vent", Specialty: "shopping", Persona: "secret", Role: "private purchase", Squad: "private team"}
+	got := sharedWindProfile(w)
+	if got.Role != "Compres" || got.Persona != "" || got.Squad != "" || got.Name != w.Name {
+		t.Fatalf("profile: %+v", got)
+	}
+	w.Specialty = "private specialty"
+	got = sharedWindProfile(w)
+	if got.Role != "" || got.Specialty != "" {
+		t.Fatal("untrusted free text in profile")
+	}
+}
+
+func TestSharedGreetingDoesNotResumeSuggestions(t *testing.T) {
+	rig := sharedTestRig(t)
+	id := rig.create(t, "carla")
+	sharedCall(t, rig.carla, (*Server).handleSharedAnswer, "POST", "/", `{"id":"`+id+`","accept":true}`)
+	suggestion := "Opcions:\n```choices\nComparar bicicletes\nComparar patinets\n```"
+	if _, err := rig.aleix.sharedAppend(id, sharedMsg{Kind: "wind", Author: rig.mestral.ID, AuthorName: rig.mestral.Name, Text: suggestion}); err != nil {
+		t.Fatal(err)
+	}
+	code, _ := sharedCall(t, rig.aleix, (*Server).handleSharedChat, "POST", "/", `{"id":"`+id+`","message":"Hola!"}`)
+	hist := rig.aleix.sharedHistory(id)
+	if code != 200 || len(hist) != 3 || hist[2].Text != "Hola!" || len(rig.briefs) != 0 {
+		t.Fatal("a greeting should not reopen past topics")
+	}
+	sharedCall(t, rig.aleix, (*Server).handleSharedChat, "POST", "/", `{"id":"`+id+`","message":"Hola, quin temps farà?"}`)
+	if len(rig.briefs) != 1 || strings.Contains(rig.briefs[0], "bicicletes") || !strings.Contains(rig.briefs[0], "quin temps") {
+		t.Fatal("suggestions were treated as human context or question was lost")
+	}
+	if rig.aleix.sharedHistory(id)[0].Text != suggestion {
+		t.Fatal("original history changed")
+	}
+}
+
+func TestSharedChiefUsesOnlyGroupsPublicIdentity(t *testing.T) {
+	rig := sharedTestRig(t)
+	for server, name := range map[*Server]string{rig.aleix: "Cap del grup", rig.carla: "Cap privat"} {
+		if _, err := server.winds.SaveNew(companion.Wind{Name: name, Persona: "private instructions", Role: "private role"}, gregalWindID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id := rig.create(t, "carla")
+	sharedCall(t, rig.carla, (*Server).handleSharedAnswer, "POST", "/", `{"id":"`+id+`","accept":true}`)
+	chat, ok := rig.carla.sharedFor(id, "carla")
+	if !ok {
+		t.Fatal("missing chat")
+	}
+	th := gabinetShared{s: rig.carla, chat: chat, writer: "carla"}
+	chief := th.chief()
+	if chief.Name != "Cap del grup" || chief.Persona != "" || chief.Role != "" {
+		t.Fatal("wrong shared chief identity")
+	}
 }
