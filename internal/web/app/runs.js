@@ -347,11 +347,11 @@ async function consumePolling(id, session, after, ctrl, onEvent, onCursor = () =
  * Envia un torn v2. Retorna false si el servidor no ofereix el contracte
  * complet i el caller ha de conservar el stream legacy /api/agent.
  */
-export async function run(task, images, mode, onEvent) {
+export async function run(task, images, mode, onEvent, persistent=false) {
   const session = window.gregalSession || 'default';
   const caps = await capabilities();
   if (!canUseV2(caps)) return false;
-  const payload = { task, images: images || [], mode: mode || '', idempotency_key: key() };
+  const payload = { task, images: images || [], mode: mode || '', idempotency_key: key(), ...(persistent ? {persistent:true} : {}) };
   const r = await G().api('/api/v2/runs', { method: 'POST', body: JSON.stringify(payload), headers: sessionHeaders(session) });
   if (!r.ok) {
     const body = await r.text();

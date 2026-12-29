@@ -610,20 +610,20 @@ fun GregalViewModel.answerQuestion(key: String, answer: String) {
     if (q.callId.isEmpty()) _statusLine.value = ""
 }
 
-fun GregalViewModel.send(text: String, forceAgent: Boolean = false) {
+fun GregalViewModel.send(text: String, forceAgent: Boolean = false, persistent: Boolean = false) {
     val t = text.trim()
     if (t.isEmpty() || _sending.value) return
     // La cua v2 ja serialitza per sessió. Amb la via antiga mantenim el
     // comportament anterior de guardar el text fins que quedi lliure.
     if (_state.value.agentBusy && !_v2Runs.value) {
-        queueAfterBusy(t)
+        queueAfterBusy(t, persistent = persistent)
         return
     }
     val imgs = _pendingImgs.value.take(3)
     _pendingImgs.value = emptyList()
     push(ChatMsg("user", t))
     if (imgs.isNotEmpty()) push(ChatMsg("user", "🖼️×${imgs.size}"))
-    runTurn(t, imgs, forceAgent)
+    runTurn(t, imgs, forceAgent, persistent)
 }
 
 // --- #retro ---
@@ -751,7 +751,7 @@ private fun GregalViewModel.isAgentMode(m: String) = m in setOf("code", "inspect
  * corrutines soltes: abans el torn es donava per acabat abans de pintar
  * la resposta final.
  */
-internal fun GregalViewModel.runTurn(t: String, imgs: List<String>, forceAgent: Boolean = false) {
+internal fun GregalViewModel.runTurn(t: String, imgs: List<String>, forceAgent: Boolean = false, persistent: Boolean = false) {
     _sending.value = true
     _turnStart.value = System.currentTimeMillis()
     _statusLine.value = ""
@@ -767,11 +767,12 @@ internal fun GregalViewModel.runTurn(t: String, imgs: List<String>, forceAgent: 
             GregalNotifications.workStarted(appContext)
             if (_v2Runs.value) {
                 val mode = if (agentMode) _state.value.mode.takeIf { isAgentMode(it) } ?: "code" else "chat"
-                answered = runV2Turn(t, mode, if (agentMode) imgs else emptyList())
+                answered = runV2Turn(t, mode, if (agentMode) imgs else emptyList(), persistent)
                 failed = !answered
             } else {
                 val path = if (agentMode) "/api/agent" else "/api/chat"
                 val payload = JSONObject().put(if (agentMode) "task" else "message", t)
+                if (persistent) payload.put("persistent", true)
                 if (agentMode && imgs.isNotEmpty()) payload.put("images", JSONArray(imgs))
                 val api = _conn.value.api()
                 // El fil de xarxa només encua; el principal pinta en ordre.
@@ -792,7 +793,7 @@ internal fun GregalViewModel.runTurn(t: String, imgs: List<String>, forceAgent: 
             if ((e.message ?: "").contains("409")) {
                 // Ja hi ha una bombolla d'usuari: guarda-la per reintentar,
                 // no la facis perdre ni hi afegeixis un error tècnic.
-                queueAfterBusy(t, alreadyShown = true)
+                queueAfterBusy(t, alreadyShown = true, persistent = persistent)
             } else if (!turnErrorShown) {
                 // Sense connexió el missatge no ha arribat: torna al camp, i no
                 // l'has de tornar a escriure (si no hi has escrit res més).
@@ -819,7 +820,7 @@ internal fun GregalViewModel.runTurn(t: String, imgs: List<String>, forceAgent: 
         } else if (_queue.value.isNotEmpty() && !stopRequested) {
             val next = _queue.value.first()
             _queue.value = _queue.value.drop(1)
-            send(next)
+            send(next.text, persistent = next.persistent)
         } else if (stopRequested) _queue.value = emptyList()
     }
 }

@@ -683,10 +683,11 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
 
     /** Envia un torn a la cua compartida; retorna immediatament. */
     fun submitRun(task: String, mode: String = "", images: List<String> = emptyList(),
-                  idempotencyKey: String = ""): RunV2 {
+                  idempotencyKey: String = "", persistent: Boolean = false): RunV2 {
         val payload = JSONObject().put("task", task)
         if (mode.isNotBlank()) payload.put("mode", mode)
         if (images.isNotEmpty()) payload.put("images", JSONArray(images))
+        if (persistent) payload.put("persistent", true)
         if (idempotencyKey.isNotBlank()) payload.put("idempotency_key", idempotencyKey)
         val root = GregalJson.parseToJsonElement(read("/api/v2/runs", "POST", payload.toString())) as JsonObject
         return runOf(root).copy(cursor = GregalJson.decodeFromJsonElement<CursorDto>(root).cursor ?: 0L)
@@ -1453,10 +1454,11 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
         return path + separator + "session=" + URLEncoder.encode(session, "UTF-8")
     }
 
-    fun windChatStream(windId: String, message: String, cont: Boolean = false, session: String = "", tempesta: Boolean = false, autonomous: Boolean = false, model: String = "", think: String = "", onEvent: (WindStreamEvent) -> Unit): WindReply {
+    fun windChatStream(windId: String, message: String, cont: Boolean = false, session: String = "", tempesta: Boolean = false, autonomous: Boolean = false, model: String = "", think: String = "", persistent: Boolean = false, onEvent: (WindStreamEvent) -> Unit): WindReply {
         val query = if (tempesta || think.isBlank() || think == "default") "" else "?think=" + URLEncoder.encode(think, "UTF-8")
         var done: WindReply? = null
         val data = windChatPayload(windId, message, cont, tempesta, autonomous, model)
+        if (persistent) data.put("persistent", true)
         try {
             streamPost(windThreadPath("/api/winds/chat/stream$query", session), data) { e ->
                 if (e is WindStreamEvent.DoneWind) done = e.reply else onEvent(e)

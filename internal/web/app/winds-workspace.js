@@ -578,7 +578,7 @@
   if(state.view!=='home'||state.active?.project)return '';
   return chosenWind(state.recipient)?.id||'';
  }
- function persistentKey(){return 'wind:'+JSON.stringify([state.view,state.active?.id,state.view==='home'?state.recipient:'']);}
+ function persistentKey(){return 'wind:'+JSON.stringify([state.view,state.active?.id,state.view==='home'?state.recipient:state.active?.wind]);}
  // A wind imported as “Auto”, “Crew” or “Gabinet” is still a private
  // recipient. The colon cannot occur in a wind slug.
  const windChoice=id=>['auto','crew','gabinet'].includes(id)?'wind:'+id:id;
@@ -626,7 +626,7 @@
       d.close();
       if(!pick.isConnected||state.preparing||active)return;
       paint(c);if(state.view==='home')state.homeRecipient=c.value;
-      root.gregalPersistentChat?.mount(input,persistentKey());
+      root.gregalPersistentChat?.mount(input,persistentKey(),!!persistentRecipient());
       content.querySelector('.vw-welcome')?.chooseRecipient?.(c.value);
       input.focus();
      },'vw-recipient-row');
@@ -718,7 +718,7 @@
   foot.append(send);
   if(address)composer.append(address);
   composer.append(input,foot);paintPhotos();
-  root.gregalPersistentChat?.mount(input,persistentKey());
+  root.gregalPersistentChat?.mount(input,persistentKey(),!!persistentRecipient());
   if(root.gregalStudio)clip.after(studio);
   // En repòs, una sola barra: el camp i el botó d'enviar. El model, «A fons», l'equip,
   // la veu i a qui parles surten en tocar el camp i se'n tornen quan perd el focus
@@ -1279,7 +1279,7 @@
   // Una proposta («choices») la continua qui l'ha feta, també en una conversa en grup.
   // «Continua» (turn.cont): reprèn l'última resposta parcial amb pressupost nou, sense missatge nou.
   const payload=destination.legacyWind
-   ? {wind:destination.wind,session:destination.id,message:turn.cont?'':text,...(turn.cont?{continue:true}:{}),
+   ? {wind:destination.wind,session:destination.id,...(turn.persistent?{persistent:true}:{}),message:turn.cont?'':text,...(turn.cont?{continue:true}:{}),
       ...(!turn.cont&&state.tempesta?{tempesta:true}:{}),...(state.pickedModel?{model:state.pickedModel}:{})}
    : {rotllana:destination.id,message:turn.cont?'':text,...(turn.cont?{continue:true}:{}),
       ...((turn.cont?turn.cont.wind:state.replyOnce||state.replyTo)?{wind:turn.cont?turn.cont.wind:state.replyOnce||state.replyTo}:{})};
@@ -3749,6 +3749,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   const p=target&&running(target);if(p){const from=composerDraft;from.text=input.value;await openRunning(p);if(state.view==='chat'&&state.active.id===p.thread)moveToRunning(from);return;}
   if(state.preparing)return;const mine=state.preparing={};try{await submitRequest();}finally{if(state.preparing===mine)state.preparing=false;}}
  async function submitRequest(queued=null,opts={}){
+  const persistent=!!persistentRecipient()&&!!root.gregalPersistentChat?.active?.(persistentKey());
   const typed=queued==null,said=input?.value||'',text=(typed?photoRefs()+said:queued).trim();if(!text)return;
   if(busyHere()){if(typed&&steerable())await steerChat(text);else if(typed&&busyElsewhere()&&status)status.textContent=t('Encara respon en una altra conversa: espera que acabi o atura-la.','Still answering in another conversation: wait for it to finish or stop it.');return;}
   const source=composerDraft,photos=[...source.photos];
@@ -3763,7 +3764,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   if(state.view==='home'&&!state.active?.project&&!/^\/(?:redacta|draft)(?:\s|$)/iu.test(text)&&root.gregalGabinet?.wants(text,state.recipient)){const thread=await root.gregalGabinet.create(text,state.workspace);state.chats.unshift(thread);const held=state.preparing;state.preparing=false;await openChat(thread);state.preparing=held;}
   // Portada: Gregal se n'encarrega en una conversa nova, creada abans d'enviar-hi res.
   const direct=state.view==='home'&&!state.active?.project&&chosenWind(state.recipient);
-  if(direct){const thread=await call('/api/winds/sessions','POST',{wind:direct.id});showWindThread(direct,thread.name,[]);}
+  if(direct){const thread=await call('/api/winds/sessions','POST',{wind:direct.id});showWindThread(direct,thread.name,[]);if(persistent)root.gregalPersistentChat?.inherit?.(persistentKey());}
   const anyone=state.recipient==='auto'||state.recipient==='crew';
   const prepareWork=state.view!=='chat'&&!state.active?.legacyWind&&(anyone||state.active?.project);
   const work=prepareWork&&(await call('/api/winds/intent','POST',{message:text})).intent==='work';
@@ -3803,7 +3804,7 @@ function recheckThread(chat,delay=9000){setTimeout(async()=>{if(turns.has(chat.i
   // A partir d'aquí el torn és d'aquesta conversa: la resta de fils i de vents queden lliures.
   state.preparing=false;state.done=null;
   state.notice=null;state.failed=null;
-  const turn={cont:opts.cont||null},progress={};let landed=false,background=false;
+  const turn={persistent,cont:opts.cont||null},progress={};let landed=false,background=false;
   const pending={thread:'',wind:null,phase:'thinking',text:''};
   const enter=()=>{pending.thread=sentTo.id;pending.wind=sentTo.legacyWind?sentTo.wind:sentTo.members?.length===1?sentTo.members[0]:null;turns.set(sentTo.id,{thread:sentTo.id,key:turnKeyOf(sentTo),pending,turn});paintWorking();paintSend(composer?.querySelector('.vw-send'));};
   if(sentTo)enter();

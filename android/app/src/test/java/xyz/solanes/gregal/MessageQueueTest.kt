@@ -26,17 +26,18 @@ class MessageQueueTest {
 
     @Test fun enqueueKeepsOrderIgnoresBlanksAndRemoves() {
         val vm = vm()
-        vm.enqueue("  primer "); vm.enqueue("   "); vm.enqueue("segon")
-        assertEquals(listOf("primer", "segon"), vm.queue.value)
+        vm.enqueue("  primer "); vm.enqueue("   "); vm.enqueue("segon", persistent = true)
+        assertEquals(listOf("primer", "segon"), vm.queue.value.map { it.text })
         vm.removeQueued(0)
-        assertEquals(listOf("segon"), vm.queue.value)
+        assertEquals(true, vm.queue.value.single().persistent)
+        assertEquals(listOf("segon"), vm.queue.value.map { it.text })
     }
 
     @Test fun withoutALiveTurnSteeringKeepsTheMessageQueued() {
         val vm = vm()
         vm.enqueue("digues-li això")
         vm.steerQueued(0)
-        assertEquals(listOf("digues-li això"), vm.queue.value)
+        assertEquals(listOf("digues-li això"), vm.queue.value.map { it.text })
     }
 
     @Test fun queuedRowsOfferNowAndRemove() {
