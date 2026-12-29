@@ -1,6 +1,11 @@
 package xyz.solanes.gregal
 
 import android.app.Application
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import android.graphics.Bitmap
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,6 +43,7 @@ import java.io.File
 @LooperMode(LooperMode.Mode.PAUSED)
 class TurnTraceUiTest {
     @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    private val viewport = androidx.compose.runtime.mutableStateOf(851.dp)
     private val wind = Wind("mestral", "Mestral", "#A8CDE2", "web")
     private lateinit var vm: GregalViewModel
 
@@ -76,7 +82,7 @@ class TurnTraceUiTest {
         ui.mainClock.autoAdvance = false
         ui.setContent {
             CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
-                MaterialTheme(colorScheme = pal.scheme()) { WindConversation(vm, "ca", wind, onBack = {}) }
+                MaterialTheme(colorScheme = pal.scheme()) { Box(Modifier.height(viewport.value)) { WindConversation(vm, "ca", wind, onBack = {}) } }
             }
         }
         ui.mainClock.advanceTimeBy(800)
@@ -98,6 +104,30 @@ class TurnTraceUiTest {
         node.performClick()
         ui.runOnIdle { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
         ui.mainClock.advanceTimeBy(500)
+    }
+
+    @Test fun darkChatKeepsActivityAndModelVisible() {
+        open(dark = true, chat = listOf(history.first().copy(text = "Bon dia")),
+            trace = traceOf(working.take(1)), live = WindLive(phase = "thinking"))
+        val icon = ui.onNodeWithTag("wind-work-dot", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val label = ui.onNodeWithTag("wind-work-label", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val chip = ui.onNodeWithTag("vents-model-chip", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val field = ui.onNodeWithTag("vents-composer-field", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(icon.right <= label.left && chip.right <= field.left)
+        save("vents-chat-dark")
+    }
+
+    @Test fun resizedViewportLeavesTheDraftAndLastMessageAboveTheKeyboard() {
+        open(dark = true, chat = List(25) { history.first().copy(text = "Missatge $it") }, busy = false)
+        ui.mainClock.autoAdvance = true
+        ui.onNodeWithTag("vents-composer-field").performTextInput("Bon dia")
+        viewport.value = 390.dp
+        ui.waitForIdle()
+        ui.mainClock.advanceTimeBy(800)
+        val bar = ui.onNodeWithTag("vents-composer-bar", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val last = ui.onNodeWithText("Missatge 24", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(last.bottom <= bar.top && last.height > 0 && bar.bottom <= 390 * ui.density.density)
+        save("vents-chat-resized")
     }
 
     @Test fun missatgesSotaLaCapcaleraFlotant() {

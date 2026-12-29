@@ -93,11 +93,12 @@ class WindRolePillTest {
         ui.onNodeWithTag("start-wind-xaloc").assertContentDescriptionContains("Xaloc · Música i concerts")
     }
 
-    @Test fun `la capçalera del xat d'un vent porta el nom, sense la pastilla de l'ofici`() {
+    @Test fun `la capçalera del xat d'un vent porta el nom i una paraula de l'ofici`() {
         conversation(LightPal, xaloc)
         save("header-light")
         name("chat-header-pill", "Xaloc").assertIsDisplayed()
-        pillText("chat-header-pill", "Música i concerts").assertDoesNotExist()
+        pill("chat-header-pill").assertIsDisplayed()
+        ui.onNode(hasText("Música") and hasTestTag("role-pill"), useUnmergedTree = true).assertExists()
     }
 
     @Test fun `amb kit la pastilla duu la icona, sense kit no, i sense rol no hi ha pastilla`() {

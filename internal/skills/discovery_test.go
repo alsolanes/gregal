@@ -6,6 +6,14 @@ import (
 	"testing"
 )
 
+func TestChatAvatarGuide(t *testing.T) {
+	for _, q := range []string{"Per què l’avatar del xat sembla quiet?", "Why is the chat avatar still?", "On és el selector de model?"} {
+		if !strings.Contains(ProductBrief(q), "gregal-equip:") {
+			t.Error(q)
+		}
+	}
+}
+
 func TestProductDiscovery(t *testing.T) {
 	for q, id := range map[string]string{"Com puc detectar Hermes sense triar cap carpeta?": "importacio", "Com activo els esborranys automàtics?": "aprenentatge", "How do I share a skill?": "aprenentatge", "Com funciona la cerca semàntica?": "aprenentatge", "On surt Converteix-ho en una skill?": "bibliotecari", "Com puc millorar una skill?": "bibliotecari", "Com funciona el perfil detectat?": "importacio", "Com activo /persistent?": "persistent", "Com puc importar skills?": "importacio", "Hi ha cap vent Bibliotecari?": "bibliotecari", "What does the Librarian do?": "bibliotecari", "Com puc recuperar notes repetides del meu vent?": "bibliotecari", "Qui són els vents?": "equip", "Què és la Rotllana?": "grups", "On és la memòria?": "memoria", "Com creo rutines?": "feines", "Què és l’Estudi?": "estudi", "Com afegeixo connexions?": "connexions", "Com importo l’Ada d’Hermes?": "importacio"} {
 		if !strings.Contains(ProductBrief(q), "gregal-"+id+":") {

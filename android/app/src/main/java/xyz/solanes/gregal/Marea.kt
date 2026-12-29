@@ -283,8 +283,8 @@ class Frost internal constructor(internal val layer: GraphicsLayer, internal val
 }
 
 @Composable
-fun rememberFrost(): Frost? {
-    if (!LocalPal.current.glass || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+fun rememberFrost(enabled: Boolean = LocalPal.current.glass): Frost? {
+    if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
     val layer = rememberGraphicsLayer()
     val blurred = rememberGraphicsLayer()
     return remember(layer, blurred) { Frost(layer, blurred) }
@@ -296,6 +296,23 @@ fun Modifier.frostSource(frost: Frost?): Modifier = if (frost == null) this else
         frost.layer.record { this@drawWithContent.drawContent() }
         drawLayer(frost.layer)
     }
+
+// Only blur the small strip behind the editor, never the entire scrolling list.
+@Composable
+internal fun Modifier.chatGlass(frost: Frost?): Modifier {
+    if (frost == null) return this
+    var at by remember { mutableStateOf(Offset.Zero) }
+    return onGloballyPositioned { at = it.positionInRoot() }.drawBehind {
+        if (frost.layer.size.width == 0) return@drawBehind
+        val shift = frost.origin - at
+        val radius = 6.dp.toPx()
+        frost.blurred.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
+        frost.blurred.record {
+            translate(shift.x, shift.y) { drawLayer(frost.layer) }
+        }
+        drawLayer(frost.blurred)
+    }
+}
 
 @Composable
 fun Modifier.frostGlass(frost: Frost?): Modifier {
