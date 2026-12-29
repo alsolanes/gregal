@@ -464,7 +464,7 @@
  // 128: el vent reacciona amb el cos: assenteix quan envies (nod), s'hi acosta amb un esclat del seu color
  // quan arriba la resposta (lean) i fa que no quan falla o li dius que no (shake).
  function react(n,kind){if(!n)return;clearTimeout(n.reacting);n.querySelector('.vw-burst')?.remove();n.dataset.react=kind;
-  if(kind==='lean'){const burst=el('span','vw-burst');burst.setAttribute('aria-hidden','true');for(let i=0;i<10;i++){const s=el('i');s.style.setProperty('--i',String(i));burst.append(s);}n.append(burst);}
+  if(kind==='lean'&&n.dataset.at==='corner'){const burst=el('span','vw-burst');burst.setAttribute('aria-hidden','true');for(let i=0;i<10;i++){const s=el('i');s.style.setProperty('--i',String(i));burst.append(s);}n.append(burst);}
   n.reacting=setTimeout(()=>{if(n.dataset.react===kind)delete n.dataset.react;},1000);}
  // 101: el torn que acaba de tornar hi reacciona un sol cop: el render següent ja no.
  function cheerOn(n){const c=state.cheer;if(c&&c.thread===state.active?.id)react(n,c.kind==='done'?'lean':'shake');}
@@ -500,11 +500,13 @@
  // El fill (cara o estri) que es veu, no el que s'esvaeix.
  const live=(n,cls)=>[...n.children].find(c=>c.classList.contains(cls)&&!c.classList.contains('vw-fade-out'))||null;
  function propFor(mood){if(!props[mood])return null;const box=svgOf(['svg',{class:'vw-prop',viewBox:'0 0 40 40','aria-hidden':'true'},props[mood]]);box.dataset.kind=mood;box.style.setProperty('--vw-phase',phase());return box;}
+ // El nom i l’estat ja són al costat. A la capçalera només hi va el retrat.
+ const portrait=w=>w&&({...w,kit:'',specialty:'',plainHeader:true});
  function paintCorner(n=page?.querySelector('.vw-wind-corner')){if(!n)return;const mood=heldMood(n.dataset.wind,cornerMood(markState(),state.active?.id,n.dataset.wind),()=>paintCorner());if(n.dataset.mood===mood)return;n.dataset.mood=mood;
-  n.querySelector('.vw-burst')?.remove();swapIn(n,live(n,'vw-prop'),propFor(mood));
+  n.querySelector('.vw-burst')?.remove();swapIn(n,live(n,'vw-prop'),windCornerOn()?propFor(mood):null);
   // La plastilina canvia d'humor al seu lloc (s'hi fon); la cara dibuixada es fa de nou i es fon amb la vella.
   const now=live(n,'winds-face');if(now?.classList.contains('winds-clay')){root.gregalCharacters.mood(now,mood);return;}
-  const w=state.winds.find(w=>w.id===n.dataset.wind),next=clay(w,root.gregalWinds.face(w,true,mood));next.style.setProperty('--vw-phase',phase());swapIn(n,now,next);}
+  const w=state.winds.find(w=>w.id===n.dataset.wind),model=windCornerOn()?w:portrait(w),next=clay(model,root.gregalWinds.face(model,true,mood));next.style.setProperty('--vw-phase',phase());swapIn(n,now,next);}
  root.gregalWindChat={mix:mixHex,allow:allowPaint,mark:windMark,cornerMood,cornerAt,heldMood,turnKeyOf,turnFor,workingWinds};
  // Qui porta la conversa: el vent (l'únic, que vola a la cantonada) amb el seu estat, el nom i l'ofici. En un grup, les cares de qui hi és.
  // 128: el mateix per a tots els vents, Gregal inclòs; la cara i el nom obren el perfil.
@@ -514,7 +516,7 @@
    const slot=el('span','vw-owner-slot'),n=el('span','vw-wind-corner');n.dataset.wind=w.id;n.setAttribute('aria-hidden','true');slot.append(n);paintCorner(n);cheerOn(n);const mark=markLabel(w);
    mark.id='vw-wind-state';who.setAttribute('aria-describedby',mark.id);
    who.append(slot,el('strong','',w.name),mark);box.append(who,...tag(w));return box;}
-  const faces=el('span','vw-owner-faces');for(const w of members.slice(0,5))faces.append(root.gregalWinds.face(w,false,waitMood(w),24));const who=el('span','vw-owner-group');who.append(el('strong','',state.active?.name||t('Conversa en grup','Group conversation')),el('small','',members.map(w=>w.name).join(', ')));box.append(faces,who);box.title=members.map(w=>w.name).join(', ');return box;
+  const faces=el('span','vw-owner-faces');for(const w of members.slice(0,3))faces.append(root.gregalWinds.face(portrait(w),false,waitMood(w),24));const who=el('span','vw-owner-group');who.append(el('strong','',state.active?.name||t('Conversa en grup','Group conversation')),el('small','',members.map(w=>w.name).join(', ')));box.append(faces,who);box.title=members.map(w=>w.name).join(', ');return box;
  }
  function render(){
   if(!mounted)return;

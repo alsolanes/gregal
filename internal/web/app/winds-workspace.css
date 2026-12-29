@@ -617,6 +617,9 @@ html body:is(.shell-winds,.winds-side) .vw-nav-item:focus-visible, html body:is(
 .vw-owner-faces { display:inline-flex; flex:none; }
 .vw-owner-faces > .winds-face { width:24px; height:24px; margin-right:-7px; border-radius:50%; box-shadow:0 0 0 2px var(--bg); }
 .vw-owner-faces > .winds-face:last-child { margin-right:2px; }
+.vw-top .vw-owner-faces > .winds-face { margin-right:0; border-radius:0; box-shadow:none; }
+.vw-top .vw-owner-faces .wf-badge,
+.vw-top .vw-wind-corner:not([data-at="corner"]) :is(.vw-prop,.wf-badge,.wf-prop,.vw-burst) { display:none; }
 /* La pastilla de l'ofici (la `.tag` de mockups/vents-layout.html): el fons és el
    color del vent i les lletres el barregen amb la tinta del tema, perquè els
    colors pastel es llegeixin tant en clar com en fosc. Un rol llarg s'escurça; la
