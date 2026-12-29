@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"gregal/internal/procs"
 	"gregal/internal/tools"
 )
 
@@ -19,6 +20,18 @@ import (
 //
 // Va a bash_background i no a screenshot perquè executa una ordre: així hi
 // passen tots els permisos de les ordres sense tocar-ne cap.
+
+// titolDeFinestra neteja capture. Un model que el pren per la redirecció de
+// la sortida («stdout», «both») no parla de cap finestra: el servidor que
+// volia engegar esperava 45 segons i després es tancava.
+func titolDeFinestra(capture string) string {
+	t := strings.TrimSpace(capture)
+	switch strings.ToLower(t) {
+	case "stdout", "stderr", "both", "output", "true", "false", "none":
+		return ""
+	}
+	return t
+}
 
 const (
 	// capturaEspera és el que s'espera que l'app obri la finestra.
@@ -49,11 +62,8 @@ func engegaICaptura(ctx context.Context, session, dir, cmd, title string, settle
 	}
 	path, err := tools.ShotNewWindow(ctx, title, jaHiEren, capturaEspera, tempsDePintar(settle), p.IsRunning)
 	if err != nil {
-		// Sense finestra no hi ha res a mirar: es tanca i es diu què ha
-		// escrit el procés, que sol ser el perquè (un pànic en arrencar).
-		p.Kill()
-		p.Wait(2 * time.Second)
-		return "", nil, fmt.Errorf("capture: %v\n%s\n%s", err, p.Describe(), strings.TrimSpace(p.Tail(40)))
+		out, err := senseFinestra(ctx, p, err)
+		return out, nil, err
 	}
 	dataURL, err := tools.ReadImageDataURL(path)
 	if err != nil {
@@ -65,4 +75,18 @@ func engegaICaptura(ctx context.Context, session, dir, cmd, title string, settle
 	}
 	p.Kill()
 	return "captura adjunta: " + path + " · app tancada", []string{dataURL}, nil
+}
+
+// senseFinestra decideix què se'n fa, d'un procés que no ha obert cap
+// finestra. Si encara corre pot ser bo (un servidor engegat amb capture per
+// error): es deixa viu i es diu. Si ha petat, la seva sortida en sol ser el
+// perquè.
+func senseFinestra(ctx context.Context, p *procs.Proc, motiu error) (string, error) {
+	if ctx.Err() == nil && p.IsRunning() {
+		return fmt.Sprintf("engegat en segon pla amb id %s, sense captura (%v). Continua en marxa: llegeix-ne la sortida amb bash_output i tanca'l amb bash_kill si no el necessites.\n%s",
+			p.ID, motiu, strings.TrimSpace(p.Tail(40))), nil
+	}
+	p.Kill()
+	p.Wait(2 * time.Second)
+	return "", fmt.Errorf("capture: %v\n%s\n%s", motiu, p.Describe(), strings.TrimSpace(p.Tail(40)))
 }

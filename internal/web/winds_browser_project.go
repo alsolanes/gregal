@@ -164,7 +164,7 @@ func (b *windSiteChecks) prepare(ctx context.Context, s *Server, args string) (s
 		}
 		file, fragment, _ := strings.Cut(strings.TrimPrefix(requested, "//"), "#")
 		if !strings.Contains(file, "/") || !siteAsset(file) || (path.Ext(file) != ".html" && path.Ext(file) != ".htm") {
-			return errors.New("use browser open with url project:folder/index.html inside the projects folder")
+			return errors.New("browser opens project pages only from a folder inside the projects folder (project:folder/index.html). For a page anywhere else, do not move it: use screenshot with target page and its path")
 		}
 		dir, err := siteDirectory(projectesDir(), path.Dir(file))
 		if err != nil {

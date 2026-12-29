@@ -66,6 +66,11 @@ func TestLiveBrowserEngine(t *testing.T) {
 <button id="l" onclick="location.href='gregalprova:script'">quatre</button><button id="w" onclick="window.open('gregalprova:finestra')">cinc</button>`)
 			return
 		}
+		if r.URL.Path == "/smooth" {
+			_, _ = fmt.Fprint(w, `<!doctype html><title>Suau</title><style>html{scroll-behavior:smooth}</style><div style="height:3000px"></div>
+<button id="lluny" onclick="document.title='clicat ' + ++window.n">Envia</button><script>window.n=0</script><div style="height:2000px"></div>`)
+			return
+		}
 		if r.URL.Path == "/other" {
 			fmt.Fprint(w, `<!doctype html><title>Una altra</title><h1>Pestanya nova</h1>`)
 			return
@@ -233,6 +238,12 @@ func TestLiveBrowserEngine(t *testing.T) {
 	}
 	if v, err := b.evalString(`document.getElementById("nom").value`); err != nil || v != "" {
 		t.Fatalf("unexpected text after redirect: %q, %v", v, err)
+	}
+
+	// Amb desplaçament suau, el clic s'ha de fer quan el botó ja és a lloc.
+	do("open", map[string]any{"url": srv.URL + "/smooth"})
+	if out := do("click", map[string]any{"target": "#lluny"}); !strings.Contains(out, "clicat 1") {
+		t.Fatalf("el clic no ha arribat al botó: %s", out)
 	}
 }
 

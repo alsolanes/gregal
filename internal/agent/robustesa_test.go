@@ -128,7 +128,7 @@ func TestFinalAmbResumEsLaResposta(t *testing.T) {
 	tn.Seguent()
 	c := cridaProva("r1", "read", `{"path":"a.go"}`)
 	tn.RepPas("", []llm.ToolCall{c}, nil)
-	finsAExecuta(t, tn, []Execucio{{Call: c, Sortida: "x"}})
+	finsAExecuta(t, tn, []Execucio{{Call: c, Sortida: "ERROR: not found"}})
 	if p := tn.Seguent(); p.Ordre != OrdreAmplia {
 		t.Fatalf("expected the extension question, got %d", p.Ordre)
 	}

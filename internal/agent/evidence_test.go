@@ -43,11 +43,11 @@ func TestEvidenceWindowMotor(t *testing.T) {
 		t.Fatal(evs)
 	}
 	tn.RepExecucions([]Execucio{{Call: cridaProva("2", "read", "{}"), Sortida: "file two"}})
-	if tn.potAmpliar() {
+	if tn.avenca() {
 		t.Fatal("search alone unlocked another extension")
 	}
 	tn.RepExecucions([]Execucio{{Call: cridaProva("3", "edit", "{}"), Sortida: "done", Diff: "+fix"}})
-	if !tn.potAmpliar() {
+	if !tn.avenca() {
 		t.Fatal("new edit did not unlock extension")
 	}
 }

@@ -196,6 +196,9 @@ func continuaTallatDe(ctx context.Context, clau string, msgs []Message, maxToken
 		if le == nil {
 			return lliuraFallada(ctx, acc.String(), text, calls, err, emet)
 		}
+		if eines {
+			le.Text, le.Calls = cridesCrues(le.Text, le.Calls)
+		}
 		le.Text = junta(le.Text)
 		if !le.Partial {
 			emet(le.Text)

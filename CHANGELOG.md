@@ -3,6 +3,11 @@
 ## Unreleased
 
 - El navegador que engega Gregal es tanca sempre amb ell, també si el procés s’atura de cop. Abans podien quedar desenes de Chromes invisibles ocupant processador i memòria.
+- **Fitxers llargs amb Mistral, sencers.** Quan el límit de sortida talla el fitxer que s'està escrivint, Codi i els vents el tornen a demanar sencer. Abans podia quedar sense el principi, i la crida a mitges sortia al xat.
+- **Codi, feines llargues sense interrupcions.** Mentre hi hagi avenços, Codi continua fins que acaba i ja no s'atura cada pocs passos a decidir si segueix. Tampoc no deixa la feina a mitges per falta de marge ni dona per esgotada una feina enllestida.
+- **Codi, cerques llargues quan calen.** El límit de 15 segons es pot ampliar si la cerca demana més temps.
+- **Els servidors de prova es mantenen oberts.** Si Codi demana una captura i no apareix cap finestra, el programa que ha engegat continua en marxa.
+- **Els clics arriben al botó.** A les pàgines amb desplaçament suau, l'agent podia clicar abans d'arribar-hi i pensar-se que el formulari no funcionava.
 
 ## v2.1.95 - 2026-12-29 - Nou xat de Gregal Vents per a Android
 
