@@ -4,6 +4,12 @@
 
 - El navegador que engega Gregal es tanca sempre amb ell, també si el procés s’atura de cop. Abans podien quedar desenes de Chromes invisibles ocupant processador i memòria.
 
+## v2.1.98 - 2026-12-29 - Persistent al fil i Objectiu en segon pla
+
+- Al web, a l’escriptori i a Android, el selector del xat permet triar Normal, Persistent o Objectiu. Amb /persistent, Codi i els vents en converses privades mantenen el context, les eines i els permisos del fil i poden revisar la resposta abans de mostrar-la. Amb /normal tornes al mode habitual.
+- Amb /objectiu o /goal, cada encàrrec es treballa en segon pla amb una revisió per rondes. Gregal té en compte el temps restant i detecta quan les rondes es repeteixen sense aportar proves noves.
+- Després d’un reinici, les redaccions d’Objectiu sense eines ni límit de cost es poden reprendre una vegada si encara queden temps i rondes. Les feines amb eines requereixen una represa manual.
+
 ## v2.1.97 - 2026-12-29 - Privacitat als xats compartits i selector de model a Android
 
 - Els xats compartits de Vents separen les instruccions i el rol privats del perfil públic. El cap de gabinet fa servir la identitat del grup. Una salutació senzilla ja no reprèn temes anteriors i les opcions suggerides pels vents queden fora del context de la conversa.

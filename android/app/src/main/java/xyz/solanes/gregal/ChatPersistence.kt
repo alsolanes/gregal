@@ -7,12 +7,22 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.update
 
-internal data class ChatPersistence(val enabled: Boolean = false, val sending: Boolean = false, val task: String = "", val revision: Long = 0)
+internal data class ChatPersistence(val enabled: Boolean = false, val sending: Boolean = false, val task: String = "", val revision: Long = 0, val inline: Boolean = false)
+
+internal fun ChatPersistence.selectMode(command: String) = copy(
+    enabled = command.lowercase() in listOf("/goal", "/objectiu") && !enabled,
+    inline = command.equals("/persistent", true) && !inline,
+    revision = revision + 1, task = ""
+)
+
+internal fun GregalViewModel.inlineMode(key: String) = persistentChats.value["$companionEpoch:$key"]?.inline == true
+
+private fun privateComposer(key: String) = key.startsWith("wind:") || key.startsWith("code:") || key.startsWith("home:")
 
 internal enum class PersistentChatAction { TOGGLE, TASK }
 
 internal fun persistentAction(text: String, enabled: Boolean): PersistentChatAction? = when {
-    ImageRefs.strip(text).trim().equals("/persistent", true) -> PersistentChatAction.TOGGLE
+    ImageRefs.strip(text).trim().lowercase() in listOf("/persistent", "/goal", "/objectiu", "/normal") -> PersistentChatAction.TOGGLE
     enabled && text.isNotBlank() -> PersistentChatAction.TASK
     else -> null
 }
@@ -47,10 +57,11 @@ internal fun GregalViewModel.chatPersistence(
             notify(if (en) "Persistent requires a server" else "El mode persistent necessita un servidor")
             return true
         }
-        persistentChats.update { it + (id to mode.copy(enabled = !mode.enabled, revision = mode.revision + 1, task = "")) }
-        notify(if (mode.enabled) {
-            if (en) "Persistent off" else "Mode persistent desactivat"
-        } else if (en) "Persistent on · /persistent to turn off" else "Mode persistent actiu · /persistent per desactivar")
+        if (task.equals("/persistent", true) && !privateComposer(key)) {
+            notify(if (en) "Persistent requires a private thread" else "Persistent necessita un fil privat")
+            return true
+        }
+        persistentChats.update { it + (id to mode.selectMode(task)) }
         return true
     }
     if (mode.sending || task.isBlank()) return true
@@ -80,6 +91,7 @@ internal fun GregalViewModel.chatPersistence(
                 notify(if (en) "Check the model and workspace in Work" else "Revisa el model i el projecte a Feina")
                 return@launch
             }
+            if (index.draftRecovery && spec.scope == "draft") body.put("autoRecover", true)
             posted = true
             val detail = withContext(Dispatchers.IO) { api.persistentSubmit(body) }
             if (!isCompanionOrigin(source, epoch)) return@launch
@@ -103,7 +115,8 @@ internal fun GregalViewModel.chatPersistence(
 internal fun PersistentHint(vm: GregalViewModel, key: String, lang: String) {
     val modes by vm.persistentChats.collectAsState()
     val id = vm.companionEpoch.toString() + ":" + key
-    val mode = modes[id] ?: return
+    if (vm.conn.value.local) return
+    val mode = modes[id] ?: ChatPersistence()
     DisposableEffect(vm, id) {
         onDispose {
             vm.persistentChats.update { all ->
@@ -112,13 +125,25 @@ internal fun PersistentHint(vm: GregalViewModel, key: String, lang: String) {
             }
         }
     }
-    if (mode.enabled || mode.sending) {
-        TextButton(onClick = { vm.openPersistent("", mode.task) }, enabled = !mode.sending) {
+    val en = lang == "en"
+    androidx.compose.foundation.layout.Row {
+        TextButton(onClick = {
+            val command = when {
+                mode.enabled -> "/normal"
+                mode.inline || !privateComposer(key) -> "/goal"
+                else -> "/persistent"
+            }
+            vm.persistentChats.update { it + (id to mode.selectMode(command)) }
+        }, enabled = !mode.sending) {
             Text(when {
-                mode.sending -> if (lang == "en") "Persistent · Sending…" else "Persistent · Enviant…"
-                mode.task.isNotEmpty() -> if (lang == "en") "Persistent · View task" else "Persistent · Veure la feina"
-                else -> if (lang == "en") "Persistent · On" else "Persistent · Actiu"
+                mode.sending -> if (en) "Sending…" else "Enviant…"
+                mode.inline -> "Persistent"
+                mode.enabled -> if (en) "Goal · Background" else "Objectiu · Segon pla"
+                else -> "Normal"
             }, fontSize = GregalSize.caption)
+        }
+        if (mode.task.isNotEmpty()) TextButton(onClick = { vm.openPersistent("", mode.task) }) {
+            Text(if (en) "View task" else "Veure la feina", fontSize = GregalSize.caption)
         }
     }
 }

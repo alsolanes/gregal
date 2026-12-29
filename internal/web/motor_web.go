@@ -205,6 +205,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		cp.ToolLookup = true
 		pol = &cp
 	}
+	follow := followFor(runCtx)
 	torn := agent.NouTorn(agent.OpcionsTorn{
 		Cfg: cfg, Pol: pol, Mode: mode, Tasca: task, MaxSteps: maxSteps, Usage: uso,
 		Ctx: runCtx, Sessio: s.id, Workspace: workspace, RespondreAl: respondreAl,
@@ -420,8 +421,25 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 				}
 				specs = lookup.With(core)
 			}
-			content, raonament, calls, err := cond.PasModel(ctx, pas, localToolMenu(p.BaseURL, specs),
-				func(tok string) { emit("token", map[string]string{"text": tok}) }, nil)
+			pas.Hist = follow.prompt(pas.Hist)
+			menu := localToolMenu(p.BaseURL, specs)
+			streamText := func(tok string) { emit("token", map[string]string{"text": tok}) }
+			draftStream := streamText
+			hold := follow.pending()
+			if hold {
+				draftStream = func(string) {}
+			}
+			content, raonament, calls, err := cond.PasModel(ctx, pas, menu, draftStream, nil)
+			if review, ok := follow.check(pas.Hist, content, calls, err); ok && ctx.Err() == nil {
+				history := pas.Hist
+				pas.Hist = review
+				content, raonament, calls, err = cond.PasModel(agent.WithStepEvidence(ctx, history), pas, menu, streamText, nil)
+				if repeatsFollowCall(history, calls) {
+					content, calls, err = "", nil, errFollowReplay
+				}
+			} else if hold && content != "" && err == nil && ctx.Err() == nil {
+				streamText(content)
+			}
 			interromput := fiCrida()
 			tallaPas()
 			if interromput && runCtx.Err() == nil {

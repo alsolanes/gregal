@@ -45,6 +45,7 @@ func (s *Server) handleV2RunCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
+		Persistent     bool     `json:"persistent"`
 		Task           string   `json:"task"`
 		Images         []string `json:"images"`
 		Mode           string   `json:"mode"`
@@ -91,7 +92,7 @@ func (s *Server) handleV2RunCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	exec := s.turnExecutor(turnOpts{
-		task: strings.TrimSpace(req.Task), imgs: imgs, mode: req.Mode,
+		task: strings.TrimSpace(req.Task), imgs: imgs, mode: req.Mode, persistent: req.Persistent,
 		workspace: ws,
 		emit:      func(event string, value any) { s.recordActive(event, value) },
 	})

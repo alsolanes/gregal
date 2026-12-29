@@ -22,7 +22,7 @@ internal data class PersistentIndex(
     val models: Map<String, PersistentModel> = emptyMap(),
     val workspace: String = "", val hasLocal: Boolean = false, val gated: Boolean = false,
     val maxMinutes: Int = 0, val maxRounds: Int = 0, val maxSteps: Int = 0, val maxCost: Double = 0.0,
-    val checks: List<String> = emptyList(), val windDrafts: Boolean = false,
+    val checks: List<String> = emptyList(), val windDrafts: Boolean = false, val draftRecovery: Boolean = false,
 )
 
 @Serializable

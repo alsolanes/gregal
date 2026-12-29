@@ -661,7 +661,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 modeChips()
                 PersistentHint(vm, persistentKey, lang)
                 val queued by vm.queue.collectAsState()
-                QueuedMessages(queued, lang, canSteer = sending, onSteer = { vm.steerQueued(it) }, onRemove = { vm.removeQueued(it) })
+                QueuedMessages(queued.map { it.text }, lang, canSteer = sending, onSteer = { vm.steerQueued(it) }, onRemove = { vm.removeQueued(it) })
                 if (busy && input.isNotBlank()) {
                     Text(tr(lang, "app.steer.hint"), color = Faint, fontSize = GregalSize.label,
                         modifier = Modifier.padding(start = 26.dp, bottom = 2.dp))
@@ -684,7 +684,11 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 if (persistentInput()) return@SendStopButton
                                 follow.send()
-                                if (home) vm.newCodeChat { home = false; vm.submit(consumeInput()) } else vm.submit(consumeInput())
+                                val persistent = vm.inlineMode(persistentKey)
+                                if (home) vm.newCodeChat {
+                                    home = false
+                                    vm.submit(consumeInput(), persistent = persistent)
+                                } else vm.submit(consumeInput(), persistent = persistent)
                             },
                             onInterrupt = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)

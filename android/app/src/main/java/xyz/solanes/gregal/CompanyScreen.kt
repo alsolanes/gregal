@@ -550,7 +550,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                             choiceOfWind = recipient
                             if (!vm.chatPersistence("home:" + recipient.id, text, wind = recipient.id,
                                 current = ::current) { if (current()) askText.value = "" } &&
-                                vm.startWindConversation(recipient.id, text, initialThinking = level) { failed ->
+                                vm.startWindConversation(recipient.id, text, initialThinking = level, persistent = vm.inlineMode("home:" + recipient.id)) { failed ->
                                     drafts.restoreHome(recipient, addressed.name, failed)
                                 }) askText.value = ""
                         },

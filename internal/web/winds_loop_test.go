@@ -211,3 +211,45 @@ func TestWindLoopRepliesOnlyConsumeHandoffsOnce(t *testing.T) {
 		t.Fatalf("consumed %d times", consumed.Load())
 	}
 }
+
+func TestFollowThroughWindHidesDraft(t *testing.T) {
+	var count atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ Messages []llm.Message }
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+		}
+		answer := "first draft"
+		if count.Add(1) == 2 {
+			answer = "checked answer"
+			if len(req.Messages) < 4 || req.Messages[len(req.Messages)-2].Content != "first draft" {
+				t.Error("missing draft")
+			}
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprintf(w, `data: {"choices":[{"delta":{"content":%q}}]}
+
+data: [DONE]
+
+`, answer)
+	}))
+	defer srv.Close()
+	s := goalTestServer(t)
+	p := config.Provider{BaseURL: srv.URL + "/v1"}
+	s.cfg.Providers["p"] = p
+	role := s.cfg.Roles["chat"]
+	role.Provider = "p"
+	var tokens strings.Builder
+	events := &windLoopEvents{send: func(kind, text string) {
+		if kind == "token" {
+			tokens.WriteString(text)
+		}
+	}}
+	ctx, cancel := withFollow(t.Context(), 2)
+	defer cancel()
+	m := windLoopModel{server: s, provider: p, role: role, events: events, times: &loopTemps{}, specs: func() []llm.ToolSpec { return nil }, follow: followFor(ctx)}
+	answer, _, err := m.step(ctx, []llm.Message{{Role: "user", Content: "Resumeix la conversa"}})
+	if err != nil || answer != "checked answer" || tokens.String() != answer || count.Load() != 2 {
+		t.Fatalf("%q %q %v %d", answer, tokens.String(), err, count.Load())
+	}
+}

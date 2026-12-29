@@ -314,29 +314,60 @@ window.gregalPersistent=showPersistent;
 // Mode belongs to the composer thread. Changing it never stops submitted work.
 const chatModes=new Map();
 const mountedChat=new WeakMap();
-function mountChat(input,key){
+function mountChat(input,key,allowInline=true){
   if(!input)return;
   const previous=mountedChat.get(input);
   if(previous?.key===key)return;
-  previous?.node.remove();
+  if(previous){
+    const stale=chatModes.get(previous.key);
+    if(stale?.node===previous.node){
+      stale.node=null;
+      if(!stale.inline&&!stale.enabled&&!stale.sending)chatModes.delete(previous.key);
+    }
+    previous.node.receipt?.remove();
+    previous.node.remove();
+  }
   const node=document.createElement('button');
   node.type='button';node.className='pr-inline';node.hidden=true;
   const row=input.closest('form')?.querySelector('.composer-row');
   if(row)row.prepend(node);else input.before(node);
-  mountedChat.set(input,{key,node});
+  mountedChat.set(input,{key,node,allowInline});
+  const mode=chatModes.get(key)||{enabled:false};
+  chatModes.set(key,mode);
+  mode.node=node;
   node.onclick=()=>{
-    const mode=chatModes.get(key);
-    if(mode?.id)showPersistent({taskID:mode.id});
-    else input.focus();
+    if(mode.sending)return;
+    switchMode(mode,mode.enabled?'normal':mode.inline||!allowInline?'goal':'persistent');
+    input.focus();
+    input.dispatchEvent(new Event('input'));
   };
-  if(chatModes.has(key)){chatModes.get(key).node=node;paintMode(chatModes.get(key));}
+  paintMode(mode);
+}
+function switchMode(mode,command){
+  const inline=command==='persistent'&&!mode.inline;
+  const enabled=(command==='goal'||command==='objectiu')&&!mode.enabled;
+  Object.assign(mode,{inline,enabled,pending:null,error:'',label:'',id:''});
+  paintMode(mode);
 }
 function paintMode(mode){
   const node=mode.node;
   if(!node)return;
-  node.hidden=!mode.enabled&&!mode.error&&!mode.sending;
-  node.textContent=mode.error||['Persistent',mode.sending?t('Enviant…','Sending…'):mode.label||t('Actiu','On')].join(' · ');
-  node.title=t('/persistent per desactivar','Type /persistent to turn off');
+  node.hidden=false;
+  node.setAttribute?.('aria-pressed',String(!!(mode.enabled||mode.inline)));
+  node.textContent=mode.error||(mode.sending?t('Enviant…','Sending…'):mode.inline?'Persistent':
+    mode.enabled?t('Objectiu','Goal'):'Normal');
+  if(mode.id&&!node.receipt&&node.after){
+    const receipt=document.createElement('button');
+    receipt.className='pr-inline';receipt.type='button';
+    receipt.onclick=()=>showPersistent({taskID:mode.id});
+    node.after(receipt);node.receipt=receipt;
+  }
+  if(node.receipt){
+    node.receipt.hidden=!mode.id;
+    node.receipt.textContent=mode.label||t('Veure la feina','View task');
+  }
+  node.title=mode.enabled?t('Feina independent · Veure a Feina → Persistent · Clica per tornar a Normal','Independent task · See Work → Persistent · Click for Normal'):
+    mode.inline?t('Continua al fil · Clica per passar a Objectiu','Stay in thread · Click for Goal'):t('Canvia el mode','Change mode');
 }
 function updateChatTasks(tasks){
   for(const mode of chatModes.values()){
@@ -351,7 +382,7 @@ function updateChatTasks(tasks){
 // The visible action and submit must agree even if the wind is in the middle of a turn.
 function chatIntent(key,value){
   const text=value.trim();
-  if(/^\/persistent$/i.test(text))return 'toggle';
+  if(/^\/(persistent|goal|objectiu|normal)$/i.test(text))return 'toggle';
   return text&&chatModes.get(key)?.enabled?'draft':'';
 }
 function sendChat(input,key,scope,attachments,clearDraft,wind=''){
@@ -359,8 +390,8 @@ function sendChat(input,key,scope,attachments,clearDraft,wind=''){
   const text=input.value.trim(),toggle=chatIntent(key,text)==='toggle';
   let mode=chatModes.get(key);
   if(!toggle&&!mode?.enabled)return false;
-  mountChat(input,key);
-  if(!mode){mode={enabled:false};chatModes.set(key,mode);}
+  mountChat(input,key,scope==='code'||!!wind);
+  mode=chatModes.get(key);
   const mount=mountedChat.get(input);
   mode.node=mount.node;
   const current=()=>mountedChat.get(input)===mount&&input.isConnected&&input.value.trim()===text;
@@ -369,13 +400,16 @@ function sendChat(input,key,scope,attachments,clearDraft,wind=''){
     input.value='';clearDraft?.();input.dispatchEvent(new Event('input'));
   };
   if(toggle){
-    mode.enabled=!mode.enabled;mode.pending=null;mode.error='';clear();paintMode(mode);
-    if(!mode.enabled&&!mode.sending)chatModes.delete(key);
+    const command=text.slice(1).toLowerCase();
+    if(command==='persistent'&&!mount.allowInline){
+      mode.error=t('Persistent requereix un fil privat','Persistent requires a private thread');paintMode(mode);return true;
+    }
+    switchMode(mode,command);clear();
     return true;
   }
   if(mode.sending||!text)return true;
   if(hasAttachments()||text.length>6000){
-    mode.error=t('Persistent admet text de fins a 6.000 caràcters, sense adjunts.','Persistent takes up to 6,000 characters of text without attachments.');
+    mode.error=t('Objectiu admet text de fins a 6.000 caràcters, sense adjunts.','Goal takes up to 6,000 characters of text without attachments.');
     paintMode(mode);return true;
   }
   const pending=mode.pending={};
@@ -384,12 +418,12 @@ function sendChat(input,key,scope,attachments,clearDraft,wind=''){
     try{
       const info=await request(),worker=info.models[scope];
       if(mode.pending!==pending||!current())return;
-      if(hasAttachments())throw new Error(t('Treu els adjunts per enviar en mode persistent.','Remove attachments to send in persistent mode.'));
+      if(hasAttachments())throw new Error(t('Treu els adjunts per enviar en mode Objectiu.','Remove attachments to send in Goal mode.'));
       const assigned=scope==='draft'&&wind;
       if(assigned&&!info.windDrafts)throw new Error(explain('wind_unsupported'));
       if(info.gated||!worker?.allowed||scope==='code'&&!info.workspace)throw new Error(explain(info.gated?'setup':!worker?.allowed?'model':'workspace'));
       const task=await request('',{action:'start',target:worker.target,reviewTarget:worker.target,
-        workspace:scope==='draft'?'':info.workspace,...(assigned?{wind}:{}),
+        workspace:scope==='draft'?'':info.workspace,...(scope==='draft'&&info.draftRecovery?{autoRecover:true}:{}),...(assigned?{wind}:{}),
         spec:{task:text,scope,criteria:[],reviewer:false,rounds:Math.min(MAX_ROUNDS,info.maxRounds),minutes:Math.min(120,info.maxMinutes)}});
       mode.id=task.id;mode.label=t('Veure la feina','View task');
       if(mode.pending===pending)clear();
@@ -397,11 +431,16 @@ function sendChat(input,key,scope,attachments,clearDraft,wind=''){
     }catch(e){if(mode.pending===pending)mode.error=e.message;}
     finally{
       mode.sending=false;mode.pending=null;paintMode(mode);
-      if(!mode.enabled)chatModes.delete(key);
+
     }
   })();
   return true;
 }
-window.gregalPersistentChat={mount:mountChat,send:sendChat,intent:chatIntent};
+function inherit(key){
+  const mode=chatModes.get(key)||{};
+  if(!mode.enabled&&!mode.inline){chatModes.set(key,mode);switchMode(mode,'persistent');}
+}
+mountChat(document.getElementById('in'),'code:'+(window.gregalSession||'default'));
+window.gregalPersistentChat={inherit,mount:mountChat,send:sendChat,intent:chatIntent,active:key=>!!chatModes.get(key)?.inline};
 document.addEventListener('gregal:session',e=>mountChat(document.getElementById('in'),'code:'+e.detail.id));
 document.addEventListener('gregal:session-closed',e=>chatModes.delete('code:'+e.detail.id));

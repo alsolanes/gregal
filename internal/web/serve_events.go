@@ -67,6 +67,7 @@ func sseWithHeartbeat(w http.ResponseWriter, ctx context.Context, interval time.
 }
 
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
+	s.recoverDrafts()
 	conversation := r.URL.Query().Get("conversation") == "1"
 	transcriptLimit := 50
 	if conversation {

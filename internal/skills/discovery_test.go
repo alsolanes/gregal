@@ -87,6 +87,12 @@ func TestWindCourtesyDiscovery(t *testing.T) {
 	}
 }
 
+func TestPersistentGoalDiscovery(t *testing.T) {
+	if b := ProductBrief("Com puc enviar un objectiu en segon pla i després tornar al mode persistent del fil?"); !strings.Contains(b, "/objectiu") || !strings.Contains(b, "mateix fil") {
+		t.Fatal(b)
+	}
+}
+
 func TestPersistentWindDiscovery(t *testing.T) {
 	for _, q := range []string{"Amb /persistent també farà servir les skills de l’Ada?", "Can my wind read a skill in persistent mode?", "On toco per obrir la feina persistent des del xat?", "Can I pick a different wind for a persistent task?"} {
 		b := ProductBrief(q)

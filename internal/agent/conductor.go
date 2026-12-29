@@ -115,7 +115,7 @@ func (c *Conductor) pasModel(ctx context.Context, p Pas, specs []llm.ToolSpec, o
 	content, calls, _, err = c.Client.ChatStreamWithToolsFO(pctx, c.Cfg.PrimTarget(pp, r), c.Cfg.FallbackTarget(r), messages,
 		r.Temperature, stepOutputLimit(c.Cfg, r, p.promptSize), specs, onText, onReason, c.OnFallback)
 	if err == nil && len(calls) == 0 {
-		content = CheckModelAnswer(pctx, c.Client, c.Cfg, pp.BaseURL, r.Model, c.Dir, p.Hist, content, onText)
+		content = CheckModelAnswer(pctx, c.Client, c.Cfg, pp.BaseURL, r.Model, c.Dir, StepEvidence(pctx, p.Hist), content, onText)
 	}
 	return content, raonament, calls, ModelError(stepCtx, err)
 }
