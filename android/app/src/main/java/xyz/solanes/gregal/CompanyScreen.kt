@@ -3,7 +3,7 @@ package xyz.solanes.gregal
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.runtime.key
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
@@ -382,6 +382,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
         // La barra de baix (BottomNav.kt): Inici, Avui, Xats, l'equip i Codi. Fora
         // mentre cerques o escrius, que el teclat ja ocupa aquest lloc.
         val typing = rememberKeyboardOpen()
+        val inboxHeader = rememberInboxHeader(inInbox && !typing && !searching && query.isEmpty(), inboxFilter)
         val shelfCounts = rememberShelfCounts(conn, (manage || homeThread) && profile == null && !importing && !LocalOffline.current, winds)
         val results = remember(lang, winds, windSearch) { directoryResults(lang, winds, windSearch) }
         val selected = if (manage) NavDest.Winds else if (tab == NavDest.Today) NavDest.Chats else tab
@@ -454,8 +455,10 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                             Icon(Icons.Rounded.CleaningServices, if (lang == "en") "Tidy up" else "Posa ordre", tint = Muted)
                         }
                     } else if (tab == "chats" || (tab == "home" && winds.isEmpty())) {
-                        StudioHeader(askCopy(lang, NavDest.Chats), lang, openDrawer, userName)
-                        StudioSearch(lang, query) { query = it; searching = it.isNotBlank() }
+                        InboxHeader(inboxHeader) {
+                            StudioHeader(askCopy(lang, NavDest.Chats), lang, openDrawer, userName)
+                            StudioSearch(lang, query) { query = it; searching = it.isNotBlank() }
+                        }
                     } else if (showingToday) {
                         GregalTopBar(navLabel(lang, NavDest.Today), lang, onBack = { tab = NavDest.Chats })
                     } else GregalTopBar(if (backHome) askCopy(lang, tab) else tr(lang, "app.vents.title"), lang, onMenu = openDrawer)
@@ -656,7 +659,7 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
                     glanceMessage = avuiGlanceMsg,
                 )
             } else LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(pad),
+                modifier = Modifier.fillMaxSize().padding(pad).nestedScroll(inboxHeader),
                 // Otherwise Compose follows the first visible Codi row far down into All.
                 state = rememberInboxList(if (manage) "directory" else tab, inboxFilter, if (manage) "" else inboxQuery),
                 contentPadding = PaddingValues(bottom = if (manage) 24.dp else 92.dp),

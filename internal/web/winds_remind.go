@@ -453,9 +453,13 @@ type windMessageLinks struct {
 // postWindMessageLinked fa parlar el vent amb el missatge lligat al seu run i
 // resultats. Torna l'id del missatge.
 func postWindMessageLinked(s *Server, w companion.Wind, source, job, text string, l windMessageLinks) string {
+	kind := automaticKind(source)
+	if kind != "" && (strings.TrimSpace(text) == "" || (source != "remind" && companion.EmptyWindNote(text))) {
+		return ""
+	}
 	hist := windHistory(s, w.ID)
 	hist.mu.Lock()
-	msg := llm.Message{Role: "assistant", Content: text, Ts: time.Now().Unix(), ID: newMessageID(),
+	msg := llm.Message{Role: "assistant", Kind: kind, Content: text, Ts: time.Now().Unix(), ID: newMessageID(),
 		RelatedRunID: l.RunID, ResultRefs: l.Refs}
 	history := append(append([]llm.Message(nil), hist.messages...), msg)
 	if err := saveWindHistoryTo(s, w, hist.name, history); err == nil {

@@ -1,5 +1,10 @@
 package xyz.solanes.gregal
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -10,6 +15,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +37,44 @@ import androidx.compose.ui.unit.*
 
 internal val StudioPaper: Color @Composable get() = if (Pagina.luminance() > .8f) Color.White else Pagina
 internal val StudioTeal = Color(0xFF00776F)
+
+@Composable
+internal fun InboxHeader(scroll: InboxHeaderScroll, content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.statusBarsPadding()) {
+        AnimatedVisibility(
+            visible = scroll.visible,
+            enter = expandVertically(tween(180), expandFrom = Alignment.Bottom),
+            exit = shrinkVertically(tween(160), shrinkTowards = Alignment.Bottom),
+        ) { Column(content = content) }
+    }
+}
+
+@Composable
+internal fun rememberInboxHeader(enabled: Boolean, filter: String): InboxHeaderScroll {
+    val threshold = with(LocalDensity.current) { 12.dp.toPx() }
+    return remember(enabled, filter, threshold) { InboxHeaderScroll(enabled, threshold) }
+}
+
+internal class InboxHeaderScroll(private val enabled: Boolean, private val threshold: Float) : NestedScrollConnection {
+    var visible by mutableStateOf(true)
+        private set
+    private var distance = 0f
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (!enabled) return Offset.Zero
+        // Només amaguem la capçalera si la llista es mou. En tornar, també
+        // compta el gest al límit superior, encara que ara hi càpiguen tots els xats.
+        val dy = consumed.y + available.y.coerceAtLeast(0f)
+        if (dy != 0f) {
+            distance = (distance + if (visible) -dy else dy).coerceAtLeast(0f)
+            if (distance >= threshold || (!visible && available.y > 0f)) {
+                visible = !visible
+                distance = 0f
+            }
+        }
+        return Offset.Zero
+    }
+}
 
 @Composable
 internal fun StudioHeader(title: String, lang: String, onMenu: (() -> Unit)?, account: String = "",

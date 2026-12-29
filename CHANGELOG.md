@@ -3,6 +3,12 @@
 ## Unreleased
 
 - El navegador que engega Gregal es tanca sempre amb ell, també si el procés s’atura de cop. Abans podien quedar desenes de Chromes invisibles ocupant processador i memòria.
+
+## v2.1.96 - 2026-12-29 - Avisos més clars i més espai per als xats de Vents
+
+- A Gregal Vents, els avisos automàtics porten una etiqueta que en diu l’origen. Les rutines i els avisos de calendari prioritzen les novetats i els passos útils. Es filtren els marcadors interns sense contingut.
+- A Android, el títol i el cercador de Xats es recullen en baixar i tornen en pujar. La pastilla del rol mostra «Assistent» en lloc d’un article.
+
 - **Fitxers llargs amb Mistral, sencers.** Quan el límit de sortida talla el fitxer que s'està escrivint, Codi i els vents el tornen a demanar sencer. Abans podia quedar sense el principi, i la crida a mitges sortia al xat.
 - **Codi, feines llargues sense interrupcions.** Mentre hi hagi avenços, Codi continua fins que acaba i ja no s'atura cada pocs passos a decidir si segueix. Tampoc no deixa la feina a mitges per falta de marge ni dona per esgotada una feina enllestida.
 - **Codi, cerques llargues quan calen.** El límit de 15 segons es pot ampliar si la cerca demana més temps.
