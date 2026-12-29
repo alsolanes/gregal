@@ -33,14 +33,14 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.*
 
 private const val tau = 6.2831855f
-// Only the small active status loop runs continuously. The home ribbon
+// The home ribbon
 // settles on entry or when a different wind takes the lead.
 @Composable
-internal fun WindFlow(tint: Color, modifier: Modifier, compact: Boolean = false, busy: Boolean = false) {
+internal fun WindFlow(tint: Color, modifier: Modifier, busy: Boolean = false) {
     val motion = windMotionEnabled()
     val settling = remember { Animatable(1f) }
     val phase = if (motion && busy) rememberInfiniteTransition(label = "brisa").animateFloat(
-        0f, tau, infiniteRepeatable(tween(if (compact) 2100 else 5200, easing = LinearEasing)), label = "fase"
+        0f, tau, infiniteRepeatable(tween(5200, easing = LinearEasing)), label = "fase"
     ) else null
     LaunchedEffect(tint, motion, busy) {
         if (!motion || busy) return@LaunchedEffect
@@ -60,15 +60,6 @@ internal fun WindFlow(tint: Color, modifier: Modifier, compact: Boolean = false,
         val t = phase?.value ?: 0f
         val w = size.width
         val h = size.height
-        if (compact) {
-            if (busy) {
-                val angle = 360f * t / tau
-                val stroke = Stroke(width = 1.65.dp.toPx(), cap = StrokeCap.Round)
-                drawArc(accent, angle, 106f, false, alpha = .78f, style = stroke)
-                drawArc(accent, angle + 180f, 68f, false, alpha = .38f, style = stroke)
-            }
-            return@Canvas
-        }
         val rise = if (motion && !busy) (1f - settling.value) * .12f else 0f
         val drift = .042f * sin(t) + rise
         val stroke = Stroke(width = .78.dp.toPx(), cap = StrokeCap.Round)
