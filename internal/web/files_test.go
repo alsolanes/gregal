@@ -219,3 +219,57 @@ func TestHandleFileRaw(t *testing.T) {
 		t.Fatalf("fora del projecte: %d", w2.Code)
 	}
 }
+
+func TestDiffReviewRefusesStaleDiscard(t *testing.T) {
+	s, dir := fileTestServer(t)
+	write := func(name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("el vent àgil.go", "package a")
+	gitInit(t, dir)
+	write("el vent àgil.go", "package b")
+	write("draft.txt", "first")
+	load := func() []tools.DiffFile {
+		t.Helper()
+		w := httptest.NewRecorder()
+		s.handleDiff(w, httptest.NewRequest("GET", "/api/diff", nil))
+		var dto struct{ Files []tools.DiffFile }
+		if err := json.Unmarshal(w.Body.Bytes(), &dto); err != nil {
+			t.Fatal(err)
+		}
+		return dto.Files
+	}
+	discard := func(f tools.DiffFile, status int) {
+		t.Helper()
+		data, _ := json.Marshal(map[string]any{"path": f.Path, "hunk": 0, "revision": f.Revision})
+		w := httptest.NewRecorder()
+		s.handleDiffDiscard(w, httptest.NewRequest("POST", "/api/diff/discard", strings.NewReader(string(data))))
+		if w.Code != status {
+			t.Fatalf("discard %+v: %d %s", f, w.Code, w.Body.String())
+		}
+	}
+	files := load()
+	if len(files) != 2 {
+		t.Fatalf("files: %+v", files)
+	}
+	for _, f := range files {
+		if f.Revision == "" || (f.Path != "el vent àgil.go" && f.Path != "draft.txt") {
+			t.Fatalf("missing revision or wrong path: %+v", f)
+		}
+		write(f.Path, "a newer unreviewed change")
+		discard(f, 409)
+		body, err := os.ReadFile(filepath.Join(dir, f.Path))
+		if err != nil || string(body) != "a newer unreviewed change" {
+			t.Fatalf("newer edit lost: %q, %v", body, err)
+		}
+	}
+	for _, f := range load() {
+		discard(f, 200)
+	}
+	if files := load(); len(files) != 0 {
+		t.Fatalf("still changed: %+v", files)
+	}
+}

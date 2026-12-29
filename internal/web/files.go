@@ -1,6 +1,8 @@
 package web
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -49,7 +51,10 @@ func (s *Server) safeJoin(rel string) (string, error) {
 	s.mu.Lock()
 	root := s.cwd
 	s.mu.Unlock()
-	rel = strings.TrimSpace(rel)
+	return safeJoinAt(root, strings.TrimSpace(rel))
+}
+
+func safeJoinAt(root, rel string) (string, error) {
 	rel = strings.TrimPrefix(filepath.ToSlash(rel), "./")
 	if rel == "" || rel == "." {
 		return root, nil
@@ -321,6 +326,37 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, data)
 }
 
+// A file can change between opening the review pane and confirming discard.
+// Bind the review to its workspace and displayed content, not a hunk index.
+// Include metadata for binary and mode-only changes with no textual hunks.
+func diffRevision(root string, f tools.DiffFile) string {
+	h := sha256.New()
+	f.Revision = ""
+	enc := json.NewEncoder(h)
+	_ = enc.Encode(root)
+	_ = enc.Encode(f)
+	if st, err := os.Lstat(filepath.Join(root, f.Path)); err == nil {
+		_ = enc.Encode([]int64{st.Size(), st.ModTime().UnixNano(), int64(st.Mode())})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func includePreview(f tools.DiffFile, index int) bool {
+	if index >= 8 || f.Added+f.Removed > 160 || len(f.Hunks) > 4 {
+		return false
+	}
+	size := 0
+	for _, h := range f.Hunks {
+		size += len(h.Patch)
+		if f.Untracked {
+			for _, line := range h.Lines {
+				size += len(line.Text)
+			}
+		}
+	}
+	return size <= 64<<10
+}
+
 // handleDiff retorna els canvis del workspace en JSON (fitxers → hunks).
 func (s *Server) handleDiff(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
@@ -330,29 +366,39 @@ func (s *Server) handleDiff(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, tools.WorkspaceOverview(r.Context(), root))
 		return
 	}
-	files, err := tools.GitDiffStructured(root)
+	only := r.URL.Query().Get("path")
+	listing := only == "" && r.URL.Query().Get("list") == "1"
+	var files []tools.DiffFile
+	var partial bool
+	var err error
+	switch {
+	case only != "":
+		files, err = tools.GitReviewPaths(root, []string{only})
+	case listing:
+		files, partial, err = tools.GitReviewList(root)
+	default:
+		files, partial, err = tools.GitReview(root)
+	}
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
 	}
-	only := strings.TrimSpace(r.URL.Query().Get("path"))
-	if only != "" {
-		var keep []tools.DiffFile
-		for _, f := range files {
-			if f.Path == only {
-				keep = append(keep, f)
-			}
-		}
-		files = keep
-	}
 	add, del := 0, 0
-	for _, f := range files {
+	for i, f := range files {
+		if f.Deferred {
+			continue
+		}
+		files[i].Revision = diffRevision(root, f)
 		add += f.Added
 		del += f.Removed
+		if listing && !includePreview(f, i) {
+			files[i].Deferred = true
+			files[i].Hunks = nil
+		}
 	}
 	writeJSON(w, map[string]any{
 		"files": files, "added": add, "removed": del,
-		"branch": tools.GitBranch(root), "project": projectName(root),
+		"branch": tools.GitBranch(root), "project": projectName(root), "partial": partial,
 	})
 }
 
@@ -364,8 +410,9 @@ func (s *Server) handleDiffDiscard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Path string `json:"path"`
-		Hunk *int   `json:"hunk"`
+		Path     string `json:"path"`
+		Hunk     *int   `json:"hunk"`
+		Revision string `json:"revision"`
 	}
 	if json.NewDecoder(r.Body).Decode(&req) != nil {
 		http.Error(w, "json invàlid", 400)
@@ -374,7 +421,7 @@ func (s *Server) handleDiffDiscard(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	root := s.cwd
 	s.mu.Unlock()
-	files, err := tools.GitDiffStructured(root)
+	files, err := tools.GitReviewPaths(root, []string{req.Path})
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -390,9 +437,21 @@ func (s *Server) handleDiffDiscard(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "aquest fitxer no té canvis", 404)
 		return
 	}
+	if req.Revision != "" && req.Revision != diffRevision(root, *target) {
+		http.Error(w, "El fitxer ha canviat. Revisa la versió actual abans de descartar res.", http.StatusConflict)
+		return
+	}
+	if target.Truncated || (!target.Untracked && len(target.Hunks) == 0) {
+		http.Error(w, "No hi ha un pegat complet que es pugui desfer.", http.StatusConflict)
+		return
+	}
+	if req.Hunk != nil && (*req.Hunk < 0 || *req.Hunk >= len(target.Hunks)) {
+		http.Error(w, "hunk inexistent", http.StatusBadRequest)
+		return
+	}
 	// Un fitxer nou no es pot revertir amb git apply: s'esborra.
 	if target.Untracked && (req.Hunk == nil || len(target.Hunks) <= 1) {
-		abs, err := s.safeJoin(target.Path)
+		abs, err := safeJoinAt(root, target.Path)
 		if err != nil {
 			http.Error(w, err.Error(), 400)
 			return
@@ -407,10 +466,6 @@ func (s *Server) handleDiffDiscard(w http.ResponseWriter, r *http.Request) {
 	patches := []string{}
 	if req.Hunk != nil {
 		i := *req.Hunk
-		if i < 0 || i >= len(target.Hunks) {
-			http.Error(w, "hunk inexistent", 400)
-			return
-		}
 		patches = append(patches, target.Hunks[i].Patch)
 	} else {
 		// Fitxer sencer: de l'últim hunk al primer, per no moure les línies.
@@ -418,11 +473,11 @@ func (s *Server) handleDiffDiscard(w http.ResponseWriter, r *http.Request) {
 			patches = append(patches, target.Hunks[i].Patch)
 		}
 	}
-	for _, p := range patches {
-		if err := tools.GitApplyReverse(root, p); err != nil {
-			http.Error(w, err.Error(), 409)
-			return
-		}
+	// git apply is atomic across the supplied patches. A stale second
+	// hunk must never leave the first one reverted on its own.
+	if err := tools.GitApplyReverse(root, strings.Join(patches, "")); err != nil {
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
 	}
 	summary := "descartat " + target.Path
 	if req.Hunk != nil {

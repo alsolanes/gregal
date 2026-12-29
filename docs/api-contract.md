@@ -881,8 +881,9 @@ The working directory is selected per session rather than fixed at startup.
 | `/api/maleta` | GET, POST | **Maleta**: files a person sends to themselves through their own Gregal server (an APK, a document…), with no external service. GET → `{files:[{id,name,size,at,url}]}` for the authenticated user, newest first. POST with the raw bytes and `?name=<file>` (250 MB at most) → the created entry; empty or oversized bodies are 400/413, a bad name is 400. |
 | `/api/maleta/{id}/{name}` | GET, HEAD, DELETE | Downloads (GET/HEAD) or deletes (DELETE; name optional) one of the caller's files. Per-user storage: another user's id is 404. `Content-Disposition: attachment` (RFC 2231 `filename*` for non-ASCII names), `nosniff`. |
 | `/api/diff?summary=1` | GET | Returns `{available,branch,count,conflicts,partial,files}` for the active workspace. Up to four paths with status and no patches. |
-| `/api/diff` | GET | Optional `?path=` → `{files:[{path,status,binary,untracked,added,removed,hunks:[{index,header,lines:[{kind,text,old,new}],added,removed,patch}]}], added, removed, branch, project}`. |
-| `/api/diff/discard` | POST | `{path, hunk?}`: without `hunk`, discards the whole file; a new file is deleted. Returns 409 if the patch no longer applies. |
+| `/api/diff` | GET | Optional `?path=` → `{files:[{path,old_path?,status,binary,untracked,truncated?,revision,added,removed,hunks:[{index,header,lines:[{kind,text,old,new,no_newline?}],added,removed,patch}]}], added, removed, branch, project, partial}`. A partial list may omit additional files. |
+| `/api/diff?list=1` | GET | Compact review list. Large patches and batches of new files can have `deferred:true`. Line totals exclude unread files. Request the exact `?path=` for the body and its revision before selecting a file without one. |
+| `/api/diff/discard` | POST | `{path, hunk?, revision?}`. Without `hunk` this discards the whole file, deleting an untracked file. If supplied, the opaque revision from `/api/diff` must still match. Returns 409 for stale revisions, incomplete patches or a patch that no longer applies. |
 
 All file routes are relative to the workspace and reject `..`, absolute paths
 and `~` (400).
