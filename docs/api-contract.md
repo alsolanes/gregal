@@ -952,6 +952,38 @@ Blocks, waits, pauses and releases are also durable events of kind
 `drassana` (`/api/v2/events`) with `{kind, text, project, root}`, where `kind`
 is `blocked`, `waiting`, `paused` or `release`.
 
+## Tool result lineage
+
+A tool result whose output is a JSON object with a top-level `lineage` field
+says where its data comes from, and clients may draw it (the web app does, as
+a graph under the turn's work: question → metric → source → column). The demo
+database returns it from `query` and `query_metric`; any MCP server may return
+the same shape. Put `lineage` first in the object, within the first 200
+characters of the output: clients receive at most 3000 characters of a
+`tool_result` and read the lineage object even when the rest was cut.
+
+```json
+{"lineage": {
+  "version": 1,
+  "metric": {"id": "net_revenue", "name": "Net revenue", "definition": "…", "owner": "Finance",
+             "status": "certified", "conflicts": [{"id": "…", "name": "…", "owner": "…", "status": "not certified", "definition": "…"}]},
+  "sources": [{"table": "orders", "system": "ERP sales", "columns": ["revenue", "status"]}],
+  "joins": [{"from": "orders", "to": "customers", "on": "orders.customer_id"}],
+  "filters": [{"expr": "orders.status = completed", "by": "metric"}],
+  "group_by": ["regions.name"],
+  "outputs": [{"name": "net_revenue", "expr": "sum(orders.revenue)"}],
+  "rows_scanned": 6000, "rows_matched": 5400
+}, "columns": […], "rows": […]}
+```
+
+`version` is `1`; clients ignore any other version. `sources` is required;
+every other field is optional. `metric` is absent when the result does not
+come from a governed metric (clients show it as the agent's own query);
+`status` `certified` is the governed one, anything else is shown as a
+warning, and so is every entry of `conflicts` (other definitions of the same
+concept). A filter's `by` is `metric` when the metric's definition sets it and
+`query` when the caller asked for it. Values are text: clients escape them.
+
 ## Compatibility
 
 Clients may ignore new fields; existing required fields are not reused with a

@@ -155,7 +155,10 @@ type Query struct {
 }
 
 // Result és el que torna una consulta.
+// Lineage va primer perquè un client que només vegi el principi d'una
+// sortida llarga encara el pugui llegir.
 type Result struct {
+	Lineage   *Lineage `json:"lineage,omitempty"`
 	Table     string   `json:"table"`
 	Columns   []string `json:"columns"`
 	Rows      [][]any  `json:"rows"`
@@ -258,6 +261,7 @@ var asRe = regexp.MustCompile(`(?i)^(.*?)\s+as\s+([A-Za-z_][A-Za-z0-9_]*)$`)
 type planner struct {
 	db   *DB
 	base *Table
+	tr   *tracer
 }
 
 func (p *planner) resolveCol(name string) (colRef, error) {
@@ -288,12 +292,18 @@ func (p *planner) resolveCol(name string) (colRef, error) {
 			fk := cur.Col(joins[cur.Name][to])
 			next := p.db.Table(to)
 			hops = append(hops, hop{fk: fk, target: next})
+			if p.tr != nil {
+				p.tr.join(cur.Name, to, cur.Name+"."+joins[cur.Name][to])
+			}
 			cur = next
 		}
 	}
 	idx := cur.Col(col)
 	if idx < 0 {
 		return colRef{}, fmt.Errorf("unknown column %q in table %s (columns: %s)", col, cur.Name, colNames(cur))
+	}
+	if p.tr != nil {
+		p.tr.col(cur.Name, col)
 	}
 	return colRef{hops: hops, table: cur, idx: idx, typ: cur.Columns[idx].Type, canon: cur.Name + "." + col}, nil
 }
@@ -692,7 +702,8 @@ func out(v any) any {
 	return v
 }
 
-// Run executa una consulta validant-ho tot.
+// Run executa una consulta validant-ho tot. El resultat porta el
+// llinatge de la consulta (camp "lineage").
 func (db *DB) Run(q Query) (*Result, error) {
 	name := strings.TrimSpace(q.Table)
 	base := db.Table(name)
@@ -702,7 +713,8 @@ func (db *DB) Run(q Query) (*Result, error) {
 		}
 		return nil, fmt.Errorf("unknown table %q (tables: %s)", name, strings.Join(db.Order, ", "))
 	}
-	p := &planner{db: db, base: base}
+	p := &planner{db: db, base: base, tr: newTracer()}
+	p.tr.table(base.Name)
 	if len(q.Select) > 50 || len(q.GroupBy) > 5 || len(q.Filters) > 30 || len(q.OrderBy) > 5 {
 		return nil, fmt.Errorf("query too large (max 50 select items, 30 filters, 5 group_by, 5 order_by)")
 	}
@@ -752,6 +764,7 @@ func (db *DB) Run(q Query) (*Result, error) {
 		} else {
 			for i, c := range base.Columns {
 				items = append(items, item{name: c.Name, canon: base.Name + "." + c.Name, scalar: &scalar{ref: colRef{table: base, idx: i, typ: c.Type, canon: base.Name + "." + c.Name}}})
+				p.tr.col(base.Name, c.Name)
 			}
 		}
 	}
@@ -817,6 +830,7 @@ func (db *DB) Run(q Query) (*Result, error) {
 	}
 
 	var rows [][]any
+	matched := 0
 	if !aggMode {
 		for _, r := range base.Rows {
 			ok := true
@@ -829,6 +843,7 @@ func (db *DB) Run(q Query) (*Result, error) {
 			if !ok {
 				continue
 			}
+			matched++
 			row := make([]any, 0, len(items)+len(extra))
 			for _, it := range items {
 				row = append(row, it.scalar.value(r))
@@ -856,6 +871,7 @@ func (db *DB) Run(q Query) (*Result, error) {
 			if !ok {
 				continue
 			}
+			matched++
 			kv := make([]any, len(groups))
 			var kb strings.Builder
 			for i, g := range groups {
@@ -942,5 +958,6 @@ func (db *DB) Run(q Query) (*Result, error) {
 		res.Rows[i] = o
 	}
 	res.RowCount = len(res.Rows)
+	res.Lineage = p.tr.lineage(base, q.Filters, groups, items, matched)
 	return res, nil
 }
