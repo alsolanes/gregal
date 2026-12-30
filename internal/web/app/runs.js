@@ -287,6 +287,10 @@ export function durableToAgent(e, onEvent) {
     onEvent(e.kind, payload);
     return false;
   }
+  if (['approve_resolved','question_resolved','approve_timeout','question_timeout'].includes(e.kind)) {
+    onEvent(e.kind, checkpointFields(e));
+    return false;
+  }
   if (e.kind === 'text') onEvent('assistant', { text: e.text || '' });
   else if (e.kind === 'token') onEvent('token', { text: e.text || '' });
   else if (e.kind === 'done') onEvent('done', { reply: e.text || '' });

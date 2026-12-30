@@ -859,7 +859,7 @@ function stepChips(node) {
   // recents queden darrere d'un «+N»: vint pastilles seguides tapen la
   // conversa més que explicar-la.
   const MAX = 6;
-  const desc = units.map(u => {
+  const desc = units.filter(u => !u.querySelector('.tool.awaiting-permission')).map(u => {
     const d = u.querySelector(':scope > .body > details.tool');
     const fold = u.matches('.explore-fold');
     let c;
@@ -1419,7 +1419,8 @@ async function stopTurn() {
     sys(gregalT('ui.noAturat'));
     return;
   }
-  [...pendingApprovals].forEach(atura => atura());
+  if (grup) grup.dataset.stopped = '1';
+  for (const [stop, owner] of pendingApprovals) if (owner === sessio) stop();
   activeTurnSummaryCancel.get(sessio)?.();
   stopRunVisuals(sessio);
   if (!control) {
@@ -1661,9 +1662,12 @@ async function setPermMode(next, confirmed = false) {
   // Els noms dels menús antics (preferències desades, integradors).
   next = ({manual:'edits', accept:'edits', review:'edits', auto:'full'})[next] || next;
   const permName = mode => gregalT((PERMS.find(x => x[0] === mode) || PERMS[1])[1]);
+  const owner = currentSession();
   if (next === 'full' && state.mode !== 'autonomous' && !confirmed && !await (globalThis.gregalConfirm||confirm)(gregalT('perm.confirmFull'))) return false;
   try {
-    const r = await api('/api/access', {method:'POST', body:JSON.stringify({access: next})});
+    if (owner !== currentSession()) return false;
+    const r = await api('/api/access', {method:'POST', body:JSON.stringify({access: next}), headers:{'X-Gregal-Session':owner}});
+    if (owner !== currentSession()) return false;
     if (!r.ok) throw new Error(await r.text());
     permMode = next;
     activityItem('permís', permName(permMode), gregalT('perm.detail.' + permMode), permMode === 'full' ? 'warn' : 'ok');
@@ -2323,7 +2327,16 @@ async function doAgent(task, resumed) {
         const previewMatch = String(d.output || '').match(/https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d+(?:\/[^\s<>"']*)?/);
         if (previewMatch) window.gregalPreview?.offer(previewMatch[0], runSession);
       }
-      if (runSession !== (window.gregalSession || 'default') || window.gregalPanels?.sessions.isLoading?.(runSession) || ((ev === 'approve_request' || ev === 'question_request') && currentView !== 'agent')) {
+      const interactive = ev === 'approve_request' || ev === 'question_request';
+      if (/^(approve|question)_(resolved|timeout)$/.test(ev)) {
+        const pending = pendingInteractions.get(runSession);
+        if (pending && (d.key ? pending.value.key === d.key : d.call_id && pending.value.call_id === d.call_id)) {
+          pendingInteractions.delete(runSession); paintPendingTitle();
+        }
+        settleDecision(runSession, ev, d);
+        if (ev.endsWith('_resolved')) return;
+      }
+      if (runSession !== currentSession() || window.gregalPanels?.sessions.isLoading?.(runSession) || (interactive && !chatVisible())) {
         if (ev !== 'approve_request' && ev !== 'question_request') {
           const last = deferredEvents[deferredEvents.length - 1];
           if (ev === 'token' && last?.[0] === 'token') last[1].text += d.text;
@@ -2345,6 +2358,7 @@ async function doAgent(task, resumed) {
         if (ev === 'error') notify(notifyTitle(runSession, 'Gregal') + ' · error', d.message || gregalT('notify.taskInterrupted'), 'session:' + runSession);
         return;
       }
+      if (interactive && currentView !== 'agent' && !main.getClientRects().length) setView('agent');
       if (ev === 'done' || ev === 'error') {
         stopRunVisuals(runSession);
         pendents.splice(0).forEach(stopToolAnimation);
@@ -2474,8 +2488,11 @@ async function doAgent(task, resumed) {
         const autoAllowed = d.auto_approve_allowed === true;
         const offerAuto = autoAllowed && !d.forced && !offeredAuto && permMode !== 'full' && (text.length >= 300 || approvals >= 3);
         if (offerAuto) offeredAuto = true;
-        const ok=await askApprove(d, offerAuto);
-        api('/api/approve',{method:'POST',body:JSON.stringify({key:d.key,approve:ok,remember:!!d.remember}),headers:{'X-Gregal-Session':runSession}});
+        const tool = pendents.find(card => d.call_id && card?.dataset?.callId === d.call_id);
+        if (tool) { tool.classList.add('awaiting-permission'); stepChips(tool); }
+        const ok = await askApprove(d, offerAuto);
+        if (tool) { tool.classList.remove('awaiting-permission'); stepChips(tool); }
+        if (runSession !== currentSession() || runVisualTokens.get(runSession) !== visualToken || turnPhase !== 'waiting' || stoppedVisualSessions.has(runSession)) return;
         setActivity(ok ? 'tool:approved' : 'model', ok ? gregalT('act.now.tools').replace('{tools}', d.name || '') : gregalT('act.now.model'));
         turnPhase='working'; turnNote=''; pintaTurnBar(); updateInspector(state);
       } else if(ev==='question_request'){
@@ -2485,8 +2502,8 @@ async function doAgent(task, resumed) {
         activityItem('pregunta',(d.query || '').slice(0, 60),gregalT('act.awaitingChoice'),'warn');
         setActivity('answer', gregalT('act.now.answer'));
         notify(gregalT('notify.question'), d.query || '', 'session:' + runSession);
-        const ans=await askQuestion(d);
-        api('/api/question',{method:'POST',body:JSON.stringify({key:d.key,answer:ans}),headers:{'X-Gregal-Session':runSession}});
+        await askQuestion(d);
+        if (runSession !== currentSession() || runVisualTokens.get(runSession) !== visualToken || turnPhase !== 'waiting' || stoppedVisualSessions.has(runSession)) return;
         setActivity('model', gregalT('act.now.model'));
         turnPhase='working'; turnNote=''; pintaTurnBar(); updateInspector(state);
       } else if(ev==='steps_exhausted'){
@@ -2594,7 +2611,10 @@ async function doAgent(task, resumed) {
     if (legacySummaryActive && !legacySummaryDone) finishSummary(() => legacySummary?.render?.({status:legacySummaryOutcome}));
     activeTurnSummaryCancel.delete(runSession);
     const ownsVisuals = runVisualTokens.get(runSession) === visualToken;
-    if (ownsVisuals) stopRunVisuals(runSession);
+    if (ownsVisuals) {
+      for (const decision of decisions) if (decision.session === runSession) decision.resolve('expired');
+      stopRunVisuals(runSession);
+    }
     if (!deferredEvents.length) pendents.splice(0).forEach(stopToolAnimation);
     paintLiveNow();
     closeWorkGroup(false);
@@ -2856,7 +2876,7 @@ function diffLinesHTML(vell, nou, ctx = 2) {
   if (out[0] === null) out.shift();
   return out.map(l => l === null ? '<span class="gap">⋯</span>' : l).join('\n');
 }
-function approveArgsHTML(args) {
+function approveArgsHTML(args, hidePath = false) {
   const cru = String(args == null ? '' : args);
   let o;
   try { o = JSON.parse(cru); } catch (e) { o = null; }
@@ -2868,7 +2888,7 @@ function approveArgsHTML(args) {
   // verd, i afegir una funció semblava reescriure'n dues.
   const diff = (vell, nou) => diffLinesHTML(talla(vell || ''), talla(nou || ''));
   const parts = [];
-  if (typeof o.path === 'string') parts.push('<span class="apath" title="' + escapeHTML(o.path) + '">' + escapeHTML(relPath(o.path)) + '</span>');
+  if (!hidePath && typeof o.path === 'string') parts.push('<span class="apath" title="' + escapeHTML(o.path) + '">' + escapeHTML(relPath(o.path)) + '</span>');
   const fet = new Set(['path']);
   // Una ordre es llegeix com al terminal («$ python -m unittest»), no com a «command: …».
   if (typeof o.command === 'string') { parts.push('<span class="acmd">$ ' + escapeHTML(talla(o.command)) + '</span>'); fet.add('command'); }
@@ -2897,12 +2917,13 @@ function reviewRowHTML(d) {
 }
 // El títol de la targeta de permís diu què farà, en paraules («Edita calc.py»,
 // «Executa una ordre»), no el nom intern de l'eina («Confirma · edit»).
-function approveTitleHTML(d) {
+function approveTitleHTML(d, fullPath) {
   const ts = window.gregalToolSummary;
   const sm = ts && ts.summarize ? ts.summarize(d.name, d.args || '', document.documentElement.lang) : null;
   const cmd = d.name === 'bash' || d.name === 'bash_background';
   const label = cmd ? gregalT('approve.cmd') : (sm && sm.label) || d.name;
-  const target = !cmd && sm && sm.target ? ' <span class="approve-target">' + escapeHTML(sm.target) + '</span>' : '';
+  const path = fullPath || (!cmd && sm && sm.target);
+  const target = path ? ' <span class="approve-target">' + escapeHTML(path) + '</span>' : '';
   return '<b class="approve-title" title="' + escapeHTML(d.name) + '">' + escapeHTML(label) + target + '</b>';
 }
 // alwaysLabel diu què cobrirà «sempre»: el mateix abast que agent.Sig.
@@ -2919,7 +2940,66 @@ function alwaysLabel(d) {
   return gregalT('approve.alwaysTool');
 }
 // Les aprovacions que esperen resposta: stopTurn les resol en aturar.
-const pendingApprovals = new Set();
+const pendingApprovals = new Map();
+const decisions = new Set();
+
+function settleDecision(session, event, data) {
+  for (const q of decisions) {
+    if (q.session !== session || !event.startsWith(q.kind + '_')) continue;
+    if (data.key ? q.key !== data.key : !data.call_id || q.call !== data.call_id) continue;
+    q.resolve(event.endsWith('timeout') ? 'expired' : 'confirmed', data);
+  }
+}
+
+// Wait for either the HTTP acknowledgement or the matching durable event.
+// A lost response must not be shown as an approval. Only an explicit user
+// action may retry an unanswered decision, always with the same one-use key.
+function bindDecision(kind, d, box, finish) {
+  const session = currentSession(), root = box.querySelector(kind === 'approve' ? '.approve' : '.qcard');
+  let done = false, inFlight = false, choice, request;
+  const entry = { session, kind, key:d.key, call:d.call_id, resolve };
+  const stop = () => resolve('stopped');
+  decisions.add(entry);
+  pendingApprovals.set(stop,session);
+  function resolve(state, data = {}) {
+    if (done) return;
+    done = true;
+    decisions.delete(entry); pendingApprovals.delete(stop);
+    request?.abort();
+    root.removeAttribute('aria-busy');
+    root.querySelector('.decision-notice')?.remove();
+    finish(state, choice, data);
+  }
+  async function send(payload) {
+    if (done || inFlight || session !== currentSession()) return;
+    inFlight = true; choice = payload;
+    root.setAttribute('aria-busy','true');
+    const buttons = Array.from(root.querySelectorAll('button, input')).filter(el => !el.disabled);
+    buttons.forEach(el => { el.disabled = true; });
+    root.querySelector('.decision-notice')?.remove();
+    request = new AbortController();
+    const timer = setTimeout(() => request.abort(), 12000);
+    try {
+      const r = await api('/api/' + kind, {method:'POST',headers:{'X-Gregal-Session':session},
+        signal:request.signal,body:JSON.stringify({key:d.key,...payload})});
+      if (r.status === 404) return resolve('expired');
+      if (!r.ok || (await r.json()).ok !== true) throw Error();
+      resolve('confirmed');
+    } catch (e) {
+      if (done) return;
+      root.removeAttribute('aria-busy');
+      inFlight = false;
+      buttons.forEach(el => { el.disabled = false; });
+      const notice = document.createElement('p');
+      notice.className = 'decision-notice'; notice.setAttribute('role','alert');
+      notice.textContent = gregalT('approve.unconfirmed');
+      root.appendChild(notice);
+      if (root.isConnected) notice.scrollIntoView({block:'nearest'});
+    } finally { clearTimeout(timer); }
+  }
+  return { send, expire:() => resolve('expired') };
+}
+
 function askApprove(d, offerAuto = false) {
   return new Promise(res=>{
     const L = k => escapeHTML(gregalT(k));
@@ -2927,18 +3007,38 @@ function askApprove(d, offerAuto = false) {
     // remember, agent.Sig): per ordre de bash, per carpeta en edit/write/read.
     // Les preguntes forçades (accions irreversibles) no es poden recordar.
     const sempre = d.forced ? '' : '<button class="ghost always-approve" title="'+L('approve.alwaysHint')+'">'+escapeHTML(alwaysLabel(d))+'</button>';
-    const box=add('a','', '<div class="approve" role="dialog" aria-modal="true" aria-label="'+L('approve.dialog')+escapeHTML(d.name)+'">'+approveTitleHTML(d)+reviewRowHTML(d)+(d.reason?'<p class="approve-why'+(d.forced?' forced':'')+'">'+escapeHTML(d.reason)+'</p>':'')+'<div class="args">'+approveArgsHTML(d.args)+'</div>'+(offerAuto?'<p>'+L('approve.longTask')+'</p>':'')+'<div class="row"><button class="primary" title="Enter">'+L('approve.allow')+'</button>'+sempre+(offerAuto?'<button class="primary auto-approve">'+L('approve.continue')+'</button>':'')+'<button class="danger" title="Esc">'+L('approve.deny')+'</button><span class="count faint"></span></div></div>');
+    let path = '';
+    try { const args=JSON.parse(d.args); if (args.path) path=relPath(args.path); } catch (e) {}
+    const raw = String(d.args || '');
+    const full = raw.length > 4000 ? '<details class="approve-full"><summary>' + L('approve.full') +
+      '</summary><pre>' + escapeHTML(raw) + '</pre></details>' : '';
+    const box=add('a','', '<div class="approve" role="group" aria-label="'+L('approve.dialog')+escapeHTML(d.name)+'">'+
+      approveTitleHTML(d,path)+reviewRowHTML(d)+(d.reason?'<p class="approve-why'+(d.forced?' forced':'')+'">'+escapeHTML(d.reason)+'</p>':'')+
+      '<div class="args">'+approveArgsHTML(d.args,!!path)+'</div>'+full+(offerAuto?'<p>'+L('approve.longTask')+'</p>':'')+
+      '<div class="row"><button class="primary" title="Enter">'+L('approve.allow')+'</button>'+
+      '<button class="danger" title="Esc">'+L('approve.deny')+'</button>'+sempre+
+      (offerAuto?'<button class="ghost auto-approve">'+L('approve.continue')+'</button>':'')+'<span class="count faint"></span></div></div>');
     intoWorkGroup(box); if (turnGroup) turnGroup.open = true;
     // La targeta sempre es veu: si una sortida gran d'abans havia deixat la
     // conversa lluny del final, arribava fora de la vista (proves amb Qwen, F1).
     requestAnimationFrame(()=>box.scrollIntoView({block:'nearest'}));
-    const yes=box.querySelector('.row .primary'), no=box.querySelector('.row .danger'); let settled=false;
-    const tick = compteEnrere(box.querySelector('.count'), d, gregalT('approve.timeout'), () => finish(false));
-    // Aturar el torn (■) resol les aprovacions pendents: abans quedaven amb
-    // «Permet / Denega» actius sobre un torn que ja no existia (F2).
-    const atura = () => finish(false, false, true);
-    pendingApprovals.add(atura);
-    const finish=(ok, recorda, aturat)=>{if(settled)return;settled=true;pendingApprovals.delete(atura);clearInterval(tick);d.remember=!!(ok&&recorda);const verdict=gregalT(aturat?'approve.stopped':d.remember?'approve.remembered':ok?'approve.allowed':'approve.denied');box.querySelector('.row').textContent=verdict;box.querySelector('.approve')?.classList.add('resolved',ok?'is-allowed':'is-denied');if(d.remember)box.querySelector('.approve')?.classList.add('is-remembered');activityItem('permís',d.name,verdict,ok?'ok':'bad');res(ok);};
+    const yes=box.querySelector('.row .primary'), no=box.querySelector('.row .danger');
+    let settled=false;
+    const decision = bindDecision('approve', d, box, (state, choice, reply) => {
+      settled = true; clearInterval(tick);
+      const ok = state === 'confirmed' && (reply.approved ?? choice?.approve) === true;
+      const remember = ok && !!choice?.remember;
+      const label = state === 'stopped' ? 'approve.stopped' : state === 'expired' ? 'approve.expired' :
+        remember ? 'approve.remembered' : ok ? 'approve.allowed' : 'approve.denied';
+      const verdict = gregalT(label);
+      box.querySelector('.row').textContent = verdict;
+      box.querySelector('.approve').classList.add('resolved',ok?'is-allowed':'is-denied');
+      if (remember) box.querySelector('.approve').classList.add('is-remembered');
+      if (box.isConnected) activityItem('permís',d.name,verdict,ok?'ok':'bad');
+      res(ok);
+    });
+    const tick = compteEnrere(box.querySelector('.count'), d, gregalT('approve.timeout'), decision.expire);
+    const finish=(ok, remember=false)=>decision.send({approve:ok,remember});
     yes.onclick=()=>finish(true); no.onclick=()=>finish(false);
     const always=box.querySelector('.always-approve');
     if(always) always.onclick=()=>finish(true, true);
@@ -2952,7 +3052,9 @@ function askApprove(d, offerAuto = false) {
       const btn=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('button');
       if(e.key==='Enter'&&!e.shiftKey&&(!btn||btn===yes)){e.preventDefault();finish(true);}
     };
-    requestAnimationFrame(()=>yes.focus({preventScroll:true}));
+    requestAnimationFrame(()=>{
+      if (yes.isConnected && document.activeElement === document.body) yes.focus({preventScroll:true});
+    });
   });
 }
 // compteEnrere pinta el temps que queda per respondre. El límit el posa el
@@ -2985,7 +3087,7 @@ function compteEnrere(el, d, sufix, onFi) {
 function askQuestion(d) {
   return new Promise(res=>{
     const opts = (d.options || []).slice(0, 4);
-    let html = '<div class="qcard" role="dialog" aria-modal="true" aria-label="' + escapeHTML(gregalT('question.dialog')) + '"><div class="qhead"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/></svg>' + escapeHTML(gregalT('question.dialog')) + '</div><b class="q">' + escapeHTML(d.query) + '</b>'
+    let html = '<div class="qcard" role="group" aria-label="' + escapeHTML(gregalT('question.dialog')) + '"><div class="qhead"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/></svg>' + escapeHTML(gregalT('question.dialog')) + '</div><b class="q">' + escapeHTML(d.query) + '</b>'
       + '<div class="qhow">' + escapeHTML(gregalT(opts.length ? 'question.pick' : 'question.write')) + '</div>';
     opts.forEach((o, i) => {
       html += '<button class="qopt" data-i="' + i + '"><span class="n">' + (i + 1) + '</span><span class="qtxt"><b>' + escapeHTML(o.label) + '</b>' +
@@ -2996,24 +3098,24 @@ function askQuestion(d) {
     const box = add('a', '', html);
     intoWorkGroup(box); if (turnGroup) turnGroup.open = true;
     requestAnimationFrame(() => box.scrollIntoView({ block: 'nearest' }));
-    let settled = false;
-    const tick = compteEnrere(box.querySelector('.qcount'), d, gregalT('question.agentContinues'), () => finish(''));
-    const atura = () => finish('');
-    pendingApprovals.add(atura);
-    const finish = ans => {
-      if (settled) return; settled = true; pendingApprovals.delete(atura); clearInterval(tick);
-      box.querySelector('.qcard').innerHTML = '<b>' + escapeHTML(gregalT('question.answer')) + '</b> ' + escapeHTML(ans || gregalT('question.noAnswer'));
-      activityItem('pregunta', (d.query || '').slice(0, 60), ans || gregalT('ui.answerEmpty'), ans ? 'ok' : 'warn');
-      notify(gregalT('notify.answered'), ans || gregalT('ui.answerEmpty'));
+    const decision = bindDecision('question', d, box, (state, choice) => {
+      clearInterval(tick);
+      const ans = state === 'confirmed' ? choice?.answer || '' : '';
+      const response = state === 'expired' ? gregalT('approve.expired') : state === 'stopped' ? gregalT('approve.stopped') :
+        ans || gregalT('question.noAnswer');
+      box.querySelector('.qcard').innerHTML = '<b>' + escapeHTML(gregalT('question.answer')) + '</b> ' + escapeHTML(response);
+      if (box.isConnected) activityItem('pregunta', (d.query || '').slice(0, 60), response, ans ? 'ok' : 'warn');
       res(ans);
-    };
+    });
+    const tick = compteEnrere(box.querySelector('.qcount'), d, gregalT('question.agentContinues'), decision.expire);
+    const finish = answer => decision.send({answer});
     box.querySelectorAll('.qopt').forEach(b => b.onclick = () => finish(opts[+b.dataset.i].label));
     const inp = box.querySelector('.qfree input');
     const sendFree = () => { const v = inp.value.trim(); if (v) finish('text:' + v); };
     box.querySelector('.qfree button').onclick = sendFree;
     inp.onkeydown = e => { if (e.key === 'Enter') sendFree(); if (e.key === 'Escape') finish(''); e.stopPropagation(); };
     box.onkeydown = e => { if (e.key === 'Escape') finish(''); };
-    requestAnimationFrame(() => { const f = box.querySelector('.qopt'); if (f) f.focus(); });
+    requestAnimationFrame(() => { const f = box.querySelector('.qopt'); if (f?.isConnected && document.activeElement === document.body) f.focus(); });
   });
 }
 // Checklist de la tasca (todowrite/todoread): ✓ feta · ◌ en curs · ☐ pendent.

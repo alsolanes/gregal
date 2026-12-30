@@ -436,6 +436,15 @@ test('only the matching successful edit appears when two writes finish out of or
   summary.render();assert.match(html,/two\.go/);assert.doesNotMatch(html,/one\.go/);
 });
 
+test('decision acknowledgements and timeouts keep their call identifiers', async()=>{
+  const {durableToAgent}=await module();
+  for (const kind of ['approve_resolved','question_resolved','approve_timeout','question_timeout']) {
+    const seen=[];
+    durableToAgent({kind,payload:{call_id:'abc',key:'key-2'}},(ev,d)=>seen.push([ev,d.key,d.call_id]));
+    assert.deepEqual(seen,[[kind,'key-2','abc']]);
+  }
+});
+
 test('restored and live checks produce one receipt in the originating session only', async () => {
   const rendered = [], delivered = [];
   let finish;
