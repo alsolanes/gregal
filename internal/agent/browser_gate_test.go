@@ -48,6 +48,25 @@ func TestTornBrowserReviewIsBoundToOneProposal(t *testing.T) {
 	}
 }
 
+func TestBrowserApprovalCannotGrantAnotherOwnersProfile(t *testing.T) {
+	t.Setenv("GREGAL_BROWSER_CDP", "127.0.0.1:1")
+	tr := tornProva(ModeCode, 10)
+	tr.o.Sessio = tools.OwnerKeyFor("owner") + "-mobile"
+	call := browserCall("b", `{"action":"open","url":"https://example.org","chrome":true}`)
+	for _, owner := range []string{"", "somebody-else", "owner"} {
+		t.Setenv("GREGAL_ORDINADOR_OWNER", owner)
+		pl := CallPlan{Ask: true}
+		tr.browserGate(call, &pl)
+		if owner == "owner" {
+			if !pl.Ask || !pl.ForceAsk || pl.Fixed != "" {
+				t.Fatalf("lost the owner's approval: %+v", pl)
+			}
+		} else if pl.Ask || pl.ForceAsk || !strings.Contains(pl.Fixed, "screenshot") {
+			t.Fatalf("unanswerable prompt: %+v", pl)
+		}
+	}
+}
+
 func TestTornBrowserGate(t *testing.T) {
 	defer tools.ForgetBrowserSites("gate-test")
 	tr := &Torn{o: OpcionsTorn{Sessio: "gate-test", Mode: ModeCode, Pol: DefaultPolicy()}}

@@ -206,11 +206,7 @@ func GetBrowserWant(scope, want string) (*Browser, error) {
 // openBrowser obre el navegador del mode demanat. GREGAL_BROWSER_CDP (o
 // browserAttach als tests) mana sobre tot: és un CDP ja en marxa.
 func openBrowser(want string, scopes ...string) (*Browser, error) {
-	attach := browserAttach
-	if attach == "" {
-		attach = strings.TrimSpace(os.Getenv("GREGAL_BROWSER_CDP"))
-	}
-	if attach != "" {
+	if attach := ordinadorAttachAddr(); attach != "" {
 		if len(scopes) > 0 && scopes[0] != "" {
 			return attachCDPScoped(attach, scopes[0])
 		}
@@ -572,14 +568,31 @@ func CloseBrowserFor(scope string) {
 
 // ---- accions ----
 
+type pageLoadError string
+
+func (e pageLoadError) Error() string { return "browser: " + string(e) }
+
 // Navigate obre una URL i espera que carregui.
 func (b *Browser) Navigate(rawURL string) error {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("browser: cal una URL http(s) completa")
 	}
-	if _, err := b.call("Page.navigate", map[string]any{"url": u.String()}); err != nil {
+	res, err := b.call("Page.navigate", map[string]any{"url": u.String()})
+	if err != nil {
 		return err
+	}
+	// CDP can successfully execute Page.navigate and show a network error
+	// page. Do not treat its readyState or screenshot as the requested app.
+	var nav struct {
+		ErrorText  string
+		IsDownload bool
+	}
+	if err := json.Unmarshal(res, &nav); err != nil {
+		return err
+	}
+	if nav.ErrorText != "" && !nav.IsDownload {
+		return pageLoadError(nav.ErrorText)
 	}
 	b.mu.Lock()
 	b.lastURL = u.String()

@@ -68,3 +68,51 @@ test('a rejected replacement token triggers at most one retry', async () => {
   assert.equal(calls.prompts, 1);
   assert.equal(calls.requests.length, 2);
 });
+
+
+function reads() {
+  const calls = [];
+  const scope = {fetch:(url,opts) => new Promise(resolve=>calls.push({url,opts,reply:body=>resolve(new Response(body))}))};
+  const source = html.slice(html.indexOf('const activeReads ='),html.indexOf('// Fora de línia:'));
+  vm.runInNewContext(source,scope);
+  function get(url,session='A',auth='first',options={}) {
+    return scope.fetchForView(url,{headers:{Authorization:auth,'X-Gregal-Session':session},...options});
+  }
+  return {calls,get};
+}
+
+test('overlapping reads share one request and have independent bodies, with no cache after completion',async()=>{
+  const {calls,get}=reads();
+  const first=get('/api/state'),second=get('/api/state'),third=get('/api/state');
+  assert.equal(calls.length,1);
+  calls[0].reply('{"ok":1}');
+  const bodies=await Promise.all([first,second,third].map(async r=>(await r).json()));
+  assert.deepEqual(bodies,[{ok:1},{ok:1},{ok:1}]);
+  const next=get('/api/state');
+  assert.equal(calls.length,2);
+  calls[1].reply('fresh');
+  assert.equal(await (await next).text(),'fresh');
+});
+
+test('read sharing never crosses session or credential, signal, conditional, query, stream or write boundaries',async()=>{
+  const {calls,get}=reads();
+  const ops=[
+    get('/api/state'),get('/api/state','B'),get('/api/state','A','other'),
+    get('/api/state?conversation=1'),
+    ...[1,2].flatMap(()=>[
+      get('/api/state','A','first',{signal:new AbortController().signal}),
+      get('/api/state','A','first',{headers:{'If-None-Match':'a'}}),
+      get('/api/v2/events'),get('/api/file?path=index.js'),
+    ]),
+  ];
+  assert.equal(calls.length,ops.length);
+  calls.forEach(c=>c.reply('ok'));await Promise.all(ops);
+  calls.length=0;
+  const a=get('/api/winds'),write=get('/api/winds','A','first',{method:'POST'}),b=get('/api/winds');
+  assert.equal(calls.length,3);
+  calls[1].reply('saved');await write;
+  const c=get('/api/winds');
+  assert.equal(calls.length,4);
+  calls[0].reply('a');calls[2].reply('b');calls[3].reply('c');
+  assert.deepEqual(await Promise.all([a,b,c].map(async r=>(await r).text())),['a','b','c']);
+});

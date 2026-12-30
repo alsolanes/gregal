@@ -204,3 +204,67 @@ func TestConduirTornRecoversInterruptedStepWithoutReplayingTools(t *testing.T) {
 		t.Fatalf("reply=%q text=%q toolResults=%d attempts=%d err=%v", reply, text.String(), toolResults, attempts.Load(), err)
 	}
 }
+
+func reviewProvider(t *testing.T, reviews *atomic.Int32) *httptest.Server {
+	var count atomic.Int32
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []llm.Message
+			Tools    []json.RawMessage
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Messages) == 0 {
+			http.Error(w, "invalid", 400)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		content := "corrected"
+		switch {
+		case strings.Contains(req.Messages[0].Content, technicalPlan):
+			content = "plan-marker"
+		case strings.Contains(req.Messages[0].Content, independentReview):
+			reviews.Add(1)
+			if len(req.Messages) != 2 || strings.Contains(req.Messages[1].Content, "draft-marker") {
+				t.Error("draft leaked")
+			}
+			content = "{\"evidence\":\"missing entry\",\"fix\":\"check-marker\"}"
+		case len(req.Tools) == 0:
+			content = "ok"
+		default:
+			switch count.Add(1) {
+			case 1:
+				_, _ = fmt.Fprint(w, `{"choices":[{"message":{"tool_calls":[{"id":"w1","type":"function","function":{"name":"write","arguments":"{\"path\":\"simple.txt\",\"content\":\"first\"}"}}]},"finish_reason":"tool_calls"}]}`)
+				return
+			case 2:
+				content = "draft-marker"
+			default:
+				if !strings.Contains(fmt.Sprint(req.Messages), "check-marker") {
+					t.Error("missing correction")
+				}
+			}
+		}
+		_, _ = fmt.Fprintf(w, `{"choices":[{"message":{"content":%q},"finish_reason":"stop"}]}`, content)
+	}))
+}
+
+func TestCodeReviewBeforeDelivery(t *testing.T) {
+	var reviews atomic.Int32
+	provider := reviewProvider(t, &reviews)
+	defer provider.Close()
+	s := goalTestServer(t)
+	s.cfg.Providers = map[string]config.Provider{"p": {BaseURL: provider.URL}}
+	s.cwd = t.TempDir()
+	s.policy.ProjectDir = s.cwd
+	s.policy.AskEdits = false
+	role := config.Role{Provider: "p", Model: "m", MaxTokens: 4096, ContextWindow: 32768}
+	var stream strings.Builder
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	reply, _, err := s.conduirTorn(ctx, "Build an app "+strings.Repeat("with keyboard shortcuts ", 6), agent.ModeCode, "code", s.cfg.Providers["p"], role, 8, s.cwd, s.policy, func(kind string, data any) {
+		if kind == "token" {
+			stream.WriteString(data.(map[string]string)["text"])
+		}
+	})
+	if err != nil || reviews.Load() != 1 || reply != "corrected" || strings.Contains(stream.String(), "draft-marker") {
+		t.Fatalf("reply=%q reviews=%d stream=%q err=%v", reply, reviews.Load(), stream.String(), err)
+	}
+}

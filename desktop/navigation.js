@@ -37,6 +37,16 @@ function externalURL(url) {
   } catch { return false; }
 }
 
+// Allow only the roots of named sites, never an API path, arbitrary query
+// or a legacy share ID. A private site requires an owner ticket on first use.
+function namedSiteURL(url, base) {
+  if (!sameOrigin(url, base)) return false;
+  const u = new URL(url);
+  const m = /^\/(wp|share|w)\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\/$/.exec(u.pathname);
+  return !!m && !/^(?:[a-f0-9]{40}$|xn--)/.test(m[2]) && !u.hash &&
+    ((!u.search && m[1] !== 'wp') || /^\?gregal_ticket=[a-f0-9]{40}$/.test(u.search));
+}
+
 function localServiceURL(url) {
   try {
     const target = new URL(url);
@@ -48,4 +58,4 @@ function trustedPage(url, base, errorPath) {
   return sameOrigin(url, base) || url.split('?')[0] === pathToFileURL(errorPath).href;
 }
 
-module.exports = { sameOrigin, externalURL, backendURLError, localServiceURL, trustedPage };
+module.exports = { sameOrigin, namedSiteURL, externalURL, backendURLError, localServiceURL, trustedPage };

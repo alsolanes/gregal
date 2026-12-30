@@ -296,6 +296,7 @@ type Torn struct {
 	edicionsFallides int
 	// visualDemanat: ja s'ha demanat mirar el resultat (visual_gate.go).
 	visualDemanat  bool
+	visual         visualReview
 	compactatAlPas int
 	execsSenseTodo int
 	// Calibratge de tokens (P14): estimació del prompt del pas en curs i
@@ -404,6 +405,8 @@ func NouTorn(o OpcionsTorn) *Torn {
 		o.MaxSteps = 40
 	}
 	t := &Torn{o: o, Hist: append([]llm.Message{}, o.Hist...)}
+	task, _, _ := strings.Cut(o.Tasca, "\n\n[")
+	t.visual.game = !o.SenseCaptura && (o.Mode == ModeCode || o.Mode == ModeAutonomous || o.Mode == ModeDebug) && gameRequest.MatchString(task)
 	t.autoInici = time.Now()
 	if o.Cfg != nil {
 		t.autoNextCheckpoint = o.Cfg.AutonomousConfig().CheckpointEvery
@@ -470,6 +473,9 @@ func (t *Torn) histAmbSys() []llm.Message {
 	sys := ""
 	if t.o.SysPrompt != nil {
 		sys = t.o.SysPrompt()
+	}
+	if t.visual.game {
+		sys = strings.TrimSpace(sys + "\n\n" + gameBrief)
 	}
 	if t.notaDocs != "" {
 		sys = strings.TrimSpace(sys + "\n\n" + t.notaDocs)
@@ -735,6 +741,9 @@ func (t *Torn) pas(p Pas) Pas {
 // finalPrompt tria la síntesi (FinalPromptPer).
 func (t *Torn) finalPrompt() string {
 	p := synthesisEvidence(t.Hist) + FinalPromptPer(t.passos, t.ampliacions, t.ratxa)
+	if gap := t.visual.gap(); gap != "" {
+		p += "\n" + gap + "Only claim the checks actually completed."
+	}
 	if t.sintesiEinaReintent {
 		p += "\n\n" + sintesiSenseEines
 	}
@@ -758,6 +767,13 @@ func (t *Torn) ambIdioma(p string) string {
 // l'usuari, el model passava a contestar en anglès, l'idioma de l'avís.
 func (t *Torn) demanaSeguir(guia string) {
 	t.Hist = append(t.Hist, llm.Message{Role: "user", Content: avisAutomatic + guia + respostaSencera})
+}
+
+// RequestRevision leaves the normal permission and step limits in force.
+func (t *Torn) RequestRevision(note string) {
+	if note != "" {
+		t.demanaSeguir(note)
+	}
 }
 
 // sintesiSenseEines s'afegeix a la síntesi quan el primer intent ha estat
@@ -1227,9 +1243,21 @@ func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 	}
 	tallades := t.recercaTallada(noves)
 	var executables []llm.ToolCall
+	// Give the model one chance to check the product before any files
+	// leave the workspace. A verification call in this same batch has
+	// no result yet. A retry still goes through the full policy.
+	gap := t.visual.deliveryGap(noves)
+	deferred := false
 	for i, c := range calls {
 		evs = append(evs, Event{Tipus: EvCrida, Eina: c.Function.Name, EinaArgs: c.Function.Arguments, ID: c.ID})
 		pl := plans[i]
+		if gap != "" && pl.Fixed == "" && isGameDelivery(c) {
+			msg := "DEFERRED: this delivery was not executed. " + gap + reviewPlayerPath + " Then request delivery again only if authorized."
+			t.Hist = append(t.Hist, ToolMsg(c, msg))
+			evs = append(evs, Event{Tipus: EvResultat, Eina: c.Function.Name, Text: msg, Fallada: true, ID: c.ID})
+			t.visual.asked, deferred = true, true
+			continue
+		}
 		// Pending confirmations also reserve a slot. The next step can
 		// propose the rest without prompting for an action we cannot run.
 		if pl.Fixed == "" && len(executables)+len(t.pendents) >= MaxCridesPerPas {
@@ -1289,7 +1317,7 @@ func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 		}
 		executables = append(executables, c)
 	}
-	if len(executables) > 0 || len(t.pendents) > 0 {
+	if len(executables) > 0 || len(t.pendents) > 0 || deferred {
 		t.doomStalls, t.blocStalls, t.ultimBloc = 0, 0, ""
 		t.perExecutar = executables
 		return evs
@@ -1409,6 +1437,7 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 	encallat := false
 	for i, r := range res {
 		sortida := r.Sortida
+		t.visual.observe(r)
 		t.execs++
 		if !hiHaTodo {
 			t.execsSenseTodo++

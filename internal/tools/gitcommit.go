@@ -97,9 +97,37 @@ func GitCommit(owner, dir string, a GitCommitArgs) (string, error) {
 	if len(paths) == 0 {
 		return "", errors.New("no hi ha canvis de l'agent en aquesta sessió: indica paths o all=true")
 	}
-	addArgs := append([]string{"add", "-A", "--"}, paths...)
-	if _, err := gitRun(root, literalPathspecs, nil, addArgs...); err != nil {
-		return "", err
+	// A staged deletion (including the old name after git mv) is already
+	// absent from the index. git add rejects that path, but commit -- must
+	// still include it. Never expand the selection to unrelated staged files.
+	add := paths
+	for _, name := range paths {
+		if _, err := os.Lstat(filepath.Join(root, name)); !os.IsNotExist(err) {
+			continue
+		}
+		raw, err := gitRun(root, literalPathspecs, nil, append([]string{
+			"diff", "--cached", "--no-renames", "--diff-filter=D", "--name-only", "-z", "--",
+		}, paths...)...)
+		if err != nil {
+			return "", err
+		}
+		deleted := make(map[string]bool)
+		for _, path := range strings.Split(raw, "\x00") {
+			deleted[path] = true
+		}
+		add = nil
+		for _, path := range paths {
+			if !deleted[path] {
+				add = append(add, path)
+			}
+		}
+		break
+	}
+	if len(add) > 0 {
+		addArgs := append([]string{"add", "-A", "--"}, add...)
+		if _, err := gitRun(root, literalPathspecs, nil, addArgs...); err != nil {
+			return "", err
+		}
 	}
 	staged, err := gitRun(root, literalPathspecs, nil, append([]string{"diff", "--cached", "--name-only", "--"}, paths...)...)
 	if err != nil {
@@ -119,8 +147,7 @@ func GitCommit(owner, dir string, a GitCommitArgs) (string, error) {
 // repoRel converteix un camí (relatiu al workspace o absolut) en relatiu a
 // l'arrel del repo, amb barres /. Fora del repo → error.
 func repoRel(root, dir, p string) (string, error) {
-	p = strings.TrimSpace(p)
-	if p == "" {
+	if strings.TrimSpace(p) == "" {
 		return "", errors.New("camí buit")
 	}
 	if !filepath.IsAbs(p) {

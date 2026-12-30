@@ -96,7 +96,7 @@
 
   /* ---------- Capçalera: prima i sense filet ---------- */
   #top { min-height:56px; height:56px; border-bottom:0; background:var(--bg); gap:6px; }
-  #top .icon-btn { width:30px; height:30px; border-radius:var(--r-sm); color:var(--muted); transition:background-color .12s, color .12s; }
+  #top .icon-btn { width:var(--top-action-width,30px); height:30px; border-radius:var(--r-sm); color:var(--muted); transition:background-color .12s, color .12s; }
   #top .icon-btn:hover { background:var(--hover); color:var(--ink); }
   #top .folder-chip { border:0; border-radius:var(--r-sm); }
   #top .folder-chip:hover { background:var(--hover); }
@@ -174,6 +174,11 @@
   #main .work-group :is(.wg-time, .wg-meta) { order:1; font-family:inherit; font-size:var(--t2); color:var(--faint); }
   #main .work-group .wg-meta:not(:empty)::before { content:"·"; margin-right:7px; }
   #main .work-group .wg-time:empty, #main .work-group .wg-meta:empty { display:none; }
+  @media (max-width:640px) {
+    #main .work-group.has-wait > summary { flex-wrap:wrap; row-gap:0; white-space:normal; }
+    #main .work-group.has-wait .wg-meta { order:5; flex:1 0 100%; }
+    #main .work-group.has-wait .wg-meta::before { display:none; }
+  }
   #main .work-group > summary :is(.retro-open, .replay-open) { order:2; opacity:0; transition:opacity .15s; }
   #main .work-group > summary:hover :is(.retro-open, .replay-open), #main .work-group > summary :is(.retro-open, .replay-open):focus-visible { opacity:1; }
   #main .work-group > summary:not(:hover):not(:focus-within) :is(.retro-open, .replay-open) { display:none; }
@@ -306,7 +311,10 @@
   #main .run-summary { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:9px 10px 9px 14px; margin:8px 0 2px;
     border:1px solid var(--line); border-radius:14px; background:var(--surface); font-size:var(--t2); }
   #main .run-summary .run-summary-title { display:inline-flex; align-items:center; gap:8px; font-weight:500; color:var(--ink); font-size:var(--t2); }
-  #main .run-summary .run-summary-title::before { content:""; display:block; width:16px; height:16px; border-radius:50%; background:var(--diff-add-ink);
+  #main .run-summary:not([data-outcome=completed]) .run-summary-title { color:var(--amber); }
+  #main .run-summary[data-outcome=needsReview] .run-summary-title { color:var(--red); }
+  #main .run-summary:not([data-outcome=completed]) .run-summary-title::before { content:none; display:none; }
+  #main .run-summary[data-outcome=completed] .run-summary-title::before { content:""; display:block; width:16px; height:16px; border-radius:50%; background:var(--diff-add-ink);
     -webkit-mask:var(--ico-check) center/12px no-repeat, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask:var(--ico-check) center/12px no-repeat exclude, linear-gradient(#000 0 0); }
   #main .run-summary .run-summary-section { display:none; }
   #main .run-summary .run-summary-row { display:flex; flex-wrap:wrap; gap:4px; margin:0; width:auto; grid-template-columns:none; }
@@ -314,7 +322,13 @@
     border:0; border-radius:7px; background:var(--hover-alt); gap:6px; font-family:var(--mono); font-size:var(--t1); color:var(--text); }
   #main .run-summary .run-summary-file:hover { background:var(--surface-hi); color:var(--ink); }
   #main .run-summary .rsf-ext { display:none; }
-  #main .run-summary .rsf-name { width:auto; max-width:none; overflow:visible; white-space:nowrap; }
+  #main .run-summary .rsf-name { min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #main .run-summary .rsf-dir { max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #main .run-summary .run-summary-row { min-width:0; max-width:100%; }
+  #main .run-summary .run-check .run-summary-pill { border:0; background:none; padding:0; font-size:12px; }
+  #main .run-summary .run-check .run-summary-pill.is-failed { color:var(--red); }
+  #main .run-summary .run-check code { background:none; padding:0; font-size:13px; }
+  #main .run-summary:has(.run-check) .run-summary-action { background:var(--accent-soft); color:var(--accent-hi); }
   #main .run-summary :is(.run-summary-title, .run-summary-actions) { flex:0 0 auto; margin:0; }
   #main .run-summary .run-summary-actions { margin-left:auto; }
   #main .run-summary .run-summary-action { min-height:30px; padding:0 14px; border:0; border-radius:9px; background:var(--ink); color:var(--bg); font-size:var(--t2); font-weight:500; transition:opacity .12s; }
@@ -372,3 +386,16 @@
   :root:is(.mode-dev, .mode-simple) body:not(.shell-winds):not(#codi#codi) :is(#main > .msg, #main .wg-body) { animation:none; }
   :root:is(.mode-dev, .mode-simple) body:not(.shell-winds):not(#codi#codi) #main .wg-live .wg-live-txt { animation:none; color:var(--muted); background:none; }
 }
+
+/* A draft is visible even before the project has a saved conversation. */
+html.mode-dev #sessionDrafts:not([hidden]) {display:grid;gap:3px;margin:2px 6px 10px}
+:is(#sessionDrafts,.project-drafts) .session-draft {position:relative;display:flex;align-items:center;min-width:0;border-radius:10px}
+:is(#sessionDrafts,.project-drafts) .session-draft:hover,:is(#sessionDrafts,.project-drafts) .session-draft:has([aria-current=true]) {background:var(--hover-alt)}
+:is(#sessionDrafts,.project-drafts) .open-draft {display:grid;gap:2px;width:100%;text-align:left;color:var(--ink);font:inherit;font-size:14px;background:none;border:0;padding:7px 30px 7px 11px}
+:is(#sessionDrafts,.project-drafts) .open-draft :is(span,small) {text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+:is(#sessionDrafts,.project-drafts) .open-draft small {font-size:12px;color:var(--muted)}
+:is(#sessionDrafts,.project-drafts) .open-draft[aria-current=true] small {color:var(--accent)}
+:is(#sessionDrafts,.project-drafts) .close-draft {position:absolute;right:4px;width:24px;padding:0;border:0;background:none;color:var(--muted);font-size:18px}
+:is(#sessionDrafts,.project-drafts) .close-draft:hover {color:var(--ink);background:var(--hover)}
+.project-drafts:not([hidden]) + .conv-empty {display:none}
+.project-drafts:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr);gap:2px}

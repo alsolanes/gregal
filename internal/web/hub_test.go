@@ -361,6 +361,35 @@ func TestConversationStateReturnsAllAvailableHistoryWithoutGit(t *testing.T) {
 	}
 }
 
+func TestConversationLastRunOnlyWhenIdle(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	s := hubTestServer(t)
+	s.cwd = t.TempDir()
+	check := func(query string, want int64) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		s.handleState(rec, httptest.NewRequest(http.MethodGet, "/api/state"+query, nil))
+		var state struct {
+			LastRun *int64 `json:"last_run_id"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &state); err != nil {
+			t.Fatal(err)
+		}
+		if want == 0 && state.LastRun != nil || want != 0 && (state.LastRun == nil || *state.LastRun != want) {
+			t.Fatalf("expected last_run_id %d (0 means absent), got %s", want, rec.Body.String())
+		}
+	}
+	const convo = "?conversation=1"
+	check(convo, 0)
+	s.currentRunID = 42
+	check("", 0)
+	check(convo, 42)
+	s.agentBusy = true
+	check(convo, 0)
+	s.agentBusy, s.planRunning = false, true
+	check(convo, 0)
+}
+
 func TestEventsRunFilterKeepsSessionAndUserIsolation(t *testing.T) {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
 	s := hubTestServer(t)

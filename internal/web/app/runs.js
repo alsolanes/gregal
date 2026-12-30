@@ -13,14 +13,26 @@ function commandFromArgs(args) {
   try { return JSON.parse(args); } catch (e) { return {}; }
 }
 
-// Resum per torn construït només amb esdeveniments observats. Els paths de
-// write/edit/patch provenen de crides completades; els checks són els que el
-// servidor publica explícitament als checkpoints autònoms.
+// Label only direct checks. Pipelines, compound commands and detached
+// processes can succeed independently of the test/build step. Never decide
+// success from output text, and don't copy arbitrary shell arguments here.
+function directCheck(args) {
+  const cmd = String(commandFromArgs(args).command || '').trim();
+  if (/[;&|\x60<>\r\n]|\$\(/.test(cmd)) return '';
+  const match = /^(?:go (?:test|build|vet)|node --test|(?:npm|pnpm|yarn|bun) (?:run )?(?:test|build|lint|check|typecheck)|cargo (?:test|build|check|clippy)|(?:uv run |python3? -m )?(?:pytest|unittest|ruff check)|(?:npx )?(?:vitest|jest|eslint|tsc|playwright test)|dotnet (?:test|build)|(?:\.\/)?gradlew? (?:test|build|check)|mvn (?:test|verify)|make (?:test|check))(?=\s|$)/i.exec(cmd);
+  return match ? match[0] : '';
+}
+
+function processExit(value) {
+  return typeof value === 'number' && Number.isSafeInteger(value) ? value :
+    typeof value === 'string' && /^-?\d+$/.test(value) ? Number(value) : null;
+}
+
 // Les eines que creen o editen documents (Word, Excel, PowerPoint, PDF):
 // el fitxer també és un lliurable del torn i surt com a targeta.
 const DOC_TOOLS = ['office_create', 'office_edit', 'pdf_create', 'pdf_edit'];
 export function createSummary(session = window.gregalSession || 'default') {
-  const writes = new Set(), pendingWrites = [];
+  const writes = new Set(), pendingWrites = [], commands = [];
   const checks = [], checkpoints = [];
   const seenCheckpoints = new Set();
   let status = 'completed', rendered = false;
@@ -28,15 +40,23 @@ export function createSummary(session = window.gregalSession || 'default') {
     const d = data || {};
     if (ev === 'tool_call') {
       const name = String(d.name || '').toLowerCase();
+      if (name === 'bash') commands.push({ id:d.id, label:directCheck(d.args) });
       if (['write', 'edit', 'patch', ...DOC_TOOLS].includes(name)) {
         const args = commandFromArgs(d.args);
         const paths = [args.path, args.file, ...(Array.isArray(args.paths) ? args.paths : [])]
           .filter(p => typeof p === 'string' && p.trim());
-        pendingWrites.push({ name, paths });
+        pendingWrites.push({ id:d.id, name, paths });
       }
     } else if (ev === 'tool_result') {
       const name = String(d.name || '').toLowerCase();
-      const pending = pendingWrites.findIndex(p => p.name === name);
+      const sameCall = p => !d.id || !p.id || p.id === d.id;
+      if (name === 'bash') {
+        const index = commands.findIndex(sameCall);
+        const command = index < 0 ? null : commands.splice(index,1)[0].label;
+        const code = processExit(d.exit_code);
+        if (command && code !== null) checks.push({ command, code, ok:code === 0, failed:code !== 0, output:String(d.output || '') });
+      }
+      const pending = pendingWrites.findIndex(p => p.name === name && sameCall(p));
       if (pending >= 0) {
         const [entry] = pendingWrites.splice(pending, 1);
         const output = String(d.output || '').trim();
@@ -67,6 +87,8 @@ export function createSummary(session = window.gregalSession || 'default') {
     rendered = true;
     const opts = options || {};
     if (opts.status) status = opts.status === 'failed' ? 'interrupted' : opts.status;
+    if (status === 'completed' && checks.some(c => c.failed)) status = 'needsReview';
+    if (status === 'completed' && checks.some(c => !c.ok)) status = 'unverified';
     const files = Array.from(writes).sort();
     const rows = [];
     if (files.length) {
@@ -88,7 +110,13 @@ export function createSummary(session = window.gregalSession || 'default') {
       checks.slice(-8).forEach(c => {
         const state = c.ok ? 'ok' : c.failed ? 'failed' : 'unknown';
         const cls = c.ok ? 'is-ok' : c.failed ? 'is-failed' : 'is-muted';
-        rows.push('<div class="run-summary-row"><span>' + html(c.command || T('run.summary.checks')) + '</span><span class="run-summary-pill ' + cls + '">' + T('run.summary.' + state) + '</span></div>');
+        const command = '<code>' + html(c.command || T('run.summary.checks')) + '</code>';
+        const result = '<span class="run-summary-pill ' + cls + '">' + html(T('run.summary.' + state)) + '</span>';
+        const exit = c.code == null ? '' : '<small>exit ' + c.code + '</small>';
+        const body = command + exit + result;
+        rows.push(c.output
+          ? '<details class="run-check"><summary>' + body + '</summary><pre>' + html(c.output.slice(0,3001)) + '</pre></details>'
+          : '<div class="run-summary-row run-check">' + body + '</div>');
       });
     }
     if (checkpoints.length) {
@@ -97,8 +125,13 @@ export function createSummary(session = window.gregalSession || 'default') {
       if (latest.review) rows.push('<div class="run-summary-row run-summary-muted">' + T('run.summary.review') + ': ' + html(latest.review) + '</div>');
     }
     const actionMarkup = files.length ? '<div class="run-summary-actions"><button type="button" class="run-summary-action">' + html(T('run.summary.changes')) + '</button></div>' : '';
-    const card = G()?.add?.('t', '', '<section class="run-summary" aria-label="' + html(T('run.summary.title')) + '"><div class="run-summary-title">' + html(T('run.summary.' + status)) + '</div>' + rows.join('') + actionMarkup + '</section>');
+    const card = G()?.add?.('t', '', '<section class="run-summary" data-outcome="' + html(status) + '" aria-label="' + html(T('run.summary.title')) + '"><div class="run-summary-title">' + html(T('run.summary.' + status)) + '</div>' + rows.join('') + actionMarkup + '</section>');
     const root = card && (card.querySelector ? card : card.el || card.node);
+    root?.querySelectorAll?.('details.run-check').forEach(check => {
+      check.addEventListener('toggle', () => {
+        if (check.open && check.isConnected) check.scrollIntoView({block:'nearest'});
+      });
+    });
     const actionBar = root?.querySelector?.('.run-summary-actions');
     const buttons = actionBar?.querySelectorAll?.('button');
     if (buttons && buttons[0]) buttons[0].onclick = () => G()?.setView?.('canvis');
@@ -157,19 +190,22 @@ function sessionHeaders(session) {
   return { 'X-Gregal-Session': session };
 }
 
-// cancelOutcome diu si una resposta de cancel·lació ha aturat res de debò:
-// només un 2xx amb cancelled:true. Un torn encuat o un error no ho és.
-// true: aturat. false: el servidor ha respost i no hi havia res a aturar. null: no s'ha pogut demanar.
+// true: stopped. false: already inactive. null: no confirmation.
 export async function cancelOutcome(response) {
   if (!response || !response.ok) return null;
   const body = await response.json().catch(() => null);
-  if (!body) return null;
-  return body.cancelled === true;
+  return typeof body?.cancelled === 'boolean' ? body.cancelled : null;
 }
 
 async function sendCancel(id, session) {
   if (!id) return false;
-  try { return await cancelOutcome(await G().api('/api/v2/runs/' + encodeURIComponent(id) + '/cancel', { method: 'POST', body: '{}', headers: sessionHeaders(session) })); } catch (e) { return null; }
+  const request = deadline(new AbortController().signal, 10000);
+  try {
+    return await cancelOutcome(await G().api('/api/v2/runs/' + encodeURIComponent(id) + '/cancel', {
+      method: 'POST', body: '{}', headers: sessionHeaders(session), signal:request.signal,
+    }));
+  } catch (e) { return null; }
+  finally { request.close(); }
 }
 
 export function parseFrame(frame) {
@@ -236,8 +272,45 @@ function checkpointFields(e) {
   return {};
 }
 
+// Measure work with server dates. Replaying a turn after a disconnected night
+// should show exactly the same duration as watching it live.
+export function createRunClock(active, events = []) {
+  let start = Date.parse(active?.started_at || ''), end = 0, waiting = 0, waited = 0, last = 0;
+  function observe(e) {
+    if (!e || (active?.id && Number(e.run_id) !== Number(active.id))) return;
+    if (e.id > 0 && e.id <= last) return;
+    if (e.id > last) last = Number(e.id);
+    if (!e.at || !/^(?:run_|approve_|question_|done$|error$)/.test(e.kind)) return;
+    const at = Date.parse(e.at);
+    if (!(at > 0)) return;
+    switch (e.kind) {
+      case 'run_started': start = at; break;
+      case 'question_request': case 'approve_request':
+        if (!waiting) waiting = at;
+        break;
+      case 'question_timeout': case 'approve_timeout': case 'approve_resolved': case 'question_resolved':
+        if (waiting >= start && start > 0 && at >= waiting) waited += at - waiting;
+        waiting = 0;
+        break;
+      case 'done': case 'error': case 'run_completed': case 'run_cancelled': case 'run_failed':
+        end = at;
+        break;
+    }
+  }
+  events.forEach(observe);
+  return {
+    observe,
+    summary() {
+      if (!(start > 0 && end >= start)) return null;
+      const waitMs = Math.min(end - start, waited + (waiting >= start && waiting <= end ? end - waiting : 0));
+      return { ms: end - start - waitMs, waitMs };
+    },
+  };
+}
+
 export function durableToAgent(e, onEvent) {
   if (!e || !e.kind) return false;
+  onEvent.clock?.observe(e);
   const d = e;
   // La versió actual pot posar el payload en camps nous o dins de text JSON;
   // acceptem les dues formes perquè també funcioni després d'una reconnexió.
@@ -251,13 +324,26 @@ export function durableToAgent(e, onEvent) {
     onEvent(e.kind, payload);
     return false;
   }
+  if (['approve_resolved','question_resolved','approve_timeout','question_timeout'].includes(e.kind)) {
+    onEvent(e.kind, checkpointFields(e));
+    return false;
+  }
   if (e.kind === 'text') onEvent('assistant', { text: e.text || '' });
   else if (e.kind === 'token') onEvent('token', { text: e.text || '' });
   else if (e.kind === 'done') onEvent('done', { reply: e.text || '' });
   else if (e.kind === 'error') onEvent('error', { message: e.text || 'Error' });
   else if (e.kind === 'verify') onEvent('verify', { verdict: e.text || '' });
-  else if (e.kind === 'tool_call') onEvent('tool_call', { name: fields(e).name || e.text || T('actk.tool', 'tool'), args: fields(e).args || '' });
-  else if (e.kind === 'tool_result') onEvent('tool_result', { name: fields(e).name || e.text || T('actk.tool', 'tool'), output: fields(e).output || '' });
+  else if (e.kind === 'tool_call' || e.kind === 'tool_result') {
+    const data = fields(e);
+    const tool = { name:data.name || e.text || T('actk.tool', 'tool'), ...(data.id ? {id:data.id} : {}) };
+    if (e.kind === 'tool_call') tool.args = data.args || '';
+    else {
+      tool.output = data.output || '';
+      const code = processExit(data.exit_code);
+      if (code !== null) tool.exit_code = code;
+    }
+    onEvent(e.kind, tool);
+  }
   else if (e.kind === 'autonomous_checkpoint') {
     const payload = checkpointFields(e);
     const validNumber = typeof payload.number === 'number' && Number.isFinite(payload.number);
@@ -283,7 +369,7 @@ export function durableToAgent(e, onEvent) {
     try { texts = JSON.parse(e.text || '{}').texts || []; } catch (x) {}
     onEvent('steer_unread', { texts });
   }
-  else if (e.kind === 'blocked') onEvent('blocked', { reason: fields(e).reason || e.text || '' });
+  else if (e.kind === 'blocked') onEvent('blocked', { reason: fields(e).reason || e.text || '', ...(fields(e).id ? {id:fields(e).id} : {}) });
   else if (e.kind === 'review') onEvent('review', fields(e));
   else if (e.kind === 'bet') onEvent('bet', fields(e));
   // El mode objectiu ha desat una tasca al backlog: la targeta del xat.
@@ -296,75 +382,200 @@ export function durableToAgent(e, onEvent) {
   return e.kind === 'run_completed' || e.kind === 'run_failed' || e.kind === 'run_cancelled';
 }
 
-async function consumeStream(id, session, after, ctrl, onEvent, onCursor = () => {}) {
-  const r = await G().api('/api/v2/events/stream?after=' + after + '&limit=100', { signal: ctrl.signal, headers: sessionHeaders(session) });
-  if (!r.ok) throw errorFor(r, await r.text());
-  if (!r.body || !r.body.getReader) throw new Error(T('run.err.stream', 'Event stream unavailable'));
-  const rd = r.body.getReader(), dec = new TextDecoder();
+// Bound individual network reads, never the duration of a model or tool.
+// The event service sends a heartbeat every 15 s, including during approvals.
+function deadline(parent, ms) {
+  const request = new AbortController();
+  const abort = () => request.abort();
+  let timer;
+  const reset = () => { clearTimeout(timer); timer = setTimeout(abort, ms); };
+  if (parent.aborted) abort();
+  else parent.addEventListener('abort', abort, { once: true });
+  reset();
+  return { signal: request.signal, reset, close() {
+    clearTimeout(timer);
+    parent.removeEventListener('abort', abort);
+  } };
+}
+
+function wait(signal, ms) {
+  if (signal.aborted) return Promise.resolve();
+  return new Promise(resolve => {
+    const done = () => { clearTimeout(timer); signal.removeEventListener('abort', done); resolve(); };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener('abort', done, { once: true });
+  });
+}
+
+async function requestJSON(url, session, ctrl, options = {}, timeout = 15000) {
+  const request = deadline(ctrl.signal, timeout);
   try {
-    let buf = '', finished = false;
-    for (;;) {
-      const x = await rd.read();
+    const r = await G().api(url, { ...options, signal: request.signal, headers: sessionHeaders(session) });
+    if (!r.ok) throw errorFor(r, await r.text());
+    return await r.json();
+  } finally { request.close(); }
+}
+
+async function consumeStream(id, session, after, ctrl, onEvent, onCursor) {
+  const request = deadline(ctrl.signal, 45000);
+  let reader;
+  try {
+    const r = await G().api('/api/v2/events/stream?after=' + after + '&limit=100', { signal: request.signal, headers: sessionHeaders(session) });
+    if (!r.ok) throw errorFor(r, await r.text());
+    if (!r.body?.getReader) throw new Error(T('run.err.stream', 'Event stream unavailable'));
+    reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (!ctrl.signal.aborted) {
+      const x = await reader.read();
       if (x.done) break;
-      buf += dec.decode(x.value, { stream: true });
+      request.reset();
+      buf = (buf + dec.decode(x.value, { stream: true })).replace(/\r\n/g, '\n');
       let at;
       while ((at = buf.indexOf('\n\n')) >= 0) {
         const frame = buf.slice(0, at); buf = buf.slice(at + 2);
-        const parsed = parseFrame(frame);
-        if (!parsed?.data) continue;
-        if (Number(parsed.data.run_id) === Number(id) && durableToAgent(parsed.data, onEvent)) finished = true;
-        const cursor = Number(parsed.data.id);
-        if (Number.isFinite(cursor)) onCursor(cursor);
+        if (!/^data:/m.test(frame)) continue;
+        const event = parseFrame(frame)?.data;
+        // Never advance beyond corrupt data. Recover from the last delivered ID.
+        const cursor = Number(event?.id);
+        if (!event?.kind || (event.id != null && (!Number.isSafeInteger(cursor) || cursor <= 0))) throw new Error(T('run.err.stream'));
+        if (cursor <= after) continue;
+        const finished = Number(event.run_id) === Number(id) && durableToAgent(event, onEvent);
+        if (Number.isFinite(cursor)) onCursor(after = cursor);
+        if (finished) return;
       }
-      if (finished) return;
     }
-    if (!ctrl.signal.aborted) throw new Error('stream v2 tancat abans d’acabar el torn');
+    if (!ctrl.signal.aborted) throw new Error(T('run.err.stream'));
   } finally {
-    try { await rd.cancel?.(); } catch (e) {}
-    rd.releaseLock?.();
+    request.close();
+    try { await reader?.cancel?.(); } catch (e) {}
+    reader?.releaseLock?.();
   }
 }
 
-async function consumePolling(id, session, after, ctrl, onEvent, onCursor = () => {}) {
+async function consumePolling(id, session, after, ctrl, onEvent, onCursor) {
+  let idle = 0, terminal = false;
   while (!ctrl.signal.aborted) {
-    const r = await G().api('/api/v2/events?after=' + after + '&limit=100', { signal: ctrl.signal, headers: sessionHeaders(session) });
-    if (!r.ok) throw errorFor(r, await r.text());
-    const page = await r.json();
+    const page = await requestJSON('/api/v2/events?after=' + after + '&limit=100&run_id=' + id, session, ctrl);
     const events = Array.isArray(page.events) ? page.events : [];
-    after = Number.isFinite(Number(page.next)) ? Number(page.next) : after;
     for (const e of events) {
-      if (Number(e.run_id) !== Number(id)) continue;
-      const finished = durableToAgent(e, onEvent);
-      onCursor(Number(e.id) || after);
+      const cursor = Number(e.id);
+      if (cursor && cursor <= after) continue;
+      const finished = Number(e.run_id) === Number(id) && durableToAgent(e, onEvent);
+      if (cursor) onCursor(after = cursor);
       if (finished) return;
     }
-    onCursor(after);
-    await new Promise(resolve => setTimeout(resolve, events.length ? 80 : 250));
+    if (Number(page.next) > after) onCursor(after = Number(page.next));
+    if (events.length) idle = 0;
+    else if (++idle % 12 === 0) {
+      // A server restart can leave no terminal event. Check twice, with a
+      // complete page read between checks, before reporting an incomplete log.
+      const { run } = await requestJSON('/api/v2/runs/' + id, session, ctrl);
+      const ended = ['completed','cancelled','failed'].includes(run?.state);
+      if (terminal && ended) {
+        const error = new Error(T('run.err.incomplete', 'The turn ended with an incomplete event log.'));
+        error.code = 'INCOMPLETE_LOG';
+        throw error;
+      }
+      terminal = ended;
+    }
+    if (events.length < 100) await wait(ctrl.signal, Math.min(1800, 100 + 150 * idle));
   }
 }
 
-/**
- * Envia un torn v2. Retorna false si el servidor no ofereix el contracte
- * complet i el caller ha de conservar el stream legacy /api/agent.
- */
+// A lost POST response is ambiguous. Find the exact run by the original key
+// in the original session. Never replay a mutation or match by task text.
+async function submit(payload, session, ctrl, onEvent) {
+  try {
+    const out = await requestJSON('/api/v2/runs', session, ctrl, { method: 'POST', body: JSON.stringify(payload) }, 30000);
+    if (out?.run?.id) return out;
+  } catch (e) {
+    if (e.routeUnavailable) return null;
+    if (e.status >= 400 && e.status < 500 && e.status !== 408) throw e;
+  }
+  onEvent('status', { reconnecting: true, message: T('estat.reconnectant', 'Reconnecting') });
+  for (const delay of [0, 400, 1200]) {
+    if (delay) await wait(ctrl.signal, delay);
+    if (ctrl.signal.aborted) break;
+    try {
+      const page = await requestJSON('/api/v2/runs', session, ctrl, {}, 4000);
+      const run = page.runs?.find(r => r.key === payload.idempotency_key);
+      if (run?.id) return { run, cursor: 0, recovered: true };
+    } catch (error) {
+      if (error.status >= 400 && error.status < 500) break;
+    }
+  }
+  throw new Error(T('run.err.unknown', 'Submission unconfirmed. Check this conversation before trying again.'));
+}
+
 export async function run(task, images, mode, onEvent, persistent=false) {
   const session = window.gregalSession || 'default';
-  const caps = await capabilities();
-  if (!canUseV2(caps)) return false;
-  const payload = { task, images: images || [], mode: mode || '', idempotency_key: key(), ...(persistent ? {persistent:true} : {}) };
-  const r = await G().api('/api/v2/runs', { method: 'POST', body: JSON.stringify(payload), headers: sessionHeaders(session) });
-  if (!r.ok) {
-    const body = await r.text();
-    const e = errorFor(r, body);
-    // Només el descobriment d'una ruta inexistent permet tornar a l'API v1.
-    if (e.routeUnavailable) return false;
-    throw e;
+  const ctrl = new AbortController();
+  const controls = window.gregalRunControls || (window.gregalRunControls = new Map());
+  let submission;
+  const pending = {
+    async cancel() {
+      if (!submission) { ctrl.abort(); return true; }
+      // A stop issued between POST and response targets only the new ID.
+      try {
+        const result = await submission;
+        return result?.run?.id ? sendCancel(result.run.id, session) : null;
+      } catch (e) { return null; }
+    },
+    abort: () => ctrl.abort(),
+  };
+  controls.set(session, pending);
+  try {
+    const caps = await capabilities();
+    if (ctrl.signal.aborted) return true;
+    if (!canUseV2(caps)) return false;
+    const payload = { task, images: images || [], mode: mode || '', idempotency_key: key(), ...(persistent ? {persistent:true} : {}) };
+    submission = submit(payload, session, ctrl, onEvent);
+    const out = await submission;
+    if (ctrl.signal.aborted) return true;
+    if (!out) return false;
+    const cursor = Math.max(0, Number(out.cursor) || 0);
+    // A recovered POST has no starting cursor. Use the run-filtered endpoint
+    // so old sessions do not have to replay their entire history over SSE.
+    return follow(out.run.id, session, cursor, onEvent,
+      out.recovered && caps.events ? { ...caps, event_stream: false } : caps, ctrl);
+  } finally {
+    if (controls.get(session) === pending) controls.delete(session);
   }
-  const out = await r.json();
-  const id = out && out.run && out.run.id;
-  if (!id) throw new Error(T('run.err.noId', 'Server response without a run ID'));
-  const cursor = Math.max(0, Number(out.cursor) || 0);
-  return follow(id, session, cursor, onEvent, caps);
+}
+
+// Recreate the latest completed receipt after reload. Never replay tool
+// side effects or approval prompts. A reused tab can now point at another
+// project, so require both the server ID and the exact saved exchange.
+export async function restoreSummary(state, session, current) {
+  const id = Number(state?.last_run_id);
+  if (!Number.isSafeInteger(id) || id < 1 || state.agent_busy || !current()) return;
+  const messages = state.transcript || [], final = messages.at(-1);
+  const question = messages.findLast(m => m.role === 'user');
+  if (final?.role !== 'assistant' || !question?.content || !final.content) return;
+  const ctrl = new AbortController(), summary = createSummary(session);
+  const kinds = 'run_started,tool_call,tool_result,autonomous_checkpoint,done,run_completed,run_failed,run_cancelled';
+  let after = 0, task, reply;
+  try {
+    while (current()) {
+      const page = await requestJSON('/api/v2/events?limit=500&run_id=' + id + '&kinds=' + kinds + '&after=' + after,
+        session, ctrl, {}, 7000);
+      if (!current()) return;
+      for (const e of page.events || []) {
+        if (Number(e.run_id) !== id || Number(e.id) <= after) continue;
+        if (e.kind === 'run_started') task = fields(e).task;
+        else if (e.kind === 'done') reply = e.text;
+        else if (e.kind === 'run_completed') {
+          if (task === question.content && reply === final.content && current()) return summary.render();
+          return;
+        } else if (e.kind === 'run_failed' || e.kind === 'run_cancelled') return;
+        else if (['tool_call','tool_result','autonomous_checkpoint'].includes(e.kind)) durableToAgent(e,summary.record);
+      }
+      // A server-side kinds filter may return zero events but advance next.
+      if (!Number.isSafeInteger(page.next) || page.next <= after) return;
+      after = page.next;
+    }
+  } catch { /* Optional evidence. Never hide the saved transcript. */ }
 }
 
 // Reconnect to an existing run without creating or restarting any work.
@@ -374,8 +585,14 @@ export async function attach(id, after, onEvent, session = window.gregalSession 
   return follow(id, session, Math.max(0, Number(after) || 0), onEvent, caps);
 }
 
-async function follow(id, session, cursor, onEvent, caps) {
+async function follow(id, session, cursor, onEvent, caps, ctrl = new AbortController()) {
   const summary = createSummary(session);
+  for (const event of onEvent.summaryEvents || []) durableToAgent(event, summary.record);
+  const finishSummary = options => {
+    const render = () => summary.render(options);
+    if (onEvent.finishSummary) onEvent.finishSummary(render);
+    else render();
+  };
   // The event and terminal run_failed records can wrap the same error in
   // different presentation text. Compare their underlying message per run.
   const seenErrors = new Set();
@@ -394,12 +611,13 @@ async function follow(id, session, cursor, onEvent, caps) {
     summary.record(event, data);
     onEvent(event, data);
   };
-  const ctrl = new AbortController();
+  receive.clock = onEvent.clock;
   const controls = window.gregalRunControls || (window.gregalRunControls = new Map());
-  controls.set(session, { id, cancel: () => sendCancel(id, session), abort: () => ctrl.abort() });
+  const control = { id, cancel: () => sendCancel(id, session), abort: () => ctrl.abort() };
+  controls.set(session, control);
   try {
     let streaming = !!caps.event_stream, retry = 0;
-    const advance = value => { cursor = Math.max(cursor, value); };
+    const advance = value => { cursor = Math.max(cursor, value); retry = 0; };
     while (!ctrl.signal.aborted) {
       try {
         if (streaming) await consumeStream(id, session, cursor, ctrl, receive, advance);
@@ -407,31 +625,28 @@ async function follow(id, session, cursor, onEvent, caps) {
         break;
       } catch (error) {
         if (ctrl.signal.aborted) return true;
-        if (error.code === 'INTERACTION_PAYLOAD_MISSING' || (error.status >= 400 && error.status < 500 && !error.routeUnavailable)) throw error;
-        // Losing a read connection never cancels or resubmits the run.
-        // Resume polling from the last event delivered to the renderer.
+        if (error.code === 'INTERACTION_PAYLOAD_MISSING' || error.code === 'INCOMPLETE_LOG') throw error;
+        if (error.routeUnavailable && streaming) { streaming = false; continue; }
+        if (error.routeUnavailable || (error.status >= 400 && error.status < 500 && ![408,429].includes(error.status))) throw error;
+        // A dropped reader never cancels or resubmits work. Retry from the
+        // last delivered cursor, with a bounded delay even on an offline host.
         streaming = false;
-        if (error.routeUnavailable) continue;
-        receive('status', { message: T('estat.reconnectant', 'Reconnecting') });
-        await new Promise(resolve => {
-          const done = () => { clearTimeout(timer); ctrl.signal.removeEventListener('abort', done); resolve(); };
-          const timer = setTimeout(done, Math.min(5000, 250 * Math.pow(2, retry++)));
-          ctrl.signal.addEventListener('abort', done, { once: true });
-        });
+        if (!retry) receive('status', { reconnecting: true, message: T('estat.reconnectant', 'Reconnecting') });
+        await wait(ctrl.signal, Math.min(5000, 250 * Math.pow(2, retry++)));
       }
     }
-    summary.render();
+    if (!ctrl.signal.aborted) finishSummary();
     return true;
   } catch (e) {
-    summary.render({ status: 'interrupted' });
+    finishSummary({ status: 'interrupted' });
     if (e.code === 'INTERACTION_PAYLOAD_MISSING') {
       await sendCancel(id, session);
       ctrl.abort();
     }
     throw e;
   } finally {
-    if (controls.get(session)?.id === id) controls.delete(session);
+    if (controls.get(session) === control) controls.delete(session);
   }
 }
 
-if (typeof window !== 'undefined') window.gregalRuns = { run, attach, capabilities, canUseV2, createSummary };
+if (typeof window !== 'undefined') window.gregalRuns = { run, attach, capabilities, canUseV2, createSummary, restoreSummary, createRunClock };

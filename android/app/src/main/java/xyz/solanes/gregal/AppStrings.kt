@@ -977,6 +977,8 @@ val STR_APP_CA: Map<String, String> = mapOf(
     "app.work.reconnecting" to "Reconnectant…",
     "app.work.stopping" to "Aturant…",
     "app.work.done" to "Ha treballat %s",
+    "app.chat.openSiteError" to "No s’ha pogut obrir la web. Comprova el compte i torna-ho a provar des de Webs.",
+    "app.work.waited" to "%s esperant resposta",
     "app.work.failed" to "S'ha aturat després de %s",
     "app.work.tools" to "%d eines",
     "app.work.tool1" to "1 eina",

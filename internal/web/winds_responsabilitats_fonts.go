@@ -75,14 +75,20 @@ func respTextObservation(prev respCursor, text string, onlyAdded bool) respObser
 	text = strings.TrimSpace(text)
 	c := prev
 	c.Hash = respHash(text)
-	c.Snapshot = trimRunes(text, respSnapshot)
+	c.Snapshot, c.Tail, text = respTextWindow(text)
 	if prev.Hash == "" {
 		return respObservation{Cursor: c}
 	}
 	if prev.Hash == c.Hash {
 		return respObservation{Cursor: c}
 	}
-	added, removed := respLineDiff(prev.Snapshot, text)
+	if len(prev.Tail) == 0 && len(prev.Snapshot) >= respSnapshot && prev.Hash != respHash(prev.Snapshot) {
+		// El cursor antic es tallava a mig text. Allò que no es va
+		// desar no es pot presentar com si acabés d'aparèixer.
+		prev.Snapshot = prev.Snapshot[:strings.LastIndexByte(prev.Snapshot, '\n')+1]
+		text = c.Snapshot
+	}
+	added, removed := respLineDiff(prev.Snapshot, text, prev.Tail)
 	if onlyAdded && len(added) == 0 {
 		return respObservation{Cursor: c}
 	}
@@ -103,7 +109,26 @@ func respTextObservation(prev respCursor, text string, onlyAdded bool) respObser
 	return respObservation{Cursor: c, Changed: true, Excerpt: trimRunes(b.String(), respMaxExcerpt)}
 }
 
-func respLineDiff(oldText, newText string) (added, removed []string) {
+// Compare complete lines only. Keep the start of the page and a bounded
+// index beyond it. A changed counter must not replay old text below the cut.
+func respTextWindow(text string) (head string, tail []string, compared string) {
+	head = trimRunes(text, respSnapshot)
+	if len(head) == len(text) {
+		return head, nil, head
+	}
+	start := strings.LastIndexByte(head, '\n') + 1
+	end := start
+	for line := range strings.SplitSeq(text[start:], "\n") {
+		tail = append(tail, respHash(strings.TrimSpace(line)))
+		end = min(len(text), end+len(line)+1)
+		if len(tail) == 512 {
+			break
+		}
+	}
+	return head[:start], tail, text[:end]
+}
+
+func respLineDiff(oldText, newText string, oldTail []string) (added, removed []string) {
 	set := func(t string) map[string]bool {
 		m := map[string]bool{}
 		for _, l := range strings.Split(t, "\n") {
@@ -114,13 +139,19 @@ func respLineDiff(oldText, newText string) (added, removed []string) {
 		return m
 	}
 	o, n := set(oldText), set(newText)
+	tail := make(map[string]bool, len(oldTail))
+	for _, h := range oldTail {
+		tail[h] = true
+	}
 	for _, l := range strings.Split(newText, "\n") {
-		if l = strings.TrimSpace(l); l != "" && !o[l] && !containsStr(added, l) {
+		if l = strings.TrimSpace(l); l != "" && !o[l] && (len(tail) == 0 || !tail[respHash(l)]) {
+			o[l] = true
 			added = append(added, l)
 		}
 	}
 	for _, l := range strings.Split(oldText, "\n") {
-		if l = strings.TrimSpace(l); l != "" && !n[l] && !containsStr(removed, l) {
+		if l = strings.TrimSpace(l); l != "" && !n[l] {
+			n[l] = true
 			removed = append(removed, l)
 		}
 	}
@@ -164,12 +195,24 @@ func (src respWebSource) Check(ctx context.Context, prev respCursor) (respObserv
 	if err := respCheckURL(src.url); err != nil {
 		return respObservation{}, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, src.url, nil)
+	target := src.url
+	repo := respReleaseRepo("web:" + target)
+	if repo != "" {
+		target = "https://api.github.com/repos/" + repo + "/releases/latest"
+		if prev.Release == nil {
+			// Els validadors de l'HTML no corresponen al recurs JSON.
+			prev = respCursor{ChangedAt: prev.ChangedAt}
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return respObservation{}, err
 	}
 	req.Header.Set("User-Agent", "Gregal/1 (+responsabilitats)")
 	req.Header.Set("Accept", "text/html,text/plain,application/json;q=0.9,*/*;q=0.5")
+	if repo != "" {
+		req.Header.Set("Accept", "application/vnd.github+json")
+	}
 	// Petició condicional: si el servidor diu 304, ni tan sols es baixa.
 	if prev.Hash != "" {
 		if prev.ETag != "" {
@@ -194,12 +237,20 @@ func (src respWebSource) Check(ctx context.Context, prev respCursor) (respObserv
 	if err != nil {
 		return respObservation{}, err
 	}
-	text := string(body)
-	ct := strings.ToLower(resp.Header.Get("Content-Type"))
-	if strings.Contains(ct, "html") || (!strings.Contains(ct, "json") && strings.Contains(strings.ToLower(text[:min(len(text), 512)]), "<html")) {
-		text = tools.HTMLToText(text)
+	var o respObservation
+	if repo != "" {
+		o, err = respObserveRelease(repo, prev, body)
+		if err != nil {
+			return respObservation{}, err
+		}
+	} else {
+		text := string(body)
+		ct := strings.ToLower(resp.Header.Get("Content-Type"))
+		if strings.Contains(ct, "html") || (!strings.Contains(ct, "json") && strings.Contains(strings.ToLower(text[:min(len(text), 512)]), "<html")) {
+			text = tools.HTMLToText(text)
+		}
+		o = respTextObservation(prev, text, false)
 	}
-	o := respTextObservation(prev, text, false)
 	o.Cursor.ETag = resp.Header.Get("ETag")
 	o.Cursor.LastModified = resp.Header.Get("Last-Modified")
 	return o, nil

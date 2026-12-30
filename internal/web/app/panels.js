@@ -128,12 +128,14 @@ function renderActiveRunEvents(events) {
       if (!grouped && G().beginWorkGroup) { activeGroup = G().beginWorkGroup(); grouped = true; }
       const name = String(d.name || e.text || T('actk.tool'));
       const card = G().toolCard?.(name, d.args || '');
+      if (d.id && card?.dataset) card.dataset.callId = d.id;
       const list = pending.get(name) || []; list.push(card); pending.set(name, list);
       toolCount++;
     } else if (e.kind === 'tool_result') {
       const name = String(d.name || T('actk.tool'));
       const list = pending.get(name) || [];
-      G().toolCardDone?.(list.shift() || null, name, d.output || e.text || '');
+      const idx = d.id ? list.findIndex(el => el?.dataset?.callId === d.id) : -1;
+      G().toolCardDone?.((idx < 0 ? list.shift() : list.splice(idx,1)[0]) || null, name, d.output || e.text || '', null, d.exit_code);
       if (list.length) pending.set(name, list); else pending.delete(name);
     } else if (e.kind === 'text') {
       const text = String(e.text || d.text || '').trim();
@@ -205,13 +207,28 @@ export const sessions = {
     } catch (e) { this._drafts = {}; }
     return this._drafts;
   },
+  hasUnsent(id) {
+    return !!(this.drafts()[id]?.trim() || G().hasDraftExtras?.(id));
+  },
+  cycle(direction) {
+    const list = this._lastList;
+    const index = list.findIndex(s => s.id === this.current);
+    if (index < 0 || list.length < 2) return;
+    const id = list[(index + direction + list.length) % list.length].id;
+    return this.switchTo(id).then(() => { if (this.current === id) $('in')?.focus?.(); });
+  },
   saveDraft() {
     const input = $('in');
     if (!input) return;
     const drafts = this.drafts();
+    const before = drafts[this.current];
     if (input.value) drafts[this.current] = input.value;
     else delete drafts[this.current];
     try { localStorage.setItem(this._draftKey, JSON.stringify(drafts)); } catch (e) {}
+    if (before !== input.value && convs.drawDrafts) {
+      clearTimeout(this._draftTimer);
+      this._draftTimer = setTimeout(() => convs.drawDrafts?.(), 220);
+    }
   },
   restoreDraft(id) {
     const input = $('in');
@@ -235,15 +252,18 @@ export const sessions = {
     window.addEventListener('beforeunload', save);
     await this.switchTo(this.current);
   },
+  _listVersion: 0,
   async list() {
+    const version = ++this._listVersion;
     try {
       const list = (await j('/api/sessions/live')).sessions || [];
+      if (version !== this._listVersion) return this._lastList;
       this._lastList = list;
       this._lastOkAt = Date.now();
       this._error = '';
       return list;
     } catch (e) {
-      this._error = T('sessions.loadFailed') + String(e.message || e);
+      if (version === this._listVersion) this._error = T('sessions.loadFailed') + String(e.message || e);
       return this._lastList;
     }
   },
@@ -254,6 +274,7 @@ export const sessions = {
     const bar = $('sessionTabs');
     if (!bar) return;
     const list = llista || await this.list();
+    convs.updateLiveSessions?.(list);
     // Si res no ha canviat, no toquem el DOM: repintar la barra mentre
     // arrossegues o cliques és part del que es notava.
     const pending = window.gregalPendingInteractions;
@@ -265,6 +286,7 @@ export const sessions = {
     const firma = list.map(s => s.id + ':' + (s.busy ? 1 : 0) + ':' + (waits(s) ? 1 : 0) + ':' + (s.title || '') + ':' + (s.project || '') + ':' + (s.worktree || '')).join('|') + '#' + this.current + '#' + this._error + '#' + document.body.classList.contains('tabs-inline');
     if (firma === this._firma) return;
     this._firma = firma;
+    document.dispatchEvent?.(new CustomEvent('gregal:live-sessions'));
     // Amb una sola sessió la pestanya no aporta res: la barra queda com a
     // franja de títol amb ＋ i ⎇＋ (calma.css amaga la pestanya sola).
     bar.classList.toggle('single', list.length <= 1);
@@ -438,7 +460,9 @@ export const sessions = {
               }
               const runState = renderActiveRunEvents(replay.events);
               restored = Object.assign(restored, {
+                clock: window.gregalRuns?.createRunClock?.(replay.active, replay.events),
                 pendingCards: runState.pendingCards,
+                summaryEvents: replay.events.filter(e => ['tool_call','tool_result','autonomous_checkpoint'].includes(e.kind)),
                 liveElement: runState.liveElement, liveText: runState.liveText,
                 lastAssistantText: runState.lastAssistantText || restored.lastAssistantText,
                 steps: restored.steps + runState.steps,
@@ -455,7 +479,11 @@ export const sessions = {
       currentHandler?.flushPending?.();
       if (!currentHandler && replay?.active) G().attachActiveRun?.(replay.active, restored, replay.next, replay.pending);
       G().onSessionSwitch(id, st);
-      if (st?.agent_busy && !handler && !replay?.active) G().sys(T('sessions.stillWorking'));
+      if (!unchanged && !currentHandler && !replay?.active && st?.last_run_id) {
+        window.gregalRuns?.restoreSummary?.(st, id, () => version === this._switchVersion &&
+          id === this.current && !G().isSending?.() && st.transcript_version === G().state?.transcript_version);
+      }
+      if (!options.background && st?.agent_busy && !handler && !replay?.active) G().sys(T('sessions.stillWorking'));
       this.render();
       return st;
     } catch (e) {
@@ -474,11 +502,12 @@ export const sessions = {
     const signature = [!!live.busy, live.msgs, live.conversation].join(':');
     const previous = this._observedLive.get(id);
     this._observedLive.set(id, signature);
-    // isSending: aquesta mateixa pestanya fa la feina (p. ex. el Pla, que no
-    // té gestor de torn). Sense això cada sondeig la «recarregava» i afegia un
-    // «Aquesta sessió encara treballa…» nou: 12-26 línies per pla.
-    if (this._syncing || this.isLoading(id) || window.gregalRunEventHandlers?.has(id) || G().isSending?.()) return;
-    if (!live.busy && (previous === undefined || previous === signature)) return;
+    // A local turn (including a plan) owns the view. A remote busy flag
+    // without an attached reader also lights the stop button, but must be
+    // retried and reconciled when the remote finishes.
+    const local = G().ownsTurn?.(id) ?? G().isSending?.();
+    if (this._syncing || this.isLoading(id) || window.gregalRunEventHandlers?.has(id) || local) return;
+    if (!live.busy && !G().isSending?.() && (previous === undefined || previous === signature)) return;
     this._syncing = true;
     // Polling refreshes session data without navigating away from Winds,
     // scheduled tasks, or whichever workspace the user is viewing.
@@ -487,7 +516,12 @@ export const sessions = {
   },
   async close(id) {
     const session = this._lastList.find(s => s.id === id);
-    if (session && session.busy && !await (globalThis.gregalConfirm||confirm)(T('sessions.closeBusyConfirm'))) return;
+    const warnings = [];
+    if (session?.busy) warnings.push(T('sessions.closeBusyConfirm'));
+    if (this.hasUnsent(id)) warnings.push(T('sessions.closeDraftConfirm'));
+    if (warnings.length && !await (globalThis.gregalConfirm||confirm)(warnings.join('\n'), {
+      danger:true, ok:T('sessions.closeConfirmAction'),
+    })) return;
     try {
       await j('/api/sessions/close', { method: 'POST', body: JSON.stringify({ id }) });
     } catch (e) {
@@ -542,19 +576,63 @@ if (typeof ResizeObserver === 'function' && typeof document.getElementById === '
   if (tira) new ResizeObserver(() => sessions.revealActive()).observe(tira);
 }
 
+const reviewOwner = () => JSON.stringify([window.gregalSession || 'default', G().state?.cwd || '']);
+// Personal workspace files stay collapsed and require an explicit choice
+// even when all other tracked changes are selected.
+function localFile(f) {
+  const local = /(?:^|\/)(?:\.gregal|\.ssh|node_modules|\.env(?:\.[^/]*)?|config\.ya?ml|(?:secrets?|credentials?)(?:\.[^/]*)?|id_(?:rsa|ed25519)|[^/]+\.(?:key|pem|p12|pfx|jks|keystore))(?:\/|$)/i;
+  return local.test(f.path) || (f.status === 'renamed' && local.test(f.old_path));
+}
 export const changes = {
   data: null,
+  snapshot() {
+    if (this.owner !== reviewOwner() || !this.data?.files?.length) return null;
+    const owner = this.owner;
+    return {
+      current: () => owner === reviewOwner(),
+      preview: f => this.preview(f, owner),
+      branch: this.data.branch,
+      files: this.data.files.map(f => ({ ...f, local: localFile(f) })),
+    };
+  },
+  async preview(file, owner) {
+    if (owner !== reviewOwner()) throw new Error(T('changes.stale'));
+    const data = await j('/api/diff?path=' + encodeURIComponent(file.path));
+    const full = data.files?.find(f => f.path === file.path);
+    if (owner !== reviewOwner() || !full?.revision || full.deferred ||
+        file.untracked !== full.untracked || file.revision && file.revision !== full.revision) {
+      throw new Error(T('changes.stale'));
+    }
+    return full;
+  },
+  generation: 0,
+  reviewed: new Set(),
+  expanded: new Map(),
   async load() {
     const box = $('changesBody');
     if (!box) return;
+    const generation = ++this.generation, owner = reviewOwner();
+    const current = () => generation === this.generation && owner === reviewOwner();
+    if (owner !== this.owner) {
+      this.data = null; this.owner = owner; this.reviewed.clear();
+      box.replaceChildren();
+      this.expanded.clear();
+      if ($('changesFilter')) { $('changesFilter').value = ''; $('changesFilter').hidden = true; }
+      for (const id of ['changesSummary', 'changesCommit', 'changesPR']) if ($(id)) $(id).hidden = true;
+    }
     try {
-      this.data = await j('/api/diff');
+      const data = await j('/api/diff?list=1');
+      if (!current()) return;
+      this.data = data;
     } catch (e) {
+      if (!current()) return;
+      this.data = null;
       box.innerHTML = '<div class="activity-empty">' + esc(T('changes.loadFailed')) + esc(e.message) + '</div>';
       for (const id of ['changesSummary', 'changesCommit', 'changesPR']) if ($(id)) $(id).hidden = true;
       return;
     }
     this.render();
+    document.dispatchEvent(new CustomEvent('gregal:changes-loaded'));
   },
   render() {
     const box = $('changesBody');
@@ -564,9 +642,11 @@ export const changes = {
     // Go surt així en JSON) i aquí petava en llegir-ne la mida.
     if (!Array.isArray(d.files)) d.files = [];
     if (sum) {
-      sum.textContent = d.files.length
-        ? d.files.length + ' ' + T('changes.fileCount') + ' · +' + d.added + ' −' + d.removed + (d.branch ? ' · ' + d.branch : '')
-        : T('changes.noChanges');
+      sum.removeAttribute('data-i18n');
+      sum.innerHTML = '<strong>' + d.files.length + ' ' + T(d.files.length === 1 ? 'changes.oneFile' : 'changes.fileCount') + '</strong>' +
+        (d.files.some(f => f.deferred && f.untracked) ? '' :
+          '<span class="dfstat"><b class="add">+' + Number(d.added || 0) + '</b> <b class="del">−' + Number(d.removed || 0) + '</b></span>') +
+        (d.branch ? '<span class="review-branch" title="' + esc(d.branch) + '">' + esc(d.branch) + '</span>' : '');
       // Sense canvis, el missatge buit de sota ja ho diu: no cal dir-ho dues vegades.
       sum.hidden = !d.files.length;
     }
@@ -574,38 +654,139 @@ export const changes = {
     const commit = $('changesCommit'), pr = $('changesPR');
     if (commit) commit.hidden = !d.files.length;
     if (pr) pr.hidden = !d.branch;
+    const filter = $('changesFilter');
+    if (filter) {
+      filter.hidden = d.files.length <= 8;
+      if (filter.hidden) filter.value = '';
+      filter.oninput = () => this.renderList();
+    }
     if (!d.files.length) {
-      box.innerHTML = '<div class="activity-empty">' + esc(T('changes.empty')) + '</div>';
+      box.innerHTML = '<div class="activity-empty">' + esc(T(d.partial ? 'changes.partial' : 'changes.empty')) + '</div>';
       return;
     }
-    box.innerHTML = '';
-    d.files.forEach(f => box.appendChild(this.fileCard(f)));
+    const paths = new Set(d.files.map(f => f.path));
+    for (const p of this.expanded.keys()) if (!paths.has(p)) this.expanded.delete(p);
+    const active = new Set(d.files.map(f => f.revision));
+    for (const stamp of this.reviewed) if (!active.has(stamp.split(':')[0])) this.reviewed.delete(stamp);
+    this.renderList();
   },
-  fileCard(f) {
+  reveal(path) {
+    const filter = $('changesFilter'), box = $('changesBody');
+    if (!box || this.owner !== reviewOwner() || !this.data?.files?.some(f => f.path === path)) return;
+    const find = () => Array.from(box.querySelectorAll('.diff-file')).find(el => el.dataset.path === path);
+    let card = find();
+    if (!card && filter) {
+      filter.value = path;
+      this.renderList();
+      card = find();
+    }
+    return card;
+  },
+  renderList() {
+    const d = this.data, box = $('changesBody');
+    if (!box || !d?.files?.length || this.owner !== reviewOwner()) return;
+    const query = $('changesFilter')?.value.trim().toLowerCase();
+    const results = query ? d.files.filter(f => [f.path, f.old_path].some(p => p?.toLowerCase().includes(query))) : d.files;
+    const fragment = document.createDocumentFragment();
+    if (d.partial) {
+      const notice = document.createElement('p');
+      notice.className = 'diff-limit'; notice.textContent = T('changes.partial');
+      fragment.appendChild(notice);
+    }
+    if (!results.length) {
+      const empty = document.createElement('div');
+      empty.className = 'activity-empty'; empty.textContent = T('changes.noResults');
+      fragment.appendChild(empty);
+    }
+    const more = document.createElement('button');
+    more.className = 'ghost diff-more';
+    let index = 0;
+    const append = parent => {
+      const end = Math.min(results.length, index + 60);
+      for (; index < end; index++) {
+        const f = results[index];
+        const initial = !query && index < 4 && !f.deferred && !localFile(f) && f.hunks?.length <= 3;
+        parent.appendChild(this.fileCard(f, this.expanded.get(f.path) ?? initial));
+      }
+      if (index < results.length) {
+        more.textContent = T('changes.more') + '  ·  ' + index + ' / ' + results.length;
+        parent.appendChild(more);
+      }
+    };
+    append(fragment);
+    more.onclick = () => {
+      more.remove();
+      const next = document.createDocumentFragment();
+      append(next);
+      const first = next.querySelector('summary');
+      box.appendChild(next);
+      first?.focus({preventScroll:true});
+    };
+    box.replaceChildren(fragment);
+  },
+  fileCard(f, expanded) {
     const wrap = document.createElement('details');
     wrap.className = 'diff-file';
-    wrap.open = f.hunks && f.hunks.length <= 3;
+    wrap.dataset.path = f.path;
+    wrap.open = !!expanded;
     const badge = esc(T({ added: 'changes.added', deleted: 'changes.deleted', renamed: 'changes.renamed' }[f.status] || 'changes.modified'));
     const head = document.createElement('summary');
-    head.innerHTML = '<span class="dfname">' + esc(f.path) + '</span>' +
+    head.innerHTML = '<span class="dfname" title="' + esc(f.path) + '">' + esc(f.path) + '</span>' +
       '<span class="dfbadge ' + esc(f.status) + '">' + badge + '</span>' +
-      '<span class="dfstat"><b class="add">+' + f.added + '</b> <b class="del">−' + f.removed + '</b></span>';
-    const kill = document.createElement('button');
-    kill.className = 'ghost tiny';
-    kill.textContent = T('changes.discardFile');
-    kill.onclick = async e => {
-      e.preventDefault(); e.stopPropagation();
-      if (!await (globalThis.gregalConfirm||confirm)(T('changes.confirmDiscard') + f.path + '?', { danger: true, ok: T('changes.discardFile') })) return;
-      await this.discard({ path: f.path });
-    };
-    head.appendChild(kill);
-    const open = document.createElement('button');
-    open.className = 'ghost tiny diff-open';
-    open.textContent = T('changes.openFile');
-    open.title = T('changes.openFileTitle');
-    open.onclick = e => { e.preventDefault(); e.stopPropagation(); files.view(f.path); };
-    head.appendChild(open);
+      (f.deferred && !f.revision ? '' : '<span class="dfstat"><b class="add">+' + f.added + '</b> <b class="del">−' + f.removed + '</b></span>');
     wrap.appendChild(head);
+    wrap.addEventListener('toggle', () => {
+      if (wrap.isConnected) this.expanded.set(f.path, wrap.open);
+    });
+    if (f.deferred) {
+      const notice = document.createElement('div');
+      notice.className = 'diff-loading';
+      notice.setAttribute('role','status');
+      wrap.appendChild(notice);
+      const owner = this.owner;
+      wrap.ontoggle = async () => {
+        if (!wrap.open || !wrap.isConnected || wrap.hasAttribute('aria-busy')) return;
+        wrap.setAttribute('aria-busy','true');
+        notice.textContent = T('ui.loading');
+        try {
+          const full = await this.preview(f, owner);
+          if (!wrap.isConnected || !wrap.open) return;
+          // A commit opened after review must use this revision, even
+          // when the body was loaded separately from the list.
+          Object.assign(f, {revision:full.revision, added:full.added, removed:full.removed});
+          const card = this.fileCard(full, true);
+          const focused = document.activeElement === head;
+          wrap.replaceWith(card);
+          if (focused) card.querySelector('summary').focus({preventScroll:true});
+        } catch (e) {
+          notice.textContent = T('changes.loadFailed') + e.message;
+        } finally { wrap.removeAttribute('aria-busy'); }
+      };
+      return wrap;
+    }
+    const actions = document.createElement('div');
+    actions.className = 'diff-actions';
+    if (f.status !== 'deleted') {
+      const open = document.createElement('button');
+      open.className = 'ghost tiny diff-open';
+      open.textContent = T('changes.openFile');
+      open.title = T('changes.openFileTitle');
+      open.onclick = () => files.view(f.path);
+      actions.appendChild(open);
+    }
+    if (!f.truncated && (f.untracked || f.hunks?.length)) {
+      const kill = document.createElement('button');
+      kill.className = 'ghost tiny diff-restore';
+      kill.textContent = T('changes.discardFile');
+      kill.onclick = () => this.discard(f, null, kill);
+      actions.appendChild(kill);
+    }
+    if (actions.childElementCount) wrap.appendChild(actions);
+    if (f.truncated) {
+      const notice = document.createElement('p');
+      notice.className = 'diff-limit'; notice.textContent = T('changes.truncated');
+      wrap.appendChild(notice);
+    }
     if (f.binary) {
       const b = document.createElement('div');
       b.className = 'activity-empty';
@@ -613,7 +794,13 @@ export const changes = {
       wrap.appendChild(b);
       return wrap;
     }
-    (f.hunks || []).forEach((h, i) => wrap.appendChild(this.hunkBlock(f, h, i)));
+    const populate = () => {
+      if (!wrap.open || wrap.dataset.ready) return;
+      wrap.dataset.ready = '1';
+      (f.hunks || []).forEach((h, i) => wrap.appendChild(this.hunkBlock(f, h, i)));
+    };
+    wrap.ontoggle = populate;
+    populate();
     return wrap;
   },
   hunkBlock(f, h, i) {
@@ -621,18 +808,29 @@ export const changes = {
     box.className = 'diff-hunk';
     const bar = document.createElement('div');
     bar.className = 'hunk-bar';
-    bar.innerHTML = '<code>' + esc(h.header) + '</code>';
+    const first = h.lines?.find(line => line.kind !== 'ctx');
+    const location = first?.new || first?.old;
+    bar.innerHTML = '<code title="' + esc(h.header) + '">' +
+      (location ? T('changes.line') + ' ' + location : esc(h.header)) + '</code>';
     const drop = document.createElement('button');
-    drop.className = 'ghost tiny';
+    drop.className = 'ghost tiny diff-restore';
     drop.textContent = T('changes.discardHunk');
     drop.title = T('changes.restoreHunkTitle');
-    drop.onclick = () => this.discard({ path: f.path, hunk: i });
+    drop.onclick = () => this.discard(f, i, drop);
     const keep = document.createElement('button');
     keep.className = 'ghost tiny ok';
-    keep.textContent = T('changes.acceptHunk');
     keep.title = T('changes.acceptHunkTitle');
-    keep.onclick = () => { box.classList.add('accepted'); keep.disabled = true; };
-    bar.append(keep, drop);
+    const stamp = f.revision && f.revision + ':' + i;
+    const mark = accepted => {
+      box.classList.toggle('accepted', accepted);
+      keep.setAttribute('aria-pressed', String(accepted));
+      keep.textContent = T(accepted ? 'changes.reviewed' : 'changes.acceptHunk');
+      if (stamp) accepted ? this.reviewed.add(stamp) : this.reviewed.delete(stamp);
+    };
+    mark(!!stamp && this.reviewed.has(stamp));
+    keep.onclick = () => mark(!box.classList.contains('accepted'));
+    bar.appendChild(keep);
+    if (!f.truncated && !f.untracked && f.hunks.length > 1) bar.appendChild(drop);
     box.appendChild(bar);
     const pre = document.createElement('div');
     pre.className = 'diff-lines';
@@ -645,17 +843,29 @@ export const changes = {
     box.appendChild(pre);
     return box;
   },
-  async discard(payload) {
+  async discard(file, hunk, button) {
+    if (button.disabled || this.owner !== reviewOwner()) return;
+    const payload = { path: file.path, revision: file.revision, ...(hunk == null ? {} : {hunk}) };
+    const owner = this.owner;
+    const message = T(file.untracked ? 'changes.confirmDelete' : hunk == null ? 'changes.confirmDiscard' : 'changes.confirmBlock');
+    if (!await (globalThis.gregalConfirm||confirm)(message + file.path + '?', {
+      danger:true, ok:T(hunk == null ? 'changes.discardFile' : 'changes.discardHunk'),
+    })) return;
+    if (owner !== reviewOwner() || !button.isConnected) return;
+    button.disabled = true;
     try {
       await j('/api/diff/discard', { method: 'POST', body: JSON.stringify(payload) });
+      if (owner !== reviewOwner()) return;
       // El resum del servidor és en català; el detall es compon aquí.
       G().activityItem('canvis', T('changes.discarded'), payload.path + (payload.hunk != null ? ' (hunk ' + (payload.hunk + 1) + ')' : ''), 'ok');
     } catch (e) {
+      if (owner !== reviewOwner()) return;
       G().activityItem('canvis', T('changes.discardFailed').replace(/:\s*$/, ''), String(e.message || e), 'bad');
       alert(T('changes.discardFailed') + e.message);
     }
+    document.dispatchEvent(new CustomEvent('gregal:project-edited'));
     await this.load();
-    files.load();
+    if (owner === reviewOwner()) files.load();
   },
 };
 
@@ -1406,7 +1616,10 @@ export function boot() {
   if (runBtn) runBtn.onclick = () => { term.run(cmdIn.value); cmdIn.value = ''; };
   if (cmdIn) cmdIn.onkeydown = e => { if (e.key === 'Enter') { term.run(cmdIn.value); cmdIn.value = ''; } };
   const refreshBtn = $('changesRefresh');
-  if (refreshBtn) refreshBtn.onclick = () => changes.load();
+  if (refreshBtn) refreshBtn.onclick = () => {
+    document.dispatchEvent(new CustomEvent('gregal:project-edited'));
+    changes.load();
+  };
   const treeRefresh = $('treeRefresh');
   if (treeRefresh) treeRefresh.onclick = () => { files.cache = null; files.load("",true); };
   const wsBtn = $('wsBtn');
@@ -1445,19 +1658,25 @@ export function boot() {
   document.addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey)) return;
     if (e.key === 't') { e.preventDefault(); sessions.open(); }
-    else if (e.key === 'd') { e.preventDefault(); G().setView('canvis'); changes.load(); }
+    else if (e.key === 'd') { e.preventDefault(); G().setView('canvis'); }
     else if (e.key === 'e') { e.preventDefault(); G().setView('fitxers'); files.load(); }
     else if (e.key === 'g') { e.preventDefault(); G().setView('grafs'); }
   });
   // Canvis i Fitxers són de Codi: des dels Vents, la drecera hi porta i Codi
   // obre la vista en arrencar (no es queda sense fer res).
   const enCodi = () => !window.gregalProduct || window.gregalProduct === 'codi';
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || !e.ctrlKey || e.altKey || !window.gregalDesktop || !enCodi() || e.isComposing ||
+        G().hasOpenLayer?.() || window.gregalPalette?.isOpen?.()) return;
+    e.preventDefault(); e.stopPropagation();
+    sessions.cycle(e.shiftKey ? -1 : 1);
+  }, true);
   const aCodi = view => { try { sessionStorage.setItem('gregal_obre_vista', view); } catch (e) {} location.href = window.gregalDesktop ? '/' : '/codi/'; };
   if (enCodi()) {
     let vista = null;
     try { vista = sessionStorage.getItem('gregal_obre_vista'); sessionStorage.removeItem('gregal_obre_vista'); } catch (e) {}
     if (vista === 'navegador') G().setView('navegador');
-    else if (vista === 'canvis') { G().setView('canvis'); changes.load(); }
+    else if (vista === 'canvis') { G().setView('canvis'); }
     else if (vista === 'fitxers') { G().setView('fitxers'); files.load(); }
   }
   // Dreceres del menú natiu de l'escriptori.
@@ -1468,7 +1687,7 @@ export function boot() {
       // Menú «Configuració…»: directament a Compte i connexió.
       else if (name === 'settings') prefs.obre('account');
       else if (name === 'new-session') sessions.open();
-      else if (name === 'changes') { G().setView('canvis'); changes.load(); }
+      else if (name === 'changes') { G().setView('canvis'); }
       else if (name === 'files') { G().setView('fitxers'); files.load(); }
       // Ctrl+Alt+N (global): una nota nova al full de notes, sigui on sigui
       // (Codi o Vents), sense canviar de pàgina.
@@ -1498,7 +1717,6 @@ export function boot() {
     nextSessionPoll = Date.now() + delay;
     try {
       const list = await sessions.list();
-      convs.updateLiveSessions(list);
       sessions.syncCurrent(list).catch(() => {});
       if (G()?.viewActual() === 'workshop') await workshop.update(list);
       await sessions.render(list);

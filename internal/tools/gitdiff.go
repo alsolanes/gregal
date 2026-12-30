@@ -2,11 +2,14 @@ package tools
 
 import (
 	"bytes"
+	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // G3 — diffs estructurats. GitDiff dona un text pensat per al revisor;
@@ -15,10 +18,11 @@ import (
 
 // DiffLine és una línia del diff: kind "ctx", "add" o "del".
 type DiffLine struct {
-	Kind string `json:"kind"`
-	Text string `json:"text"`
-	Old  int    `json:"old,omitempty"`
-	New  int    `json:"new,omitempty"`
+	Kind      string `json:"kind"`
+	Text      string `json:"text"`
+	Old       int    `json:"old,omitempty"`
+	New       int    `json:"new,omitempty"`
+	NoNewline bool   `json:"no_newline,omitempty"`
 }
 
 // DiffHunk és un bloc @@ amb el seu pegat aïllat (aplicable amb git apply).
@@ -41,6 +45,9 @@ type DiffFile struct {
 	Added     int        `json:"added"`
 	Removed   int        `json:"removed"`
 	Hunks     []DiffHunk `json:"hunks"`
+	Truncated bool       `json:"truncated,omitempty"`
+	Revision  string     `json:"revision,omitempty"`
+	Deferred  bool       `json:"deferred,omitempty"`
 }
 
 const diffMaxLinesPerHunk = 2000
@@ -52,42 +59,171 @@ const diffMaxLinesPerHunk = 2000
 // Si dir és una subcarpeta del repo, només els seus canvis i amb camins
 // relatius a ella, com la portada, el commit i els fitxers nous.
 func GitDiffStructured(dir string) ([]DiffFile, error) {
-	if _, err := gitOut(dir, "rev-parse", "--is-inside-work-tree"); err != nil {
-		return nil, nil
+	files, _, err := GitReview(dir)
+	return files, err
+}
+
+// GitReview bounds both git's output and the aggregate cost of reading
+// untracked files. A clipped patch is never safe to apply in reverse.
+func GitReview(dir string) ([]DiffFile, bool, error) {
+	return gitReview(dir, nil, false)
+}
+
+// GitReviewList can enumerate a large import without opening every new file.
+// A deferred entry has no content or revision until explicitly requested.
+func GitReviewList(dir string) ([]DiffFile, bool, error) {
+	return gitReview(dir, nil, true)
+}
+
+// GitReviewPaths only reads untracked files both selected and listed by Git.
+// Preserve rename detection by filtering tracked files after parsing the diff.
+func GitReviewPaths(dir string, paths []string) ([]DiffFile, error) {
+	wanted := make(map[string]bool, len(paths))
+	for _, path := range paths {
+		wanted[path] = true
 	}
-	raw, err := gitOut(dir, "diff", "HEAD", "--relative", "--no-color", "--unified=3")
+	files, _, err := gitReview(dir, wanted, false)
+	return files, err
+}
+
+func gitReview(dir string, wanted map[string]bool, listing bool) ([]DiffFile, bool, error) {
+	if _, err := gitOut(dir, "rev-parse", "--is-inside-work-tree"); err != nil {
+		return nil, false, nil
+	}
+	raw, partial, err := reviewTracked(dir)
 	if err != nil {
-		// Repo sense HEAD encara (cap commit): staged + working.
-		staged, _ := gitOut(dir, "diff", "--cached", "--relative", "--no-color", "--unified=3")
-		work, _ := gitOut(dir, "diff", "--relative", "--no-color", "--unified=3")
-		raw = staged + work
+		return nil, false, err
 	}
 	files := parseUnifiedDiff(raw)
-	names, _ := gitOut(dir, "ls-files", "--others", "--exclude-standard", "-z")
-	for _, rel := range strings.Split(names, "\x00") {
-		if rel == "" {
+	if partial && len(files) > 0 {
+		last := len(files) - 1
+		if files[last].Path == "" {
+			files = files[:last]
+		} else {
+			files[last].Truncated = true
+		}
+	}
+	if wanted != nil {
+		keep := files[:0]
+		for _, f := range files {
+			if wanted[f.Path] {
+				keep = append(keep, f)
+			}
+		}
+		files = keep
+	}
+	names, clipped, err := reviewOutput(dir, "ls-files", "--others", "--exclude-standard", "-z")
+	if err != nil {
+		return nil, false, err
+	}
+	untracked, more := reviewNewFiles(dir, names, wanted, listing)
+	return append(files, untracked...), partial || clipped || more, nil
+}
+
+func reviewNewFiles(dir, names string, wanted map[string]bool, listing bool) ([]DiffFile, bool) {
+	var files []DiffFile
+	var partial bool
+	remaining, limit := 2*MaxCaptureBytes, 500
+	deferNew := listing && strings.Count(names, "\x00") > 8
+	if listing {
+		limit = 5000
+	}
+	for n := 0; names != ""; {
+		rel, rest, complete := strings.Cut(names, "\x00")
+		if !complete || n >= limit {
+			partial = true
+			break
+		}
+		names = rest
+		if rel == "" || (wanted != nil && !wanted[rel]) {
 			continue
 		}
-		files = append(files, untrackedDiff(dir, rel))
+		n++
+		if listing && (deferNew || remaining < MaxCaptureBytes) {
+			files = append(files, DiffFile{Path: rel, Status: "added", Untracked: true, Deferred: true})
+			continue
+		}
+		if remaining <= 0 {
+			partial = true
+			break
+		}
+		files = append(files, untrackedDiff(dir, rel, &remaining))
 	}
-	return files, nil
+	return files, partial
+}
+
+func reviewTracked(dir string) (string, bool, error) {
+	diff := func(ref string) (string, bool, error) {
+		return reviewOutput(dir, "diff", ref, "--relative", "--no-color", "--no-ext-diff",
+			"--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--unified=3", "--")
+	}
+	raw, partial, err := diff("HEAD")
+	if err != nil {
+		// Before the first commit compare index + working tree against
+		// the empty tree once, even if a staged file was edited again.
+		if _, headErr := gitOut(dir, "rev-parse", "--verify", "HEAD"); headErr == nil {
+			return "", false, err
+		}
+		empty, err := gitOut(dir, "hash-object", "-t", "tree", "--stdin")
+		if err != nil {
+			return "", false, err
+		}
+		raw, partial, err = diff(strings.TrimSpace(empty))
+		if err != nil {
+			return "", false, err
+		}
+	}
+	return raw, partial, nil
+}
+
+// Do not mix diagnostics (e.g. autocrlf warnings) or the capture-limit
+// notice into NUL-separated paths or unified patches.
+func reviewOutput(dir string, args ...string) (string, bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), GitTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	cmd.WaitDelay = time.Second
+	out := limitedWriter{max: MaxCaptureBytes}
+	cmd.Stdout = &out
+	if err := cmd.Run(); err != nil {
+		return "", false, fmt.Errorf("git %s: %w", args[0], err)
+	}
+	return out.buf.String(), out.capped, nil
 }
 
 // untrackedDiff presenta un fitxer nou com un hunk d'altes.
-func untrackedDiff(dir, rel string) DiffFile {
+func untrackedDiff(dir, rel string, remaining *int) DiffFile {
 	f := DiffFile{Path: rel, Status: "added", Untracked: true}
 	// Lectura limitada a la font (vegeu MaxCaptureBytes): un fitxer nou
 	// gegant no entra sencer a la RAM per pintar un diff.
-	raw, err := readLimited(filepath.Join(dir, filepath.FromSlash(rel)), MaxCaptureBytes)
-	if err != nil {
+	path := filepath.Join(dir, filepath.FromSlash(rel))
+	// The contents of symlink targets (possibly outside the workspace)
+	// and special files are not the contents Git would stage.
+	if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
+		f.Truncated = true
 		return f
+	}
+	limit := min(MaxCaptureBytes, *remaining)
+	raw, err := readLimited(path, limit+1)
+	if err != nil {
+		f.Truncated = true
+		return f
+	}
+	*remaining -= len(raw)
+	if len(raw) > limit {
+		f.Truncated = true
+		raw = raw[:limit]
 	}
 	if bytes.IndexByte(raw, 0) >= 0 {
 		f.Binary = true
 		return f
 	}
-	body := strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n")
+	if len(raw) == 0 {
+		return f
+	}
+	body := strings.SplitN(strings.TrimSuffix(string(raw), "\n"), "\n", diffMaxLinesPerHunk+1)
 	if len(body) > diffMaxLinesPerHunk {
+		f.Truncated = true
 		body = body[:diffMaxLinesPerHunk]
 	}
 	h := DiffHunk{Index: 0, Header: fmt.Sprintf("@@ -0,0 +1,%d @@", len(body))}
@@ -120,7 +256,7 @@ func parseUnifiedDiff(raw string) []DiffFile {
 			cur = nil
 		}
 	}
-	for _, line := range strings.Split(raw, "\n") {
+	for line := range strings.SplitSeq(raw, "\n") {
 		switch {
 		case strings.HasPrefix(line, "diff --git "):
 			closeFile()
@@ -128,13 +264,26 @@ func parseUnifiedDiff(raw string) []DiffFile {
 			cur = &DiffFile{Path: b, OldPath: a, Status: "modified"}
 		case cur == nil:
 			continue
+		case hunk == nil && (strings.HasPrefix(line, "--- ") || strings.HasPrefix(line, "+++ ")):
+			// These records are unambiguous even when both paths contain
+			// spaces or git has quoted a non-ASCII filename.
+			name := gitPath(strings.TrimSuffix(line[4:], "\t"))
+			if strings.HasPrefix(line, "--- ") && strings.HasPrefix(name, "a/") {
+				cur.OldPath = name[2:]
+			} else if strings.HasPrefix(line, "+++ ") && strings.HasPrefix(name, "b/") {
+				cur.Path = name[2:]
+			} else if name == "/dev/null" && strings.HasPrefix(line, "+++ ") {
+				cur.Path = cur.OldPath
+			}
 		case strings.HasPrefix(line, "new file mode"):
 			cur.Status = "added"
 		case strings.HasPrefix(line, "deleted file mode"):
 			cur.Status = "deleted"
+		case strings.HasPrefix(line, "rename from "):
+			cur.OldPath = gitPath(strings.TrimPrefix(line, "rename from "))
 		case strings.HasPrefix(line, "rename to "):
 			cur.Status = "renamed"
-			cur.Path = strings.TrimPrefix(line, "rename to ")
+			cur.Path = gitPath(strings.TrimPrefix(line, "rename to "))
 		case strings.HasPrefix(line, "Binary files "):
 			cur.Binary = true
 		case strings.HasPrefix(line, "@@"):
@@ -147,6 +296,8 @@ func parseUnifiedDiff(raw string) []DiffFile {
 		case strings.HasPrefix(line, "+"):
 			if len(hunk.Lines) < diffMaxLinesPerHunk {
 				hunk.Lines = append(hunk.Lines, DiffLine{Kind: "add", Text: line[1:], New: newLn})
+			} else {
+				cur.Truncated = true
 			}
 			hunk.Added++
 			cur.Added++
@@ -154,6 +305,8 @@ func parseUnifiedDiff(raw string) []DiffFile {
 		case strings.HasPrefix(line, "-"):
 			if len(hunk.Lines) < diffMaxLinesPerHunk {
 				hunk.Lines = append(hunk.Lines, DiffLine{Kind: "del", Text: line[1:], Old: oldLn})
+			} else {
+				cur.Truncated = true
 			}
 			hunk.Removed++
 			cur.Removed++
@@ -161,11 +314,15 @@ func parseUnifiedDiff(raw string) []DiffFile {
 		case strings.HasPrefix(line, " "):
 			if len(hunk.Lines) < diffMaxLinesPerHunk {
 				hunk.Lines = append(hunk.Lines, DiffLine{Kind: "ctx", Text: line[1:], Old: oldLn, New: newLn})
+			} else {
+				cur.Truncated = true
 			}
 			oldLn++
 			newLn++
 		case line == `\ No newline at end of file`:
-			// res a mostrar, però compta per al pegat.
+			if n := len(hunk.Lines); n > 0 {
+				hunk.Lines[n-1].NoNewline = true
+			}
 		}
 	}
 	closeFile()
@@ -198,17 +355,36 @@ func buildHunkPatch(f DiffFile, h DiffHunk) string {
 		default:
 			b.WriteString(" " + l.Text + "\n")
 		}
+		if l.NoNewline {
+			b.WriteString("\\ No newline at end of file\n")
+		}
 	}
 	return b.String()
 }
 
+func gitPath(name string) string {
+	if decoded, err := strconv.Unquote(name); err == nil {
+		return decoded
+	}
+	return name
+}
+
 func splitDiffGit(line string) (string, string) {
 	rest := strings.TrimPrefix(line, "diff --git ")
-	parts := strings.Fields(rest)
-	if len(parts) != 2 {
-		return "", ""
+	// Mode-only changes and binary patches do not have --- / +++ lines.
+	// Find the matching pair even when a path contains spaces or " b/".
+	for i := 0; i < len(rest); i++ {
+		if !strings.HasPrefix(rest[i:], " b/") && !strings.HasPrefix(rest[i:], " \"b/") {
+			continue
+		}
+		a := strings.TrimPrefix(gitPath(rest[:i]), "a/")
+		b := strings.TrimPrefix(gitPath(rest[i+1:]), "b/")
+		if a == b {
+			return a, b
+		}
 	}
-	return strings.TrimPrefix(parts[0], "a/"), strings.TrimPrefix(parts[1], "b/")
+	// Renames have explicit rename from / to records below the header.
+	return "", ""
 }
 
 // parseHunkHeader llegeix "@@ -a,b +c,d @@ cua".
@@ -261,7 +437,10 @@ func GitApplyReverse(dir, patch string) error {
 		args = append(args, "--directory="+prefix)
 	}
 	args = append(args, "-")
-	cmd := exec.Command("git", args...)
+	ctx, cancel := context.WithTimeout(context.Background(), GitTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.WaitDelay = time.Second
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(patch)
 	var errb bytes.Buffer

@@ -159,3 +159,45 @@ func TestGitDiffStructuredEnUnaSubcarpeta(t *testing.T) {
 		}
 	}
 }
+
+func TestGitReviewClippedPatchAndNewFiles(t *testing.T) {
+	dir := gitRepo(t)
+	if err := os.WriteFile(filepath.Join(dir, "a.txt"), bytes.Repeat([]byte("x"), MaxCaptureBytes+256), 0644); err != nil {
+		t.Fatal(err)
+	}
+	files, partial, err := GitReview(dir)
+	if err != nil || len(files) != 1 || !partial || !files[0].Truncated {
+		t.Fatalf("capture limit did not mark patch partial: files=%d partial=%v err=%v", len(files), partial, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "empty.txt"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	left := 5
+	if f := untrackedDiff(dir, "empty.txt", &left); f.Added != 0 || f.Truncated {
+		t.Fatalf("empty file: %+v", f)
+	}
+	if f := untrackedDiff(dir, "a.txt", &left); !f.Truncated || left > 0 {
+		t.Fatal("untracked budget exceeded")
+	}
+}
+
+func TestGitReviewUnbornHead(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := GitText(dir, "init", "-q"); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(dir, "un fitxer.txt")
+	if err := os.WriteFile(target, []byte("staged\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := GitText(dir, "add", "."); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte("working\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	files, partial, err := GitReview(dir)
+	if err != nil || partial || len(files) != 1 || files[0].Path != "un fitxer.txt" || len(files[0].Hunks) != 1 || !strings.Contains(files[0].Hunks[0].Patch, "+working") {
+		t.Fatalf("ambiguous initial changes: %+v, %v", files, err)
+	}
+}

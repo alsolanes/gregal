@@ -319,13 +319,11 @@ fun VentsHome(vm: GregalViewModel, lang: String, openDrawer: () -> Unit, openLib
         val name = vm.shownWindThread(id)
         return threads.firstOrNull { it.wind == id && it.name == name }
     }
-    LaunchedEffect(tab, conn) {
-        if (tab == "chats" || tab == NavDest.Today) {
-            vm.loadSessions(quiet = true)
-        }
-    }
     LaunchedEffect(tab, conn, open, manage) {
-        if (open == null && !manage && (tab == "chats" || tab == NavDest.Today)) vm.loadWindThreads()
+        if (open == null && !manage && (tab == "chats" || tab == NavDest.Today)) {
+            vm.loadSessions(quiet = true)
+            vm.loadWindThreads()
+        }
     }
     androidx.activity.compose.BackHandler(enabled = manage && open == null && !creator.first) { manage = false }
     androidx.activity.compose.BackHandler(enabled = searching && !manage && open == null && !creator.first && creation == null) {

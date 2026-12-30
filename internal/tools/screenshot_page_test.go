@@ -24,6 +24,59 @@ func TestPageTargetNomesLocal(t *testing.T) {
 	}
 }
 
+func TestScreenshotPageRetriesOnlyOwnBlockedPort(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<title>Prova</title>"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	old := launchPageChrome
+	t.Cleanup(func() { launchPageChrome = old })
+	const blocked = "net::ERR_UNSAFE_PORT"
+	for _, tt := range []struct {
+		url      string
+		failures []string
+		tries    int
+		ok       bool
+	}{
+		{"", []string{blocked}, 2, true},
+		{"", []string{blocked, blocked, blocked}, 3, false},
+		{"http://127.0.0.1:1723/", []string{blocked}, 1, false},
+		{"", []string{"net::ERR_CONNECTION_REFUSED"}, 1, false},
+	} {
+		f := newFakeCDP(t)
+		t.Cleanup(f.srv.Close)
+		f.mu.Lock()
+		f.navErrors = tt.failures
+		f.mu.Unlock()
+		tries := 0
+		launchPageChrome = func() (*Browser, func(), error) {
+			tries++
+			b, err := attachCDP(strings.TrimPrefix(f.srv.URL, "http://"))
+			if err != nil {
+				return nil, nil, err
+			}
+			return b, b.Close, nil
+		}
+		out, imgs, err := ScreenshotPage(t.Context(), ScreenshotArgs{Target: "page", Path: dir, URL: tt.url, Width: 390})
+		if tries != tt.tries || (err == nil) != tt.ok || (len(imgs) == 1) != tt.ok || (out != "") != tt.ok {
+			t.Errorf("%+v: %d attempts, %d images, %v, %s", tt, tries, len(imgs), err, out)
+		}
+	}
+}
+
+func TestPageTestOnlyOnLocalHarnessNames(t *testing.T) {
+	for _, name := range []string{"test.html", "qa.html", "game.test.html", "creator_test.html", "smoke-test.html", "tests.html?run=1"} {
+		if !IsPageTest("http://localhost:9000/" + name) {
+			t.Error(name)
+		}
+	}
+	for _, name := range []string{"contest.html", "testament.html", "index.html?q=test.html", "test/index.html", "index.html#test"} {
+		if IsPageTest("http://localhost:9000/" + name) {
+			t.Error(name)
+		}
+	}
+}
+
 // Un fitxer es serveix des de la seva carpeta; una carpeta, pel seu index.html.
 func TestPageTargetServeixElFitxer(t *testing.T) {
 	dir := t.TempDir()

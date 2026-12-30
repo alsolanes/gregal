@@ -1146,6 +1146,15 @@ func (w *limitedWriter) String() string {
 	return w.buf.String()
 }
 
+type commandExitKey struct{}
+
+// WithCommandExit reports a completed foreground command's process exit code
+// without asking consumers to guess it from stdout. A launch error, timeout,
+// cancellation or detached job has no observed exit code.
+func WithCommandExit(ctx context.Context, report func(int)) context.Context {
+	return context.WithValue(ctx, commandExitKey{}, report)
+}
+
 // BashCtx és BashIn amb context de l'usuari: cancel·lar-lo mata la
 // comanda. Sense això, Esc durant un `go test` de dos minuts no aturava
 // res —el procés seguia i el TUI esperava igual— i Ctrl+C tancava el
@@ -1188,6 +1197,8 @@ func bashRun(ctx context.Context, dir, cmd string, timeout time.Duration, stdin 
 	err = procs.Run(ctx, c)
 	if ctx.Err() != nil {
 		plan.Cleanup()
+	} else if report, ok := ctx.Value(commandExitKey{}).(func(int)); ok && report != nil && c.ProcessState != nil && c.ProcessState.Exited() {
+		report(c.ProcessState.ExitCode())
 	}
 	// Cap i cua, i la sortida sencera a .gregal/out: els errors de
 	// compilació i de test solen ser al final, i abans només en quedava el

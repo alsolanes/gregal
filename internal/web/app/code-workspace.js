@@ -11,7 +11,7 @@ function split(dock){
   grip.setAttribute('role','separator');
   grip.setAttribute('aria-orientation','vertical');
   grip.setAttribute('aria-controls','toolDockBody');
-  grip.setAttribute('aria-label',t('Amplada de l’editor','Editor width'));
+  grip.setAttribute('aria-label',t('Amplada del panell','Panel width'));
   grip.tabIndex=0;
   let dragging=false,ratio=47;
   try{ratio=Math.max(24,Math.min(80,Number(localStorage.getItem('gregal_editor_width'))||ratio))}catch{}
@@ -21,6 +21,13 @@ function split(dock){
     if(save)try{localStorage.setItem('gregal_editor_width',String(ratio))}catch{}
   }
   const metrics=()=>{
+    // Reserve room for both the composer and the tool. Folding the conversation
+    // list here does not change the user's saved sidebar width or preference.
+    const side=$('side'),menu=$('menu');
+    const preferred=parseFloat(document.documentElement.style.getPropertyValue('--side-w'))||272;
+    const narrow=!dock.hidden && innerWidth>=761 && innerWidth-preferred<896;
+    document.body.classList.toggle('dock-focus',narrow);
+    if(menu&&side) menu.setAttribute('aria-expanded',String(!narrow&&!side.classList.contains('closed')));
     const r=desk.getBoundingClientRect();
     const relative=w=>Math.round(100*w/Math.max(1,r.width));
     grip.setAttribute('aria-valuenow',String(relative(dock.offsetWidth)));
@@ -51,7 +58,7 @@ function split(dock){
     e.preventDefault();
   };
   const measure=new ResizeObserver(metrics);
-  measure.observe(desk);measure.observe(dock);
+  measure.observe(desk);measure.observe(dock);measure.observe(document.documentElement);
   dock.prepend(grip);
 }
 
@@ -123,7 +130,7 @@ function install(){
     const prefix=input.value;
     input.value=prefix+(prefix&&!prefix.endsWith('\n')?'\n':'')+text;
     input.dispatchEvent(new Event('input',{bubbles:true}));
-    if(expanded||innerWidth<=1100){full(false);G().setView('agent')}
+    if(expanded||innerWidth<761){full(false);G().setView('agent')}
     input.focus();input.setSelectionRange(input.value.length,input.value.length);
     input.scrollTop=input.scrollHeight;
   }

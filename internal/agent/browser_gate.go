@@ -29,6 +29,7 @@ func (t *Torn) browserGate(c llm.ToolCall, pl *CallPlan) {
 	d, reason, force := review.Decision, review.Reason, review.Force
 	switch d {
 	case "deny":
+		pl.Ask, pl.ForceAsk = false, false
 		pl.Fixed, pl.Reason = "TOOL BLOCKED: "+reason, reason
 	case "ask":
 		pl.Ask, pl.Reason = true, reason

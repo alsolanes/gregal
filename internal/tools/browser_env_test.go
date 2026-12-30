@@ -47,7 +47,7 @@ func TestViewportSizeOverridesOnlyValidDimensions(t *testing.T) {
 		width, height float64
 		w, h          int
 		mobile        bool
-	}{{360, 654, 360, 654, true}, {1440, 900, 1440, 900, false}, {0, 600, 390, 600, true},
+	}{{844, 390, 844, 390, true}, {360, 654, 360, 654, true}, {1440, 900, 1440, 900, false}, {0, 600, 390, 600, true},
 		{0, 0, 390, 844, true}, {768, 2, 768, 1024, true}, {9999, 9999, 390, 844, true}} {
 		w, h, mobile := viewportSize(c.width, c.height)
 		if w != c.w || h != c.h || mobile != c.mobile {

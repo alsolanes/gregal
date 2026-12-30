@@ -199,6 +199,14 @@ func partialActivity(hist []llm.Message, ca bool) string {
 func (item *ToolOutcome) inconclusive(text string, images int) bool {
 	return jaPodada(text) || ((text == "" || (text == "(sense sortida)" && !item.check)) && images == 0)
 }
+
+// Outcome classifies a completed call using the same rules as transcript review.
+func (r Execucio) Outcome() ToolOutcome {
+	item := newOutcome(r.Call, 0)
+	item.record(llm.Message{Content: r.Sortida, Images: r.Imatges})
+	return item
+}
+
 func (item *ToolOutcome) record(m llm.Message) {
 	text := strings.TrimSpace(m.Content)
 	switch {

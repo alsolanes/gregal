@@ -172,13 +172,17 @@ func (s *Server) runPublishNamed(ctx context.Context, dir, name, vis, title stri
 	out := s.webReceipt(res)
 	urls := s.webURLs(res.Site, linkBaseOf(ctx))
 	if preview {
-		return out + "\nPrivate preview (owner only; open it from the Webs list): " + urls["previewUrl"] +
-			"\nTo publish it, call publish again without preview.", nil
+		return out + "\nPrivate preview (owner only): " + urls["previewUrl"] +
+			"\nGive the owner this in-app Markdown link in their language: [Open preview](" + urls["previewPath"] + "). They can also open it in Webs. " +
+			"If they ask how to open it, use this link. Do not republish or change visibility unless they request it.", nil
 	}
 	if res.Check != nil && !res.Check.OK {
 		return "", errors.New(out + "\nFix the problems and publish again. Nothing changed for visitors.")
 	}
 	out += "\nLink: " + urls["url"]
+	if res.Site.Visibility == webPrivate {
+		out += "\nPrivate. Use [Open website](" + urls["path"] + ") in chat, in the owner's language. Do not share or change visibility unless requested."
+	}
 	if loopbackURL(urls["url"]) {
 		out += "\n" + localLinkGuidance
 	}

@@ -122,6 +122,17 @@ func pageTarget(a ScreenshotArgs) (string, func(), error) {
 // ScreenshotPage fa les captures de la pàgina i torna les imatges (data URL)
 // i el text que les acompanya.
 func ScreenshotPage(ctx context.Context, a ScreenshotArgs) (string, []string, error) {
+	// The OS may assign our temporary file server a port Chrome refuses.
+	// Never change an explicit URL or relax the browser's port policy.
+	for attempt := 1; ; attempt++ {
+		out, imgs, err := screenshotPageOnce(ctx, a)
+		if attempt == 3 || a.URL != "" || ctx.Err() != nil || !errors.Is(err, pageLoadError("net::ERR_UNSAFE_PORT")) {
+			return out, imgs, err
+		}
+	}
+}
+
+func screenshotPageOnce(ctx context.Context, a ScreenshotArgs) (string, []string, error) {
 	target, atura, err := pageTarget(a)
 	if err != nil {
 		return "", nil, err
@@ -146,10 +157,49 @@ func ScreenshotPage(ctx context.Context, a ScreenshotArgs) (string, []string, er
 		case <-fet:
 		}
 	}()
+	// Apps can choose their controls and canvas at startup. Resizing only
+	// for the screenshot exercises the desktop path on a phone-sized image.
+	w, h, mobile := viewportSize(float64(widths[0]), float64(a.Height))
+	if err := b.emulateViewport(w, h, mobile); err != nil {
+		return "", nil, err
+	}
+	probe := IsPageTest(target)
+	if probe {
+		_, _ = b.call("Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": pageTestCounters})
+	}
 	if err := b.Navigate(target); err != nil {
-		return "", nil, fmt.Errorf("no s'ha pogut obrir %s: %v", target, err)
+		return "", nil, fmt.Errorf("no s'ha pogut obrir %s: %w", target, err)
+	}
+	if a.WaitMS > 0 {
+		select {
+		case <-ctx.Done():
+			return "", nil, ctx.Err()
+		case <-time.After(time.Duration(min(a.WaitMS, 5000)) * time.Millisecond):
+		}
+	}
+	if probe {
+		if err := b.waitForPageTest(ctx); err != nil {
+			return "", nil, err
+		}
 	}
 	return pageReport(b, a, target, widths)
+}
+
+func (b *Browser) waitForPageTest(ctx context.Context) error {
+	// The HTML load event often precedes the final assertion.
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		title, err := b.evalString("document.title")
+		if err != nil || !pageTestPending.MatchString(strings.TrimSpace(title)) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	return ctx.Err()
 }
 
 // pageReport fa les captures d'una pàgina ja oberta i hi enganxa el que es veu
@@ -160,27 +210,45 @@ func pageReport(b *Browser, a ScreenshotArgs, target string, widths []int) (stri
 	if a.URL == "" {
 		fmt.Fprintf(&out, " (served from %s)", a.Path)
 	}
-	if t, err := b.evalString("document.title"); err == nil && strings.TrimSpace(t) != "" {
-		fmt.Fprintf(&out, " · title «%s»", strings.TrimSpace(t))
+	// The page can finish loading (and change its title) during layout.
+	var captures strings.Builder
+	var imgs []string
+	for i, width := range widths {
+		w, h, mobile := viewportSize(float64(width), float64(a.Height))
+		if i > 0 {
+			// A resize of the original page, without replaying a navigation.
+			if err := b.emulateViewport(w, h, mobile); err != nil {
+				return "", nil, err
+			}
+		}
+		img, note, err := b.captureViewport(w, h, mobile, -1)
+		if err != nil {
+			return "", nil, err
+		}
+		imgs = append(imgs, img)
+		captures.WriteString("\n- capture" + strings.TrimSuffix(note, " · the browser is back to its normal size; do not click x/y from this image"))
+	}
+	title, _ := b.evalString("document.title")
+	if t := strings.TrimSpace(title); t != "" {
+		fmt.Fprintf(&out, " · title «%s»", t)
+	}
+	if IsPageTest(target) {
+		out.WriteString(b.pageTestReport(strings.TrimSpace(title)))
+		if len(widths) > 1 {
+			out.WriteString("\n- One page load. Later widths are resizes of the same run, not separate test runs.")
+		}
 	}
 	if v, err := b.evalString(`String(!!document.querySelector('meta[name="viewport"]'))`); err == nil && v == "false" {
 		out.WriteString("\n- no <meta name=\"viewport\">: phones lay it out as a 980 px desktop page shrunk to fit, so text is tiny; " +
 			"add <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> if it should work on a phone")
 	}
-	var imgs []string
-	for _, w := range widths {
-		img, note, err := b.ScreenshotAtWidth(float64(w))
-		if err != nil {
-			return "", nil, err
-		}
-		imgs = append(imgs, img)
-		out.WriteString("\n- capture" + strings.TrimSuffix(note, " · the browser is back to its normal size; do not click x/y from this image"))
-	}
+	out.WriteString(captures.String())
+	out.WriteString(b.pageResourceReport())
 	if c, err := b.Console(true); err == nil {
 		if strings.HasPrefix(c, "No console messages") {
-			out.WriteString("\n- console: no errors or warnings")
+			out.WriteString("\n- main frame console: no errors or warnings")
 		} else {
-			out.WriteString("\n- console errors and warnings:\n" + c)
+			out.WriteString("\n- main frame console errors and warnings:\n" + c)
 		}
 	}
 	out.WriteString("\nThe images are attached in that order. To click or type in the page, serve it and use the browser tool if you have it.")

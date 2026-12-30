@@ -126,7 +126,18 @@ func (s *Server) handleWindSessions(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "unknown wind", http.StatusBadRequest)
 			return
 		}
-		writeJSON(w, map[string]any{"wind": wind, "sessions": s.windSessionList(wind)})
+		rows := s.windSessionList(wind)
+		// Some clients only open this wind, never the main thread list.
+		var fresh []string
+		counts := make(map[string]int)
+		for _, row := range rows[:min(len(rows), freshTitles)] {
+			if _, busy := windInflightTurnOf(historyKey(s, "wind", row.Name)); !busy && row.Msgs >= 2 {
+				fresh = append(fresh, row.Name)
+				counts[row.Name] = row.Msgs
+			}
+		}
+		s.nameConversations(fresh, counts)
+		writeJSON(w, map[string]any{"wind": wind, "sessions": rows})
 		return
 	}
 	var req struct {
@@ -203,6 +214,7 @@ func (s *Server) handleWindSessions(w http.ResponseWriter, r *http.Request) {
 		hist.mu.Lock()
 		err := session.Delete(s.sessDir(), name)
 		if err == nil {
+			s.forgetConversationTitle(name)
 			hist.messages = nil
 			hist.gen++
 			hist.deleted = true

@@ -19,9 +19,9 @@ import (
 //                                    una sessió nova dins seu)
 //   DELETE /api/worktrees?name=…     treu-lo (mai --force); &delete_branch=1
 //   POST   /api/worktrees/apply      {name, how: diff|patch|merge}
-//   POST   /api/git/commit           {message, paths?, all?}
+//   POST   /api/git/commit           {message, paths?, revisions?, all?}
 //   POST   /api/git/pr               {title, body, base?, draft?, branch?}
-//   POST   /api/git/suggest          {kind: commit|pr} → proposta del rol chat
+//   POST   /api/git/suggest          {kind: commit|pr, paths?, revisions?} → proposta del rol chat
 //
 // Commit i PR des d'aquí són accions de l'usuari (botó i diàleg): no passen
 // per la política de l'agent, però sí pel mateix codi que les eines.
@@ -171,17 +171,33 @@ func (s *Server) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "només POST", 405)
 		return
 	}
-	var req tools.GitCommitArgs
+	var req struct {
+		tools.GitCommitArgs
+		Revisions map[string]string `json:"revisions"`
+	}
 	if json.NewDecoder(r.Body).Decode(&req) != nil {
 		http.Error(w, "json invàlid", 400)
 		return
 	}
-	// Des del botó, sense camins: tot el que hi ha al workspace (és el que
-	// la pàgina Canvis ensenya), no només el que ha tocat l'agent.
-	if len(req.Paths) == 0 {
+	cwd := s.sessionCwd()
+	if req.Revisions != nil {
+		files, ok := s.reviewedFiles(w, cwd, req.Paths, req.Revisions)
+		if !ok {
+			return
+		}
+		for _, f := range files {
+			if f.Status == "renamed" && f.OldPath != "" && f.OldPath != f.Path {
+				req.Paths = append(req.Paths, f.OldPath)
+			}
+		}
+	} else if req.Paths == nil {
+		// Older clients omitted paths to commit the whole workspace.
 		req.All = true
+	} else if len(req.Paths) == 0 {
+		http.Error(w, s.tr("Tria almenys un fitxer.", "Select at least one file."), http.StatusBadRequest)
+		return
 	}
-	out, err := tools.GitCommit(s.id, s.sessionCwd(), req)
+	out, err := tools.GitCommit(s.id, cwd, req.GitCommitArgs)
 	if err != nil {
 		http.Error(w, err.Error(), 400)
 		return
@@ -213,6 +229,69 @@ func (s *Server) handleGitPR(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]string{"summary": out})
 }
 
+// Bind the selection to exactly the files the user saw. Validate before
+// staging anything or sending any patch to the chat role.
+func (s *Server) reviewedFiles(w http.ResponseWriter, cwd string, paths []string, revisions map[string]string) ([]tools.DiffFile, bool) {
+	if len(paths) == 0 || (revisions != nil && len(paths) != len(revisions)) {
+		http.Error(w, s.tr("Selecció incompleta.", "Incomplete selection."), http.StatusBadRequest)
+		return nil, false
+	}
+	files, err := tools.GitReviewPaths(cwd, paths)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return nil, false
+	}
+	byPath := make(map[string]tools.DiffFile, len(files))
+	for _, f := range files {
+		byPath[f.Path] = f
+	}
+	selected := make([]tools.DiffFile, 0, len(paths))
+	for _, path := range paths {
+		f, ok := byPath[path]
+		if !ok || path == "" || (revisions != nil && revisions[path] != diffRevision(cwd, f)) {
+			http.Error(w, s.tr("Els fitxers han canviat. Torna a revisar la selecció.", "Files have changed. Review the selection again."), http.StatusConflict)
+			return nil, false
+		}
+		selected = append(selected, f)
+		delete(byPath, path)
+	}
+	return selected, true
+}
+
+// GitDiff's workspace-wide untracked list must not enter a scoped prompt.
+func selectionDiff(files []tools.DiffFile) string {
+	var diff strings.Builder
+	for _, f := range files {
+		diff.WriteString(f.Status + " " + f.Path + "\n")
+		if f.Status == "renamed" {
+			diff.WriteString("from " + f.OldPath + "\n")
+		}
+		if f.Binary {
+			diff.WriteString("(binary)\n")
+		}
+		for _, h := range f.Hunks {
+			diff.WriteString(h.Header + "\n")
+			for _, line := range h.Lines {
+				prefix := " "
+				switch line.Kind {
+				case "add":
+					prefix = "+"
+				case "del":
+					prefix = "-"
+				}
+				diff.WriteString(prefix + line.Text + "\n")
+				if diff.Len() > 12000 {
+					return diff.String()
+				}
+			}
+		}
+		if f.Truncated {
+			diff.WriteString("…(truncated)\n")
+		}
+	}
+	return diff.String()
+}
+
 // handleGitSuggest demana al rol chat un missatge de commit (o títol i cos
 // de PR) a partir del diff del workspace. És només una proposta: l'usuari
 // l'edita al diàleg abans de fer res.
@@ -222,17 +301,31 @@ func (s *Server) handleGitSuggest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Kind string `json:"kind"`
+		Kind      string            `json:"kind"`
+		Paths     []string          `json:"paths"`
+		Revisions map[string]string `json:"revisions"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&req)
+	if json.NewDecoder(r.Body).Decode(&req) != nil || (req.Kind != "commit" && req.Kind != "pr") {
+		http.Error(w, "cal kind=commit|pr", http.StatusBadRequest)
+		return
+	}
 	cwd := s.sessionCwd()
-	// El commit del botó només agafa la carpeta del projecte (vegeu GitCommit).
-	diff := strings.TrimSpace(tools.GitDiff(cwd, "."))
-	if req.Kind == "pr" {
-		// Per a la PR compten els commits de la branca, no (només) el working tree.
+	var diff string
+	switch {
+	case req.Kind == "pr":
+		// A PR only contains committed work. Keep drafts and local memory
+		// out of the model's context, even when origin/HEAD is unavailable.
 		if log, err := gitLogForPR(cwd); err == nil && log != "" {
-			diff = "Commits on this branch:\n" + log + "\n\n" + diff
+			diff = "Commits on this branch:\n" + log
 		}
+	case req.Paths != nil || req.Revisions != nil:
+		files, ok := s.reviewedFiles(w, cwd, req.Paths, req.Revisions)
+		if !ok {
+			return
+		}
+		diff = selectionDiff(files)
+	default:
+		diff = strings.TrimSpace(tools.GitDiff(cwd, "."))
 	}
 	if diff == "" {
 		http.Error(w, s.tr("no hi ha canvis per resumir", "there are no changes to summarise"), 400)

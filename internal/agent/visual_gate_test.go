@@ -20,7 +20,7 @@ func TestLaPortaVisualDemanaMirarUnaVegada(t *testing.T) {
 	torn := NouTorn(OpcionsTorn{Mode: ModeCode, Tasca: "fes la barra més neta",
 		Hist: []llm.Message{{Role: "user", Content: "fes la barra més neta"}}})
 	torn.RepPas("", []llm.ToolCall{cridaVis("edit", `{"path":"internal/web/app/refine.css","old_string":"a","new_string":"b"}`)}, nil)
-	torn.Hist = append(torn.Hist, llm.Message{Role: "tool", ToolCallID: "edit", Content: "ok"})
+	torn.RepExecucions([]Execucio{{Call: torn.Hist[len(torn.Hist)-1].ToolCalls[0], Sortida: "ok"}})
 
 	evs := torn.RepPas("Fet.", nil, nil)
 	if torn.Acabat() {
@@ -52,23 +52,22 @@ func TestEinesDeCaptura(t *testing.T) {
 }
 
 func TestLaPortaVisualCallaSiJaHaMirat(t *testing.T) {
-	hist := []llm.Message{
-		{Role: "assistant", ToolCalls: []llm.ToolCall{cridaVis("patch", `{"path":"desktop/connect.html","edits":[]}`)}},
-		{Role: "assistant", ToolCalls: []llm.ToolCall{cridaVis("screenshot", `{"target":"window","window":"Gregal"}`)}},
-	}
-	if f := visualPendent(hist); len(f) != 0 {
+	var v visualReview
+	v.observe(Execucio{Call: cridaVis("patch", `{"path":"desktop/connect.html","edits":[]}`), Sortida: "ok"})
+	v.observe(Execucio{Call: cridaVis("screenshot", `{"target":"window","window":"Gregal"}`), Imatges: []string{"window"}})
+	if f := v.pending; len(f) != 0 {
 		t.Fatalf("ja ha mirat: %v", f)
 	}
-	hist = append(hist, llm.Message{Role: "assistant", ToolCalls: []llm.ToolCall{cridaVis("edit", `{"path":"internal/agent/loop.go"}`)}})
-	if f := visualPendent(hist); len(f) != 0 {
+	v.observe(Execucio{Call: cridaVis("edit", `{"path":"internal/agent/loop.go"}`), Sortida: "ok"})
+	if f := v.pending; len(f) != 0 {
 		t.Fatalf("un .go de backend no és visual: %v", f)
 	}
-	hist = append(hist, llm.Message{Role: "assistant", ToolCalls: []llm.ToolCall{cridaVis("edit", `{"path":"internal/tui/render.go"}`)}})
-	if f := visualPendent(hist); len(f) != 1 {
+	v.observe(Execucio{Call: cridaVis("edit", `{"path":"internal/tui/render.go"}`), Sortida: "ok"})
+	if f := v.pending; len(f) != 1 {
 		t.Fatalf("el TUI és visual: %v", f)
 	}
-	hist = append(hist, llm.Message{Role: "assistant", ToolCalls: []llm.ToolCall{cridaVis("browser", `{"action":"screenshot"}`)}})
-	if f := visualPendent(hist); len(f) != 0 {
+	v.observe(Execucio{Call: cridaVis("browser", `{"action":"screenshot"}`), Imatges: []string{"frame"}})
+	if f := v.pending; len(f) != 0 {
 		t.Fatalf("browser screenshot també compta: %v", f)
 	}
 }

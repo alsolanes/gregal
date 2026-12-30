@@ -240,3 +240,30 @@ func TestPersistentReconnectRestoresOnlyOptedInDraft(t *testing.T) {
 		<-s.hub.Queue().Done(job.run)
 	}
 }
+
+func TestPersistentRequiredCheckRespectsAccess(t *testing.T) {
+	const check = "node --test"
+	var call llm.ToolCall
+	call.Function.Name, call.Function.Arguments = "bash", `{"command":"node --test"}`
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		mode, access, rule, want string
+	}{
+		{agent.ModeCode, config.AccessAsk, "", "ask"},
+		{agent.ModeCode, config.AccessEdits, "", "allow"},
+		{agent.ModeAutonomous, config.AccessAsk, "", "allow"},
+		{agent.ModeCode, config.AccessAsk, "deny", "deny"},
+		{agent.ModeCode, config.AccessEdits, "deny", "deny"},
+		{agent.ModeAutonomous, config.AccessEdits, "deny", "deny"},
+	} {
+		cfg := &config.Config{}
+		cfg.Permissions.Access = tc.access
+		if tc.rule != "" {
+			cfg.Permissions.Tools = map[string]string{"bash": tc.rule}
+		}
+		pol := agent.PolicyFromConfig(cfg, dir)
+		if got := persistentDecision(pol, tc.mode, check, call); got != tc.want {
+			t.Errorf("%s/%s/%s: %s, want %s", tc.mode, tc.access, tc.rule, got, tc.want)
+		}
+	}
+}

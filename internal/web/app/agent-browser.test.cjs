@@ -143,7 +143,7 @@ test('tool cards only render screenshot data URLs', () => {
   for (const bad of ['https://evil.example/x.png', 'data:image/svg+xml;base64,PHN2Zz4=', 'data:text/html;base64,PGI+', 'data:image/png;base64,"onerror=', null, undefined]) {
     assert.equal(toolShotOK(bad), false, String(bad));
   }
-  assert.match(indexSource, /toolCardDone\(lastDoneCard, d\.name, d\.output, d\.image\)/);
+  assert.match(indexSource, /toolCardDone\(card, d\.name, d\.output, d\.image, d\.exit_code\)/);
 });
 
 

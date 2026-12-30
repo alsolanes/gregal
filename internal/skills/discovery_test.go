@@ -310,3 +310,60 @@ func TestLargeWindDiscovery(t *testing.T) {
 		t.Fatal("shorter prefix won")
 	}
 }
+
+func TestDesktopCodeHelp(t *testing.T) {
+	for _, question := range []string{
+		"Com puc pausar la cua de missatges mentre programo a l’escriptori?",
+		"Com puc triar fitxers per fer un commit parcial sense pujar la memòria?",
+		"How do I select files to include in a commit?",
+		"Quines línies canvien si trio Permet un cop en una edició?",
+	} {
+		b := ProductBrief(question)
+		if !strings.Contains(b, "gregal-codi:") || !strings.Contains(b, "Alt + Retorn") || !strings.Contains(b, "canvis marcats") {
+			t.Fatalf("missing code guide for %q", question)
+		}
+	}
+}
+
+func TestSessionDurationAndOwnerPreviewDiscovery(t *testing.T) {
+	for q, want := range map[string]string{
+		"Cal confirmar la prova obligatòria d’un objectiu en segon pla?":                "persistent",
+		"Per què surt el primer missatge com a títol del xat?":                          "sessions",
+		"How does Gregal choose a session title?":                                       "sessions",
+		"Per què hi posa sis hores de feina si el mòbil estava desconnectat?":           "sessions",
+		"Com obro la web que acabo de fer sense publicar-la?":                           "webs",
+		"How do I open a private preview from chat?":                                    "webs",
+		"Puc fer una captura horitzontal si no tinc permís per al navegador compartit?": "webs",
+	} {
+		if !strings.Contains(ProductBrief(q), "gregal-"+want+":") {
+			t.Errorf("missing %s guide for %q", want, q)
+		}
+	}
+}
+
+func TestReleaseWatchHelp(t *testing.T) {
+	for _, q := range []string{"Per què rebo avisos de versions que ja tinc?", "Do GitHub releases show my installed version?"} {
+		b := ProductBrief(q)
+		if !strings.Contains(b, "gregal-versions:") || !strings.Contains(b, "versió instal·lada") {
+			t.Errorf("missing release watch guide for %q", q)
+		}
+	}
+}
+
+func TestGameQualityHelp(t *testing.T) {
+	for _, q := range []string{"Com puc provar un joc en vertical i horitzontal?", "Does a playtest check game controls?"} {
+		b := ProductBrief(q)
+		if !strings.Contains(b, "gregal-jocs:") || !strings.Contains(b, "PASS") || !strings.Contains(b, "poses") {
+			t.Errorf("missing game checks for %q", q)
+		}
+	}
+}
+
+func TestCodePlanHelp(t *testing.T) {
+	for _, q := range []string{"Com funciona el pla tècnic a Codi?", "Does Gregal run an independent review?"} {
+		b := ProductBrief(q)
+		if !strings.Contains(b, "gregal-qualitat-codi:") || !strings.Contains(b, "tres revisions") {
+			t.Errorf("missing code review guide for %q", q)
+		}
+	}
+}

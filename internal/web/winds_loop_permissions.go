@@ -227,6 +227,9 @@ func (c windPermissionCall) waitForUser(rv windRuleVerdict) (string, string) {
 	s, emit := runner.server, runner.events.emit
 	switch {
 	case c.name == "browser" && isBrowserHandoff(c.args) && s.handoffReachable():
+		if r := c.reviewBrowser(true); r.Decision == "deny" {
+			return r.Decision, r.Reason
+		}
 		result, parked := s.windHandoffCall(c.ctx, emit, c.args)
 		if !parked {
 			runner.handoffs.store(c.args, result)

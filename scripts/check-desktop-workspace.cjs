@@ -2,10 +2,136 @@
 // Run with GREGAL_TEST_ELECTRON pointing to an Electron executable.
 // Uses only a temporary profile, actual managed child and loopback inference.
 const fs=require('node:fs');
+const {execFileSync}=require('node:child_process');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const {_electron}=require('playwright');
 const {startGregal,waitFor}=require('./isolated-gregal.cjs');
+// Check the actual Electron minimum width, not just computed CSS. Hidden
+// send buttons and clipped controls regress when another dock tab opens.
+async function exerciseWorkbench(app,p,fixture){
+ const mode=p.locator('#composer .pr-mode');
+ const input=p.locator('#in');
+ await p.waitForFunction(()=>window.gregalPanels.sessions._loadedSession==='default');
+ await input.fill('Primer esborrany');
+ await p.locator('#top .top-session-new:not(.worktree)').click();
+ await p.waitForFunction(()=>window.gregalSession!=='default'&&
+   window.gregalPanels.sessions._loadedSession===window.gregalSession);
+ await input.fill('Segon esborrany');
+ await p.locator('.open-draft').filter({hasText:'Primer esborrany'}).waitFor();
+ await p.keyboard.press('Control+Shift+Tab');
+ await p.waitForFunction(()=>window.gregalSession==='default');
+ assert.equal(await input.inputValue(),'Primer esborrany');
+ await p.keyboard.press('Control+Tab');
+ await p.waitForFunction(()=>window.gregalSession!=='default');
+ assert.equal(await input.inputValue(),'Segon esborrany');
+ await p.locator('.open-draft').filter({hasText:'Primer esborrany'}).click();
+ await p.waitForFunction(()=>window.gregalPanels.sessions._loadedSession==='default');
+ await input.fill('');
+ await p.waitForFunction(()=>document.querySelector('#heroTitle')?.textContent===window.gregal.state.project);
+ await mode.click();
+ assert.equal(await p.locator('.pr-mode-menu [role=menuitemradio]').count(),3);
+ await p.keyboard.press('ArrowDown');
+ await p.keyboard.press('Enter');
+ assert.equal(await mode.textContent(),'Persistent');
+ assert.equal(await p.evaluate(()=>document.activeElement.id),'in');
+ await p.reload();
+ await p.waitForFunction(()=>window.gregalPanels?.sessions?._loadedSession==='default');
+ await p.waitForFunction(()=>document.querySelector('#composer .pr-mode')?.textContent==='Persistent');
+ await mode.click();
+ await p.keyboard.press('Escape');
+ assert.equal(await mode.getAttribute('aria-expanded'),'false');
+ assert.ok(await mode.evaluate(el=>document.activeElement===el));
+ await mode.click();
+ await p.keyboard.press('Home');
+ await p.keyboard.press('Enter');
+ assert.equal(await mode.textContent(),'Normal');
+ const resize=([width,height])=>app.evaluate(({BrowserWindow},size)=>{
+   const win=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('/codi/'));
+   const old=win.getContentSize();
+   win.setContentSize(...size);
+   return old;
+ },[width,height]);
+ const size=await resize([1370,760]);
+ await p.waitForFunction(()=>innerWidth>=1350);
+ await p.waitForFunction(()=>[...document.querySelectorAll('#top .top-meta > button[data-view]')]
+   .every(el=>el.offsetWidth+2>=el.scrollWidth));
+ await resize([900,660]);
+ await p.locator('#top [data-view=canvis]').click();
+ await p.locator('body.dock-focus #changesBody .diff-file').first().waitFor();
+ const grip=p.locator('#toolDock .cp-grip');
+ await grip.focus();
+ const before=Number(await grip.getAttribute('aria-valuenow'));
+ await p.keyboard.press('ArrowLeft');
+ await p.waitForFunction(n=>Number(document.querySelector('.cp-grip').getAttribute('aria-valuenow'))>n,before);
+ await p.keyboard.press('Home');
+ const assertVisible=()=>p.waitForFunction(()=>['#in','#send','.pr-mode','#toolDockClose'].every(sel=>{
+   const el=document.querySelector(sel);
+   const r=el.getBoundingClientRect();
+   return r.width>0&&r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&
+     el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+ }));
+ await assertVisible();
+ assert.equal(await p.locator('.diff-file[data-path=".env"][open]').count(),0);
+ await p.locator('#changesCommit').click();
+ const dialog=p.locator('.git-commit');
+ assert.equal(await dialog.locator('input:checked').count(),0,'untracked files require an explicit choice');
+ await dialog.locator('textarea').fill('Review the selection');
+ assert.ok(await dialog.locator('.primary').isDisabled());
+ await dialog.locator('.git-file').filter({hasText:'vent.go'}).click();
+ assert.ok(await dialog.locator('.primary').isEnabled());
+ assert.equal(await dialog.locator('input:checked').count(),1);
+ await p.keyboard.press('Escape');
+ await dialog.waitFor({state:'detached'});
+ for(const tab of ['fitxers','terminal','canvis']){
+   await p.locator('.tool-dock-tabs [data-view='+tab+']').click();
+   await assertVisible();
+ }
+ await exerciseReview(p,fixture);
+ await p.locator('#menu').click();
+ await p.locator('body:not(.dock-focus) #side').waitFor();
+ await resize(size);
+ console.log('OK keyboard session switching, restored modes, compact split, selection and composer hit targets.');
+}
+
+// Exact-path reads, filtering and stale writes must agree on the same
+// selection, even for files not included on the first screen.
+async function exerciseReview(p,{cwd,env}){
+ const git=(...args)=>execFileSync('git',args,{cwd,env,windowsHide:true,encoding:'utf8'}).trim();
+ const before=git('write-tree');
+ const sub=path.join(cwd,'sample');
+ fs.mkdirSync(sub);
+ for(let i=0;i<80;i++)fs.writeFileSync(path.join(sub,'file-'+i+'.go'),'package sample\n');
+ await p.evaluate(()=>window.gregalPanels.changes.load());
+ await p.waitForFunction(()=>document.querySelector('#navChangesBadge').textContent==='82');
+ await p.locator('#changesFilter').waitFor();
+ await p.locator('.diff-more').waitFor();
+ assert.equal(await p.locator('#changesBody .diff-file').count(),60);
+ await p.locator('#changesFilter').fill('file-79');
+ await p.locator('.diff-file>summary').click();
+ await p.locator('.diff-file .dl').waitFor();
+ assert.equal((await p.locator('.diff-file .dl .tx').textContent()).trim(),'package sample');
+ await p.locator('#changesCommit').click();
+ const d=p.locator('.git-commit'), filter=d.locator('.diff-filter');
+ await filter.fill('file-79');
+ await d.locator('.git-file:visible').click();
+ await filter.fill('file-78');
+ await d.locator('.git-file:visible').click();
+ await d.locator('textarea').fill('Selecció temporal');
+ await d.locator('.git-show-pick').click();
+ await d.locator('button.primary:enabled').waitFor();
+ assert.equal(await d.locator('.git-file:visible').count(),2);
+ fs.appendFileSync(path.join(sub,'file-78.go'),'// changed\n');
+ const stale=p.waitForResponse(r=>r.url().endsWith('/api/git/commit'));
+ await d.locator('button.primary').click();
+ assert.equal((await stale).status(),409);
+ assert.equal(git('write-tree'),before);
+ await d.locator('button.primary:disabled').waitFor();
+ await p.keyboard.press('Escape');
+ await d.waitFor({state:'detached'});
+ console.log('OK lazy preview and filtered selection. A stale commit left the index untouched.');
+}
+
 async function run(){
  const binary=fs.realpathSync(process.argv[2]);
  const executablePath=process.env.GREGAL_TEST_ELECTRON||require(require.resolve('electron',{paths:[path.join(__dirname,'../desktop')]}));
@@ -22,6 +148,8 @@ async function run(){
    await fixture.stop();
    const {home,config,cwd}=fixture;
    fs.writeFileSync(path.join(cwd,'vent.go'),'package vent\n');
+   fs.writeFileSync(path.join(cwd,'.env'),'UI_TEST_ONLY=1\n');
+   execFileSync('git',['init','-q'],{cwd,env:fixture.env,windowsHide:true});
    const root=path.join(home,'desktop');
    const profile=path.join(home,'AppData','Gregal');
    const entry=path.join(home,'entry.cjs');
@@ -106,7 +234,9 @@ async function run(){
    await p.goto(origin+'/codi/');
    await p.waitForFunction(()=>window.gregal?.state?.cwd&&window.gregalCode&&window.gregalPersistent);
    assert.equal(await p.evaluate(()=>window.gregal.state.cwd),cwd);
-   await p.locator('#persistentEntry').click();
+   await exerciseWorkbench(app,p,fixture);
+   await p.locator('#top .space-trigger').click();
+   await p.locator('[data-rail=persistent]:visible').click();
    await p.locator('.pr-form [data-scope=draft]').click();
    await p.locator('.pr-objective').fill('Escriu el nom del far de Roses.');
    await p.locator('.pr-form .pr-primary').click();

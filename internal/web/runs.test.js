@@ -5,9 +5,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-async function module(window = {}) {
+async function module(window = {}, timers = {}) {
   const source = fs.readFileSync(path.join(__dirname, "app", "runs.js"), "utf8");
-  const context = vm.createContext({ window, AbortController, TextDecoder, setTimeout, clearTimeout });
+  const context = vm.createContext({ window, AbortController, TextDecoder, setTimeout, clearTimeout, ...timers });
   const m = new vm.SourceTextModule(source, { context, identifier: "runs.js" });
   await m.link(() => { throw new Error("runs.js no té imports"); });
   await m.evaluate();
@@ -123,8 +123,8 @@ test("adapter pinta les eines amb el payload durable (nom, args, sortida)", asyn
   durableToAgent({ kind: "blocked", text: "⛔️ no", payload: { reason: "no" } }, on);
   assert.deepEqual(JSON.parse(JSON.stringify(seen)), [
     ["thinking", { text: "Miro." }],
-    ["tool_call", { name: "read", args: '{"path":"a.go"}' }],
-    ["tool_result", { name: "read", output: "x" }],
+    ["tool_call", { id: "c1", name: "read", args: '{"path":"a.go"}' }],
+    ["tool_result", { id: "c1", name: "read", output: "x" }],
     ["blocked", { reason: "no" }],
   ]);
 });
@@ -265,10 +265,325 @@ test("cancelOutcome només diu aturat amb un 2xx i cancelled:true", async () => 
   const { cancelOutcome } = await module();
   const res = (ok, body) => ({ ok, json: async () => { if (body === undefined) throw new Error("no json"); return body; } });
   assert.equal(await cancelOutcome(res(true, { ok: true, cancelled: true })), true);
-  // Torn encuat: el servidor respon ok però no l'atura.
+  // The run has already finished.
   assert.equal(await cancelOutcome(res(true, { ok: true, cancelled: false })), false);
   // No s'ha pogut demanar (error, sense resposta): null, el torn es queda ocupat.
   assert.equal(await cancelOutcome(res(false, { cancelled: true })), null);
   assert.equal(await cancelOutcome(res(true)), null);
+  assert.equal(await cancelOutcome(res(true, {ok:true})), null);
+  assert.equal(await cancelOutcome(res(true, {cancelled:"false"})), null);
   assert.equal(await cancelOutcome(null), null);
+});
+
+const capabilities = {runs:true, durable_events:true, interactive_events:true, event_stream:true, events:true};
+const jsonResponse = (value,status=200) => ({ok:status<400,status,json:async()=>value,text:async()=>JSON.stringify(value)});
+const fastTimers = { setTimeout:(fn,ms)=>setTimeout(fn, ms>=4000 ? 1000 : 1) };
+
+for (const failure of ['dropped', 'invalid', 'bad gateway']) {
+  test('recovers a '+failure+' POST response by key and original session without resubmitting', async () => {
+    const seen=[], requests=[];
+    let key;
+    const window = {gregalSession:'original',gregal:{api:async(url, opts={})=>{
+      if(url==='/api/health')return jsonResponse({capabilities});
+      requests.push([opts.method||'GET',url,opts.headers['X-Gregal-Session']]);
+      if(opts.method==='POST') {
+        key=JSON.parse(opts.body).idempotency_key;
+        window.gregalSession='different';
+        if(failure==='dropped')throw new Error('socket closed');
+        if(failure==='invalid')return {ok:true,json:async()=>{throw new SyntaxError('missing body')}};
+        return jsonResponse({},502);
+      }
+      if(url==='/api/v2/runs')return jsonResponse({runs:[{id:2,key:'other'},{id:4,key}]});
+      return jsonResponse({events:[
+        {id:2,run_id:2,kind:'text',text:'not the original'},
+        {id:5,run_id:4,kind:'text',text:'recovered'},
+        {id:6,run_id:4,kind:'run_completed'},
+      ]});
+    }}};
+    const {run}=await module(window,fastTimers);
+    assert.ok(await run('test',[],'code',(kind,data)=>seen.push([kind,data.text])));
+    assert.ok(key);
+    assert.deepEqual(requests.map(r=>r[0]), ['POST','GET','GET']);
+    assert.ok(requests.every(r=>r[2]==='original'));
+    assert.match(requests.at(-1)[1],/run_id=4/);
+    assert.deepEqual(seen.filter(r=>r[0]==='assistant'),[['assistant','recovered']]);
+    assert.equal(window.gregalRunControls.size,0);
+  });
+}
+
+test('unconfirmed submission fails visibly after bounded reads, never retries a write', async () => {
+  const calls=[];
+  const window={gregal:{api:async(url,opts={})=>{
+    if(url==='/api/health')return jsonResponse({capabilities});
+    calls.push(opts.method||'GET');
+    if(opts.method==='POST')return jsonResponse({});
+    return jsonResponse({runs:[{id:77,key:'wrong'}]});
+  }}};
+  const {run}=await module(window,fastTimers);
+  await assert.rejects(run('test',[],'code',()=>{}), /unconfirmed/);
+  assert.deepEqual(calls,['POST','GET','GET','GET']);
+  assert.equal(window.gregalRunControls.size,0);
+});
+
+test('a permission refusal does not fall back, retry, or initiate recovery', async () => {
+  const calls=[];
+  const window={gregal:{api:async(url,opts={})=>{
+    if(url==='/api/health')return jsonResponse({capabilities});
+    calls.push(opts.method||'GET');
+    return jsonResponse({error:'locked'},423);
+  }}};
+  const {run}=await module(window);
+  await assert.rejects(run('test',[],'code',()=>{}),/locked/);
+  assert.deepEqual(calls,['POST']);
+});
+
+test('accepts split CRLF frames, ignores duplicates and recovers a malformed event from the previous cursor', async () => {
+  const seen=[], queries=[];
+  const chunks=[': heartbeat\r\n\r\nevent: token\r\ndata: {"run_id":6,"id":2,"kind":"token","text":"ok"}\r\n\r',
+    '\ndata: {"run_id":6,"id":2,"kind":"token","text":"twice"}\n\n',
+    'data: {"run_id":6,"id":3,"kind":"token","text":\n\n'];
+  const window={gregal:{api:async(url)=>{
+    if(url==='/api/health')return jsonResponse({capabilities});
+    if(url.includes('/stream?'))return {ok:true,body:{getReader:()=>({read:async()=>chunks.length
+      ? {value:new TextEncoder().encode(chunks.shift())} : {done:true}})}};
+    queries.push(url);
+    return jsonResponse({events:[
+      {id:2,run_id:6,kind:'token',text:'same'},
+      {id:3,run_id:6,kind:'token',text:'recovered'},
+      {id:4,run_id:6,kind:'run_completed'},
+    ]});
+  }}};
+  const {attach}=await module(window,fastTimers);
+  await attach(6,1,(k,data)=>{if(k==='token')seen.push(data.text)});
+  assert.deepEqual(seen,['ok','recovered']);
+  assert.equal(queries.length,1); assert.match(queries[0],/after=2/);
+});
+
+test('a silent stream loses only its reader and continues polling with the same run', async () => {
+  const queries=[];
+  const window={gregal:{api:async(url,opts)=>{
+    if(url==='/api/health')return jsonResponse({capabilities});
+    queries.push(url);
+    if(url.includes('/stream?'))return new Promise((resolve,reject)=>{
+      opts.signal.addEventListener('abort',()=>reject(Error('timeout')),{once:true});
+    });
+    return jsonResponse({events:[{id:15,run_id:6,kind:'run_completed'}]});
+  }}};
+  const {attach}=await module(window,{setTimeout:(fn,ms)=>setTimeout(fn,ms===45000||ms===250?1:500)});
+  await attach(6,14,()=>{});
+  assert.equal(queries.length,2);
+  assert.match(queries[1],/events\?after=14/);
+});
+
+test('missing stream and polling routes terminate instead of spinning', async () => {
+  let count=0;
+  const window={gregal:{api:async(url)=>{
+    if(url==='/api/health')return jsonResponse({capabilities});
+    if (++count>2) return jsonResponse({},403);
+    return jsonResponse({error:'not found'},404);
+  }}};
+  const {attach}=await module(window);
+  await assert.rejects(attach(2,0,()=>{}),/not found/);
+  assert.equal(count,2); assert.equal(window.gregalRunControls.size,0);
+});
+
+test('an immediate stop before discovery completes prevents submission', async () => {
+  const calls=[];
+  const window={gregal:{api:async url=>{calls.push(url);return jsonResponse({capabilities})}}};
+  const {run}=await module(window);
+  const started=run('test',[],'code',()=>{});
+  assert.equal(await window.gregalRunControls.get('default').cancel(),true);
+  assert.equal(await started,true);
+  assert.deepEqual(calls,['/api/health']);
+  assert.equal(window.gregalRunControls.size,0);
+});
+
+test('observed check exits survive the durable adapter even out of order, and output cannot forge success', async () => {
+  let markup;
+  const {createSummary,durableToAgent} = await module({gregal:{add:(_k,_w,text)=>{markup=text}}});
+  const summary = createSummary();
+  const emit = (kind,id,data)=>durableToAgent({kind,payload:{id,name:'bash',...data}},summary.record);
+  emit('tool_call','one',{args:{command:'node --test'}});
+  emit('tool_call','two',{args:{command:'go test ./...'}});
+  emit('tool_result','two',{output:'OK <script>',exit_code:'7'});
+  emit('tool_result','one',{output:'ERROR',exit_code:0});
+  summary.render();
+  assert.match(markup,/data-outcome="needsReview"/);
+  assert.match(markup,/go test<\/code><small>exit 7.*?is-failed/);
+  assert.match(markup,/node --test<\/code><small>exit 0.*?is-ok/);
+  assert.match(markup,/&lt;script&gt;/); assert.doesNotMatch(markup,/<script>/);
+});
+
+test('missing exit, compound command or unrelated shell activity is not a successful check', async () => {
+  let writes = 0;
+  const {createSummary}=await module({gregal:{add:()=>{writes++}}});
+  const summary = createSummary();
+  for(const [command, code] of [['echo OK',0], ['pytest || true',0], ['node --test',null], ['npm test',''], ['cargo test','not run']]) {
+    summary.record('tool_call',{name:'bash',args:{command}});
+    summary.record('tool_result',{name:'bash',output:'pass',exit_code:code});
+  }
+  summary.render();
+  assert.equal(writes,0);
+});
+
+test('only the matching successful edit appears when two writes finish out of order',async()=>{
+  let html='';
+  const {createSummary}=await module({gregal:{add:(_k,_w,text)=>{html=text}}});
+  const summary=createSummary();
+  for(const id of ['one','two'])summary.record('tool_call',{id,name:'edit',args:{path:id+'.go'}});
+  summary.record('tool_result',{id:'two',name:'edit',output:'edit aplicat a two.go'});
+  summary.record('tool_result',{id:'one',name:'edit',output:'ERROR: blocked'});
+  summary.render();assert.match(html,/two\.go/);assert.doesNotMatch(html,/one\.go/);
+});
+
+test('decision acknowledgements and timeouts keep their call identifiers', async()=>{
+  const {durableToAgent}=await module();
+  for (const kind of ['approve_resolved','question_resolved','approve_timeout','question_timeout']) {
+    const seen=[];
+    durableToAgent({kind,payload:{call_id:'abc',key:'key-2'}},(ev,d)=>seen.push([ev,d.key,d.call_id]));
+    assert.deepEqual(seen,[[kind,'key-2','abc']]);
+  }
+});
+
+test('restored and live checks produce one receipt in the originating session only', async () => {
+  const rendered = [], delivered = [];
+  let finish;
+  const window = { gregalSession:'other', gregal:{
+    add:(_role,_heading,text)=>rendered.push(text),
+    api:async url => url==='/api/health' ? jsonResponse({capabilities:{...capabilities,event_stream:false}})
+      :jsonResponse({next:13,events:[
+        {id:11,run_id:9,kind:'tool_result',payload:{id:'b',name:'bash',output:'failure',exit_code:'2'}},
+        {id:12,run_id:9,kind:'done',text:'final'},
+        {id:13,run_id:9,kind:'run_completed'},
+      ]}),
+  }};
+  const receive = kind=>delivered.push(kind);
+  receive.summaryEvents = [
+    {id:8,run_id:9,kind:'tool_call',payload:{id:'a',name:'edit',args:{path:'one.go'}}},
+    {id:9,run_id:9,kind:'tool_result',payload:{id:'a',name:'edit',output:'edit aplicat a one.go'}},
+    {id:10,run_id:9,kind:'tool_call',payload:{id:'b',name:'bash',args:{command:'go test ./...'}}},
+  ];
+  receive.finishSummary = render=>{finish=render};
+  const {attach}=await module(window);
+  await attach(9,10,receive,'alpha');
+  assert.deepEqual(delivered,['tool_result','done'],'rehydration must not replay visible cards');
+  assert.equal(rendered.length,0);
+  finish();
+  assert.equal(rendered.length,0,'never add the card to another conversation');
+  window.gregalSession='alpha';
+  finish();finish();
+  assert.equal(rendered.length,1);
+  assert.match(rendered[0],/one\.go/);
+  assert.match(rendered[0],/data-outcome="needsReview"/);
+  assert.match(rendered[0],/exit 2/);
+});
+
+test('reload reconstructs checks only for the exact saved exchange without replaying requests',async()=>{
+  const results=[], queries=[];
+  let current=true;
+  const win={gregalSession:'a',gregal:{
+    add:(_role,_heading,text)=>results.push(text),
+    api:async(url,opts)=>{
+      queries.push(url);
+      assert.equal(opts.headers['X-Gregal-Session'],'a');
+      assert.ok(!opts.method);
+      if(url.endsWith('after=0'))return jsonResponse({next:500,events:[]});
+      return jsonResponse({next:507,events:[
+        {id:501,run_id:42,kind:'run_started',payload:{task:'verify'}},
+        {id:502,run_id:42,kind:'tool_call',payload:{name:'bash',id:'ok',args:{command:'pytest'}}},
+        {id:503,run_id:41,kind:'tool_result',payload:{name:'bash',id:'ok',output:'elsewhere',exit_code:'0'}},
+        {id:504,run_id:42,kind:'tool_result',payload:{name:'bash',id:'ok',output:'failure',exit_code:'2'}},
+        {id:505,run_id:42,kind:'approve_request',payload:{key:'old'}},
+        {id:506,run_id:42,kind:'done',text:'final'},
+        {id:507,run_id:42,kind:'run_completed'},
+      ]});
+    },
+  }};
+  const {restoreSummary}=await module(win);
+  const load=(q='verify',a='final',agent_busy=false)=>restoreSummary({last_run_id:42,agent_busy,
+    transcript:[{role:'user',content:q},{role:'assistant',content:a}]},'a',()=>current);
+  await load('verify','final',true);
+  current=false;await load();current=true;
+  assert.equal(queries.length,0);
+  await load('different');await load('verify','new reply');
+  assert.equal(results.length,0);
+  await load();
+  assert.equal(results.length,1);
+  assert.match(results[0],/needsReview/);
+  assert.doesNotMatch(results[0],/elsewhere/);
+  assert.ok(queries.every(url=>url.includes('run_id=42')));
+});
+
+test('a stalled cancel request times out independently of the final result',async()=>{
+  let end;
+  const events=new Promise(resolve=>{end=resolve}), seen=[];
+  let ready;
+  const watching=new Promise(resolve=>{ready=resolve});
+  const window={gregal:{api:async(url,options)=>{
+    if(url==='/api/health')return jsonResponse({capabilities:{...capabilities,event_stream:false}});
+    if(url.includes('events?')){ready();return events;}
+    if(url.endsWith('/cancel'))return new Promise((_,reject)=>{
+      options.signal.addEventListener('abort',()=>reject(Error('timed out')),{once:true});
+    });
+    throw Error('unexpected '+url);
+  }}};
+  const {attach}=await module(window,{setTimeout:(fn,ms)=>setTimeout(fn,ms===10000?1:5000)});
+  const done=attach(19,0,(ev,data)=>seen.push([ev,data.text]));
+  await watching;
+  assert.equal(await window.gregalRunControls.get('default').cancel(),null);
+  end(jsonResponse({events:[
+    {id:21,run_id:19,kind:'text',text:'final'},
+    {id:22,run_id:19,kind:'run_completed'},
+  ]}));
+  await done;
+  assert.deepEqual(seen.filter(e=>e[0]==='assistant'),[['assistant','final']]);
+});
+
+test('waits and late mobile or desktop replay use the server clock once', async () => {
+  const { createRunClock, durableToAgent } = await module();
+  const at = ms => new Date(Date.UTC(2026, 4, 5) + ms).toISOString();
+  const row = (id, kind, ms, run_id = 12) => ({ id, kind, at: at(ms), run_id });
+  const first = [row(1, 'run_started', 0), row(2, 'approve_request', 1173000)];
+  const clock = createRunClock({ id: 12 }, first);
+  const on = () => {};
+  on.clock = clock;
+  assert.equal(clock.summary(), null);
+  durableToAgent(row(3, 'approve_timeout', 2973001), on);
+  durableToAgent(row(4, 'run_completed', 25000000, 13), on);
+  assert.equal(clock.summary(), null);
+  durableToAgent(row(5, 'done', 4505831), on);
+  assert.deepEqual({ ...clock.summary() }, { ms: 2705830, waitMs: 1800001 });
+  durableToAgent(row(3, 'approve_timeout', 2973001), on);
+  durableToAgent(row(6, 'run_completed', 4505900), on);
+  assert.deepEqual({ ...clock.summary() }, { ms: 2705899, waitMs: 1800001 });
+  const cancelled = createRunClock({ id: 12, started_at: at(0) }, [
+    row(1, 'question_request', 500), row(2, 'question_resolved', 1500),
+    row(3, 'approve_request', 3000), row(4, 'run_cancelled', 5000),
+  ]);
+  assert.deepEqual({ ...cancelled.summary() }, { ms: 2000, waitMs: 3000 });
+  assert.equal(createRunClock({}, [row(1, 'done', 4000)]).summary(), null);
+});
+
+test('deadline and remote replies reach only their own prompt and never generate another approval', async () => {
+  const { durableToAgent } = await module();
+  const live = { retired: [], pendingInteractions: new Map(), decisions: new Set(), window: {gregalSession: 'a'},
+    paintPendingTitle() {}, turnPhase: 'working' };
+  const main = fs.readFileSync(path.join(__dirname, 'app', 'main.js'), 'utf8');
+  vm.runInNewContext(main.slice(main.indexOf('function matchesRunPrompt('), main.indexOf('function askApprove(')), live);
+  for (const [session, key, kind] of [['a','mine','approve'], ['b','mine','approve'], ['a','two','question']]) {
+    const prompt = { session, key, call: key, kind,
+      resolve() { live.retired.push(session + key); live.decisions.delete(prompt); } };
+    live.decisions.add(prompt);
+  }
+  live.pendingInteractions.set('a', {event:'question_request', value:{key:'two'}});
+  const on = (kind, data) => live.settleRunPrompts('a', kind, data);
+  durableToAgent({kind:'approve_timeout', payload:{call_id:'previous'}}, on);
+  assert.deepEqual(live.retired, []);
+  durableToAgent({kind:'approve_timeout', payload:{call_id:'mine'}}, on);
+  assert.deepEqual(live.retired, ['amine']);
+  assert.equal(live.pendingInteractions.size, 1);
+  durableToAgent({kind:'question_resolved', payload:{key:'two'}}, on);
+  assert.equal(live.pendingInteractions.size, 0);
+  assert.deepEqual(live.retired, ['amine','atwo']);
+  assert.equal(live.decisions.size, 1);
 });

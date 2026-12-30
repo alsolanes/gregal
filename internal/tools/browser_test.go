@@ -19,13 +19,14 @@ import (
 // (URL actual, text escrit, clics) per comprovar el circuit sencer sense
 // cap navegador.
 type fakeCDP struct {
-	srv    *httptest.Server
-	mu     sync.Mutex
-	url    string
-	html   string
-	clics  []string
-	escrit string
-	calls  []string
+	srv       *httptest.Server
+	mu        sync.Mutex
+	url       string
+	html      string
+	clics     []string
+	escrit    string
+	calls     []string
+	navErrors []string
 }
 
 func newFakeCDP(t *testing.T) *fakeCDP {
@@ -85,6 +86,10 @@ func (f *fakeCDP) respon(method string, params map[string]any) any {
 	case "Page.navigate":
 		f.mu.Lock()
 		f.url, _ = params["url"].(string)
+		if len(f.navErrors) != 0 {
+			result = map[string]any{"errorText": f.navErrors[0]}
+			f.navErrors = f.navErrors[1:]
+		}
 		f.mu.Unlock()
 	case "Runtime.evaluate":
 		expr, _ := params["expression"].(string)

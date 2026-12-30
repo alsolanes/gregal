@@ -91,14 +91,16 @@ func Specs() []llm.ToolSpec {
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"path": str,
 			}, "required": []string{"path"}}},
-		{Name: "screenshot", Description: "Capture something and attach it so you can see it. target page: a web page in a headless browser in one call — path (an .html file or a folder with index.html; it is served over http from its folder) or url (a server on this machine, http://localhost:…); by default it captures at phone width (390) and desktop width (1280), or only at width; it also reports horizontal overflow and console errors. Use it to look at a web page you made or changed. target screen (the whole screen), window (the first window whose title contains window: a desktop app, an Electron app, a terminal running a TUI) or android (the emulator or phone through adb; device picks one). To click or type in a page use the browser tool. To start a desktop app and look at it in one call, use bash_background with capture instead.",
+		{Name: "screenshot", Description: "Capture something and attach it so you can see it. target page: a web page in a headless browser in one call — path (an .html file or a folder with index.html; it is served over http from its folder) or url (a server on this machine, http://localhost:…); by default it captures at phone width (390) and desktop width (1280), or only at width (optional height, e.g. 844 by 390 for landscape). For an asynchronous page set wait_ms (up to 5000) before capturing. It also reports horizontal overflow and console errors. Use it to look at a web page you made or changed. target screen (the whole screen), window (the first window whose title contains window: a desktop app, an Electron app, a terminal running a TUI) or android (the emulator or phone through adb; device picks one). To click or type in a page use the browser tool. To start a desktop app and look at it in one call, use bash_background with capture instead.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
-				"target": map[string]any{"type": "string", "enum": []string{"page", "screen", "window", "android"}},
-				"path":   str,
-				"url":    str,
-				"width":  map[string]any{"type": "integer"},
-				"window": str,
-				"device": str,
+				"target":  map[string]any{"type": "string", "enum": []string{"page", "screen", "window", "android"}},
+				"path":    str,
+				"url":     str,
+				"width":   map[string]any{"type": "integer", "minimum": 240, "maximum": 2560},
+				"height":  map[string]any{"type": "integer", "minimum": 200, "maximum": 2560},
+				"wait_ms": map[string]any{"type": "integer", "minimum": 0, "maximum": 5000},
+				"window":  str,
+				"device":  str,
 			}, "required": []string{"target"}}},
 		{Name: "gh_issue", Description: "Query GitHub issues with the gh CLI (read-only): action=list|view, optional number, optional repo (owner/name), optional query.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{

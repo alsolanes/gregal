@@ -255,7 +255,7 @@ export const convs = {
     const hit = list.find(s => s && s.id === sessionId);
     if (hit && hit.conversation) { this.setActiveName(hit.conversation); return; }
     const fromItem = this.items.find(c => c.live_session === sessionId);
-    if (fromItem) this.setActiveName(fromItem.name);
+    this.setActiveName(fromItem?.name || '');
   },
   filtre: '',
   loading: false,
@@ -296,7 +296,7 @@ export const convs = {
         // llegida). Llavors mana la sessió d'ara.
         if ((window.gregalSession || 'default') === asked) {
           const cur = this.items.find(c => c.current);
-          if (cur) this._activeName = cur.name;
+          this._activeName = cur?.name || '';
         } else {
           this.items.forEach(c => { c.current = !!this._activeName && c.name === this._activeName; });
           this.setActiveBySession(window.gregalSession || 'default');
@@ -315,10 +315,21 @@ export const convs = {
   },
   updateLiveSessions(list) {
     this._liveSessions = Array.isArray(list) ? list : [];
+    // A summary may arrive just after the end-of-turn refresh. Use the
+    // existing session poll without replacing titles with a tab's custom label.
+    let renamed = false;
+    for (const live of this._liveSessions) {
+      if (!live.conversation || !live.conversation_title) continue;
+      const item = this.items.find(c => c.name === live.conversation);
+      if (item && item.title !== live.conversation_title) {
+        item.title = live.conversation_title;
+        renamed = true;
+      }
+    }
     const first = !this._liveReceived;
     this._liveReceived = true;
     const signature = this._liveSessions.map(s => s.id + ':' + (s.conversation || '') + ':' + (s.busy ? 1 : 0) + ':' + (s.waiting || window.gregalPendingInteractions?.has(s.id) ? 1 : 0)).join('|');
-    if (first || signature !== this._liveSignature) { this._liveSignature = signature; this.draw(); }
+    if (renamed || first || signature !== this._liveSignature) { this._liveSignature = signature; this.draw(); }
   },
   // Els desplegats es recorden entre obertures (localStorage) i entre
   // redibuixos (canvi d'idioma, recàrrega de la llista, un torn que acaba...).
@@ -380,9 +391,49 @@ export const convs = {
     if (changed) { try { localStorage.setItem(resumedSessionsKey, JSON.stringify(map)); } catch (e) {} }
     this.draw();
   },
+  // Unsent sessions have no saved conversation yet. Keep them reachable
+  // without duplicating a conversation as soon as the server assigns a name.
+  drawDrafts() {
+    const box = $('sessionDrafts'), tabs = window.gregalPanels?.sessions;
+    if (!box || !tabs) return;
+    const live = this._liveSessions, drafts = tabs.drafts();
+    const groups = new Map(Array.from(document.querySelectorAll?.('.project-drafts') || [], el => [el.dataset.folder,el]));
+    const targets = new Map([box, ...groups.values()].map(el => [el, []]));
+    const rows = live.filter(s => live.length > 1 && !s.conversation && !this.items.some(c => c.live_session === s.id) &&
+      (tabs.hasUnsent(s.id) || s.busy || s.id === tabs.current));
+    rows.forEach(s => {
+      const current = s.id === tabs.current;
+      const title = s.title || drafts[s.id]?.trim().slice(0,100) || gregalT('sessions.untitled');
+      const project = s.project || s.cwd?.split(/[\\/]/).filter(Boolean).pop() || '';
+      const state = s.waiting ? gregalT('sessions.needsInputLabel') : s.busy ? gregalT('sessions.workingLabel') :
+        gregalT('sessions.draftLabel');
+      if (this.filtre && !(title + ' ' + project + ' ' + state).toLowerCase().includes(this.filtre)) return;
+      const target = groups.get(normPath(worktreeOf(s.cwd)?.repo || s.cwd)) || box;
+      const detail = target === box ? project : s.worktree;
+      targets.get(target).push('<div class="session-draft"><button type="button" class="open-draft" data-session="' + esc(s.id) +
+        '" aria-current="' + current + '" title="' + esc(title) + '">' +
+        '<span>' + esc(title) + '</span><small>' + esc([state,detail].filter(Boolean).join(' · ')) + '</small></button>' +
+        (s.id === 'default' ? '' : '<button type="button" class="close-draft" aria-label="' +
+          esc(gregalT('sessions.closeDraft') + ' ' + title) + '">×</button>') + '</div>');
+    });
+    for (const [target, lines] of targets) {
+      const markup = lines.join('');
+      if (target._rendered === markup) continue;
+      target._rendered = markup;
+      target.hidden = !markup;
+      target.innerHTML = markup;
+      target.onclick = e => {
+        const row = e.target.closest('.session-draft');
+        if (!row) return;
+        const id = row.querySelector('.open-draft').dataset.session;
+        if (e.target.closest('.close-draft')) tabs.close(id);
+        else tabs.switchTo(id).then(() => { if (tabs.current === id) $('in')?.focus(); });
+      };
+    }
+  },
   draw() {
     const box = $('convs');
-    if (!box) return;
+    if (!box) { this.drawDrafts(); return; }
     if (this.loading && !this.items.length) {
       box.innerHTML = '<div class="conv-empty">' + esc(gregalT('conv.loading') || 'Loading conversations…') + '</div>';
       return;
@@ -485,6 +536,7 @@ export const convs = {
       return html;
     };
     this.drawProjects(tree.projects, node, tree.missing);
+    this.drawDrafts();
     let html = '';
     const pinnedHtml = tree.pinned.length ? '<div class="conv-grup">' + esc(gregalT('conv.pinned') || 'Pinned') + '</div>' + tree.pinned.map(n => node(n, '')).join('') : '';
     if (pinBox) pinBox.innerHTML = pinnedHtml; else html += pinnedHtml;
@@ -587,6 +639,7 @@ export const convs = {
       const parent = sameName.get(name.toLowerCase()) > 1 ? p.path.replace(/[\\/]+$/, '').split(/[\\/]/).slice(-2, -1)[0] || '' : '';
       const expanded = (!!this.filtre && p.nodes.length > 0) || this.projectExpanded(p.path);
       const rows = expanded ? '<div class="project-conversations" role="group"><div class="project-folder" title="'+esc(gregalT('shell.projectFolder'))+'">'+esc(p.path)+'</div>' +
+        '<div class="project-drafts" data-folder="' + esc(key) + '" hidden></div>' +
         (p.nodes.length ? this.projectRows(p.path, p.nodes, node) : '<div class="conv-empty">'+esc(gregalT('conv.empty.none') || 'No conversations yet.')+'</div>') + '</div>' : '';
       const count = !expanded && p.nodes.length ? (this._innerDot?.(treeNames(p.nodes)) || '') + '<span class="project-count">' + treeNames(p.nodes).length + '</span>' : '';
       return '<section class="sidebar-project' + (key === cur ? ' selected' : '') + '"><div class="sidebar-project-row"><button class="project-open" data-path="'+esc(p.path)+'" aria-expanded="'+expanded+'" title="'+esc(p.path)+'"><span class="project-chevron" aria-hidden="true">'+(expanded?'⌄':'›')+'</span><svg class="project-folder-ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.75 4.5a1 1 0 0 1 1-1h3.1l1.45 1.55h5.95a1 1 0 0 1 1 1v5.45a1 1 0 0 1-1 1h-10.5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg><span class="project-name">'+esc(name)+'</span>'+(parent?'<span class="project-parent">'+esc(parent)+'</span>':'')+count+'</button><button class="project-new" data-path="'+esc(p.path)+'" title="'+esc(gregalT('shell.newProjectChat'))+'" aria-label="'+esc(gregalT('shell.newProjectChat')+' · '+name)+'">＋</button></div>' +

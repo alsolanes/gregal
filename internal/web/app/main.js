@@ -68,7 +68,7 @@ const ICONA_ATURA = '<svg viewBox="0 0 24 24" width="15" height="15" fill="curre
 const sendLabel = () => sending && !input.value.trim() ? ICONA_ATURA : ICONA_ENVIA;
 const mobile = matchMedia('(max-width:760px)');
 const escapeHTML = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-function setView(view) {
+function setView(view, loadedChanges = null) {
   // Accions dins dels vents han de conservar el seu espai de treball. Una
   // crida accidental a «agent» des d'un botó intern no les envia al xat.
   if (view === 'agent' && currentView === 'vents' && window.gregalWindClickActive) return;
@@ -118,7 +118,7 @@ function setView(view) {
   if (P) {
     if (previousView === 'workshop' && currentView !== 'workshop') P.workshop?.hide();
     if (currentView === 'workshop' && previousView !== 'workshop') P.workshop?.show();
-    if (currentView === 'canvis') P.changes.load();
+    if (currentView === 'canvis' && (!loadedChanges || loadedChanges !== P.changes.data)) P.changes.load();
     if (currentView === 'fitxers') P.files.load();
     if (currentView === 'terminal') P.term.load();
     if (currentView === 'grafs') { P.flows.load(); $('grafsPage').focus(); }
@@ -126,7 +126,10 @@ function setView(view) {
   if (currentView === 'workshop') $('workshopPage').focus();
   // Les permisos i preguntes també poden arribar mentre l'usuari mira una
   // altra vista. Torna'ls a obrir quan el fil sigui visible.
-  if (agent) resumePendingInteraction(window.gregalSession || 'default', state);
+  if (agent) {
+    resumePendingInteraction(window.gregalSession || 'default', state);
+    if (!sending) scheduleQueue(cua);
+  }
   if (currentView === 'programat') loadJobsPage();
   if (currentView === 'automatitzacions') window.gregalAutomations?.load();
   if (currentView === 'raco') window.gregalCorner?.load();
@@ -552,9 +555,10 @@ function intoWorkGroup(el) {
 function paintWorkGroup(g, o) {
   if (!g) return;
   g.dataset.wg = JSON.stringify(o);
+  g.classList.toggle("has-wait", o.waitMs >= 1000);
   const tools = +o.tools || 0;
   const label = o.running ? gregalT('work.running')
-    : o.ms > 0 ? gregalT(o.failed || o.stopped ? 'work.stopped' : 'work.done').replace('{t}', durada(o.ms))
+    : o.ms > 0 || o.waitMs > 0 ? gregalT(o.failed || o.stopped ? 'work.stopped' : 'work.done').replace('{t}', o.ms > 0 && o.ms < 500 ? '<1s' : durada(o.ms))
     : gregalT('work.steps');
   g.querySelector('.wg-label').textContent = label;
   // El temps en marxa (pintaTurnBar el posa al dia cada segon); acabat, ja el
@@ -586,6 +590,7 @@ function paintWorkGroup(g, o) {
   }
   // La velocitat (PP/TG) ja surt al peu del compositor: aquí només en passar-hi.
   meta.textContent = tools ? (tools === 1 ? gregalT('ui.toolsCountOne') : gregalT('ui.toolsCount').replace('{n}', tools)) : '';
+  if (o.waitMs >= 1000) meta.textContent = [gregalT('work.waited').replace('{t}', durada(o.waitMs)), meta.textContent].filter(Boolean).join(' · ');
   meta.title = o.speed ? gregalT('ui.speed.average').replace('{v}', o.speed).replace('{n}', o.calls || 0) + '\n' + gregalT('ui.speed.help') : '';
 }
 document.addEventListener('gregal:idioma', () => {
@@ -859,7 +864,7 @@ function stepChips(node) {
   // recents queden darrere d'un «+N»: vint pastilles seguides tapen la
   // conversa més que explicar-la.
   const MAX = 6;
-  const desc = units.map(u => {
+  const desc = units.filter(u => !u.querySelector('.tool.awaiting-permission')).map(u => {
     const d = u.querySelector(':scope > .body > details.tool');
     const fold = u.matches('.explore-fold');
     let c;
@@ -1005,10 +1010,14 @@ function toolShot(out, image) {
   img.onclick = () => img.classList.toggle('gran');
   out.appendChild(img);
 }
-function toolCardDone(card, name, output, image) {
+function toolCardDone(card, name, output, image, exitCode) {
   const txt = String(output == null ? '' : output);
   const call = card && card.closest('.msg.t')?.dataset.call;
   const res = window.gregalToolSummary.outcome(name, call ? JSON.parse(call).args : '', txt, document.documentElement.lang);
+  if (name === 'bash' && /^-?\d+$/.test(String(exitCode))) {
+    res.state = Number(exitCode) === 0 ? 'done' : 'failed';
+    res.note = 'exit ' + exitCode;
+  }
   const failed = res.state === 'failed';
   if (!card) { // resultat sense crida (no hauria de passar): targeta sencera
     const solt = add('t', '', '<details class="tool ' + (failed ? 'failed' : 'done') + '"><summary><span class="tspin">' +
@@ -1174,7 +1183,10 @@ function speedAverage() {
   return speedText(s.pSec ? s.pTok / s.pSec : 0, s.gSec ? s.gTok / s.gSec : 0, s.est);
 }
 let turnPhase = 'idle', turnCompletedUntil = 0;
-const cua = [];
+// Each session retains its own queue, including while a steer request is in flight.
+let cua = [];
+const stoppingSessions = new Set();
+const currentSession = () => window.gregalSession || 'default';
 
 function durada(ms) {
   const s = Math.round(ms / 1000);
@@ -1192,8 +1204,6 @@ function pintaTurnBar() {
   const nowText = turnT0 && live ? activityLine(Math.abs(turnActivity.since - turnT0) < 1500) : turnNote;
   const activeAction = nowText ? ' · <span class="turn-note" title="' + escapeHTML(nowText) + '">' + escapeHTML(nowText) + '</span>' : '';
   if (typeof paintActivity === 'function') paintActivity();
-  const lastSpeed = turnT0 && typeof turnSpeed !== 'undefined' && turnSpeed && typeof speedText === 'function' && turnSpeed.last;
-  const speedHTML = lastSpeed ? ' · <span class="turn-speed" title="' + escapeHTML(gregalT('ui.speed.help')) + '">⚡ ' + escapeHTML(speedText(lastSpeed.pp, lastSpeed.tg, lastSpeed.estimated)) + '</span>' : '';
   // El pas en curs ja es veu a la capçalera del grup de feina i la velocitat al peu:
   // aquí només l'estat i el temps (una sola línia de «treballant»). Sense grup
   // (p. ex. un torn reprès), el pas sí que surt aquí.
@@ -1204,17 +1214,13 @@ function pintaTurnBar() {
   const tempsGrup = groupShows && groupShows.querySelector('.wg-time');
   if (tempsGrup) tempsGrup.textContent = turnT0 ? durada(Date.now() - turnT0) : '';
   t.innerHTML = visiblePhase === 'idle' ? '' : (visiblePhase === 'working' ? '<span class="spin">◌</span> ' : '') + phaseLabel + (turnT0 ? ' · <b>' + durada(Date.now() - turnT0) + '</b>' : '') + (groupShows ? '' : activeAction);
-  void speedHTML;
   // Mentre treballa, com dir-li alguna cosa sense esperar (steerNow).
-  if (visiblePhase === 'working' && typeof gregalT === 'function') t.innerHTML += ' <span class="turn-hint">' + escapeHTML(gregalT('steer.hint')) + '</span>';
+  if (visiblePhase === 'working' && !groupShows && typeof gregalT === 'function') t.innerHTML += ' <span class="turn-hint">' + escapeHTML(gregalT('steer.hint')) + '</span>';
   t.dataset.phase = visiblePhase;
   t.setAttribute('aria-live', 'off');
   const totBuit = visiblePhase === 'idle' && !cua.length && !todoActual.length;
   const llista = $('queueList');
-  llista.innerHTML = cua.map((txt, i) =>
-    '<div class="q-item"><b>' + gregalT('ui.cua.etiqueta') + '</b><span title="' + escapeHTML(txt) + '">' + escapeHTML(txt) + '</span>' +
-    '<button data-q="' + i + '" aria-label="' + gregalT('ui.cua.treu') + '" title="' + gregalT('ui.cua.treu') + '">×</button></div>').join('');
-  llista.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { cua.splice(+b.dataset.q, 1); pintaTurnBar(); });
+  if (cua.length || llista.firstChild) paintQueue(llista);
   bar.hidden = totBuit;
 }
 // Dir-li ara (POST /api/steer): el torn el llegeix al següent punt segur i
@@ -1222,9 +1228,15 @@ function pintaTurnBar() {
 // curs. Si ja no hi ha torn (acabava just ara), passa a la cua.
 async function steerNow(text, interrupt) {
   const row = steerRow(text, interrupt);
+  const queue = cua, item = queueItem(text), generation = queue.generation;
   try {
     const r = await api('/api/steer', { method: 'POST', body: JSON.stringify({ text, interrupt: !!interrupt }) });
-    if (r.status === 409) { row.remove(); encua(text); return; }
+    if (r.status === 409) {
+      row.remove();
+      if (generation === queue.generation) encua(text, queue, item);
+      return;
+    }
+    if (queue !== cua) return;
     if (!r.ok) throw new Error(await r.text());
     activityItem('steer', gregalT(interrupt ? 'steer.interrupted' : 'steer.sent'), text.slice(0, 70), 'warn');
   } catch (e) {
@@ -1268,20 +1280,99 @@ function steerUndelivered(text) {
   const row = [...document.querySelectorAll('.msg.steer:not(.steer-ok)')].find(r => r.dataset.steer === text);
   if (row) row.remove();
 }
-function encua(text) {
-  cua.push(text);
+function queueItem(text, images = []) {
+  const session = currentSession();
+  return { text, images, session, mode: state.mode, cwd: state.cwd,
+    persistent: !!window.gregalPersistentChat?.active?.('code:' + session) };
+}
+
+function canRunHere(item) {
+  return item.session === currentSession() && state.mode === item.mode && state.cwd === item.cwd;
+}
+
+function paintQueue(list) {
+  // The timer ticks every second. Leave focus on the same control while typing or tabbing.
+  const head = cua[0], blocked = head && !canRunHere(head);
+  if (list.queue === cua && list.head === head && list.count === cua.length &&
+      list.paused === cua.paused && list.blocked === blocked) return;
+  Object.assign(list, { queue: cua, head, count: cua.length, paused: cua.paused, blocked });
+  const button = (key, action, label) => {
+    const title = escapeHTML(gregalT('ui.cua.' + key));
+    return '<button type="button" data-action="' + action + '" title="' + title +
+      '" aria-label="' + title + '">' + (label || title) + '</button>';
+  };
+  list.innerHTML = cua.map((item, i) => {
+    const text = escapeHTML(item.text);
+    const label = i === 0 && cua.paused ? gregalT('ui.cua.paused') : gregalT('ui.cua.etiqueta') + ' ' + (i + 1);
+    return '<div class="q-item"><b>' + label + '</b>' +
+      '<span title="' + text + '">' + text + '</span>' +
+      (item.images.length ? '<small>+' + item.images.length + ' ' + gregalT('ui.cua.img') + '</small>' : '') +
+      (i ? button('first', 'first', '↑') : blocked ? '<small>' + gregalT('ui.cua.blocked') + '</small>' :
+         button(cua.paused ? 'resume' : 'pause', 'toggle')) +
+      button('recover', 'recover') + button('treu', 'remove', '×') + '</div>';
+  }).join('');
+  list.onclick = e => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn || list.queue !== cua) return;
+    const i = Array.from(list.children).indexOf(btn.closest('.q-item'));
+    if (!cua[i]) return;
+    const action = btn.dataset.action;
+    if (action === 'toggle') cua.paused = !cua.paused;
+    else if (action === 'first') cua.unshift(cua.splice(i, 1)[0]);
+    else if (action === 'recover') {
+      if (input.value || pendingImgs.length) { sys(gregalT('ui.cua.draft')); input.focus(); return; }
+      const item = cua.splice(i, 1)[0];
+      pendingImgs = item.images; renderImgs();
+      input.value = item.text; input.dispatchEvent(new Event('input')); input.focus();
+    } else cua.splice(i, 1);
+    if (!cua.length) cua.paused = false;
+    pintaTurnBar();
+    scheduleQueue(cua);
+  };
+}
+
+function encua(text, queue = cua, item = queueItem(text)) {
+  queue.push(item);
+  if (queue !== cua) return;
   pintaTurnBar();
   activityItem('cua', gregalT('act.encuat'), text.slice(0, 70), 'warn');
+  if (!sending) scheduleQueue(queue);
 }
-// buidaCua envia el primer missatge encuat quan el torn s'acaba. Un per
-// torn: enviar-los tots de cop seria fer parlar quatre vegades alhora.
-function buidaCua() {
-  if (!cua.length || sending) return;
-  const text = cua.shift();
+
+function scheduleQueue(queue) {
+  if (!queue.length || queue.paused || queue !== cua) return;
+  clearTimeout(queue.timer);
+  queue.timer = setTimeout(() => buidaCua(queue), 120);
+}
+
+// Dispatch the immutable request directly. The user may already be drafting
+// a different message, or looking at a different conversation.
+function buidaCua(queue) {
+  if (queue !== cua || !queue.length || queue.paused || sending || !chatVisible()) return;
+  const item = queue[0];
+  if (!canRunHere(item) || stoppingSessions.has(item.session) ||
+      window.gregalPanels?.sessions.isLoading?.(item.session)) return;
+  queue.shift();
   pintaTurnBar();
-  input.value = text;
-  input.dispatchEvent(new Event('input'));
-  setTimeout(() => { if (!sending) $('send').click(); }, 60);
+  marcaSortida();
+  if (item.mode === 'plan') return doPlan(false, item);
+  if (!(agentMode || goalMode)) return doChat(item);
+  return doAgent(item);
+}
+
+function imagesPending() {
+  return pendingImgs.some(image => typeof image !== 'string');
+}
+
+function sendDuringTurn(text, later, interrupt) {
+  if (imagesPending() || persistentInput()) return;
+  // Steering only transports text. Attachments belong to the next full task.
+  if (pendingImgs.length && !(agentMode || goalMode)) { sys(gregalT('ui.cua.imgMode')); return; }
+  if (later || pendingImgs.length || !(agentMode || goalMode)) {
+    encua(text, cua, queueItem(text, pendingImgs));
+    pendingImgs = []; renderImgs();
+  } else steerNow(text, interrupt);
+  input.value = ''; input.dispatchEvent(new Event('input')); input.style.height = 'auto';
 }
 
 function setSending(active, quiet = false) {
@@ -1302,7 +1393,7 @@ function setSending(active, quiet = false) {
     if (!quiet) {
       if (ms > 4000) sys(gregalT('ui.trigat').replace('{n}', durada(ms)));
       todoAlTranscript();
-      setTimeout(buidaCua, 120);
+      scheduleQueue(cua);
     }
   }
   pintaTurnBar();
@@ -1310,17 +1401,37 @@ function setSending(active, quiet = false) {
   // Abans el botó es deshabilitava durant el torn: el label canviava a ■
   // però no es podia prémer i /atura no alliberava sending. Ara ■ atura.
   btn.disabled = false;
-  btn.innerHTML = sendLabel();
-  btn.title = active ? gregalT('ui.sendQueue') : gregalT('ui.send');
-  btn.classList.toggle('stop', active);
+  paintSendControls();
   $('statusDot').classList.toggle('busy', visualWorking(state));
   updateInspector(state);
+}
+function paintSendControls() {
+  const button = $('send'), actions = $('turnActions');
+  const writing = !!input.value.trim();
+  const stopping = sending && !writing;
+  const key = stopping ? 'ui.stopTurn' : sending ?
+    (pendingImgs.length || !(agentMode || goalMode) ? 'ui.cua.later' : 'steer.sendNow') : 'ui.send';
+  const label = gregalT(key);
+  if (button.dataset.action !== key) {
+    button.dataset.action = key;
+    button.innerHTML = sendLabel();
+  }
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  button.classList.toggle('stop', stopping);
+  // Never disable Stop simply because the next draft is still loading.
+  button.disabled = !stopping && imagesPending();
+  if (actions) {
+    $('queueNext').disabled = imagesPending();
+    actions.hidden = !sending || !writing;
+    actions.querySelector('span').hidden = !!pendingImgs.length || !(agentMode || goalMode);
+  }
 }
 function resumePendingInteraction(id, st) {
   if (window.gregalPanels?.sessions.isLoading?.(id)) return;
   const pending = pendingInteractions.get(id);
   const busy = !!(st && st.agent_busy) || runningAgentSessions.has(id);
-  if (pending && busy && currentView === 'agent' && runEventHandlers.has(id)) {
+  if (pending && busy && chatVisible() && runEventHandlers.has(id)) {
     pendingInteractions.delete(id);
     paintPendingTitle();
     runEventHandlers.get(id)(pending.event, pending.value);
@@ -1329,12 +1440,16 @@ function resumePendingInteraction(id, st) {
     paintPendingTitle();
   }
 }
+// Files, changes and terminal share a split pane with the live chat.
+function chatVisible() {
+  return currentView === 'agent' || !!window.gregalShell?.isTool?.(currentView);
+}
 // Keep the actual nodes: streamed bubbles, expanded work groups and scroll
 // positions belong to their session, including while another tab is visible.
 const sessionViews = new Map();
 function saveSessionView(id) {
   sessionViews.set(id, { nodes: Array.from(main.childNodes), state, turnGroup, turnActivity,
-    turnNote, turnPhase, turnT0, todo: todoActual, queue: cua.slice(), scrollTop: main.scrollTop, alFinal: seguintFinal });
+    turnNote, turnPhase, turnT0, todo: todoActual, queue: cua, images: pendingImgs, scrollTop: main.scrollTop, alFinal: seguintFinal });
 }
 function restoreSessionView(id) {
   const saved = sessionViews.get(id);
@@ -1346,7 +1461,8 @@ function restoreSessionView(id) {
   turnNote = saved?.turnNote || '';
   turnPhase = saved?.turnPhase || 'idle';
   todoActual = saved?.todo || [];
-  cua.splice(0, cua.length, ...(saved?.queue || []));
+  cua = saved?.queue || [];
+  pendingImgs = saved?.images || []; renderImgs();
   if (saved?.nodes.length) showMain();
   else { hero.style.display = ''; hero.hidden = currentView !== 'agent'; main.classList.remove('on'); }
   setSending(!stoppedVisualSessions.has(id) && (runningAgentSessions.has(id) || !!state.agent_busy), true);
@@ -1373,54 +1489,56 @@ function onSessionSwitch(id, st) {
   // execució. L'estat del servidor cobreix també tirades d'altres finestres.
   setSending(!stoppedVisualSessions.has(id) && (runningAgentSessions.has(id) || !!(st && st.agent_busy)), true);
   if (st) resumePendingInteraction(id, st);
+  if (st && !sending && !window.gregalPanels?.sessions.isLoading?.(id)) scheduleQueue(cua);
 }
 // El lector SSE viu mentre dura el torn per poder-lo avortar amb ■ o Esc.
-let currentReader = null, currentAbort = null;
+const streamControllers = new Map();
 // Mentre s'espera la resposta d'una aturada, una segona premuda no en llança una altra.
-let aturantTorn = false;
 async function stopTurn() {
-  if (aturantTorn) return;
-  aturantTorn = true;
-  const sessio = window.gregalSession || 'default';
+  const sessio = currentSession(), queue = cua;
+  if (stoppingSessions.has(sessio)) return;
+  stoppingSessions.add(sessio);
+  const controller = streamControllers.get(sessio);
+  const token = runVisualTokens.get(sessio);
   const control = window.gregalRunControls?.get(sessio);
-  // El torn es marca aturat abans de preguntar: si el final arriba mentre
-  // s'espera la resposta, no ha de sortir com a interromput.
+  // Pause before contacting the server. Completion or a late steering
+  // response can arrive while the user is still waiting for Stop.
+  clearTimeout(queue.timer);
+  if (queue.length) queue.paused = true;
+  queue.generation = (queue.generation || 0) + 1;
+  pintaTurnBar();
   const grup = turnGroup && turnGroup.isConnected ? turnGroup : null;
-  if (grup) grup.dataset.stopped = '1';
-  // Primer es demana al servidor i només es fa veure aturat si ho diu:
-  // un error (401, xarxa) o cancelled:false (torn encuat) vol dir que el
-  // torn segueix, i la vista s'ha de quedar ocupada per tornar-ho a provar.
-  // null: no s'ha pogut demanar (xarxa, 401): el torn segueix, es queda ocupat per tornar-ho a provar.
-  // false: el servidor diu que no hi havia res en marxa (el torn ja havia acabat i la connexió no ho va dir):
-  // es tanca la vista igualment, que si no es quedaria «treballant» per sempre.
   let aturat = null;
   try {
     if (control) aturat = await control.cancel();
     else {
-      const resposta = await api('/api/agent/cancel', {method:'POST', body:'{}'});
+      const resposta = await api('/api/agent/cancel', {method:'POST', body:'{}',
+        headers:{'X-Gregal-Session':sessio},signal:globalThis.AbortSignal?.timeout?.(10000)});
       const cos = resposta && resposta.ok ? await resposta.json().catch(() => null) : null;
-      aturat = cos ? cos.cancelled === true : null;
+      aturat = typeof cos?.cancelled === 'boolean' ? cos.cancelled : null;
     }
   } catch (e) { aturat = null; }
-  finally { aturantTorn = false; }
-  if (aturat == null) {
-    if (grup) delete grup.dataset.stopped;
-    sys(gregalT('ui.noAturat'));
+  finally { stoppingSessions.delete(sessio); }
+  if (runVisualTokens.has(sessio) && runVisualTokens.get(sessio) !== token) return;
+  if (aturat !== true) {
+    // "Already finished" can race the last event. Let the original reader
+    // deliver the reply and its receipt instead of relabelling it cancelled.
+    if (queue === cua && sending) {
+      if (aturat == null) sys(gregalT('ui.noAturat'));
+      else if (!token && !control && !controller) setSending(false);
+    }
     return;
   }
-  [...pendingApprovals].forEach(atura => atura());
+  if (grup) grup.dataset.stopped = '1';
+  for (const [stop, owner] of pendingApprovals) if (owner === sessio) stop();
   activeTurnSummaryCancel.get(sessio)?.();
   stopRunVisuals(sessio);
-  if (!control) {
-    try { if (currentAbort) currentAbort.abort(); } catch (e) {}
-    try { if (currentReader) currentReader.cancel(); } catch (e) {}
-  }
+  if (!control) controller?.abort();
   try { if (control) control.abort(); } catch (e) {}
-  // Aturar vol dir aturar-ho tot: si prems ■ perquè allò no anava, l'últim
-  // que vols és que tot seguit s'engegui el següent missatge de la cua.
-  const encuats = cua.length;
-  cua.length = 0;
-  sys(gregalT('ui.aturat') + (encuats ? gregalT(encuats > 1 ? 'ui.cua.tretMolts' : 'ui.cua.tretUn').replace('{n}', encuats) : '')).classList.add('stopped');
+  const encuats = queue.length;
+  if (encuats) queue.paused = true;
+  if (queue !== cua) return;
+  sys(gregalT('ui.aturat') + (encuats ? gregalT('ui.cua.stopped') : '')).classList.add('stopped');
   activityItem('agent', gregalT('act.aturat'), gregalT('act.aturat.sub'), 'warn');
   setSending(false);
 }
@@ -1487,7 +1605,7 @@ async function refresh(options = {}) {
   $('hmode').textContent = r.mode; $('hrole').textContent = (window.gregalModelName && window.gregalModelName(r.model)) || r.model || r.current_role;
   agentMode = r.mode === 'code' || r.mode === 'autonomous' || r.mode === 'debug'; goalMode = r.mode === 'goal';
   paintMode(r.mode);
-  $('send').innerHTML = sendLabel();
+  paintSendControls();
   // Mode simple: «Pregunta o encarrega qualsevol cosa…» en lloc de «Descriu el canvi…».
   const simple = window.gregalMode?.isSimple() && (MODE_PLACE[r.mode] || MODE_PLACE.chat) === MODE_PLACE.code;
   input.placeholder = gregalT(simple ? 'composer.ph.simple' : (MODE_PLACE[r.mode] || MODE_PLACE.chat));
@@ -1578,7 +1696,7 @@ document.addEventListener('gregal:idioma', () => {
   if ($('permMenu') && !$('permMenu').hidden) togglePermMenu(true);
   if (currentView === 'programat') loadJobsPage();
   if (currentView === 'automatitzacions') window.gregalAutomations?.load();
-  if (currentView === 'vents') window.loadWindsPage?.();
+  // The winds workspace already repaints its local state on gregal:idioma.
   if (currentView === 'mcp') loadMcpPage();
 });
 // paintMode marca el mode actiu al commutador. Un sol lloc: abans el
@@ -1650,9 +1768,12 @@ async function setPermMode(next, confirmed = false) {
   // Els noms dels menús antics (preferències desades, integradors).
   next = ({manual:'edits', accept:'edits', review:'edits', auto:'full'})[next] || next;
   const permName = mode => gregalT((PERMS.find(x => x[0] === mode) || PERMS[1])[1]);
+  const owner = currentSession();
   if (next === 'full' && state.mode !== 'autonomous' && !confirmed && !await (globalThis.gregalConfirm||confirm)(gregalT('perm.confirmFull'))) return false;
   try {
-    const r = await api('/api/access', {method:'POST', body:JSON.stringify({access: next})});
+    if (owner !== currentSession()) return false;
+    const r = await api('/api/access', {method:'POST', body:JSON.stringify({access: next}), headers:{'X-Gregal-Session':owner}});
+    if (owner !== currentSession()) return false;
     if (!r.ok) throw new Error(await r.text());
     permMode = next;
     activityItem('permís', permName(permMode), gregalT('perm.detail.' + permMode), permMode === 'full' ? 'warn' : 'ok');
@@ -1673,7 +1794,8 @@ function persistentInput(){
   return window.gregalPersistentChat?.send(input,'code:'+(window.gregalSession||'default'),'code',!!pendingImgs.length);
 }
 function sendByMode() {
-  if(persistentInput())return;
+  if (stoppingSessions.has(currentSession()) || imagesPending() || persistentInput()) return;
+  if (pendingImgs.length && !(agentMode || goalMode)) { sys(gregalT('ui.cua.imgMode')); return; }
   if(!pendingImgs.length && window.gregalNews?.command(input.value)){
     input.value='';input.dispatchEvent(new Event('input'));return;
   }
@@ -1742,7 +1864,13 @@ function rewindSummary(s) {
   if (!txt || txt === 'res a desfer') return gregalT('act.resadesfer');
   return txt.replace(/(^|· )restaurats: /g, '$1' + gregalT('rewind.restored')).replace(/(^|· )esborrats: /g, '$1' + gregalT('rewind.deleted'));
 }
-$('menu').onclick = () => { const reopen=$('side').classList.contains('closed') || $('side').classList.contains('compact'); if(reopen) setSideCompact(false); setSide(reopen); };
+$('menu').onclick = () => {
+  const split = document.body.classList.contains('dock-focus');
+  if (split) setView('agent');
+  const reopen = split || $('side').classList.contains('closed') || $('side').classList.contains('compact');
+  if (reopen) setSideCompact(false);
+  setSide(reopen);
+};
 $('permBtn').onclick = e => { e.stopPropagation(); togglePermMenu(); };
 // Vista del transcript: Normal (eines plegades) · Detallada (tot) · Resum (només respostes).
 let viewMode = 'normal';
@@ -1981,6 +2109,32 @@ async function obreCredencials() {
   return porta;
 }
 
+// Several independent surfaces mount in the same frame. Only share the
+// in-flight request, never a cached result. Every consumer gets its own body.
+// File contents, run/event streams and requests with custom options are out.
+const activeReads = new Map();
+const sharedRead = /^\/api\/(?:state|backlog|plugins|providers|models|sessions(?:\/live)?|workspaces|agents\/defined|winds(?:\/(?:threads|squads|rotllanes|tasks|meta|pending|shelf|import-skills))?)(?:\?|$)/;
+async function fetchForView(url, options) {
+  if ((options.method || 'GET').toUpperCase() !== 'GET') {
+    activeReads.clear();
+    try { return await fetch(url,options); }
+    finally { activeReads.clear(); }
+  }
+  if (!sharedRead.test(url) || Object.keys(options).some(k => k !== 'method' && k !== 'headers') ||
+      Object.keys(options.headers).some(k => k !== 'Authorization' && k !== 'X-Gregal-Session')) return fetch(url,options);
+  const scope = JSON.stringify([url,options.headers['X-Gregal-Session'] || '']);
+  const auth = options.headers.Authorization;
+  const existing = activeReads.get(scope);
+  if (existing && existing.auth === auth) {
+    const response = await existing.request;
+    return response.clone();
+  }
+  const task = {auth,request:fetch(url,options)};
+  activeReads.set(scope,task);
+  try { return await task.request; }
+  finally { if (activeReads.get(scope) === task) activeReads.delete(scope); }
+}
+
 // Fora de línia: quan el backend no respon (mort, reiniciant-se, port
 // canviat) la pàgina deia «Failed to fetch» dins d'una bombolla i els
 // sondejos continuaven picant cada segon en silenci. Ara una franja a
@@ -1995,7 +2149,7 @@ function marcaOffline(on) {
   document.body.classList.toggle('offline', !!on);
   const bar = document.getElementById('offlineBar');
   if (bar) bar.hidden = !on;
-  if (era && !on) { try { refresh(); } catch (e) {} }
+  if (era && !on) refresh().catch(() => {});
 }
 async function api(url, opts, authRetried = false) {
   if (loginChanged) throw new Error(window.gregalT('auth.required'));
@@ -2006,7 +2160,7 @@ async function api(url, opts, authRetried = false) {
   // G1: cada pestanya és una sessió del backend.
   if (window.gregalSession && !opts.headers['X-Gregal-Session']) opts.headers['X-Gregal-Session'] = window.gregalSession;
   let r;
-  try { r = await fetch(url, opts); }
+  try { r = await fetchForView(url, opts); }
   catch (e) {
     if (opts.signal && opts.signal.aborted) throw e;
     marcaOffline(true);
@@ -2050,9 +2204,14 @@ async function stream(url, payload, onEvent, onLegacyEvent) {
   }
   return new Promise((resolve, reject) => {
     const ctrl = new AbortController();
-    currentAbort = ctrl;
+    streamControllers.set(streamSession, ctrl);
     let settled = false;
-    const finish = fn => { if (settled) return; settled = true; currentReader = null; currentAbort = null; fn(); };
+    const finish = fn => {
+      if (settled) return;
+      settled = true;
+      if (streamControllers.get(streamSession) === ctrl) streamControllers.delete(streamSession);
+      fn();
+    };
     // Si la connexió mor en silenci, la bombolla "Analitzant…" es quedava
     // oberta per sempre i calia recarregar. Heartbeat: sense dades en 180s,
     // avorta i ho diu en clar.
@@ -2061,7 +2220,6 @@ async function stream(url, payload, onEvent, onLegacyEvent) {
       if (Date.now() - lastData > 180000) {
         clearInterval(watchdog);
         try { ctrl.abort(); } catch (e) {}
-        try { if (currentReader) currentReader.cancel(); } catch (e) {}
         finish(() => reject(new Error(gregalT('ui.streamStalled'))));
       }
     }, 5000);
@@ -2072,7 +2230,6 @@ async function stream(url, payload, onEvent, onLegacyEvent) {
         return;
       }
       const rd = resp.body.getReader(), dec = new TextDecoder(); let buf = '';
-      currentReader = rd;
       const pump = () => rd.read().then(({done,value}) => {
         if (done) { clearInterval(watchdog); finish(resolve); return; }
         lastData = Date.now();
@@ -2137,23 +2294,46 @@ async function openFromNotification(open) {
   try { await window.gregalPanels?.sessions?.switchTo?.(m[1]); setView('agent'); } catch (e) {}
 }
 try { window.gregalDesktop?.onNotificationOpen?.(open => { if (String(open).startsWith('session:')) openFromNotification(open); }); } catch (e) {}
-async function doChat() {
-  if (sending) return; const text=input.value.trim(); if (!text) return;
-  setSending(true); input.value=''; input.dispatchEvent(new Event('input')); input.style.height='auto'; add('u','',md(text));
+// Chat and plan can also outlive their tab. Keep their completion and any
+// outstanding cancel bound to that tab, as for a durable agent run.
+function beginSimpleTurn() {
+  const session = currentSession(), queue = cua, token = {};
+  runVisualTokens.set(session, token);
+  runningAgentSessions.add(session);
+  setSending(true);
+  return completed => {
+    if (runVisualTokens.get(session) !== token) return;
+    runVisualTokens.delete(session);
+    runningAgentSessions.delete(session);
+    if (!completed && queue.length) queue.paused = true;
+    if (queue !== cua) return;
+    setSending(false); refresh();
+    if (document.activeElement === document.body) input.focus();
+  };
+}
+
+async function doChat(queued) {
+  if (sending) return;
+  const text = queued ? queued.text : input.value.trim(); if (!text) return;
+  const persistent = queued ? queued.persistent : window.gregalPersistentChat?.active?.('code:' + currentSession());
+  const finish = beginSimpleTurn();
+  let completed = false;
+  if (!queued) { input.value=''; input.dispatchEvent(new Event('input')); input.style.height='auto'; }
+  add('u','',md(text));
   // .answering / .failed: l'estat del torn per al navegador de prompts.
   const box=add('a answering','', '<span class="spin">' + escapeHTML(gregalT('ui.analyzing')) + '</span>'); let acc='', paintTimer=null, lastPaintAt=0;
   activityItem('xat',gregalT('act.consulta'),text.slice(0,70),'warn');
   const paint=()=>{ if(paintTimer)return; paintTimer=setTimeout(()=>{paintTimer=null;mdLive(box.querySelector('.body'),acc);lastPaintAt=Date.now();fixaFinal();},Math.max(0,120-(Date.now()-lastPaintAt))); };
   try {
-    await stream('/api/chat',{message:text,...(window.gregalPersistentChat?.active?.('code:'+(window.gregalSession||'default'))?{persistent:true}:{})},(ev,d)=>{
+    await stream('/api/chat',{message:text,...(persistent?{persistent:true}:{})},(ev,d)=>{
       if(ev==='token'){acc+=d.text;paint();}
-      else if(ev==='done'){if(paintTimer){clearTimeout(paintTimer);paintTimer=null;}acc=d.reply;box.querySelector('.body').innerHTML=md(d.reply);mdBo(d.reply,box);activityItem('xat',gregalT('act.resposta'),'', 'ok');}
+      else if(ev==='done'){completed=true;if(paintTimer){clearTimeout(paintTimer);paintTimer=null;}acc=d.reply;box.querySelector('.body').innerHTML=md(d.reply);mdBo(d.reply,box);activityItem('xat',gregalT('act.resposta'),'', 'ok');}
       else if(ev==='verify_start')activityItem('revisor',gregalT('act.revisant.resp'),'', 'warn');
       else if(ev==='verify')verdict(d);
       else if(ev==='error'){box.classList.add('failed');box.querySelector('.body').innerHTML='<span style="color:var(--red)">Error: '+escapeHTML(d.message)+'</span>';activityItem('error',gregalT('ui.chatFailed'),d.message,'bad');}
     });
   } catch(e) { const msg=(e&&e.message)?e.message:String(e); box.classList.add('failed'); box.querySelector('.body').textContent='Error: '+msg; activityItem('error',gregalT('act.connexio'),msg,'bad'); notify('Gregal · error', msg); }
-  finally { box.classList.remove('answering'); setSending(false); refresh(); input.focus(); }
+  finally { clearTimeout(paintTimer); box.classList.remove('answering'); finish(completed); }
 }
 async function doParallel() {
   if (sending) return;
@@ -2175,7 +2355,19 @@ async function doParallel() {
   finally { setSending(false); refresh(); input.focus(); }
 }
 let pendingImgs = []; // data URLs (màxim 3, 8MB/cadascuna)
+function hasUnsentExtras() {
+  if (cua.length || pendingImgs.length) return true;
+  for (const [id, view] of sessionViews) {
+    if (id !== currentSession() && (view.queue?.length || view.images?.length)) return true;
+  }
+  return false;
+}
+// Queued requests and file data never enter persistent browser storage.
+window.addEventListener('beforeunload', e => {
+  if (hasUnsentExtras()) { e.preventDefault(); e.returnValue = true; }
+});
 function renderImgs() {
+  paintSendControls();
   let chip = $('imgChip');
   if (!pendingImgs.length) { if (chip) chip.remove(); return; }
   if (!chip) {
@@ -2189,13 +2381,25 @@ function renderImgs() {
   pendingImgs.forEach((u, i) => {
     const t = document.createElement('div');
     t.style.cssText = 'position:relative';
-    const im = document.createElement('img');
-    im.src = u; im.style.cssText = 'max-height:56px;border-radius:var(--r-sm);border:1px solid var(--line)';
-    t.appendChild(im);
+    if (typeof u === 'string') {
+      const im = document.createElement('img');
+      im.src = u; im.style.cssText = 'max-height:56px;border-radius:var(--r-sm);border:1px solid var(--line)';
+      t.appendChild(im);
+    } else {
+      const info = document.createElement('span');
+      info.className = 'img-preparing' + (u.failed ? ' failed' : '');
+      info.setAttribute('role',u.failed ? 'alert' : 'status');
+      info.textContent = gregalT(u.failed ? 'ui.img.failed' : 'ui.img.loading').replace('{n}', u.name);
+      t.appendChild(info);
+    }
     const x = document.createElement('button');
     x.textContent = '×'; x.className = 'icon-btn'; x.setAttribute('aria-label', gregalT('ui.imageRemove')); x.title = gregalT('ui.imageRemove');
     x.style.cssText = 'position:absolute;top:-8px;right:-8px';
-    x.onclick = () => { pendingImgs.splice(i, 1); renderImgs(); };
+    x.onclick = () => {
+      pendingImgs.splice(i, 1);
+      if (typeof u !== 'string') u.cancel();
+      renderImgs();
+    };
     t.appendChild(x); chip.appendChild(t);
   });
 }
@@ -2203,27 +2407,39 @@ function renderImgs() {
 // o canviar de projecte. Si el mòdul no ha carregat, cau al selector d'imatges.
 $('attach').onclick = () => { if (!window.gregalPanels || !window.gregalPanels.attach) $('imgPick').click(); };
 $('imgPick').onchange = () => {
+  const images = pendingImgs, session = currentSession();
   for (const f of $('imgPick').files) {
-    if (pendingImgs.length >= 3) { sys(gregalT('ui.img.max')); break; }
+    if (images.length >= 3) { sys(gregalT('ui.img.max')); break; }
     if (f.size > 8 * 1024 * 1024) { sys(gregalT('ui.img.gran').replace('{n}', f.name)); continue; }
-    const r = new FileReader();
-    // Les fotos HEIC (iPhone i molts Android) el navegador no les sap pintar:
-    // el servidor les passa a JPEG i així la previsualització funciona.
-    const heic = /hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name);
-    r.onload = async () => {
-      let u = r.result;
-      if (heic) {
-        try {
-          const res = await api('/api/image/normalize', { method: 'POST', body: JSON.stringify({ image: u }) });
-          if (!res.ok) throw new Error(await res.text());
-          u = (await res.json()).image;
-        } catch (e) { sys(String(e.message || e)); return; }
-      }
-      if (pendingImgs.length >= 3) return;
-      pendingImgs.push(u); renderImgs();
+    // Reserve a slot synchronously. Reads and HEIC conversion can finish in
+    // any order, even after switching tabs or removing an attachment.
+    const reader = new FileReader(), controller = new AbortController();
+    const slot = { name:f.name, cancel:() => { reader.abort(); controller.abort(); } };
+    images.push(slot);
+    const settle = image => {
+      const i = images.indexOf(slot);
+      if (i < 0) return;
+      if (typeof image === 'string' && image) images[i] = image;
+      else slot.failed = true;
+      if (images === pendingImgs) renderImgs();
     };
-    r.readAsDataURL(f);
+    reader.onerror = () => settle(null);
+    reader.onload = async () => {
+      if (!images.includes(slot)) return;
+      let image = reader.result;
+      if (/hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name)) {
+        try {
+          const res = await api('/api/image/normalize', { method:'POST', headers:{'X-Gregal-Session':session},
+            signal:controller.signal, body:JSON.stringify({ image }) });
+          if (!res.ok) throw new Error('normalize');
+          image = (await res.json()).image;
+        } catch { settle(null); return; }
+      }
+      settle(image);
+    };
+    reader.readAsDataURL(f);
   }
+  renderImgs();
   $('imgPick').value = '';
 };
 // Les imatges del missatge, a sobre del text (app/msg-imgs.js): són el que
@@ -2251,12 +2467,15 @@ function showGateBtns(){
 async function doAgent(task, resumed) {
   if (sending && !resumed) return;
   const runSession = window.gregalSession || 'default';
-  const persistent=window.gregalPersistentChat?.active?.('code:'+runSession);
+  const queued = typeof task === 'object' && task;
+  const queue = cua;
+  const persistent = queued ? queued.persistent : window.gregalPersistentChat?.active?.('code:' + runSession);
   const visualToken = {};
-  const text = (task === undefined ? input.value : task).trim(); if (!text) return;
+  const text = (task === undefined ? input.value : queued ? queued.text : task).trim(); if (!text) return;
   if (!resumed) window.gregalPreview?.begin(runSession);
-  const imgs = (agentMode || goalMode) ? pendingImgs.slice(0, 3) : [];
-  pendingImgs = []; renderImgs();
+  const fromComposer = task === undefined && !resumed;
+  const imgs = queued ? queued.images : fromComposer && (agentMode || goalMode) ? pendingImgs.slice(0, 3) : [];
+  if (fromComposer) { pendingImgs = []; renderImgs(); }
   let legacySummary = null, legacySummaryActive = false, legacySummaryDone = false, legacySummaryOutcome = 'interrupted';
   activeTurnSummaryCancel.set(runSession, () => { legacySummaryOutcome = 'cancelled'; });
   runVisualTokens.set(runSession, visualToken);
@@ -2264,11 +2483,21 @@ async function doAgent(task, resumed) {
   setSending(true);
   if (task === undefined) { input.value=''; input.dispatchEvent(new Event('input')); input.style.height='auto'; }
   if (!resumed) add('u','', imgsHTML(imgs) + md(text));
-  const turnStart = Date.parse(resumed?.active?.started_at || '') || Date.now();
+  const turnStart = Date.now();
+  const clock = resumed?.restored?.clock || window.gregalRuns?.createRunClock?.(resumed?.active);
   let workGroup = resumed?.restored?.workGroup || beginWorkGroup();
   const closeWorkGroup = failed => {
-    if (runSession === (window.gregalSession || 'default') && currentView === 'agent') setActivity(null);
-    if (turnGroup === workGroup) endWorkGroup({ ms: Date.now() - turnStart, tools, failed });
+    if (runSession === (window.gregalSession || 'default') && chatVisible()) setActivity(null);
+    const elapsed = clock?.summary();
+    if (turnGroup === workGroup) {
+      endWorkGroup({ ...(elapsed || { ms: resumed ? 0 : Date.now() - turnStart }), tools, failed });
+    } else if (elapsed && workGroup?.dataset.wg) {
+      // The reply can precede the terminal record. Refresh just this receipt.
+      const prior = JSON.parse(workGroup.dataset.wg);
+      if (!prior.running && (prior.ms !== elapsed.ms || prior.waitMs !== elapsed.waitMs || (failed && !prior.failed))) {
+        paintWorkGroup(workGroup, { ...prior, ...elapsed, failed: prior.failed || failed });
+      }
+    }
   };
   setActivity('model', gregalT('act.now.model'));
   if (!resumed) {
@@ -2282,8 +2511,16 @@ async function doAgent(task, resumed) {
   let live=null, acc='', steps=0, tools=0, approvals=0, offeredAuto=false, livePaintTimer=null, lastLivePaint=0;
   // Crides d'eina esperant el seu resultat, en ordre d'arribada.
   const pendents=[]; let lastDoneCard=null;
+  function takeTool(id) {
+    const index = id ? pendents.findIndex(card => card?.dataset?.callId === id) : -1;
+    return index < 0 ? pendents.shift() : pendents.splice(index,1)[0];
+  }
   const deferredEvents = [];
-  let runFinished = false, replayingEvents = false;
+  let runFinished = false, replayingEvents = false, completed = false, pendingSummary;
+  const finishSummary = render => {
+    if (runSession !== currentSession() || window.gregalPanels?.sessions.isLoading?.(runSession)) pendingSummary = render;
+    else render();
+  };
   // El text en viu s'escriu a ritme (stream-reveal.js), no a les tandes en què
   // arriba; paintLiveNow ho mostra tot de cop quan la bombolla es tanca.
   const liveReveal={};
@@ -2298,12 +2535,18 @@ async function doAgent(task, resumed) {
     const onRunEvent = async(ev,d)=>{
       if (runVisualTokens.get(runSession) !== visualToken && !(runFinished && !runVisualTokens.has(runSession))) return;
       if (!replayingEvents && stoppedVisualSessions.has(runSession) && ev !== 'done' && ev !== 'error') return;
+      if (!replayingEvents && (ev === 'done' || ev === 'error')) completed = ev === 'done';
       if (ev === 'tool_result' && !replayingEvents) {
         if (d.name === 'preview' && window.gregalPreview) { try { window.gregalPreview.request(JSON.parse(d.output), true, runSession); } catch (e) {} }
         const previewMatch = String(d.output || '').match(/https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d+(?:\/[^\s<>"']*)?/);
         if (previewMatch) window.gregalPreview?.offer(previewMatch[0], runSession);
       }
-      if (runSession !== (window.gregalSession || 'default') || window.gregalPanels?.sessions.isLoading?.(runSession) || ((ev === 'approve_request' || ev === 'question_request') && currentView !== 'agent')) {
+      const interactive = ev === 'approve_request' || ev === 'question_request';
+      if (/^(approve|question)_(resolved|timeout)$/.test(ev)) {
+        settleRunPrompts(runSession, ev, d);
+        if (ev.endsWith('_resolved')) return;
+      }
+      if (runSession !== currentSession() || window.gregalPanels?.sessions.isLoading?.(runSession) || (interactive && !chatVisible())) {
         if (ev !== 'approve_request' && ev !== 'question_request') {
           const last = deferredEvents[deferredEvents.length - 1];
           if (ev === 'token' && last?.[0] === 'token') last[1].text += d.text;
@@ -2316,21 +2559,21 @@ async function doAgent(task, resumed) {
           window.gregalPanels?.sessions.render();
           notify(notifyTitle(runSession, gregalT('notify.needsAnswer')), (notifyTitle(runSession, '') ? gregalT('notify.needsAnswer') + ' · ' : '') + (d.query || d.name || ''), 'session:' + runSession);
         }
-        if (ev === 'approve_timeout' || ev === 'question_timeout' || ev === 'done' || ev === 'error') {
-          pendingInteractions.delete(runSession);
-          paintPendingTitle();
-          window.gregalPanels?.sessions.render();
-        }
         if (ev === 'done') notifyDone(runSession, d.reply, gregalT('act.tasca.fet'));
         if (ev === 'error') notify(notifyTitle(runSession, 'Gregal') + ' · error', d.message || gregalT('notify.taskInterrupted'), 'session:' + runSession);
         return;
       }
+      if (interactive && currentView !== 'agent' && !main.getClientRects().length) setView('agent');
       if (ev === 'done' || ev === 'error') {
         stopRunVisuals(runSession);
         pendents.splice(0).forEach(stopToolAnimation);
         closeWorkGroup(ev === 'error');
       }
-      if(ev==='status' && d.message){ turnNote = d.message; pintaTurnBar(); }
+      if (turnPhase === 'reconnecting' && ev !== 'status') turnPhase = 'working';
+      if(ev==='status' && d.message){
+        if (d.reconnecting) turnPhase = 'reconnecting';
+        turnNote = d.reconnecting ? '' : d.message; pintaTurnBar();
+      }
       // El torn ha llegit un missatge escrit mentre treballava.
       else if(ev==='steer'){ steerDelivered(d.text); setActivity('model', gregalT('steer.applying')); }
       // Una crida al model tallada per «interromp»: el text a mig escriure ja no val.
@@ -2360,12 +2603,16 @@ async function doAgent(task, resumed) {
         // resultat. Abans n'hi havia dues (la crida i el «Fet ·») i la
         // primera duia «pas 1 · 1 eines», que es repetia sol i no deia res
         // que no digués ja la pestanya d'Activitat.
-        pendents.push(toolCard(d.name, d.args));
+        const card = toolCard(d.name,d.args);
+        if (card && d.id) card.dataset.callId = d.id;
+        pendents.push(card);
       } else if(ev==='tool_result'){
         turnPhase='working'; turnNote=''; pintaTurnBar();
-        activityItem('eina',d.name,gregalT('act.toolDone') + stepLine(),'ok');
-        if (d.name === 'todowrite' || d.name === 'todoread') { pendents.shift()?.closest?.('.msg')?.remove(); todoCard(d.output); }
-        else { lastDoneCard = pendents.shift(); toolCardDone(lastDoneCard, d.name, d.output, d.image); }
+        const failed = d.exit_code != null ? Number(d.exit_code) !== 0 : /^ERROR:/.test(d.output || '');
+        activityItem('eina',d.name,gregalT(failed ? 'run.summary.failed' : 'act.toolDone') + stepLine(),failed ? 'bad' : 'ok');
+        const card = takeTool(d.id);
+        if (d.name === 'todowrite' || d.name === 'todoread') { card?.closest?.('.msg')?.remove(); todoCard(d.output); }
+        else { lastDoneCard = card; toolCardDone(card, d.name, d.output, d.image, d.exit_code); }
         if (!pendents.length) setActivity('model', gregalT('act.now.model'));
       } else if(ev==='bet'){
         // Aposta de confiança resolta: xip a la fila de l'eina (app/caps.js).
@@ -2411,7 +2658,7 @@ async function doAgent(task, resumed) {
         sys(gregalT('ui.escalat') + d.message);
         activityItem('model',d.from+' → '+d.to,gregalT('act.autoEscalated'),'warn'); refresh();
       } else if(ev==='approve_timeout'){
-        sys(gregalT('ui.permis.timeout').replace('{n}', d.name));
+        sys(gregalT('ui.permis.timeout').replace('{n}', d.name || gregalT('actk.tool')));
         activityItem('permís',d.name,gregalT('act.timeoutDenied'),'bad');
         notify(gregalT('notify.permDenied'), d.name + gregalT('notify.noAnswerInTime'), 'session:' + runSession);
       } else if(ev==='review'){
@@ -2430,7 +2677,7 @@ async function doAgent(task, resumed) {
         // targeta: sense això quedava a la cua de pendents, cada resultat
         // posterior tancava la targeta d'abans i l'última girava per sempre.
         activityItem('eina',gregalT('act.bloquejada'),d.reason,'bad');
-        toolCardDone(pendents.shift(), d.name || gregalT('actk.tool'), gregalT('ui.toolBlocked')+(d.reason||''));
+        toolCardDone(takeTool(d.id), d.name || gregalT('actk.tool'), gregalT('ui.toolBlocked')+(d.reason||''));
         notify(gregalT('notify.toolBlocked'), d.reason || d.name, 'session:' + runSession);
       } else if(ev==='approve_request'){
         turnPhase='waiting'; turnNote=d.name || ''; pintaTurnBar(); updateInspector(state);
@@ -2446,8 +2693,11 @@ async function doAgent(task, resumed) {
         const autoAllowed = d.auto_approve_allowed === true;
         const offerAuto = autoAllowed && !d.forced && !offeredAuto && permMode !== 'full' && (text.length >= 300 || approvals >= 3);
         if (offerAuto) offeredAuto = true;
-        const ok=await askApprove(d, offerAuto);
-        api('/api/approve',{method:'POST',body:JSON.stringify({key:d.key,approve:ok,remember:!!d.remember}),headers:{'X-Gregal-Session':runSession}});
+        const tool = pendents.find(card => d.call_id && card?.dataset?.callId === d.call_id);
+        if (tool) { tool.classList.add('awaiting-permission'); stepChips(tool); }
+        const ok = await askApprove(d, offerAuto);
+        if (tool) { tool.classList.remove('awaiting-permission'); stepChips(tool); }
+        if (runSession !== currentSession() || runVisualTokens.get(runSession) !== visualToken || turnPhase !== 'waiting' || stoppedVisualSessions.has(runSession)) return;
         setActivity(ok ? 'tool:approved' : 'model', ok ? gregalT('act.now.tools').replace('{tools}', d.name || '') : gregalT('act.now.model'));
         turnPhase='working'; turnNote=''; pintaTurnBar(); updateInspector(state);
       } else if(ev==='question_request'){
@@ -2457,8 +2707,8 @@ async function doAgent(task, resumed) {
         activityItem('pregunta',(d.query || '').slice(0, 60),gregalT('act.awaitingChoice'),'warn');
         setActivity('answer', gregalT('act.now.answer'));
         notify(gregalT('notify.question'), d.query || '', 'session:' + runSession);
-        const ans=await askQuestion(d);
-        api('/api/question',{method:'POST',body:JSON.stringify({key:d.key,answer:ans}),headers:{'X-Gregal-Session':runSession}});
+        await askQuestion(d);
+        if (runSession !== currentSession() || runVisualTokens.get(runSession) !== visualToken || turnPhase !== 'waiting' || stoppedVisualSessions.has(runSession)) return;
         setActivity('model', gregalT('act.now.model'));
         turnPhase='working'; turnNote=''; pintaTurnBar(); updateInspector(state);
       } else if(ev==='steps_exhausted'){
@@ -2506,16 +2756,23 @@ async function doAgent(task, resumed) {
    else if(live){ live=null; acc=''; }
    activityItem('agent', gregalT(goalMode ? 'act.objectiu.fet' : 'act.tasca.fet'), stepLine(),'ok');
    if (legacySummaryActive) { legacySummary?.render?.({status:'completed'}); legacySummaryDone = true; legacySummaryOutcome = 'completed'; }
-   if(window.gregalPanels){window.gregalPanels.changes.load();window.gregalPanels.sessions.render(); if(window.gregalPanels.office) window.gregalPanels.office.refresh();}
+   if (tools) document.dispatchEvent(new CustomEvent('gregal:project-edited'));
+   if(window.gregalPanels){if(currentView==='canvis')window.gregalPanels.changes.load();window.gregalPanels.sessions.render(); if(window.gregalPanels.office) window.gregalPanels.office.refresh();}
    if (goalMode) notify(notifyTitle(runSession, 'Gregal'), gregalT('goal.proposed'), 'session:' + runSession); else notifyDone(runSession, d.reply, gregalT('act.tasca.fet'));
  }
       else if(ev==='error'){turnPhase='idle';turnNote='';pintaTurnBar();updateInspector(state);if(legacySummaryActive){legacySummary?.render?.({status:'interrupted'});legacySummaryDone=true;}errSys(d.message);activityItem('error',gregalT('act.interromput'),d.message,'bad');notify(notifyTitle(runSession,'Gregal')+' · error',d.message||gregalT('act.interromput'),'session:'+runSession);}
     };
+    onRunEvent.finishSummary = finishSummary;
+    onRunEvent.summaryEvents = resumed?.restored?.summaryEvents;
+    onRunEvent.clock = clock;
     onRunEvent.flushPending = () => {
       const events = deferredEvents.splice(0);
       replayingEvents = true;
       try { events.forEach(([event, data]) => onRunEvent(event, data)); }
       finally { replayingEvents = false; }
+      if (pendingSummary && runSession === currentSession()) {
+        const render = pendingSummary; pendingSummary = null; render();
+      }
       if (runFinished) {
         closeWorkGroup(false);
         if (runEventHandlers.get(runSession) === onRunEvent) runEventHandlers.delete(runSession);
@@ -2539,7 +2796,7 @@ async function doAgent(task, resumed) {
     }
     if (resumed) await window.gregalRuns.attach(resumed.active.id, resumed.after, onRunEvent, runSession);
     else await stream('/api/agent',{task:text,images:imgs,...(persistent?{persistent:true}:{})},onRunEvent,(ev,d)=>{
-      if (!legacySummary) legacySummary = window.gregalRuns?.createSummary?.();
+      if (!legacySummary) legacySummary = window.gregalRuns?.createSummary?.(runSession);
       legacySummaryActive = true;
       legacySummary?.record?.(ev,d);
       if(ev==='status'&&/cancel·lat|cancelled/i.test(String(d?.message||'')))legacySummaryOutcome='cancelled';
@@ -2558,10 +2815,13 @@ async function doAgent(task, resumed) {
     if (msg.includes('gated')) showGateBtns();
   }
   finally {
-    if (legacySummaryActive && !legacySummaryDone && runSession === (window.gregalSession || 'default')) legacySummary?.render?.({status:legacySummaryOutcome});
+    if (legacySummaryActive && !legacySummaryDone) finishSummary(() => legacySummary?.render?.({status:legacySummaryOutcome}));
     activeTurnSummaryCancel.delete(runSession);
     const ownsVisuals = runVisualTokens.get(runSession) === visualToken;
-    if (ownsVisuals) stopRunVisuals(runSession);
+    if (ownsVisuals) {
+      for (const decision of decisions) if (decision.session === runSession) decision.resolve('expired');
+      stopRunVisuals(runSession);
+    }
     if (!deferredEvents.length) pendents.splice(0).forEach(stopToolAnimation);
     paintLiveNow();
     closeWorkGroup(false);
@@ -2569,23 +2829,27 @@ async function doAgent(task, resumed) {
       runVisualTokens.delete(runSession);
       runningAgentSessions.delete(runSession);
       runFinished = true;
-      if (!deferredEvents.length) runEventHandlers.delete(runSession);
+      if (!completed && queue.length) queue.paused = true;
+      if (!deferredEvents.length && !pendingSummary) runEventHandlers.delete(runSession);
       pendingInteractions.delete(runSession);
       paintPendingTitle();
     }
     if (ownsVisuals && runSession === (window.gregalSession || 'default')) {
-      setSending(false); refresh(); input.focus();
+      setSending(false); refresh();
+      if (document.activeElement === document.body) input.focus();
     }
     window.gregalPanels?.sessions.render();
   }
 }
 // --- pla ---
-async function doPlan(cont) {
+async function doPlan(cont, queued) {
   if (sending) return;
   // Un Enter amb el camp buit a la portada no se n'ha d'anar per dir-te que escriguis.
-  const text = cont ? '' : input.value.trim(); if (!cont && !text) { if (hero.hidden) sys(gregalT('ui.pla.buit')); input.focus(); return; }
-  setSending(true);
-  if (!cont) { input.value=''; input.dispatchEvent(new Event('input')); input.style.height='auto'; add('u','',md(text)); }
+  const text = cont ? '' : queued ? queued.text : input.value.trim(); if (!cont && !text) { if (hero.hidden) sys(gregalT('ui.pla.buit')); input.focus(); return; }
+  const session = currentSession(), finish = beginSimpleTurn();
+  let completed = false;
+  if (!cont && !queued) { input.value=''; input.dispatchEvent(new Event('input')); input.style.height='auto'; }
+  if (!cont) add('u','',md(text));
   // «Explorant (sense actuar)» es desplega: a dins, cada lectura que fa
   // (/api/plan/progress, consultat cada segon mentre /api/plan espera), i a
   // la línia plegada el temps, quants passos porta i l'últim.
@@ -2599,7 +2863,7 @@ async function doPlan(cont) {
   const exPoll = async () => {
     if (exBusy) return; exBusy = true;
     try {
-      const pr = await api('/api/plan/progress'); if (!pr.ok) return;
+      const pr = await api('/api/plan/progress', { headers: { 'X-Gregal-Session': session } }); if (!pr.ok) return;
       const steps = ((await pr.json()).steps) || [];
       const ol = box.querySelector('.ex-steps'); if (!ol || steps.length === exSeen) return;
       if (!exSeen) ol.innerHTML = '';
@@ -2621,11 +2885,11 @@ async function doPlan(cont) {
     const r = await api('/api/plan',{method:'POST',body:JSON.stringify(cont ? {continue:true} : {task:text})});
     if (!r.ok) { box.querySelector('.body').textContent=gregalT('ui.planError')+await r.text(); activityItem('pla',gregalT('ui.planFailed'),String(r.status),'bad'); return; }
     const d = await r.json();
-    box.remove();
-    planCard(d.plan, d.critic, d.partial ? d : null, d.task || (cont ? '' : text));
+    completed = !d.partial;
+    planCard(d.plan, d.critic, d.partial ? d : null, d.task || (cont ? '' : text), box);
     activityItem('pla',gregalT(d.partial ? 'ui.planPartialAct' : 'ui.planProposed'),'',d.partial ? 'warn' : 'ok');
   } catch(e) { box.querySelector('.body').textContent=gregalT('ui.planError')+e; activityItem('error',gregalT('act.connexio'),String(e),'bad'); }
-  finally { clearInterval(planTick); setSending(false); refresh(); input.focus(); }
+  finally { clearInterval(planTick); finish(completed); }
 }
 // planParts separa el cos del pla de la verificació final («VERIFICATION:» o
 // «VERIFICACIÓ:», amb o sense negreta) i treu la línia «PLA:»/«PLAN:» sola.
@@ -2642,7 +2906,7 @@ function planParts(plan) {
   }
   return { steps: steps.join('\n').trim(), verify: verify ? verify.join('\n').trim() : '' };
 }
-function planCard(plan, critic, partial, task) {
+function planCard(plan, critic, partial, task, target) {
   // Parcial: el pressupost de passos (o el model) s'ha acabat abans del pla.
   // Es diu clarament i es pot continuar amb la conversa intacta.
   const partialNote = partial
@@ -2654,7 +2918,7 @@ function planCard(plan, critic, partial, task) {
   // peu, i el «PLA:» solt que alguns models posen davant dels passos es treu:
   // la capçalera ja diu que és un pla.
   const parts = planParts(plan);
-  const box = add('a','', '<div class="goal plan-card"><div class="goal-head plan-head">'
+  const html = '<div class="goal plan-card"><div class="goal-head plan-head">'
     + '<span class="plan-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>'
     + escapeHTML(gregalT('ui.planLabel')) + (partial ? ' · ' + escapeHTML(gregalT('ui.planPartialTag')) : '') + '</span>'
     + '<span class="plan-meta">' + escapeHTML(gregalT('ui.planReadOnly')) + '</span></div>'
@@ -2665,14 +2929,18 @@ function planCard(plan, critic, partial, task) {
     + '<div class="goal-row">'
     + (partial ? '<button class="primary" data-cont>↻ ' + escapeHTML(gregalT('ui.continuePlan')) + '</button>' : '')
     + '<button' + (partial ? '' : ' class="primary"') + ' data-run>' + escapeHTML(gregalT('ui.runPlan')) + '</button>'
-    + '<button data-del>' + escapeHTML(gregalT('ui.discardPlan')) + '</button></div></div>');
+    + '<button data-del>' + escapeHTML(gregalT('ui.discardPlan')) + '</button></div></div>';
+  const box = target || add('a', '', html);
+  if (target) target.querySelector('.body').innerHTML = html;
   const cont = box.querySelector('[data-cont]');
   if (cont) cont.onclick = () => { box.querySelector('.goal-row').textContent = gregalT('ui.planContinuing'); doPlan(true); };
   box.querySelector('[data-run]').onclick = async () => {
     box.querySelector('.goal-row').textContent = gregalT('ui.planRunning');
     // Executar el pla és cosa d'Actua: hi torna amb el permís que tenia.
     // En autònom el pla es revisa una vegada amb la crítica abans d'executar.
-    if (uiMode(state.mode) !== 'act') await setMode('act');
+    const session = currentSession();
+    if (uiMode(state.mode) !== 'act' && await setMode('act') === false) return;
+    if (session !== currentSession() || sending) return;
     const auto = state.mode === 'autonomous';
     const concerns = window.gregalCaps ? window.gregalCaps.criticPrompt(critic, auto) : '';
     // La tasca original va amb el pla: sense, l'agent seguia passos sense saber per a què.
@@ -2705,7 +2973,7 @@ function backlogChatCard(d) {
   return box;
 }
 async function loadGoals() {
-  const box = $('goals'); if (!box) return;
+  const box = $('goals'); if (!box || PRODUCT !== 'codi') return;
   let r = { items: [] };
   try { const res = await api('/api/backlog'); if (!res.ok) return; r = await res.json(); } catch (e) { return; }
   const order = ['in_progress', 'in_review', 'ready', 'blocked', 'proposed'];
@@ -2758,9 +3026,11 @@ async function openFileRef(ref, opts = {}) {
   const P = window.gregalPanels;
   // Des del resum del torn: el diff d'aquell fitxer a Canvis, si n'hi ha.
   if (opts.diff && P?.changes?.load) {
+    const session = window.gregalSession, cwd = state.cwd;
     try { await P.changes.load(); } catch (e) {}
-    const card = [...document.querySelectorAll('#changesBody .diff-file')].find(d => d.querySelector('.dfname')?.textContent === p);
-    if (card) { setView('canvis'); card.open = true; requestAnimationFrame(() => card.scrollIntoView({ block: 'start' })); return; }
+    if (session !== window.gregalSession || cwd !== state.cwd) return;
+    const card = P.changes.reveal?.(p);
+    if (card) { setView('canvis', P.changes.data); card.open = true; requestAnimationFrame(() => card.scrollIntoView({ block: 'start' })); return; }
   }
   // Una ruta sense carpeta (histcompact.go) es busca a l'arbre del projecte.
   if (!p.includes('/') && P?.files?.paths) {
@@ -2789,27 +3059,9 @@ async function openFileRef(ref, opts = {}) {
   let sc = box; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
   if (sc && sc !== document.body) sc.scrollTop += r.getBoundingClientRect().top - sc.getBoundingClientRect().top - 60;
 }
-// diffLinesHTML: diff per línies (LCS) entre l'abans i el després d'una
-// edició, amb `ctx` línies de context i «⋯» entre trams. Si el text és massa
-// gran per a la taula LCS, retalla el principi i el final comuns i pinta el mig.
+// Show the changed lines with context and a gap between distant edits.
 function diffLinesHTML(vell, nou, ctx = 2) {
-  const a = vell ? vell.split('\n') : [], b = nou ? nou.split('\n') : [];
-  let ini = 0; while (ini < a.length && ini < b.length && a[ini] === b[ini]) ini++;
-  let fi = 0; while (fi < a.length - ini && fi < b.length - ini && a[a.length - 1 - fi] === b[b.length - 1 - fi]) fi++;
-  const ma = a.slice(ini, a.length - fi), mb = b.slice(ini, b.length - fi);
-  const ops = a.slice(0, ini).map(l => [' ', l]);
-  if (ma.length * mb.length <= 250000) {
-    const n = ma.length, m = mb.length, t = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
-    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = ma[i] === mb[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
-    let i = 0, j = 0;
-    while (i < n || j < m) {
-      if (i < n && j < m && ma[i] === mb[j]) { ops.push([' ', ma[i]]); i++; j++; }
-      // Primer el que surt (−) i després el que entra (+), com git diff.
-      else if (i < n && (j >= m || t[i + 1][j] >= t[i][j + 1])) ops.push(['-', ma[i++]]);
-      else ops.push(['+', mb[j++]]);
-    }
-  } else { ma.forEach(l => ops.push(['-', l])); mb.forEach(l => ops.push(['+', l])); }
-  a.slice(a.length - fi).forEach(l => ops.push([' ', l]));
+  const {ops} = window.gregalToolSummary.editLines(vell, nou);
   const prop = ops.map((op, k) => op[0] !== ' ' || ops.slice(Math.max(0, k - ctx), k + ctx + 1).some(o => o[0] !== ' '));
   const out = [];
   ops.forEach((op, k) => {
@@ -2820,7 +3072,7 @@ function diffLinesHTML(vell, nou, ctx = 2) {
   if (out[0] === null) out.shift();
   return out.map(l => l === null ? '<span class="gap">⋯</span>' : l).join('\n');
 }
-function approveArgsHTML(args) {
+function approveArgsHTML(args, hidePath = false) {
   const cru = String(args == null ? '' : args);
   let o;
   try { o = JSON.parse(cru); } catch (e) { o = null; }
@@ -2832,7 +3084,7 @@ function approveArgsHTML(args) {
   // verd, i afegir una funció semblava reescriure'n dues.
   const diff = (vell, nou) => diffLinesHTML(talla(vell || ''), talla(nou || ''));
   const parts = [];
-  if (typeof o.path === 'string') parts.push('<span class="apath" title="' + escapeHTML(o.path) + '">' + escapeHTML(relPath(o.path)) + '</span>');
+  if (!hidePath && typeof o.path === 'string') parts.push('<span class="apath" title="' + escapeHTML(o.path) + '">' + escapeHTML(relPath(o.path)) + '</span>');
   const fet = new Set(['path']);
   // Una ordre es llegeix com al terminal («$ python -m unittest»), no com a «command: …».
   if (typeof o.command === 'string') { parts.push('<span class="acmd">$ ' + escapeHTML(talla(o.command)) + '</span>'); fet.add('command'); }
@@ -2861,12 +3113,13 @@ function reviewRowHTML(d) {
 }
 // El títol de la targeta de permís diu què farà, en paraules («Edita calc.py»,
 // «Executa una ordre»), no el nom intern de l'eina («Confirma · edit»).
-function approveTitleHTML(d) {
+function approveTitleHTML(d, fullPath) {
   const ts = window.gregalToolSummary;
   const sm = ts && ts.summarize ? ts.summarize(d.name, d.args || '', document.documentElement.lang) : null;
   const cmd = d.name === 'bash' || d.name === 'bash_background';
   const label = cmd ? gregalT('approve.cmd') : (sm && sm.label) || d.name;
-  const target = !cmd && sm && sm.target ? ' <span class="approve-target">' + escapeHTML(sm.target) + '</span>' : '';
+  const path = fullPath || (!cmd && sm && sm.target);
+  const target = path ? ' <span class="approve-target">' + escapeHTML(path) + '</span>' : '';
   return '<b class="approve-title" title="' + escapeHTML(d.name) + '">' + escapeHTML(label) + target + '</b>';
 }
 // alwaysLabel diu què cobrirà «sempre»: el mateix abast que agent.Sig.
@@ -2883,7 +3136,81 @@ function alwaysLabel(d) {
   return gregalT('approve.alwaysTool');
 }
 // Les aprovacions que esperen resposta: stopTurn les resol en aturar.
-const pendingApprovals = new Set();
+const pendingApprovals = new Map();
+const decisions = new Set();
+
+function matchesRunPrompt(event, data, kind, key, call) {
+  if (!event.startsWith(kind + '_')) return false;
+  if (data.key && key) return data.key === key;
+  if (data.call_id && call) return data.call_id === call;
+  // Older servers omitted both IDs on timeouts. Never infer an approval.
+  return event.endsWith('_timeout') && !data.key && !data.call_id;
+}
+function settleRunPrompts(session, event, data) {
+  const pending = pendingInteractions.get(session);
+  if (pending && matchesRunPrompt(event, data, pending.event.split('_')[0], pending.value.key, pending.value.call_id)) {
+    pendingInteractions.delete(session);
+    paintPendingTitle();
+    window.gregalPanels?.sessions.render();
+  }
+  settleDecision(session, event, data);
+}
+function settleDecision(session, event, data) {
+  for (const q of decisions) {
+    if (q.session !== session || !matchesRunPrompt(event, data, q.kind, q.key, q.call)) continue;
+    q.resolve(event.endsWith('timeout') ? 'expired' : 'confirmed', data);
+  }
+}
+
+// Wait for either the HTTP acknowledgement or the matching durable event.
+// A lost response must not be shown as an approval. Only an explicit user
+// action may retry an unanswered decision, always with the same one-use key.
+function bindDecision(kind, d, box, finish) {
+  const session = currentSession(), root = box.querySelector(kind === 'approve' ? '.approve' : '.qcard');
+  let done = false, inFlight = false, choice, request;
+  const entry = { session, kind, key:d.key, call:d.call_id, resolve };
+  const stop = () => resolve('stopped');
+  decisions.add(entry);
+  pendingApprovals.set(stop,session);
+  function resolve(state, data = {}) {
+    if (done) return;
+    done = true;
+    decisions.delete(entry); pendingApprovals.delete(stop);
+    request?.abort();
+    root.removeAttribute('aria-busy');
+    root.querySelector('.decision-notice')?.remove();
+    finish(state, choice, data);
+  }
+  async function send(payload) {
+    if (done || inFlight || session !== currentSession()) return;
+    inFlight = true; choice = payload;
+    root.setAttribute('aria-busy','true');
+    const buttons = Array.from(root.querySelectorAll('button, input')).filter(el => !el.disabled);
+    buttons.forEach(el => { el.disabled = true; });
+    root.querySelector('.decision-notice')?.remove();
+    request = new AbortController();
+    const timer = setTimeout(() => request.abort(), 12000);
+    try {
+      const r = await api('/api/' + kind, {method:'POST',headers:{'X-Gregal-Session':session},
+        signal:request.signal,body:JSON.stringify({key:d.key,...payload})});
+      if (r.status === 404) return resolve('expired');
+      if (!r.ok || (await r.json()).ok !== true) throw Error();
+      resolve('confirmed');
+    } catch (e) {
+      if (done) return;
+      root.removeAttribute('aria-busy');
+      inFlight = false;
+      buttons.forEach(el => { el.disabled = false; });
+      const notice = document.createElement('p');
+      notice.className = 'decision-notice'; notice.setAttribute('role','alert');
+      notice.textContent = gregalT('approve.unconfirmed');
+      root.appendChild(notice);
+      if (root.isConnected) notice.scrollIntoView({block:'nearest'});
+    } finally { clearTimeout(timer); }
+  }
+  return { send, expire:() => resolve('expired') };
+}
+
 function askApprove(d, offerAuto = false) {
   return new Promise(res=>{
     const L = k => escapeHTML(gregalT(k));
@@ -2891,18 +3218,38 @@ function askApprove(d, offerAuto = false) {
     // remember, agent.Sig): per ordre de bash, per carpeta en edit/write/read.
     // Les preguntes forçades (accions irreversibles) no es poden recordar.
     const sempre = d.forced ? '' : '<button class="ghost always-approve" title="'+L('approve.alwaysHint')+'">'+escapeHTML(alwaysLabel(d))+'</button>';
-    const box=add('a','', '<div class="approve" role="dialog" aria-modal="true" aria-label="'+L('approve.dialog')+escapeHTML(d.name)+'">'+approveTitleHTML(d)+reviewRowHTML(d)+(d.reason?'<p class="approve-why'+(d.forced?' forced':'')+'">'+escapeHTML(d.reason)+'</p>':'')+'<div class="args">'+approveArgsHTML(d.args)+'</div>'+(offerAuto?'<p>'+L('approve.longTask')+'</p>':'')+'<div class="row"><button class="primary" title="Enter">'+L('approve.allow')+'</button>'+sempre+(offerAuto?'<button class="primary auto-approve">'+L('approve.continue')+'</button>':'')+'<button class="danger" title="Esc">'+L('approve.deny')+'</button><span class="count faint"></span></div></div>');
+    let path = '';
+    try { const args=JSON.parse(d.args); if (args.path) path=relPath(args.path); } catch (e) {}
+    const raw = String(d.args || '');
+    const full = raw.length > 4000 ? '<details class="approve-full"><summary>' + L('approve.full') +
+      '</summary><pre>' + escapeHTML(raw) + '</pre></details>' : '';
+    const box=add('a','', '<div class="approve" role="group" aria-label="'+L('approve.dialog')+escapeHTML(d.name)+'">'+
+      approveTitleHTML(d,path)+reviewRowHTML(d)+(d.reason?'<p class="approve-why'+(d.forced?' forced':'')+'">'+escapeHTML(d.reason)+'</p>':'')+
+      '<div class="args">'+approveArgsHTML(d.args,!!path)+'</div>'+full+(offerAuto?'<p>'+L('approve.longTask')+'</p>':'')+
+      '<div class="row"><button class="primary" title="Enter">'+L('approve.allow')+'</button>'+
+      '<button class="danger" title="Esc">'+L('approve.deny')+'</button>'+sempre+
+      (offerAuto?'<button class="ghost auto-approve">'+L('approve.continue')+'</button>':'')+'<span class="count faint"></span></div></div>');
     intoWorkGroup(box); if (turnGroup) turnGroup.open = true;
     // La targeta sempre es veu: si una sortida gran d'abans havia deixat la
     // conversa lluny del final, arribava fora de la vista (proves amb Qwen, F1).
     requestAnimationFrame(()=>box.scrollIntoView({block:'nearest'}));
-    const yes=box.querySelector('.row .primary'), no=box.querySelector('.row .danger'); let settled=false;
-    const tick = compteEnrere(box.querySelector('.count'), d, gregalT('approve.timeout'), () => finish(false));
-    // Aturar el torn (■) resol les aprovacions pendents: abans quedaven amb
-    // «Permet / Denega» actius sobre un torn que ja no existia (F2).
-    const atura = () => finish(false, false, true);
-    pendingApprovals.add(atura);
-    const finish=(ok, recorda, aturat)=>{if(settled)return;settled=true;pendingApprovals.delete(atura);clearInterval(tick);d.remember=!!(ok&&recorda);const verdict=gregalT(aturat?'approve.stopped':d.remember?'approve.remembered':ok?'approve.allowed':'approve.denied');box.querySelector('.row').textContent=verdict;box.querySelector('.approve')?.classList.add('resolved',ok?'is-allowed':'is-denied');if(d.remember)box.querySelector('.approve')?.classList.add('is-remembered');activityItem('permís',d.name,verdict,ok?'ok':'bad');res(ok);};
+    const yes=box.querySelector('.row .primary'), no=box.querySelector('.row .danger');
+    let settled=false;
+    const decision = bindDecision('approve', d, box, (state, choice, reply) => {
+      settled = true; clearInterval(tick);
+      const ok = state === 'confirmed' && (reply.approved ?? choice?.approve) === true;
+      const remember = ok && !!choice?.remember;
+      const label = state === 'stopped' ? 'approve.stopped' : state === 'expired' ? 'approve.expired' :
+        remember ? 'approve.remembered' : ok ? 'approve.allowed' : 'approve.denied';
+      const verdict = gregalT(label);
+      box.querySelector('.row').textContent = verdict;
+      box.querySelector('.approve').classList.add('resolved',ok?'is-allowed':'is-denied');
+      if (remember) box.querySelector('.approve').classList.add('is-remembered');
+      if (box.isConnected) activityItem('permís',d.name,verdict,ok?'ok':'bad');
+      res(ok);
+    });
+    const tick = compteEnrere(box.querySelector('.count'), d, gregalT('approve.timeout'), decision.expire);
+    const finish=(ok, remember=false)=>decision.send({approve:ok,remember});
     yes.onclick=()=>finish(true); no.onclick=()=>finish(false);
     const always=box.querySelector('.always-approve');
     if(always) always.onclick=()=>finish(true, true);
@@ -2916,7 +3263,9 @@ function askApprove(d, offerAuto = false) {
       const btn=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('button');
       if(e.key==='Enter'&&!e.shiftKey&&(!btn||btn===yes)){e.preventDefault();finish(true);}
     };
-    requestAnimationFrame(()=>yes.focus({preventScroll:true}));
+    requestAnimationFrame(()=>{
+      if (yes.isConnected && document.activeElement === document.body) yes.focus({preventScroll:true});
+    });
   });
 }
 // compteEnrere pinta el temps que queda per respondre. El límit el posa el
@@ -2949,7 +3298,7 @@ function compteEnrere(el, d, sufix, onFi) {
 function askQuestion(d) {
   return new Promise(res=>{
     const opts = (d.options || []).slice(0, 4);
-    let html = '<div class="qcard" role="dialog" aria-modal="true" aria-label="' + escapeHTML(gregalT('question.dialog')) + '"><div class="qhead"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/></svg>' + escapeHTML(gregalT('question.dialog')) + '</div><b class="q">' + escapeHTML(d.query) + '</b>'
+    let html = '<div class="qcard" role="group" aria-label="' + escapeHTML(gregalT('question.dialog')) + '"><div class="qhead"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/></svg>' + escapeHTML(gregalT('question.dialog')) + '</div><b class="q">' + escapeHTML(d.query) + '</b>'
       + '<div class="qhow">' + escapeHTML(gregalT(opts.length ? 'question.pick' : 'question.write')) + '</div>';
     opts.forEach((o, i) => {
       html += '<button class="qopt" data-i="' + i + '"><span class="n">' + (i + 1) + '</span><span class="qtxt"><b>' + escapeHTML(o.label) + '</b>' +
@@ -2960,24 +3309,24 @@ function askQuestion(d) {
     const box = add('a', '', html);
     intoWorkGroup(box); if (turnGroup) turnGroup.open = true;
     requestAnimationFrame(() => box.scrollIntoView({ block: 'nearest' }));
-    let settled = false;
-    const tick = compteEnrere(box.querySelector('.qcount'), d, gregalT('question.agentContinues'), () => finish(''));
-    const atura = () => finish('');
-    pendingApprovals.add(atura);
-    const finish = ans => {
-      if (settled) return; settled = true; pendingApprovals.delete(atura); clearInterval(tick);
-      box.querySelector('.qcard').innerHTML = '<b>' + escapeHTML(gregalT('question.answer')) + '</b> ' + escapeHTML(ans || gregalT('question.noAnswer'));
-      activityItem('pregunta', (d.query || '').slice(0, 60), ans || gregalT('ui.answerEmpty'), ans ? 'ok' : 'warn');
-      notify(gregalT('notify.answered'), ans || gregalT('ui.answerEmpty'));
+    const decision = bindDecision('question', d, box, (state, choice) => {
+      clearInterval(tick);
+      const ans = state === 'confirmed' ? choice?.answer || '' : '';
+      const response = state === 'expired' ? gregalT('approve.expired') : state === 'stopped' ? gregalT('approve.stopped') :
+        ans || gregalT('question.noAnswer');
+      box.querySelector('.qcard').innerHTML = '<b>' + escapeHTML(gregalT('question.answer')) + '</b> ' + escapeHTML(response);
+      if (box.isConnected) activityItem('pregunta', (d.query || '').slice(0, 60), response, ans ? 'ok' : 'warn');
       res(ans);
-    };
+    });
+    const tick = compteEnrere(box.querySelector('.qcount'), d, gregalT('question.agentContinues'), decision.expire);
+    const finish = answer => decision.send({answer});
     box.querySelectorAll('.qopt').forEach(b => b.onclick = () => finish(opts[+b.dataset.i].label));
     const inp = box.querySelector('.qfree input');
     const sendFree = () => { const v = inp.value.trim(); if (v) finish('text:' + v); };
     box.querySelector('.qfree button').onclick = sendFree;
     inp.onkeydown = e => { if (e.key === 'Enter') sendFree(); if (e.key === 'Escape') finish(''); e.stopPropagation(); };
     box.onkeydown = e => { if (e.key === 'Escape') finish(''); };
-    requestAnimationFrame(() => { const f = box.querySelector('.qopt'); if (f) f.focus(); });
+    requestAnimationFrame(() => { const f = box.querySelector('.qopt'); if (f?.isConnected && document.activeElement === document.body) f.focus(); });
   });
 }
 // Checklist de la tasca (todowrite/todoread): ✓ feta · ◌ en curs · ☐ pendent.
@@ -3070,7 +3419,19 @@ function verdict(d) {
   add('a','', '<div class="verdict '+(ok?'ok':'no')+'">'+escapeHTML(gregalT(ok?'verdict.approved':'verdict.review'))+(d.detail?'<div class="body">'+md(d.detail.slice(0,1800))+'</div>':'')+'</div>');
   activityItem('revisor',gregalT(ok?'review.approved':'verdict.review'),d.detail||'',ok?'ok':'bad');
 }
-$('send').onclick=()=>{ if (sending) { const txt=input.value.trim();if(txt&&persistentInput())return; if(txt){histApunta(txt);steerNow(txt,false);input.value=''; input.dispatchEvent(new Event('input'));input.style.height='auto';$('send').innerHTML=sendLabel();}else stopTurn(); return; } sendByMode(); };
+if ($('turnActions')) {
+  $('stopActive').onclick = stopTurn;
+  $('queueNext').onclick = () => {
+    const text = input.value.trim();
+    if (sending && text) { histApunta(text); sendDuringTurn(text, true, false); input.focus(); }
+  };
+}
+$('send').onclick = () => {
+  if (!sending) return sendByMode();
+  const text = input.value.trim();
+  if (!text) return stopTurn();
+  histApunta(text); sendDuringTurn(text, false, false);
+};
 // Historial d'entrada del composer.
 //
 // El TUI el té des de sempre; la finestra no en tenia gens, i per repetir
@@ -3129,7 +3490,7 @@ function histNavega(amunt) {
 }
 
 input.addEventListener('keydown',e=>{
-  if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();setMode(nextMode());return;}
+  if(e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();setMode(nextMode());return;}
   // Les fletxes recuperen el que has escrit abans. El desplegable d'ordres
   // i el de mencions se les queden quan són oberts: allà serveixen per
   // triar de la llista.
@@ -3147,21 +3508,33 @@ input.addEventListener('keydown',e=>{
     // Amb un torn en marxa: Enter li diu ara, Ctrl/⌘+Enter l'interromp i
     // li diu, Alt+Enter ho deixa a la cua per després (com abans).
     if (sending && txt) {
-      if(persistentInput())return;
-      if (e.altKey) encua(txt); else steerNow(txt, e.ctrlKey || e.metaKey);
-      input.value=''; input.dispatchEvent(new Event('input')); input.style.height='auto'; return;
+      sendDuringTurn(txt, e.altKey, e.ctrlKey || e.metaKey);
+      return;
     }
     sendByMode();
   }
   if(e.key==='Escape'&&sending&&!capaOberta()){e.preventDefault();stopTurn();}
 });
 // Escriure o esborrar no mou res: la portada només se'n va en enviar (showMain).
-input.addEventListener('input',e=>{if(e.isTrusted)histIdx=-1;input.style.height='auto';input.style.height=Math.min(input.scrollHeight,180)+'px';$('send').innerHTML=sendLabel();});
+function fitInput() {
+  input.style.height = 'auto';
+  if (input.value) input.style.height = Math.min(input.scrollHeight,180) + 'px';
+}
+input.addEventListener('input',e=>{
+  if(e.isTrusted)histIdx=-1;
+  fitInput(); paintSendControls();
+});
+// Reflow a long draft after changing the split, including on a second screen.
+let composerWidth = 0;
+if (typeof ResizeObserver === 'function') new ResizeObserver(([entry]) => {
+  const width = Math.round(entry.contentRect.width);
+  if (width && width !== composerWidth) { composerWidth = width; fitInput(); }
+}).observe(input);
 // Hi ha una capa per sobre (diàleg, full de notes, paleta, menú)? Llavors
 // l'Esc és seu. I el torn només l'atura l'Esc fet des del xat.
 function capaOberta() {
   return !!document.querySelector('#prefsModal.on, #keysModal.on, #qnPanel:not([hidden]), #palette:not([hidden]), dialog[open], ' +
-    '#moreMenu:not([hidden]), #mpick:not([hidden]), #thinkMenu:not([hidden]), .perm-menu:not([hidden]), .folder-menu, #suggest:not([hidden])');
+    '.pr-mode-menu, #moreMenu:not([hidden]), #mpick:not([hidden]), #thinkMenu:not([hidden]), .perm-menu:not([hidden]), .folder-menu, #suggest:not([hidden])');
 }
 // D'on ve la tecla (e.target, no activeElement: el cercador de converses
 // es desenfoca amb el seu Esc abans que arribi aquí).
@@ -3336,6 +3709,10 @@ window.gregal = {
   toolCard, toolCardDone, stepChips, beginWorkGroup, endWorkGroup, intoWorkGroup, relPath, openFileRef,
   isBusy: () => sending || !!state.agent_busy,
   isSending: () => sending,
+  hasOpenLayer: capaOberta,
+  ownsTurn: id => runningAgentSessions.has(id),
+  hasDraftExtras: id => id === currentSession() ? !!(pendingImgs.length || cua.length) :
+    !!(sessionViews.get(id)?.images?.length || sessionViews.get(id)?.queue?.length),
   newChat: novaConversa,
   // Engega l'agent en Actua amb una tasca preparada (el backlog, per exemple).
   async runTask(task) { setView('agent'); await setMode('act'); return doAgent(task); },

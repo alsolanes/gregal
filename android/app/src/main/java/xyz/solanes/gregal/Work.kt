@@ -669,6 +669,8 @@ data class WorkGroup(
     val runId: Long = 0L,
     /** La llista de tasques del torn (todowrite), com a la web. */
     val todos: List<TodoItem> = emptyList(),
+    /** Temps esperant una decisió, inclòs en la durada del servidor. */
+    val waitMs: Long = 0L,
 ) {
     val running: Boolean get() = ended == 0L
     val toolCount: Int get() = steps.count { it.kind == StepKind.Tool }
@@ -696,7 +698,7 @@ data class WorkGroup(
 
     /** Tanca el torn: els passos encara oberts queden com a acabats. */
     fun close(at: Long, failed: Boolean, stopped: Boolean = false): WorkGroup = copy(
-        ended = at, failed = failed && !stopped, stopped = stopped,
+        ended = ended.takeIf { it > 0L } ?: at, failed = failed && !stopped, stopped = stopped,
         steps = steps.map { if (it.state == StepState.Running) it.copy(state = if (failed) StepState.Failed else StepState.Ok) else it },
     )
 }

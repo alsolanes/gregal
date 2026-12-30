@@ -79,13 +79,11 @@ func (s *Server) writeExport(w http.ResponseWriter, r *http.Request, meta transc
 // liveExport torna la conversa viva de la pestanya amb la seva capçalera.
 func (s *Server) liveExport() (transcript.Meta, []llm.Message) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	convo := append([]llm.Message(nil), s.convo...)
-	title := session.TitleFrom(convo)
-	if title == "" {
-		title = s.title
-	}
-	return transcript.Meta{Title: title, Workspace: s.cwd, SavedAt: time.Now()}, convo
+	name, workspace, label := s.convoFile, s.cwd, s.title
+	s.mu.Unlock()
+	title := firstNonEmpty(s.conversationTitles()[name], session.SubjectFrom(convo), label)
+	return transcript.Meta{Title: title, Workspace: workspace, SavedAt: time.Now()}, convo
 }
 
 // savedExport carrega una conversa desada de l'usuari.
@@ -94,10 +92,7 @@ func (s *Server) savedExport(name string) (transcript.Meta, []llm.Message, error
 	if err != nil {
 		return transcript.Meta{}, nil, err
 	}
-	title := sess.Title
-	if title == "" {
-		title = session.TitleFrom(sess.Convo)
-	}
+	title := s.savedTitle(sess)
 	return transcript.Meta{Title: title, Workspace: sess.Workspace, SavedAt: sess.SavedAt}, sess.Convo, nil
 }
 
