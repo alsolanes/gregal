@@ -45,6 +45,7 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), 404)
 			return
 		}
+		s.forgetConversationTitle(name)
 		s.mu.Lock()
 		if s.convoFile == name {
 			s.convoFile = "" // ja no escrivim en una conversa esborrada
@@ -514,7 +515,7 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{
 		"msgs":       len(sess.Convo),
 		"role":       sess.Role,
-		"title":      firstNonEmpty(s.conversationTitles()[sess.Name], sess.Title),
+		"title":      s.savedTitle(sess),
 		"name":       sess.Name,
 		"workspace":  activeWs,
 		"compacted":  sess.Compacted,
