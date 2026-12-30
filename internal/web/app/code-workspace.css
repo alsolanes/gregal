@@ -363,3 +363,5 @@ html.mode-dev body #main .approve .row .always-approve:hover{background:var(--ho
 html.mode-dev body #main .step-chips:empty{display:none}
 html.mode-dev body #main .step-auto:has(.step-chips:empty){display:none}
 html.mode-dev body #main .run-check[open]{scroll-margin-block:14px}
+#imgChip .img-preparing{display:inline-block;max-width:min(420px,70vw);overflow-wrap:anywhere;padding:8px 18px 8px 10px;background:var(--hover);color:var(--muted);border-radius:8px;font-size:13px}
+#imgChip .img-preparing.failed{color:var(--red)}

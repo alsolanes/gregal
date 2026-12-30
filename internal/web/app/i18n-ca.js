@@ -819,6 +819,8 @@ export const CA = {
   'ui.cua.treu': 'Treu-lo de la cua',
   'ui.compara.buit': 'Escriu la pregunta al camp i prem ⇄ Compara',
   'ui.compara.error': 'Comparació · error: ',
+  'ui.img.loading': 'Preparant {n}…',
+  'ui.img.failed': 'No s’ha pogut llegir {n}. Treu la imatge i torna-ho a provar.',
   'ui.img.max': 'Màxim 3 imatges per torn.',
   'ui.img.gran': '“{n}” massa gran (màxim 8MB).',
   'ui.revisio.prefix': 'Revisió · ',

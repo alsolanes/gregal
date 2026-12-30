@@ -820,6 +820,8 @@ export const EN = {
   'ui.cua.treu': 'Remove from queue',
   'ui.compara.buit': 'Type the question in the field and press ⇄ Compare',
   'ui.compara.error': 'Comparison · error: ',
+  'ui.img.loading': 'Preparing {n}…',
+  'ui.img.failed': 'Could not read {n}. Remove the image and try again.',
   'ui.img.max': 'At most 3 images per turn.',
   'ui.img.gran': '“{n}” is too big (8MB max).',
   'ui.revisio.prefix': 'Review · ',

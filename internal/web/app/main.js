@@ -2321,7 +2321,19 @@ async function doParallel() {
   finally { setSending(false); refresh(); input.focus(); }
 }
 let pendingImgs = []; // data URLs (màxim 3, 8MB/cadascuna)
+function hasUnsentExtras() {
+  if (cua.length || pendingImgs.length) return true;
+  for (const [id, view] of sessionViews) {
+    if (id !== currentSession() && (view.queue?.length || view.images?.length)) return true;
+  }
+  return false;
+}
+// Queued requests and file data never enter persistent browser storage.
+window.addEventListener('beforeunload', e => {
+  if (hasUnsentExtras()) { e.preventDefault(); e.returnValue = true; }
+});
 function renderImgs() {
+  paintSendControls();
   let chip = $('imgChip');
   if (!pendingImgs.length) { if (chip) chip.remove(); return; }
   if (!chip) {
@@ -2335,13 +2347,25 @@ function renderImgs() {
   pendingImgs.forEach((u, i) => {
     const t = document.createElement('div');
     t.style.cssText = 'position:relative';
-    const im = document.createElement('img');
-    im.src = u; im.style.cssText = 'max-height:56px;border-radius:var(--r-sm);border:1px solid var(--line)';
-    t.appendChild(im);
+    if (typeof u === 'string') {
+      const im = document.createElement('img');
+      im.src = u; im.style.cssText = 'max-height:56px;border-radius:var(--r-sm);border:1px solid var(--line)';
+      t.appendChild(im);
+    } else {
+      const info = document.createElement('span');
+      info.className = 'img-preparing' + (u.failed ? ' failed' : '');
+      info.setAttribute('role',u.failed ? 'alert' : 'status');
+      info.textContent = gregalT(u.failed ? 'ui.img.failed' : 'ui.img.loading').replace('{n}', u.name);
+      t.appendChild(info);
+    }
     const x = document.createElement('button');
     x.textContent = '×'; x.className = 'icon-btn'; x.setAttribute('aria-label', gregalT('ui.imageRemove')); x.title = gregalT('ui.imageRemove');
     x.style.cssText = 'position:absolute;top:-8px;right:-8px';
-    x.onclick = () => { pendingImgs.splice(i, 1); renderImgs(); };
+    x.onclick = () => {
+      pendingImgs.splice(i, 1);
+      if (typeof u !== 'string') u.cancel();
+      renderImgs();
+    };
     t.appendChild(x); chip.appendChild(t);
   });
 }
@@ -2349,27 +2373,39 @@ function renderImgs() {
 // o canviar de projecte. Si el mòdul no ha carregat, cau al selector d'imatges.
 $('attach').onclick = () => { if (!window.gregalPanels || !window.gregalPanels.attach) $('imgPick').click(); };
 $('imgPick').onchange = () => {
+  const images = pendingImgs, session = currentSession();
   for (const f of $('imgPick').files) {
-    if (pendingImgs.length >= 3) { sys(gregalT('ui.img.max')); break; }
+    if (images.length >= 3) { sys(gregalT('ui.img.max')); break; }
     if (f.size > 8 * 1024 * 1024) { sys(gregalT('ui.img.gran').replace('{n}', f.name)); continue; }
-    const r = new FileReader();
-    // Les fotos HEIC (iPhone i molts Android) el navegador no les sap pintar:
-    // el servidor les passa a JPEG i així la previsualització funciona.
-    const heic = /hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name);
-    r.onload = async () => {
-      let u = r.result;
-      if (heic) {
-        try {
-          const res = await api('/api/image/normalize', { method: 'POST', body: JSON.stringify({ image: u }) });
-          if (!res.ok) throw new Error(await res.text());
-          u = (await res.json()).image;
-        } catch (e) { sys(String(e.message || e)); return; }
-      }
-      if (pendingImgs.length >= 3) return;
-      pendingImgs.push(u); renderImgs();
+    // Reserve a slot synchronously. Reads and HEIC conversion can finish in
+    // any order, even after switching tabs or removing an attachment.
+    const reader = new FileReader(), controller = new AbortController();
+    const slot = { name:f.name, cancel:() => { reader.abort(); controller.abort(); } };
+    images.push(slot);
+    const settle = image => {
+      const i = images.indexOf(slot);
+      if (i < 0) return;
+      if (typeof image === 'string' && image) images[i] = image;
+      else slot.failed = true;
+      if (images === pendingImgs) renderImgs();
     };
-    r.readAsDataURL(f);
+    reader.onerror = () => settle(null);
+    reader.onload = async () => {
+      if (!images.includes(slot)) return;
+      let image = reader.result;
+      if (/hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name)) {
+        try {
+          const res = await api('/api/image/normalize', { method:'POST', headers:{'X-Gregal-Session':session},
+            signal:controller.signal, body:JSON.stringify({ image }) });
+          if (!res.ok) throw new Error('normalize');
+          image = (await res.json()).image;
+        } catch { settle(null); return; }
+      }
+      settle(image);
+    };
+    reader.readAsDataURL(f);
   }
+  renderImgs();
   $('imgPick').value = '';
 };
 // Les imatges del missatge, a sobre del text (app/msg-imgs.js): són el que
