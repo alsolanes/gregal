@@ -352,7 +352,7 @@ internal suspend fun GregalViewModel.runV2Turn(text: String, mode: String, image
     if (run.id <= 0L) throw ApiException("no run returned by the server")
     // El registre és de tota la sessió: el que hi havia abans no és d'aquest torn.
     if (run.cursor > eventCursor) eventCursor = run.cursor
-    return followRun(api, run.id)
+    return followRun(api, run)
 }
 
 /**
@@ -381,17 +381,30 @@ private suspend fun GregalViewModel.submitRetrying(api: GregalApi, text: String,
  * Segueix un torn pel registre durable fins que acaba. Serveix per als
  * torns nous i per enganxar-se a un que ja corria en obrir l'app.
  */
-internal suspend fun GregalViewModel.followRun(api0: GregalApi, runId: Long): Boolean {
+internal suspend fun GregalViewModel.followRun(api0: GregalApi, run: RunV2, replay: List<DurableEvent> = emptyList()): Boolean {
     var api = api0
-    val run = RunV2(id = runId)
+    val clock = RunClock(run)
     var missing = 0
     activeRunId = run.id
-    updateWork { it.copy(runId = runId) }
+    updateWork { it.copy(runId = run.id) }
     var final = ""
     var runError = ""
+    fun accept(ev: DurableEvent, batch: List<DurableEvent>? = null) {
+        if (ev.runId != run.id) return
+        clock.observe(ev)
+        if (batch != null) receiveDurable(ev, batch)
+        when (ev.kind) {
+            "run_completed" -> final = "completed"
+            "run_failed" -> { final = "failed"; runError = ev.text }
+            "run_cancelled" -> final = "cancelled"
+        }
+    }
     var errors = 0
     var lastCheck = System.currentTimeMillis()
     try {
+        // Reconnecting may have consumed the terminal event already. Recover
+        // timing from the full turn, without painting any messages twice.
+        replay.forEach { accept(it) }
         while (final.isEmpty()) {
             val page = try {
                 withContext(Dispatchers.IO) { api.getEvents(eventCursor, 200, sessioApp) }.also { errors = 0 }
@@ -418,15 +431,7 @@ internal suspend fun GregalViewModel.followRun(api0: GregalApi, runId: Long): Bo
                 continue
             }
             if (page.next > eventCursor) eventCursor = page.next
-            for (ev in page.events) {
-                if (ev.runId != run.id) continue
-                receiveDurable(ev)
-                when (ev.kind) {
-                    "run_completed" -> final = "completed"
-                    "run_failed" -> { final = "failed"; runError = ev.text }
-                    "run_cancelled" -> final = "cancelled"
-                }
-            }
+            page.events.forEach { accept(it, page.events) }
             if (final.isNotEmpty()) break
             val now = System.currentTimeMillis()
             if (page.events.isEmpty() && now - lastCheck > 4000) {
@@ -454,9 +459,12 @@ internal suspend fun GregalViewModel.followRun(api0: GregalApi, runId: Long): Bo
                         continue
                     }
                     if (tail.next > eventCursor) eventCursor = tail.next
-                    tail.events.filter { it.runId == run.id }.forEach { receiveDurable(it) }
-                    final = cur.state
-                    runError = cur.error
+                    tail.events.forEach { accept(it, tail.events) }
+                    clock.snapshot(cur)
+                    if (final.isEmpty()) {
+                        final = cur.state
+                        runError = cur.error
+                    }
                 }
             }
             if (final.isEmpty()) delay(if (page.events.size >= 200) 0L else if (page.events.isEmpty()) 450L else 150L)
@@ -467,15 +475,19 @@ internal suspend fun GregalViewModel.followRun(api0: GregalApi, runId: Long): Bo
             else -> true
         }
     } finally {
-        activeRunId = null
+        updateWork { clock.applyTo(it) }
+        if (activeRunId == run.id) activeRunId = null
     }
 }
 
 /** Traducció del registre durable al mateix renderer de la via SSE. */
-internal fun GregalViewModel.receiveDurable(ev: DurableEvent) {
+internal fun GregalViewModel.receiveDurable(ev: DurableEvent, batch: List<DurableEvent> = emptyList()) {
     when (ev.kind) {
         "approve_request", "question_request" -> {
+            // Never send a new phone notification for a prompt already resolved
+            // in the same replay. The clock still observes both ends of the wait.
             val o = durablePayload(ev)
+            if (batch.any { ev.wasSettledBy(it, o) }) return
             if (o != null) onEvent(ev.kind, o)
             else push(ChatMsg("assistant", appText(if (ev.kind == "approve_request") "app.chat.approvalNoPayload" else "app.chat.questionNoPayload"), "error"))
         }
@@ -483,6 +495,24 @@ internal fun GregalViewModel.receiveDurable(ev: DurableEvent) {
             val o = if (ev.payload.isNotBlank()) try { JSONObject(ev.payload) } catch (_: Exception) { JSONObject() } else JSONObject()
             onEvent(ev.kind, o, ev.text)
         }
+    }
+}
+
+private fun DurableEvent.wasSettledBy(next: DurableEvent, prompt: JSONObject?): Boolean {
+    if (next.runId != runId || next.id <= id) return false
+    when (next.kind) {
+        "run_completed", "run_failed", "run_cancelled" -> return true
+        "approve_resolved", "approve_timeout", "question_resolved", "question_timeout" -> {
+            if (next.kind.substringBefore('_') != kind.substringBefore('_')) return false
+            val reply = runCatching { JSONObject(next.payload) }.getOrNull()
+            for (field in listOf("key", "call_id")) {
+                val key = prompt?.optString(field).orEmpty()
+                val other = reply?.optString(field).orEmpty()
+                if (key.isNotEmpty() && other.isNotEmpty()) return key == other
+            }
+            return true // Older servers omit the ID on timeout and ask one question at a time.
+        }
+        else -> return false
     }
 }
 
@@ -565,15 +595,22 @@ fun GregalViewModel.answerApprove(ok: Boolean, remember: Boolean = false) {
 
 /** [quiet]: la portada de Codi les carrega de passada i, sense xarxa, no ha d'omplir-se d'avisos. */
 fun GregalViewModel.loadSessions(quiet: Boolean = false) {
+    val source = _conn.value
+    val epoch = companionEpoch
     viewModelScope.launch {
         try {
-            val api = _conn.value.api()
+            val api = source.api()
             val (sessions, active) = loadingOf("sessions") {
                 withContext(Dispatchers.IO) { api.getSessions() to api.getActive() }
             }
+            if (!isCompanionOrigin(source, epoch)) return@launch
             _sessions.value = sessions
             _active.value = active
-        } catch (e: Exception) { if (!quiet) notify(appText("app.status.sessionsLoad", e.message.orEmpty())) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!quiet && isCompanionOrigin(source, epoch)) notify(appText("app.status.sessionsLoad", e.message.orEmpty()))
+        }
     }
 }
 

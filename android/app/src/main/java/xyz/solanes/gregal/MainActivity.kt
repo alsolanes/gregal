@@ -422,14 +422,16 @@ class MainActivity : ComponentActivity() {
             // Els enllaços a documents de Gregal (/api/winds/doc…, el PDF que
             // ha fet un vent) no són webs: es baixen amb la clau de l'app.
             val webUris = androidx.compose.ui.platform.LocalUriHandler.current
-            val uris = androidx.compose.runtime.remember(webUris) {
+            val linkScope = rememberCoroutineScope()
+            val uris = androidx.compose.runtime.remember(webUris, vm, linkScope) {
                 object : androidx.compose.ui.platform.UriHandler {
                     override fun openUri(uri: String) {
                         // Un fitxer que l'agent t'envia (send_file /f/, un APK d'una web
                         // publicada /share/) o un document de Gregal: es baixa i s'obre
                         // o s'instal·la aquí. Abans anaven al navegador. Només els
                         // del servidor connectat: els d'una altra web hi continuen anant.
-                        if (vm.isDeliveredFile(uri)) vm.downloadFile(uri) else webUris.openUri(uri)
+                        if (vm.isDeliveredFile(uri)) vm.downloadFile(uri)
+                        else if (!vm.openChatWebsite(linkScope, uri, webUris::openUri)) webUris.openUri(uri)
                     }
                 }
             }
