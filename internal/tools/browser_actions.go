@@ -305,9 +305,18 @@ func (b *Browser) ClickXY(x, y float64, button string, count int) (string, error
 // unbreakable text runs off the phone, even when the page clips overflow.
 const jsOverflow = `(() => {
   const w = document.documentElement.clientWidth, out = [];
+  let panels = 0, hiddenControls = 0;
   for (const e of document.querySelectorAll('body *')) {
     const r = e.getBoundingClientRect();
     if (!r.width || !r.height) continue;
+    if (e.clientHeight > 0 && e.scrollHeight > e.clientHeight + 1 &&
+        r.bottom > 0 && r.top < innerHeight && /^(auto|scroll)$/.test(getComputedStyle(e).overflowY)) {
+      panels++;
+      for (const control of e.querySelectorAll('button,select,input,[role="button"]')) {
+        const box = control.getBoundingClientRect();
+        if (box.width && box.height && (box.top >= r.bottom || box.bottom <= r.top)) hiddenControls++;
+      }
+    }
     let right = r.right;
     if (right <= w + 1 && !e.childElementCount && e.scrollWidth > e.clientWidth + 1 &&
         e.textContent.trim() && getComputedStyle(e).overflowX === 'visible') {
@@ -324,7 +333,7 @@ const jsOverflow = `(() => {
   const root = document.scrollingElement || document.documentElement;
   const sw = root.scrollWidth;
   const overflow = out.length || sw > w + 1 ? 'page ' + sw + 'px wide for a ' + w + 'px screen; wider elements: ' + (out.join(', ') || 'none found') : '';
-  return JSON.stringify({overflow, below: Math.max(0, root.scrollHeight - document.documentElement.clientHeight)});
+  return JSON.stringify({overflow, panels, hiddenControls, below: Math.max(0, root.scrollHeight - document.documentElement.clientHeight)});
 })()`
 
 // ScreenshotAtWidth mostra la pàgina com un mòbil (o l'amplada que es
@@ -342,6 +351,14 @@ func (b *Browser) ScreenshotAtWidth(width float64) (string, string, error) {
 // s'emula, i un desplaçament fet abans no arriba on el model volia mirar.
 func (b *Browser) ScreenshotAtSize(width, height, top float64) (string, string, error) {
 	w, h, mobile := viewportSize(width, height)
+	if err := b.emulateViewport(w, h, mobile); err != nil {
+		return "", "", err
+	}
+	defer b.clearViewport()
+	return b.captureViewport(w, h, mobile, top)
+}
+
+func (b *Browser) emulateViewport(w, h int, mobile bool) error {
 	// Un telèfon es veu a densitat 2, com a la mà: a 1 el text petit i els
 	// detalls surten borrosos i el model no hi veu els defectes.
 	scale := 1
@@ -349,18 +366,28 @@ func (b *Browser) ScreenshotAtSize(width, height, top float64) (string, string, 
 		scale = 2
 	}
 	if _, err := b.call("Emulation.setDeviceMetricsOverride", map[string]any{"width": w, "height": h, "deviceScaleFactor": scale, "mobile": mobile}); err != nil {
-		return "", "", err
+		return err
 	}
+	touch := map[string]any{"enabled": mobile}
 	if mobile {
-		_, _ = b.call("Emulation.setTouchEmulationEnabled", map[string]any{"enabled": true, "maxTouchPoints": 5})
+		touch["maxTouchPoints"] = 5
 	}
-	defer func() {
-		_, _ = b.call("Emulation.clearDeviceMetricsOverride", map[string]any{})
-		_, _ = b.call("Emulation.setTouchEmulationEnabled", map[string]any{"enabled": false})
-		b.mu.Lock()
-		b.shotScale = 0
-		b.mu.Unlock()
-	}()
+	if _, err := b.call("Emulation.setTouchEmulationEnabled", touch); err != nil {
+		b.clearViewport()
+		return err
+	}
+	return nil
+}
+
+func (b *Browser) clearViewport() {
+	_, _ = b.call("Emulation.clearDeviceMetricsOverride", map[string]any{})
+	_, _ = b.call("Emulation.setTouchEmulationEnabled", map[string]any{"enabled": false})
+	b.mu.Lock()
+	b.shotScale = 0
+	b.mu.Unlock()
+}
+
+func (b *Browser) captureViewport(w, h int, mobile bool, top float64) (string, string, error) {
 	time.Sleep(350 * time.Millisecond) // el reflow i les media queries
 	if top >= 0 {
 		_, _ = b.evalString(fmt.Sprintf("scrollTo({top: %f, behavior: 'instant'})", top))
@@ -386,8 +413,9 @@ func (b *Browser) ScreenshotAtSize(width, height, top float64) (string, string, 
 // ends at the fold and does not show that a board or a button lies below it.
 func layoutNote(metrics string, err error) string {
 	var layout struct {
-		Overflow string
-		Below    *int
+		Overflow               string
+		Below                  *int
+		Panels, HiddenControls int
 	}
 	if err != nil || json.Unmarshal([]byte(metrics), &layout) != nil || layout.Below == nil {
 		return " · layout measurements unavailable"
@@ -396,7 +424,11 @@ func layoutNote(metrics string, err error) string {
 	if layout.Overflow != "" {
 		sides = " · OVERFLOW: " + layout.Overflow
 	}
-	return sides + fmt.Sprintf(" · %d px of vertical scroll", *layout.Below)
+	note := sides + fmt.Sprintf(" · %d px of vertical scroll", *layout.Below)
+	if layout.Panels > 0 {
+		note += fmt.Sprintf(" · scrollable panels: %d, controls outside panel view: %d", layout.Panels, layout.HiddenControls)
+	}
+	return note
 }
 
 func viewportSize(width, height float64) (w, h int, mobile bool) {
