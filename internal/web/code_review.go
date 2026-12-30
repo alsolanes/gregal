@@ -100,6 +100,13 @@ func (c *codeReview) prompt(h []llm.Message) []llm.Message {
 	return h
 }
 
+func (c *codeReview) recordEdit(path string) {
+	c.edits++
+	if !strings.EqualFold(filepath.Base(path), "README.md") {
+		c.images = nil
+	}
+}
+
 func (c *codeReview) observe(o agent.Execucio) {
 	if c == nil {
 		return
@@ -127,10 +134,7 @@ func (c *codeReview) observe(o agent.Execucio) {
 	switch name {
 	case "write", "edit", "patch":
 		if outcome.HasResult() {
-			c.edits++
-			if !strings.EqualFold(filepath.Base(arg.Path), "README.md") {
-				c.images = nil
-			}
+			c.recordEdit(arg.Path)
 			excerpt := arg.Content + arg.NewString
 			if len(arg.Edits) > 0 {
 				excerpt = arg.Edits[0].New
