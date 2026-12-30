@@ -157,3 +157,24 @@ test('outcome: errors fail, a read-only command that finds nothing is quiet, not
   assert.deepEqual(outcome('bash', args({ command: 'curl x' }), 'TOOL BLOCKED: patró bloquejat: curl', 'en'), { state: 'failed', note: '' });
   assert.deepEqual(outcome('calendar', '{}', 'No events.', 'en'), { state: 'done', note: '' });
 });
+
+test('edit totals exclude matching context, including unchanged lines between changes', () => {
+  const {chip, editLines} = require('./tool-summary.js');
+  const before = 'function aKmh(n) {\n  return n * 1.852;\n}\nmodule.exports = { aKmh };';
+  const after = before.split('module.')[0] + 'function aNusos(n) {\n  return n / 1.852;\n}\nmodule.exports = { aKmh, aNusos };';
+  const label = (old_string, new_string, options) => chip('edit', args({path:'src/vent.js',old_string,new_string,...options}), 'ca').text;
+  assert.equal(label(before,after),'vent.js +4 −1');
+  assert.equal(label('a\nb\nc\nd\ne\n','a\nx\nc\ny\ne\n'),'vent.js +2 −2');
+  assert.equal(label('x\nx\na','x\na'),'vent.js +0 −1');
+  assert.equal(label('','a\nb\n'),'vent.js +2 −0');
+  assert.equal(label('a\nb\n',''),'vent.js +0 −2');
+  assert.equal(label('x','y',{replace_all:true}),'vent.js');
+  assert.equal(label('a\n'.repeat(501),'b\n'.repeat(501)),'vent.js');
+  assert.equal(label('a','x'.repeat(17000)),'vent.js');
+  const {ops,exact}=editLines(before,after);
+  assert.equal(exact,true);
+  assert.deepEqual(ops.filter(([k])=>k==='-'),[['-', 'module.exports = { aKmh };']]);
+  assert.equal(ops.filter(([k])=>k==='+').length,4);
+  assert.equal(ops.filter(([k])=>k===' ').length,3);
+  assert.equal(ops.filter(([k])=>k!=='-').map(([,s])=>s).join('\n'),after);
+});

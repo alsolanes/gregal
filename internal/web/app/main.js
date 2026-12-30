@@ -3055,27 +3055,9 @@ async function openFileRef(ref, opts = {}) {
   let sc = box; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
   if (sc && sc !== document.body) sc.scrollTop += r.getBoundingClientRect().top - sc.getBoundingClientRect().top - 60;
 }
-// diffLinesHTML: diff per línies (LCS) entre l'abans i el després d'una
-// edició, amb `ctx` línies de context i «⋯» entre trams. Si el text és massa
-// gran per a la taula LCS, retalla el principi i el final comuns i pinta el mig.
+// Show the changed lines with context and a gap between distant edits.
 function diffLinesHTML(vell, nou, ctx = 2) {
-  const a = vell ? vell.split('\n') : [], b = nou ? nou.split('\n') : [];
-  let ini = 0; while (ini < a.length && ini < b.length && a[ini] === b[ini]) ini++;
-  let fi = 0; while (fi < a.length - ini && fi < b.length - ini && a[a.length - 1 - fi] === b[b.length - 1 - fi]) fi++;
-  const ma = a.slice(ini, a.length - fi), mb = b.slice(ini, b.length - fi);
-  const ops = a.slice(0, ini).map(l => [' ', l]);
-  if (ma.length * mb.length <= 250000) {
-    const n = ma.length, m = mb.length, t = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
-    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = ma[i] === mb[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
-    let i = 0, j = 0;
-    while (i < n || j < m) {
-      if (i < n && j < m && ma[i] === mb[j]) { ops.push([' ', ma[i]]); i++; j++; }
-      // Primer el que surt (−) i després el que entra (+), com git diff.
-      else if (i < n && (j >= m || t[i + 1][j] >= t[i][j + 1])) ops.push(['-', ma[i++]]);
-      else ops.push(['+', mb[j++]]);
-    }
-  } else { ma.forEach(l => ops.push(['-', l])); mb.forEach(l => ops.push(['+', l])); }
-  a.slice(a.length - fi).forEach(l => ops.push([' ', l]));
+  const {ops} = window.gregalToolSummary.editLines(vell, nou);
   const prop = ops.map((op, k) => op[0] !== ' ' || ops.slice(Math.max(0, k - ctx), k + ctx + 1).some(o => o[0] !== ' '));
   const out = [];
   ops.forEach((op, k) => {

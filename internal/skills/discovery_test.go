@@ -316,6 +316,7 @@ func TestDesktopCodeHelp(t *testing.T) {
 		"Com puc pausar la cua de missatges mentre programo a l’escriptori?",
 		"Com puc triar fitxers per fer un commit parcial sense pujar la memòria?",
 		"How do I select files to include in a commit?",
+		"Quines línies canvien si trio Permet un cop en una edició?",
 	} {
 		b := ProductBrief(question)
 		if !strings.Contains(b, "gregal-codi:") || !strings.Contains(b, "Alt + Retorn") || !strings.Contains(b, "canvis marcats") {

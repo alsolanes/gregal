@@ -53,6 +53,40 @@
   };
 
   const lineCount = s => (typeof s === 'string' && s.length ? s.replace(/\n$/, '').split('\n').length : 0);
+  // Compute the permission preview and the per-edit +/- label from the same
+  // lines. Context supplied to locate an edit is not itself a change.
+  function editLines(before, after) {
+    const split = text => text ? text.split('\n') : [];
+    const a = split(before), b = split(after);
+    // A final line separator does not add another line on insertion/deletion.
+    if (!a.length && b.at(-1) === '') b.pop();
+    if (!b.length && a.at(-1) === '') a.pop();
+    let ini = 0; while (ini < a.length && ini < b.length && a[ini] === b[ini]) ini++;
+    let fi = 0; while (fi < a.length - ini && fi < b.length - ini && a[a.length - 1 - fi] === b[b.length - 1 - fi]) fi++;
+    const ma = a.slice(ini, a.length - fi), mb = b.slice(ini, b.length - fi);
+    const ops = a.slice(0, ini).map(l => [' ', l]);
+    const n = ma.length, m = mb.length, exact = n * m <= 250000;
+    if (exact && n && m) {
+      // One bounded LCS table, including the last row and column of zeros.
+      const width = m + 1, t = new Uint32Array((n + 1) * width);
+      for (let i = n - 1; i >= 0; i--) {
+        for (let j = m - 1; j >= 0; j--) {
+          const k = i * width + j;
+          t[k] = ma[i] === mb[j] ? t[k + width + 1] + 1 : Math.max(t[k + width], t[k + 1]);
+        }
+      }
+      let i = 0, j = 0;
+      while (i < n || j < m) {
+        if (i < n && j < m && ma[i] === mb[j]) { ops.push([' ', ma[i]]); i++; j++; }
+        // Primer el que surt (−) i després el que entra (+), com git diff.
+        else if (i < n && (j >= m || t[(i + 1) * width + j] >= t[i * width + j + 1])) ops.push(['-', ma[i++]]);
+        else ops.push(['+', mb[j++]]);
+      }
+    } else { ma.forEach(l => ops.push(['-', l])); mb.forEach(l => ops.push(['+', l])); }
+    a.slice(a.length - fi).forEach(l => ops.push([' ', l]));
+    return {ops, exact};
+  }
+
   const oneLine = (s, max) => {
     s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
     return s.length > max ? s.slice(0, max - 1) + '…' : s;
@@ -258,8 +292,15 @@
       }
       case 'edit': {
         out.target = s('path');
-        const add = lineCount(s('new_string')), del = lineCount(s('old_string'));
-        out.meta = `+${add} −${del}`;
+        const before = s('old_string'), after = s('new_string');
+        // Large previews may be clipped. A global replacement can touch
+        // multiple matches that are not known until execution.
+        if (o.replace_all || before === after || before.length + after.length > 16384) break;
+        const {ops, exact} = editLines(before, after);
+        if (!exact) break;
+        const add = ops.filter(([sign]) => sign === '+').length;
+        const del = ops.filter(([sign]) => sign === '-').length;
+        out.meta = '+' + add + ' −' + del;
         break;
       }
       case 'patch': {
@@ -439,7 +480,7 @@
     return { state: 'failed', note: t.exit.replace('{n}', m[1]) };
   }
 
-  const api = { summarize, detail, explore, exploreSummary, sentence, chip, outcome };
+  const api = { summarize, editLines, detail, explore, exploreSummary, sentence, chip, outcome };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.gregalToolSummary = api;
 })(typeof window !== 'undefined' ? window : globalThis);
