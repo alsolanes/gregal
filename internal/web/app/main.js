@@ -68,7 +68,7 @@ const ICONA_ATURA = '<svg viewBox="0 0 24 24" width="15" height="15" fill="curre
 const sendLabel = () => sending && !input.value.trim() ? ICONA_ATURA : ICONA_ENVIA;
 const mobile = matchMedia('(max-width:760px)');
 const escapeHTML = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-function setView(view) {
+function setView(view, loadedChanges = null) {
   // Accions dins dels vents han de conservar el seu espai de treball. Una
   // crida accidental a «agent» des d'un botó intern no les envia al xat.
   if (view === 'agent' && currentView === 'vents' && window.gregalWindClickActive) return;
@@ -118,7 +118,7 @@ function setView(view) {
   if (P) {
     if (previousView === 'workshop' && currentView !== 'workshop') P.workshop?.hide();
     if (currentView === 'workshop' && previousView !== 'workshop') P.workshop?.show();
-    if (currentView === 'canvis') P.changes.load();
+    if (currentView === 'canvis' && (!loadedChanges || loadedChanges !== P.changes.data)) P.changes.load();
     if (currentView === 'fitxers') P.files.load();
     if (currentView === 'terminal') P.term.load();
     if (currentView === 'grafs') { P.flows.load(); $('grafsPage').focus(); }
@@ -2758,9 +2758,11 @@ async function openFileRef(ref, opts = {}) {
   const P = window.gregalPanels;
   // Des del resum del torn: el diff d'aquell fitxer a Canvis, si n'hi ha.
   if (opts.diff && P?.changes?.load) {
+    const session = window.gregalSession, cwd = state.cwd;
     try { await P.changes.load(); } catch (e) {}
-    const card = [...document.querySelectorAll('#changesBody .diff-file')].find(d => d.querySelector('.dfname')?.textContent === p);
-    if (card) { setView('canvis'); card.open = true; requestAnimationFrame(() => card.scrollIntoView({ block: 'start' })); return; }
+    if (session !== window.gregalSession || cwd !== state.cwd) return;
+    const card = P.changes.reveal?.(p);
+    if (card) { setView('canvis', P.changes.data); card.open = true; requestAnimationFrame(() => card.scrollIntoView({ block: 'start' })); return; }
   }
   // Una ruta sense carpeta (histcompact.go) es busca a l'arbre del projecte.
   if (!p.includes('/') && P?.files?.paths) {

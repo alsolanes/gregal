@@ -245,3 +245,42 @@ html body #toolDock .cp-workspace #treeBody{width:100%;margin:0}
  html body #toolDock .tool-dock-tabs {gap:0!important;margin-right:39px;padding-left:4px;padding-right:2px}
  html body #toolDock .tool-dock-tabs button {font-size:11px!important;padding-inline:5px!important}
 }
+
+/* Review follows the actual pane width. Long source lines wrap inside
+   the code column and keep both the sign and the original line number. */
+html body #toolDock #canvisPage{padding:14px;container:review/inline-size}
+#canvisPage .page-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+#canvisPage #changesSummary:not([hidden]){
+  display:flex;align-items:baseline;gap:12px;width:100%;margin:1px 3px 6px;font-size:14px
+}
+#canvisPage #changesSummary strong{font-weight:600;color:var(--ink)}
+#canvisPage .dfstat{font:500 12.5px/1.5 var(--mono);white-space:nowrap;margin:0}
+#canvisPage .review-branch{margin-left:auto;max-width:48%;font:12px var(--mono);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#canvisPage .page-head button{font-weight:500;line-height:1.4;padding:6px 9px;border-radius:8px;font-size:13px}
+#canvisPage .page-head #changesCommit{background:var(--accent-soft);color:var(--accent-hi)}
+#canvisPage #changesBody .diff-file{border:1px solid var(--desk-edge);background:var(--surface);border-radius:13px;overflow:hidden}
+#canvisPage #changesBody summary{display:flex;align-items:center;gap:9px;flex-wrap:nowrap;padding:11px 12px;color:var(--ink);font:inherit}
+#canvisPage #changesBody summary::before{content:"";flex:none;width:6px;height:6px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
+#canvisPage #changesBody [open]>summary::before{transform:translateY(-2px) rotate(45deg)}
+#canvisPage .diff-file .dfname{min-width:0;flex:1;overflow-wrap:anywhere;white-space:normal;font:600 13px/1.5 var(--mono)}
+#canvisPage .dfbadge{font:inherit;font-size:12px;color:var(--muted)}
+#canvisPage .diff-actions{display:flex;align-items:center;justify-content:space-between;padding:0 8px 7px;gap:8px}
+#canvisPage .diff-limit{color:var(--amber);padding:6px 12px;font-size:13px}
+#canvisPage #changesBody button.ghost{padding:5px 8px;line-height:1.35;font:inherit;font-size:12px;color:var(--muted);border-radius:7px;white-space:nowrap}
+#canvisPage #changesBody button.ghost:is(.ok,.diff-open){color:var(--accent-hi);margin-left:0}
+#canvisPage #changesBody button.ghost.diff-restore{margin-left:auto}
+#canvisPage #changesBody button.ghost.diff-restore:is(:hover,:focus-visible){background:var(--red-soft);color:var(--red)}
+#canvisPage #changesBody .hunk-bar{padding:4px 8px;gap:4px;background:var(--desk-soft);border-block:1px solid var(--desk-edge);font:inherit}
+#canvisPage #changesBody .hunk-bar code{padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px var(--mono)}
+#canvisPage #changesBody .diff-hunk.accepted{opacity:1}
+#canvisPage #changesBody .diff-hunk.accepted button.ok{background:var(--ok-soft);color:var(--green)}
+#canvisPage #changesBody .diff-lines{font-size:13px;line-height:1.61;padding-block:5px;tab-size:2}
+#canvisPage #changesBody .diff-lines .dl{width:100%;box-sizing:border-box;min-width:0;padding:1px 8px 1px 0}
+#canvisPage .dl .tx{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+#canvisPage .dl .ln{width:37px;font-size:12px;color:var(--muted);opacity:.8}
+#canvisPage .dl .sg{width:15px}
+@container review (max-width:360px){
+  #canvisPage #changesBody .dfbadge{display:none}
+  #canvisPage .page-head{gap:3px}
+  #canvisPage .page-head button{font-size:12px;padding:5px 7px}
+}
