@@ -93,6 +93,34 @@ class CodeTurnBackgroundTest {
         }
     }
 
+    @Test fun resolvedPromptInAReplayedPageDoesNotInterruptTheUser() {
+        val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
+        val prompt = DurableEvent(2, runId = 7, kind = "approve_request", payload = """{"key":"t1","name":"read"}""")
+        val late = DurableEvent(3, runId = 7, kind = "approve_timeout")
+        vm.receiveDurable(prompt, listOf(prompt, late))
+        assertEquals(null, vm.approve.value)
+        vm.receiveDurable(prompt, listOf(prompt, late.copy(runId = 9),
+            late.copy(kind = "approve_resolved", payload = """{"key":"another"}""")))
+        assertEquals("t1", vm.approve.value?.key)
+        vm.receiveDurable(late)
+        assertEquals(null, vm.approve.value)
+    }
+
+    @Test fun delayedServerReceiptSurvivesActualEventParsingAndTheFinalUiClose() {
+        RunServer(dropEvents = 0, timed = true).use { server ->
+            val vm = connected(server)
+            vm.send("revisa el resum")
+            idleUntil(20) { !vm.sending.value }
+            val group = vm.msgs.value.mapNotNull { it.work }.single()
+            assertEquals(7L, group.runId)
+            assertFalse(group.running)
+            assertEquals(4506000L, group.ended - group.started)
+            assertEquals(1800000L, group.waitMs)
+            assertTrue(vm.msgs.value.any { it.text == RunServer.ANSWER })
+            assertTrue(errors(vm).isEmpty())
+        }
+    }
+
     @Test fun `un servidor que no es resol dona el missatge de connexio i no l'adreca`() {
         val vm = GregalViewModel(ApplicationProvider.getApplicationContext<Application>())
         val msg = vm.requestMessage(UnknownHostException("Unable to resolve host \"casa.example.net\": No address associated with hostname"))
@@ -111,7 +139,7 @@ class CodeTurnBackgroundTest {
      * Servidor v2 mínim amb un sol torn (id 7). Les primeres [dropEvents]
      * consultes del registre es tallen sense resposta, com quan no hi ha xarxa.
      */
-    private class RunServer(dropEvents: Int) : AutoCloseable {
+    private class RunServer(dropEvents: Int, timed: Boolean = false) : AutoCloseable {
         companion object {
             const val EARLY = "Començo per llegir el codi."
             const val ANSWER = "Fet: tot llest."
@@ -125,7 +153,13 @@ class CodeTurnBackgroundTest {
         /** El servidor diu que el torn encara corre (GET /api/active). */
         val active = AtomicBoolean(false)
         private val firstPageServed = AtomicBoolean(false)
-        private val events = listOf(
+        private val events = if (timed) listOf(
+            """{"id":1,"run_id":7,"at":"2026-02-12T23:10:02Z","kind":"run_started"}""",
+            """{"id":2,"run_id":7,"at":"2026-02-12T23:12:30Z","kind":"approve_request","payload":{"key":"t1","name":"read"}}""",
+            """{"id":3,"run_id":7,"at":"2026-02-12T23:42:30Z","kind":"approve_timeout"}""",
+            """{"id":4,"run_id":7,"at":"2026-02-13T00:25:08Z","kind":"assistant","text":"$ANSWER"}""",
+            """{"id":5,"run_id":7,"at":"2026-02-13T00:25:08Z","kind":"run_completed"}""",
+        ) else listOf(
             """{"id":1,"session_id":"mobil","run_id":7,"kind":"assistant","text":"$EARLY"}""",
             """{"id":2,"session_id":"mobil","run_id":7,"kind":"assistant","text":"$ANSWER"}""",
             """{"id":3,"session_id":"mobil","run_id":7,"kind":"run_completed","text":""}""",

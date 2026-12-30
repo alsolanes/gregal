@@ -27,3 +27,23 @@ func TestScreenshotPageDeDebo(t *testing.T) {
 		t.Fatalf("%d imatges, sortida:\n%s", len(imgs), out)
 	}
 }
+
+func TestScreenshotPageAsyncLandscape(t *testing.T) {
+	dir := t.TempDir()
+	html := `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Loading</title>
+	<script>
+	setTimeout(() => document.title = 'Loaded', 600)
+	addEventListener('resize', () => {
+		if (innerWidth === 844 && innerHeight === 390 && document.title === 'Loaded') {
+			setTimeout(() => document.title = 'Ready 844', 90)
+		}
+	})
+	</script>`
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte(html), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, imgs, err := ScreenshotPage(t.Context(), ScreenshotArgs{Target: "page", Path: dir, Width: 844, Height: 390, WaitMS: 950})
+	if err != nil || len(imgs) != 1 || !strings.Contains(out, "Ready 844") || !strings.Contains(out, "844 px wide × 390 px high (phone emulation)") {
+		t.Fatalf("%v: %s (%d images)", err, out, len(imgs))
+	}
+}

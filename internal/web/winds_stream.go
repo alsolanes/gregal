@@ -972,6 +972,9 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	case res.parcial:
 		done["outcome"] = "partial"
 	}
+	if req.Persistent && done["outcome"] == "done" && !courtesy {
+		s.nameAfterReply(hist.name, len(podaHistorialVent(history)))
+	}
 	if done["outcome"] == "done" && !drafting && !req.Autonomous && !isContinue {
 		if brief := s.skillOffer(msg, written, work, res.hist); brief != "" {
 			done["skillBrief"] = brief

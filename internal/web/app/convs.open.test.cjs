@@ -247,3 +247,19 @@ test('new drafts are reachable, escaped, filterable and never mark the old conve
   convs.updateLiveSessions([{id:'default',conversation:'saved'},{id:'beta',conversation:'sent'}]);
   assert.equal(box.hidden,true);
 });
+
+test('a late conversation title repaints the list without a session switch or an extra fetch', async () => {
+  const { convs } = await loadConvs();
+  let draws = 0;
+  convs.draw = () => { draws++; };
+  convs.items = [{ name: 'abc', title: 'Torna-hi' }, { name: 'other', title: 'Custom' }];
+  const live = { id: 'tab', conversation: 'abc', title: 'Custom tab' };
+  convs.updateLiveSessions([live]);
+  assert.equal(convs.items[0].title, 'Torna-hi');
+  live.conversation_title = 'Menú del novembre';
+  convs.updateLiveSessions([live]);
+  convs.updateLiveSessions([live]);
+  assert.equal(convs.items[0].title, 'Menú del novembre');
+  assert.equal(convs.items[1].title, 'Custom');
+  assert.equal(draws, 2);
+});

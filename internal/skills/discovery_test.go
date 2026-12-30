@@ -324,3 +324,19 @@ func TestDesktopCodeHelp(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionDurationAndOwnerPreviewDiscovery(t *testing.T) {
+	for q, want := range map[string]string{
+		"Cal confirmar la prova obligatòria d’un objectiu en segon pla?":                "persistent",
+		"Per què surt el primer missatge com a títol del xat?":                          "sessions",
+		"How does Gregal choose a session title?":                                       "sessions",
+		"Per què hi posa sis hores de feina si el mòbil estava desconnectat?":           "sessions",
+		"Com obro la web que acabo de fer sense publicar-la?":                           "webs",
+		"How do I open a private preview from chat?":                                    "webs",
+		"Puc fer una captura horitzontal si no tinc permís per al navegador compartit?": "webs",
+	} {
+		if !strings.Contains(ProductBrief(q), "gregal-"+want+":") {
+			t.Errorf("missing %s guide for %q", want, q)
+		}
+	}
+}

@@ -132,7 +132,7 @@ object WebPreviewLogic {
         val b = base.trimEnd('/')
         if (b.isEmpty()) return url
         if (url.startsWith("/") && !url.startsWith("//")) return b + url
-        val m = Regex("""^https?://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(/(?:f|p|apps|w|share|api/winds/image)(?:/|\?|$).*)$""", RegexOption.IGNORE_CASE).find(url)
+        val m = Regex("""^https?://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(/(?:f|p|apps|w|wp|share|api/winds/image)(?:/|\?|$).*)$""", RegexOption.IGNORE_CASE).find(url)
         return if (m != null) b + m.groupValues[3] else url
     }
 

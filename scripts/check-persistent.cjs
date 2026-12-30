@@ -127,10 +127,18 @@ async function test(){
       };
     });
     const panel=p.locator('.pr-panel');
-    const rail=p.locator('[data-rail=persistent]:visible').first();
+    const openTasks=async()=>{
+      await p.locator('.space-trigger:visible').first().click();
+      await p.locator('#spaceMenu [data-rail=persistent]').click();
+    };
     const ui=s=>panel.locator(s);
     const btn=name=>panel.getByRole('button',{name,exact:true});
-    const newTask=async()=>{await ui('.pr-new').click();await ui('.pr-form').waitFor()};
+    const options=async()=>{
+      await ui('.pr-form').waitFor();
+      const more=ui('.pr-extra:not([open]) > summary');
+      if(await more.count())await more.click();
+    };
+    const newTask=async()=>{await ui('.pr-new').click();await options()};
     const post=async(button,action)=>{
       const response=p.waitForResponse(r=>r.url().endsWith('/api/persistent')&&r.request().method()==='POST'&&r.request().postDataJSON().action===action);
       await button.click();
@@ -155,11 +163,13 @@ async function test(){
         await dropdown.selectOption({value});
       }
     };
+    const inspect=()=>ui('.pr-form').getByRole('checkbox',{name:'Només mirar, sense canviar res'}).check();
     const start=async(scope,task,check)=>{
-      await ui(`[data-scope=${scope}]`).click();
+      await ui(scope==='draft'?'[data-scope=draft]':'[data-scope=code]').click();
+      if(scope==='inspect')await inspect();
       if(check){
         await ui('.pr-shell').selectOption({value:check});
-        await ui('.pr-check-only input').check();
+        await ui('.pr-form').getByRole('checkbox',{name:'Verifica sense eines d’edició'}).check();
         assert.match(await ui('.pr-help').textContent(),/pot executar codi/);
         for(const w of [320,390,1360])await resize(w,880);
       }
@@ -180,8 +190,9 @@ async function test(){
     };
     const api=async(path='',extra={})=>fetch(fixture.origin+'/api/persistent'+path,{...extra,headers:{Origin:fixture.origin,...extra.headers}});
     await p.goto(fixture.origin+'/codi/');
-    await p.locator('#persistentEntry').click();
-    await ui('.pr-form').waitFor();
+    // The top indicator is only shown for a running task.
+    await openTasks();
+    await options();
     await ui('[data-scope=draft]').click();
     await ui('.pr-objective').fill('Redacta una invitació per visitar el far de Roses.');
     await choose();
@@ -230,7 +241,7 @@ async function test(){
     let releaseList;
     const pendingList=new Promise(resolve=>{releaseList=resolve});
     await p.route('**/api/persistent',async route=>{await pendingList;await route.continue()},{times:1});
-    await rail.click();
+    await openTasks();
     try {assert.equal(await ui('.pr-new').isDisabled(),true);}
     finally {releaseList();}
     await newTask();
@@ -282,7 +293,7 @@ async function test(){
     await ui('[data-scope=code]').click();
     await ui('.pr-shell').selectOption({value:'none'});
     assert.match(await ui('.pr-help').textContent(),/Terminal desactivada/);
-    await ui('[data-scope=inspect]').click();
+    await inspect();
     assert.equal(await ui('.pr-shell').isVisible(),false);
     fs.writeFileSync(path.join(fixture.cwd,'check.test.cjs'),`const test=require('node:test');test('text',()=>{require('node:assert').equal(require('node:fs').readFileSync('salutacio.txt','utf8'),'El far de Roses');});`);
     const checked=await start('code','Comprova la salutació de salutacio.txt i valida el resultat amb Node.','node --test');
@@ -341,7 +352,7 @@ async function test(){
     await p.goto('about:blank');
     await fixture.stop();await fixture.start();
     await p.goto(fixture.origin+'/codi/');
-    await rail.click();
+    await openTasks();
     await ui('.pr-task').filter({hasText:'descarta.txt'}).first().click();
     await ui('.pr-status .pr-state.paused').waitFor();
     assert.equal(await ui('.pr-permission').count(),0);

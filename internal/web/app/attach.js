@@ -6,6 +6,7 @@
 // projecte» sense haver d'enumerar-li els fitxers un per un.
 import { t as T } from './i18n.js';
 import { office, uploadDocument } from './office.js';
+import { openChatWebsite } from './webs.js';
 
 const $ = id => document.getElementById(id);
 const G = () => window.gregal;
@@ -21,6 +22,7 @@ async function j(url) {
 export const attach = {
   box: null,
   init() {
+    document.addEventListener('click', openChatWebsite);
     // Enllaços a documents de Gregal (el PDF que ha fet un vent): l'API vol
     // la clau, o sigui que es baixen per fetch i no navegant-hi.
     document.addEventListener('click', e => {

@@ -2,10 +2,16 @@ package web
 
 import (
 	"context"
-	"gregal/internal/agent"
-	"gregal/internal/llm"
+	"encoding/json"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
+
+	"gregal/internal/agent"
+	"gregal/internal/config"
+	"gregal/internal/llm"
+	"gregal/internal/runs"
 )
 
 func TestFollowThroughPrivateTurn(t *testing.T) {
@@ -14,7 +20,7 @@ func TestFollowThroughPrivateTurn(t *testing.T) {
 	defer cancel()
 	h := []llm.Message{{Role: "system", Content: "rules"}, {Role: "user", Content: "task"}}
 	f := followFor(ctx)
-	if followFor(base) != nil || f.prompt(h)[0].Content == "rules" || h[0].Content != "rules" {
+	if followFor(base) != nil || !strings.Contains(f.prompt(h)[0].Content, "Do not republish") || h[0].Content != "rules" {
 		t.Fatal("scope")
 	}
 	for _, msg := range []string{"", "input?", "BLOCKED: input"} {
@@ -66,5 +72,61 @@ func TestFollowThroughNoReplay(t *testing.T) {
 	h = append(h, llm.Message{Role: "user", Content: "send again"})
 	if repeatsFollowCall(h, []llm.ToolCall{call}) {
 		t.Fatal("previous turn")
+	}
+}
+
+func TestRunStartedRecordsTheRequestedPersistentMode(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	s := goalTestServer(t)
+	for _, persistent := range []bool{true, false} {
+		base := s.Hub().eventStore.Cursor()
+		b, _ := json.Marshal(map[string]any{"task": "Hola", "persistent": persistent})
+		rec := v2Do(t, s, http.MethodPost, "/api/v2/runs", string(b))
+		if rec.Code != http.StatusAccepted {
+			t.Fatal(rec.Code, rec.Body.String())
+		}
+		var out struct{ Run struct{ ID int64 } }
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		waitRunState(t, s, out.Run.ID, runs.Completed)
+		page, err := s.Hub().eventStore.After(base, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen := false
+		for _, e := range page {
+			if e.RunID != int(out.Run.ID) || e.Kind != "run_started" {
+				continue
+			}
+			var payload map[string]any
+			if err := json.Unmarshal(e.Payload, &payload); err != nil {
+				t.Fatal(err)
+			}
+			if payload["task"] != "Hola" || (payload["persistent"] == true) != persistent {
+				t.Fatal("missing or stale mode", payload)
+			}
+			seen = true
+		}
+		if !seen {
+			t.Fatal("missing run_started")
+		}
+	}
+}
+
+func TestTurnLogIncludesEffortForAgentAndWind(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	for _, kind := range []string{"agent", "wind"} {
+		ctx, cancel := withFollow(t.Context(), 5)
+		for _, src := range []context.Context{ctx, t.Context()} {
+			tl := startTurnLog(kind, "account", config.Role{})
+			tl.withUsage(src)
+			tl.finish(nil, false, false, nil)
+		}
+		cancel()
+	}
+	lines := readTurnLog(t)
+	if len(lines) != 4 || !lines[0].Persistent || lines[1].Persistent || !lines[2].Persistent || lines[3].Persistent {
+		t.Fatal("missing or stale effort setting", lines)
 	}
 }

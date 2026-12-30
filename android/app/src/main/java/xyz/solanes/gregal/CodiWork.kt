@@ -109,7 +109,11 @@ fun CodiWorkGroup(work: WorkGroup, activity: Activity?, statusLine: String, lang
     var open by remember { mutableStateOf(false) }
     // Un torn que falla es queda obert: el que interessa és veure on.
     LaunchedEffect(work.failed, running) { if (!running) open = work.failed }
-    val total = if (running) elapsedMs(work.started, true) else work.ended - work.started
+    val total = when {
+        !running -> work.ended - work.started
+        activity?.key == "net" -> 0L // A disconnected phone cannot tell if the server is still working.
+        else -> elapsedMs(work.started, true)
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp).animateContentSize(spring(stiffness = 600f)).testTag("work-group")) {
         if (running) {
             if (work.todos.isNotEmpty()) CodiTodos(work.todos, lang)
@@ -128,7 +132,8 @@ fun CodiWorkGroup(work: WorkGroup, activity: Activity?, statusLine: String, lang
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (work.failed) { Box(Modifier.size(6.dp).background(Red, CircleShape)); Spacer(Modifier.width(8.dp)) }
-            Text(workSummary(work, total, lang), style = CodiRow, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(workSummary(work, total, lang), modifier = Modifier.weight(1f, fill = false),
+                style = CodiRow, color = Muted, maxLines = if (work.waitMs >= 1000L) 2 else 1, overflow = TextOverflow.Ellipsis)
             if (work.steps.isNotEmpty()) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Faint,
                 modifier = Modifier.size(18.dp).rotate(chevron))
         }
@@ -151,7 +156,11 @@ fun CodiWorkGroup(work: WorkGroup, activity: Activity?, statusLine: String, lang
 
 /** «Ha treballat 6s · 3 eines · 1 error» (o «S'ha aturat després de 6s»). */
 internal fun workSummary(work: WorkGroup, totalMs: Long, lang: String): String {
-    val parts = mutableListOf(tr(lang, if (work.failed || work.stopped) "app.work.failed" else "app.work.done", shortDuration(totalMs)))
+    val wait = work.waitMs.coerceIn(0L, totalMs.coerceAtLeast(0L))
+    val active = (totalMs - wait).coerceAtLeast(0L)
+    val workTime = if (active in 1..499L) "<1s" else shortDuration(active + 500L)
+    val parts = mutableListOf(tr(lang, if (work.failed || work.stopped) "app.work.failed" else "app.work.done", workTime))
+    if (wait >= 1000L) parts += tr(lang, "app.work.waited", shortDuration(wait + 500L))
     val tools = work.toolCount
     if (tools == 1) parts += tr(lang, "app.work.tool1") else if (tools > 1) parts += tr(lang, "app.work.tools", tools)
     else if (work.steps.size > 1) parts += tr(lang, "app.work.steps", work.steps.size)

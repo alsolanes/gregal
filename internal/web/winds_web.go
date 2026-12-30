@@ -97,13 +97,8 @@ func saveWindHistory(s *Server, w companion.Wind, history []llm.Message) error {
 
 func saveWindHistoryTo(s *Server, w companion.Wind, name string, history []llm.Message) error {
 	title := "Company — " + w.Name
-	if name != "company-"+w.ID {
-		for _, msg := range history {
-			if msg.Role == "user" && msg.Content != "" {
-				title = oneLine(msg.Content, 70)
-				break
-			}
-		}
+	if topic := session.SubjectFrom(history); topic != "" {
+		title = topic
 	}
 	_, err := session.SaveSession(s.sessDir(), session.Session{
 		Name:  name,
@@ -213,6 +208,7 @@ func (s *Server) clearWindHistory(wind companion.Wind, hist *windHistoryEntry) e
 	if err := saveWindHistoryTo(s, wind, hist.name, nil); err != nil {
 		return err
 	}
+	s.forgetConversationTitle(hist.name)
 	hist.messages = nil
 	hist.gen++
 	return nil

@@ -555,9 +555,10 @@ function intoWorkGroup(el) {
 function paintWorkGroup(g, o) {
   if (!g) return;
   g.dataset.wg = JSON.stringify(o);
+  g.classList.toggle("has-wait", o.waitMs >= 1000);
   const tools = +o.tools || 0;
   const label = o.running ? gregalT('work.running')
-    : o.ms > 0 ? gregalT(o.failed || o.stopped ? 'work.stopped' : 'work.done').replace('{t}', durada(o.ms))
+    : o.ms > 0 || o.waitMs > 0 ? gregalT(o.failed || o.stopped ? 'work.stopped' : 'work.done').replace('{t}', o.ms > 0 && o.ms < 500 ? '<1s' : durada(o.ms))
     : gregalT('work.steps');
   g.querySelector('.wg-label').textContent = label;
   // El temps en marxa (pintaTurnBar el posa al dia cada segon); acabat, ja el
@@ -589,6 +590,7 @@ function paintWorkGroup(g, o) {
   }
   // La velocitat (PP/TG) ja surt al peu del compositor: aquí només en passar-hi.
   meta.textContent = tools ? (tools === 1 ? gregalT('ui.toolsCountOne') : gregalT('ui.toolsCount').replace('{n}', tools)) : '';
+  if (o.waitMs >= 1000) meta.textContent = [gregalT('work.waited').replace('{t}', durada(o.waitMs)), meta.textContent].filter(Boolean).join(' · ');
   meta.title = o.speed ? gregalT('ui.speed.average').replace('{v}', o.speed).replace('{n}', o.calls || 0) + '\n' + gregalT('ui.speed.help') : '';
 }
 document.addEventListener('gregal:idioma', () => {
@@ -2481,11 +2483,21 @@ async function doAgent(task, resumed) {
   setSending(true);
   if (task === undefined) { input.value=''; input.dispatchEvent(new Event('input')); input.style.height='auto'; }
   if (!resumed) add('u','', imgsHTML(imgs) + md(text));
-  const turnStart = Date.parse(resumed?.active?.started_at || '') || Date.now();
+  const turnStart = Date.now();
+  const clock = resumed?.restored?.clock || window.gregalRuns?.createRunClock?.(resumed?.active);
   let workGroup = resumed?.restored?.workGroup || beginWorkGroup();
   const closeWorkGroup = failed => {
     if (runSession === (window.gregalSession || 'default') && chatVisible()) setActivity(null);
-    if (turnGroup === workGroup) endWorkGroup({ ms: Date.now() - turnStart, tools, failed });
+    const elapsed = clock?.summary();
+    if (turnGroup === workGroup) {
+      endWorkGroup({ ...(elapsed || { ms: resumed ? 0 : Date.now() - turnStart }), tools, failed });
+    } else if (elapsed && workGroup?.dataset.wg) {
+      // The reply can precede the terminal record. Refresh just this receipt.
+      const prior = JSON.parse(workGroup.dataset.wg);
+      if (!prior.running && (prior.ms !== elapsed.ms || prior.waitMs !== elapsed.waitMs || (failed && !prior.failed))) {
+        paintWorkGroup(workGroup, { ...prior, ...elapsed, failed: prior.failed || failed });
+      }
+    }
   };
   setActivity('model', gregalT('act.now.model'));
   if (!resumed) {
@@ -2531,11 +2543,7 @@ async function doAgent(task, resumed) {
       }
       const interactive = ev === 'approve_request' || ev === 'question_request';
       if (/^(approve|question)_(resolved|timeout)$/.test(ev)) {
-        const pending = pendingInteractions.get(runSession);
-        if (pending && (d.key ? pending.value.key === d.key : d.call_id && pending.value.call_id === d.call_id)) {
-          pendingInteractions.delete(runSession); paintPendingTitle();
-        }
-        settleDecision(runSession, ev, d);
+        settleRunPrompts(runSession, ev, d);
         if (ev.endsWith('_resolved')) return;
       }
       if (runSession !== currentSession() || window.gregalPanels?.sessions.isLoading?.(runSession) || (interactive && !chatVisible())) {
@@ -2550,11 +2558,6 @@ async function doAgent(task, resumed) {
           paintPendingTitle();
           window.gregalPanels?.sessions.render();
           notify(notifyTitle(runSession, gregalT('notify.needsAnswer')), (notifyTitle(runSession, '') ? gregalT('notify.needsAnswer') + ' · ' : '') + (d.query || d.name || ''), 'session:' + runSession);
-        }
-        if (ev === 'approve_timeout' || ev === 'question_timeout' || ev === 'done' || ev === 'error') {
-          pendingInteractions.delete(runSession);
-          paintPendingTitle();
-          window.gregalPanels?.sessions.render();
         }
         if (ev === 'done') notifyDone(runSession, d.reply, gregalT('act.tasca.fet'));
         if (ev === 'error') notify(notifyTitle(runSession, 'Gregal') + ' · error', d.message || gregalT('notify.taskInterrupted'), 'session:' + runSession);
@@ -2655,7 +2658,7 @@ async function doAgent(task, resumed) {
         sys(gregalT('ui.escalat') + d.message);
         activityItem('model',d.from+' → '+d.to,gregalT('act.autoEscalated'),'warn'); refresh();
       } else if(ev==='approve_timeout'){
-        sys(gregalT('ui.permis.timeout').replace('{n}', d.name));
+        sys(gregalT('ui.permis.timeout').replace('{n}', d.name || gregalT('actk.tool')));
         activityItem('permís',d.name,gregalT('act.timeoutDenied'),'bad');
         notify(gregalT('notify.permDenied'), d.name + gregalT('notify.noAnswerInTime'), 'session:' + runSession);
       } else if(ev==='review'){
@@ -2761,6 +2764,7 @@ async function doAgent(task, resumed) {
     };
     onRunEvent.finishSummary = finishSummary;
     onRunEvent.summaryEvents = resumed?.restored?.summaryEvents;
+    onRunEvent.clock = clock;
     onRunEvent.flushPending = () => {
       const events = deferredEvents.splice(0);
       replayingEvents = true;
@@ -3135,10 +3139,25 @@ function alwaysLabel(d) {
 const pendingApprovals = new Map();
 const decisions = new Set();
 
+function matchesRunPrompt(event, data, kind, key, call) {
+  if (!event.startsWith(kind + '_')) return false;
+  if (data.key && key) return data.key === key;
+  if (data.call_id && call) return data.call_id === call;
+  // Older servers omitted both IDs on timeouts. Never infer an approval.
+  return event.endsWith('_timeout') && !data.key && !data.call_id;
+}
+function settleRunPrompts(session, event, data) {
+  const pending = pendingInteractions.get(session);
+  if (pending && matchesRunPrompt(event, data, pending.event.split('_')[0], pending.value.key, pending.value.call_id)) {
+    pendingInteractions.delete(session);
+    paintPendingTitle();
+    window.gregalPanels?.sessions.render();
+  }
+  settleDecision(session, event, data);
+}
 function settleDecision(session, event, data) {
   for (const q of decisions) {
-    if (q.session !== session || !event.startsWith(q.kind + '_')) continue;
-    if (data.key ? q.key !== data.key : !data.call_id || q.call !== data.call_id) continue;
+    if (q.session !== session || !matchesRunPrompt(event, data, q.kind, q.key, q.call)) continue;
     q.resolve(event.endsWith('timeout') ? 'expired' : 'confirmed', data);
   }
 }

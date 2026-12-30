@@ -538,3 +538,52 @@ test('a stalled cancel request times out independently of the final result',asyn
   await done;
   assert.deepEqual(seen.filter(e=>e[0]==='assistant'),[['assistant','final']]);
 });
+
+test('waits and late mobile or desktop replay use the server clock once', async () => {
+  const { createRunClock, durableToAgent } = await module();
+  const at = ms => new Date(Date.UTC(2026, 4, 5) + ms).toISOString();
+  const row = (id, kind, ms, run_id = 12) => ({ id, kind, at: at(ms), run_id });
+  const first = [row(1, 'run_started', 0), row(2, 'approve_request', 1173000)];
+  const clock = createRunClock({ id: 12 }, first);
+  const on = () => {};
+  on.clock = clock;
+  assert.equal(clock.summary(), null);
+  durableToAgent(row(3, 'approve_timeout', 2973001), on);
+  durableToAgent(row(4, 'run_completed', 25000000, 13), on);
+  assert.equal(clock.summary(), null);
+  durableToAgent(row(5, 'done', 4505831), on);
+  assert.deepEqual({ ...clock.summary() }, { ms: 2705830, waitMs: 1800001 });
+  durableToAgent(row(3, 'approve_timeout', 2973001), on);
+  durableToAgent(row(6, 'run_completed', 4505900), on);
+  assert.deepEqual({ ...clock.summary() }, { ms: 2705899, waitMs: 1800001 });
+  const cancelled = createRunClock({ id: 12, started_at: at(0) }, [
+    row(1, 'question_request', 500), row(2, 'question_resolved', 1500),
+    row(3, 'approve_request', 3000), row(4, 'run_cancelled', 5000),
+  ]);
+  assert.deepEqual({ ...cancelled.summary() }, { ms: 2000, waitMs: 3000 });
+  assert.equal(createRunClock({}, [row(1, 'done', 4000)]).summary(), null);
+});
+
+test('deadline and remote replies reach only their own prompt and never generate another approval', async () => {
+  const { durableToAgent } = await module();
+  const live = { retired: [], pendingInteractions: new Map(), decisions: new Set(), window: {gregalSession: 'a'},
+    paintPendingTitle() {}, turnPhase: 'working' };
+  const main = fs.readFileSync(path.join(__dirname, 'app', 'main.js'), 'utf8');
+  vm.runInNewContext(main.slice(main.indexOf('function matchesRunPrompt('), main.indexOf('function askApprove(')), live);
+  for (const [session, key, kind] of [['a','mine','approve'], ['b','mine','approve'], ['a','two','question']]) {
+    const prompt = { session, key, call: key, kind,
+      resolve() { live.retired.push(session + key); live.decisions.delete(prompt); } };
+    live.decisions.add(prompt);
+  }
+  live.pendingInteractions.set('a', {event:'question_request', value:{key:'two'}});
+  const on = (kind, data) => live.settleRunPrompts('a', kind, data);
+  durableToAgent({kind:'approve_timeout', payload:{call_id:'previous'}}, on);
+  assert.deepEqual(live.retired, []);
+  durableToAgent({kind:'approve_timeout', payload:{call_id:'mine'}}, on);
+  assert.deepEqual(live.retired, ['amine']);
+  assert.equal(live.pendingInteractions.size, 1);
+  durableToAgent({kind:'question_resolved', payload:{key:'two'}}, on);
+  assert.equal(live.pendingInteractions.size, 0);
+  assert.deepEqual(live.retired, ['amine','atwo']);
+  assert.equal(live.decisions.size, 1);
+});

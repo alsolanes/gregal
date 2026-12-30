@@ -694,14 +694,14 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
     }
 
     /** Llegeix events persistents posteriors al cursor, filtrats per sessió. */
-    fun getEvents(after: Long, limit: Int = 100, session: String = sessioApp): EventsPage {
+    fun getEvents(after: Long, limit: Int = 100, session: String = sessioApp, runId: Long = 0L): EventsPage {
         val path = "/api/v2/events?after=$after&limit=$limit&session=" +
-            URLEncoder.encode(session, "UTF-8")
+            URLEncoder.encode(session, "UTF-8") + if (runId > 0) "&run_id=$runId" else ""
         val root = getAs<EventsDto>(path)
         val events = root.events.map { e ->
             val d = GregalJson.decodeFromJsonElement<DurableEventDto>(e)
             DurableEvent(
-                id = d.id, sessionId = d.sessionId, runId = d.runId, kind = d.kind, text = d.text,
+                id = d.id, sessionId = d.sessionId, runId = d.runId, kind = d.kind, text = d.text, at = d.at,
                 payload = structuredInteractivePayload(e.toString()).ifEmpty { rawPayload(e["payload"]) },
             )
         }
@@ -730,7 +730,8 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
     /** El torn ve dins de `run` o és l'objecte sencer (servidors antics). */
     private fun runOf(root: JsonObject): RunV2 {
         val o = GregalJson.decodeFromJsonElement<RunDto>(root["run"] as? JsonObject ?: root)
-        return RunV2(id = o.id, state = o.state, session = o.session, workspace = o.workspace, error = o.error)
+        return RunV2(id = o.id, state = o.state, session = o.session, workspace = o.workspace, error = o.error,
+            startedAt = o.startedAt, finishedAt = o.finishedAt)
     }
 
     /** Esborra una conversa (DELETE /api/sessions?name=). */
@@ -2070,11 +2071,14 @@ internal class SessionDto(
 @Serializable
 internal class RunDto(
     val id: Long = 0L, val state: String = "", val session: String = "", val workspace: String = "", val error: String = "",
+    @SerialName("started_at") val startedAt: String = "",
+    @SerialName("finished_at") val finishedAt: String = "",
 )
 
 @Serializable
 internal class DurableEventDto(
     val id: Long = 0L,
+    val at: String = "",
     @SerialName("session_id") val sessionId: String = "",
     @SerialName("run_id") val runId: Long = 0L,
     val kind: String = "", val text: String = "",

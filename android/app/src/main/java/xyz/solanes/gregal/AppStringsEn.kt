@@ -971,6 +971,8 @@ val STR_APP_EN: Map<String, String> = mapOf(
     "app.work.reconnecting" to "Reconnecting…",
     "app.work.stopping" to "Stopping…",
     "app.work.done" to "Worked for %s",
+    "app.chat.openSiteError" to "Could not open the site. Check your account and try again from Websites.",
+    "app.work.waited" to "%s waiting for input",
     "app.work.failed" to "Stopped after %s",
     "app.work.tools" to "%d tools",
     "app.work.tool1" to "1 tool",

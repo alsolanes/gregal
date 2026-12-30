@@ -37,7 +37,7 @@ type Session struct {
 	// torns del servidor web perquè es pugui recuperar després d'un reinici.
 	SessionID string `json:"session_id,omitempty"`
 	LastRunID int64  `json:"last_run_id,omitempty"`
-	// Title és el nom llegible de la conversa, tret del primer missatge.
+	// Title és el nom llegible de la conversa, abans tret del primer missatge.
 	// Name continua sent l'identificador del fitxer: les sessions d'abans
 	// no en tenen i el llistat hi posa el Name.
 	Title     string    `json:"title,omitempty"`
@@ -86,6 +86,7 @@ var titlePhoto = regexp.MustCompile(`!\[[^\]\n]*\]\(gregal-image:[^)\s]+\)[ \t]*
 // StripPhotos is the text without the photos it carries.
 func StripPhotos(text string) string { return titlePhoto.ReplaceAllString(text, "") }
 
+var privateTitlePath = regexp.MustCompile(`^(?:p|w|wp|f|apps|share)/`)
 var titlePage = regexp.MustCompile(`^\pL[\pL0-9._-]{0,22}$`)
 
 // CompactTitleLinks keeps a useful source name before a generated title
@@ -100,7 +101,7 @@ func CompactTitleLinks(text string) string {
 		host := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
 		path := strings.Trim(u.EscapedPath(), "/")
 		page := path[strings.LastIndexByte(path, '/')+1:]
-		if titlePage.MatchString(page) && !strings.HasPrefix(path, "p/") && !strings.HasPrefix(path, "w/") && !strings.HasPrefix(page, "index.") {
+		if titlePage.MatchString(page) && !privateTitlePath.MatchString(path) && !strings.HasPrefix(page, "index.") {
 			if host == "localhost" || host == "127.0.0.1" || host == "::1" {
 				host = page
 			} else {
@@ -237,7 +238,7 @@ func SaveSession(dir string, s Session) (string, error) {
 		s.Version = 1
 	}
 	if s.Title == "" {
-		s.Title = TitleFrom(s.Convo)
+		s.Title = SubjectFrom(s.Convo)
 	}
 	if s.SavedAt.IsZero() {
 		s.SavedAt = time.Now()
@@ -313,10 +314,10 @@ func ListMatching(dir string, match func(string) bool) ([]Info, error) {
 			continue
 		}
 		title := s.Title
-		if title == "" {
-			// Sessions d'abans del títol, o desades sense cap missatge
-			// d'usuari: se'n treu un del contingut si es pot.
-			title = TitleFrom(s.Convo)
+		// Old saves carry the very first prompt. Refresh the display
+		// label without rewriting files or overriding a custom title.
+		if title == "" || title == TitleFrom(s.Convo) {
+			title = SubjectFrom(s.Convo)
 		}
 		info := Info{
 			Name:      s.Name,

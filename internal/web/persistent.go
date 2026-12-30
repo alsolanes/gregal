@@ -298,6 +298,18 @@ func (d persistentDetail) summary() persistentSummary {
 	return persistentSummary{d.ID, task, d.Spec.Scope, d.Result.Status, d.Phase, d.Updated, d.Approval != nil}
 }
 
+// A required check can run arbitrary project code. With "ask before
+// changes" the user must confirm it even if the shell recognises its name
+// as a test command. Keep explicit denials and other access levels intact.
+func persistentDecision(policy *agent.Policy, mode, check string, call llm.ToolCall) string {
+	name := call.Function.Name
+	d, _ := policy.Decide(mode, name, call.Function.Arguments)
+	if d == "allow" && name == "bash" && check != "" && check != "none" && policy.AskEdits && mode != agent.ModeAutonomous {
+		return "ask"
+	}
+	return d
+}
+
 func (p *persistentJobs) approve(ctx context.Context, j *persistentJob, c llm.ToolCall, why string, timeout time.Duration) bool {
 	p.mu.Lock()
 	if j.stop != "" || ctx.Err() != nil || j.pending != nil {
@@ -370,12 +382,14 @@ func (p *persistentJobs) start(q *runs.Queue, path string, c persistentContext, 
 		outcome := agent.RunPersistent(ctx, llm.New(), &c.cfg, rec.Spec, agent.PersistentOptions{
 			DraftWind: c.draftWind, Seed: rec.Result, Dir: rec.Workspace, Worker: c.roles[rec.Spec.Scope], Reviewer: c.roles["reviewer"],
 			Approve: func(ctx context.Context, call llm.ToolCall, why string) bool {
-				// The same rule as in chat: what the chosen level already
-				// allows runs, everything else waits for the person.
-				if d, _ := policy.Decide(c.mode, call.Function.Name, call.Function.Arguments); d == "allow" {
+				switch persistentDecision(policy, c.mode, rec.Spec.Check, call) {
+				case "allow":
 					return ctx.Err() == nil
+				case "ask":
+					return p.approve(ctx, j, call, why, c.cfg.ApprovalTimeout())
+				default:
+					return false
 				}
-				return p.approve(ctx, j, call, why, c.cfg.ApprovalTimeout())
 			},
 			Notes: func() []string {
 				p.mu.Lock()

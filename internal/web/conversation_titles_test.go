@@ -35,7 +35,7 @@ func TestConversationsAreNamedOnceTheyHaveASubject(t *testing.T) {
 	}
 	save()
 	list()
-	if body := list(); calls != 1 || !strings.Contains(body, `"title":"Hola"`) || strings.Contains(seen, "/tmp/") {
+	if body := list(); calls != 0 || !strings.Contains(body, `"title":"Hola"`) || strings.Contains(seen, "/tmp/") {
 		t.Fatalf("a greeting: %d calls, saw %q, list %s", calls, seen, body)
 	}
 	convo = append(convo, llm.Message{Role: "user", Content: "Quant costa pintar un pis de 80 metres?"}, llm.Message{Role: "assistant", Content: "Entre 800 i 1.500 €."})
@@ -43,7 +43,7 @@ func TestConversationsAreNamedOnceTheyHaveASubject(t *testing.T) {
 	save()
 	list()
 	save() // a later turn rewrites the file and must not lose the name
-	if body := list(); calls != 2 || !strings.Contains(body, `"title":"Pintar un pis de 80 metres"`) {
+	if body := list(); calls != 1 || strings.Contains(seen, "/tmp/") || !strings.Contains(body, `"title":"Pintar un pis de 80 metres"`) {
 		t.Fatalf("named: %d calls, list %s", calls, body)
 	}
 }

@@ -333,6 +333,7 @@ func (h *Hub) listFor(user *User) []map[string]any {
 	}
 	h.mu.RUnlock()
 	out := make([]map[string]any, 0, len(ids))
+	byDir := make(map[string]map[string]string)
 	for _, id := range ids {
 		s := byID[id]
 		if s == nil {
@@ -370,9 +371,21 @@ func (h *Hub) listFor(user *User) []map[string]any {
 		}
 		s.mu.Unlock()
 		// La capçalera diu el mateix títol que la llista de converses desades.
-		if untitled && saved != "" {
-			if infos, _ := session.ListMatching(dir, func(n string) bool { return n == saved }); len(infos) == 1 && infos[0].Title != "" {
-				item["title"] = infos[0].Title
+		if saved != "" {
+			names, seen := byDir[dir]
+			if !seen {
+				names = s.conversationTitles()
+				byDir[dir] = names
+			}
+			if name := names[saved]; name != "" {
+				item["conversation_title"] = name
+				if untitled {
+					item["title"] = name
+				}
+			} else if untitled {
+				if infos, _ := session.ListMatching(dir, func(n string) bool { return n == saved }); len(infos) == 1 && infos[0].Title != "" {
+					item["title"] = infos[0].Title
+				}
 			}
 		}
 		out = append(out, item)
@@ -385,10 +398,10 @@ func (h *Hub) listFor(user *User) []map[string]any {
 // que l'usuari posi nom a la sessió.
 func firstUserLine(convo []llm.Message) string {
 	for _, m := range convo {
-		if m.Role != "user" {
+		if m.Role != "user" || m.Kind != "" {
 			continue
 		}
-		t := strings.TrimSpace(strings.SplitN(m.Content, "\n", 2)[0])
+		t := strings.TrimSpace(strings.SplitN(session.TopicText(m.Content), "\n", 2)[0])
 		if t == "" {
 			continue
 		}

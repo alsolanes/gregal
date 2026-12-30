@@ -630,6 +630,8 @@ data class RunV2(
     val error: String = "",
     /** Cursor del registre en el moment d'encuar (només submitRun). */
     val cursor: Long = 0L,
+    val startedAt: String = "",
+    val finishedAt: String = "",
 )
 
 data class DurableEvent(
@@ -640,6 +642,7 @@ data class DurableEvent(
     val text: String = "",
     /** JSON estructurat d'una aprovació/pregunta, si el servidor l'envia. */
     val payload: String = "",
+    val at: String = "",
 )
 
 /** Extreu el payload d'una interacció durable en qualsevol forma compatible. */

@@ -149,6 +149,13 @@ func ScreenshotPage(ctx context.Context, a ScreenshotArgs) (string, []string, er
 	if err := b.Navigate(target); err != nil {
 		return "", nil, fmt.Errorf("no s'ha pogut obrir %s: %v", target, err)
 	}
+	if a.WaitMS > 0 {
+		select {
+		case <-ctx.Done():
+			return "", nil, ctx.Err()
+		case <-time.After(time.Duration(min(a.WaitMS, 5000)) * time.Millisecond):
+		}
+	}
 	return pageReport(b, a, target, widths)
 }
 
@@ -160,6 +167,17 @@ func pageReport(b *Browser, a ScreenshotArgs, target string, widths []int) (stri
 	if a.URL == "" {
 		fmt.Fprintf(&out, " (served from %s)", a.Path)
 	}
+	// The page can finish loading (and change its title) during layout.
+	var captures strings.Builder
+	var imgs []string
+	for _, w := range widths {
+		img, note, err := b.ScreenshotAtSize(float64(w), float64(a.Height), -1)
+		if err != nil {
+			return "", nil, err
+		}
+		imgs = append(imgs, img)
+		captures.WriteString("\n- capture" + strings.TrimSuffix(note, " · the browser is back to its normal size; do not click x/y from this image"))
+	}
 	if t, err := b.evalString("document.title"); err == nil && strings.TrimSpace(t) != "" {
 		fmt.Fprintf(&out, " · title «%s»", strings.TrimSpace(t))
 	}
@@ -167,15 +185,7 @@ func pageReport(b *Browser, a ScreenshotArgs, target string, widths []int) (stri
 		out.WriteString("\n- no <meta name=\"viewport\">: phones lay it out as a 980 px desktop page shrunk to fit, so text is tiny; " +
 			"add <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> if it should work on a phone")
 	}
-	var imgs []string
-	for _, w := range widths {
-		img, note, err := b.ScreenshotAtWidth(float64(w))
-		if err != nil {
-			return "", nil, err
-		}
-		imgs = append(imgs, img)
-		out.WriteString("\n- capture" + strings.TrimSuffix(note, " · the browser is back to its normal size; do not click x/y from this image"))
-	}
+	out.WriteString(captures.String())
 	if c, err := b.Console(true); err == nil {
 		if strings.HasPrefix(c, "No console messages") {
 			out.WriteString("\n- console: no errors or warnings")

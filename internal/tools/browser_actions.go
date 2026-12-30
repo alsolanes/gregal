@@ -406,6 +406,8 @@ func viewportSize(width, height float64) (w, h int, mobile bool) {
 	w, h, mobile = viewportFor(width)
 	if height >= 200 && height <= 2560 {
 		h = int(height)
+		// A phone on its side still has touch input and a mobile viewport.
+		mobile = mobile || (w < 1024 && h < 600)
 	}
 	return
 }

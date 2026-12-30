@@ -322,3 +322,52 @@ func TestProjectMemoryAccounts(t *testing.T) {
 	r.api("anna", "POST", path, write, 409)
 	r.api("anna", "POST", path, `{"project":"invalid"}`, 400)
 }
+
+func redeemChatTicket(t *testing.T, r *websRig, base, path, link string) *http.Cookie {
+	t.Helper()
+	redeem := r.do("", "GET", base+link, "", nil)
+	cookies := redeem.Result().Cookies()
+	if redeem.Code != 302 || len(cookies) != 1 || cookies[0].Path != path || redeem.Header().Get("Location") != path {
+		t.Fatal("incorrect redirect or cookie")
+	}
+	if replay := r.do("", "GET", base+link, "", nil); len(replay.Result().Cookies()) != 0 {
+		t.Fatal("ticket replayed")
+	}
+	return cookies[0]
+}
+
+func TestWebsChatOwnerOpensPrivatePreviewWithoutPublishing(t *testing.T) {
+	r := newWebsRig(t, "example.org")
+	r.publish("anna", "garden", "<h1>Live</h1>", "private", 200)
+	r.api("anna", "POST", "/api/webs", `{"name":"garden","kind":"html","content":"<h1>Draft</h1>","preview":true,"visibility":"private"}`, 200)
+	const endpoint = "/api/webs/garden/open"
+	const base = "http://gregal.test"
+	for _, path := range []string{"/w/garden/", "/share/garden/", "/wp/garden/"} {
+		isDraft := strings.HasPrefix(path, "/wp/")
+		raw, _ := json.Marshal(map[string]any{"chat_path": path, "preview": isDraft})
+		r.api("bert", "POST", endpoint, string(raw), 404)
+		if got := r.do("", "GET", base+path, "", nil); got.Code != 404 {
+			t.Fatal(got.Code)
+		}
+		auth := r.do("anna", "POST", base+endpoint, string(raw), nil)
+		var data struct{ URL string }
+		if auth.Code != 200 || auth.Header().Get("Cache-Control") != "no-store" || json.Unmarshal(auth.Body.Bytes(), &data) != nil || !strings.HasPrefix(data.URL, path+"?"+webTicketParam+"=") {
+			t.Fatal("missing protected link")
+		}
+		cookie := redeemChatTicket(t, r, base, path, data.URL)
+		page := r.do("", "GET", base+path, "", func(req *http.Request) { req.AddCookie(cookie) })
+		want := "Live"
+		if isDraft {
+			want = "Draft"
+		}
+		if page.Code != 200 || !strings.Contains(page.Body.String(), want) {
+			t.Fatalf("expected %s, got %d", want, page.Code)
+		}
+		if got := r.do("", "GET", base+path, "", nil); got.Code != 404 {
+			t.Fatal("private site became public")
+		}
+	}
+	for _, path := range []string{"//elsewhere.test/", "/wp/other/", "/share/garden/", "/wp/garden/?q=x", "/wp/garden/sub/", "/wp/garden/../"} {
+		r.api("anna", "POST", endpoint, `{"preview":true,"chat_path":"`+path+`"}`, 400)
+	}
+}

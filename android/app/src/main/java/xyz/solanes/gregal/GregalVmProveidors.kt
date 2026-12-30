@@ -278,7 +278,7 @@ internal fun GregalViewModel.attachToRunning() {
             val mine = mutableListOf<DurableEvent>()
             var cur = 0L
             while (true) {
-                val page = withContext(Dispatchers.IO) { api.getEvents(cur, 500, sessioApp) }
+                val page = withContext(Dispatchers.IO) { api.getEvents(cur, 500, sessioApp, runId = id) }
                 for (e in page.events) if (e.runId == id) {
                     if (e.kind == "run_queued") mine.clear()
                     mine += e
@@ -287,11 +287,11 @@ internal fun GregalViewModel.attachToRunning() {
                 cur = page.next
             }
             if (cur > eventCursor) eventCursor = cur
-            mine.filter { it.id > seen && it.kind !in setOf("run_completed", "run_failed", "run_cancelled") }.forEach { receiveDurable(it) }
+            mine.filter { it.id > seen && it.kind !in setOf("run_completed", "run_failed", "run_cancelled") }.forEach { receiveDurable(it, mine) }
             // Només el que el servidor encara espera: una aprovació ja contestada
             // (abans de perdre la xarxa, o des de l'escriptori) no torna a sortir.
             act.pending?.let { dropAnswered(it) }
-            ok = followRun(api, id)
+            ok = followRun(api, RunV2(id = id, startedAt = act.startedAt), mine)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

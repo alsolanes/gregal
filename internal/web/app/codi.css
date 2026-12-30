@@ -174,6 +174,11 @@
   #main .work-group :is(.wg-time, .wg-meta) { order:1; font-family:inherit; font-size:var(--t2); color:var(--faint); }
   #main .work-group .wg-meta:not(:empty)::before { content:"·"; margin-right:7px; }
   #main .work-group .wg-time:empty, #main .work-group .wg-meta:empty { display:none; }
+  @media (max-width:640px) {
+    #main .work-group.has-wait > summary { flex-wrap:wrap; row-gap:0; white-space:normal; }
+    #main .work-group.has-wait .wg-meta { order:5; flex:1 0 100%; }
+    #main .work-group.has-wait .wg-meta::before { display:none; }
+  }
   #main .work-group > summary :is(.retro-open, .replay-open) { order:2; opacity:0; transition:opacity .15s; }
   #main .work-group > summary:hover :is(.retro-open, .replay-open), #main .work-group > summary :is(.retro-open, .replay-open):focus-visible { opacity:1; }
   #main .work-group > summary:not(:hover):not(:focus-within) :is(.retro-open, .replay-open) { display:none; }

@@ -460,6 +460,7 @@ export const sessions = {
               }
               const runState = renderActiveRunEvents(replay.events);
               restored = Object.assign(restored, {
+                clock: window.gregalRuns?.createRunClock?.(replay.active, replay.events),
                 pendingCards: runState.pendingCards,
                 summaryEvents: replay.events.filter(e => ['tool_call','tool_result','autonomous_checkpoint'].includes(e.kind)),
                 liveElement: runState.liveElement, liveText: runState.liveText,
