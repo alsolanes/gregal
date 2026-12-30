@@ -349,3 +349,12 @@ func TestReleaseWatchHelp(t *testing.T) {
 		}
 	}
 }
+
+func TestGameQualityHelp(t *testing.T) {
+	for _, q := range []string{"Com puc provar un joc en vertical i horitzontal?", "Does a playtest check game controls?"} {
+		b := ProductBrief(q)
+		if !strings.Contains(b, "gregal-jocs:") || !strings.Contains(b, "PASS") {
+			t.Errorf("missing game checks for %q", q)
+		}
+	}
+}

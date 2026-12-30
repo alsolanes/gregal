@@ -2,7 +2,6 @@ package agent
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -38,30 +37,6 @@ func miraElResultat(c llm.ToolCall) bool {
 	return false
 }
 
-// visualPendent torna els fitxers d'interfície que el torn ha tocat després
-// de l'última vegada que ha mirat el resultat.
-func visualPendent(hist []llm.Message) []string {
-	var tocats []string
-	vist := map[string]bool{}
-	for _, m := range hist {
-		for _, c := range m.ToolCalls {
-			if miraElResultat(c) {
-				tocats, vist = nil, map[string]bool{}
-				continue
-			}
-			switch c.Function.Name {
-			case "write", "edit", "patch":
-				p := filepath.ToSlash(toolPath(c.Function.Name, c.Function.Arguments))
-				if p != "" && fitxerVisual.MatchString(p) && !vist[p] {
-					vist[p] = true
-					tocats = append(tocats, p)
-				}
-			}
-		}
-	}
-	return tocats
-}
-
 // GuiaVisual és el que es demana al model abans de tancar.
 func GuiaVisual(fitxers []string) string {
 	if len(fitxers) > 5 {
@@ -93,15 +68,17 @@ func (t *Torn) visualGate() []Event {
 	if t.o.SenseCaptura || t.visualDemanat || (t.o.Mode != ModeCode && t.o.Mode != ModeAutonomous && t.o.Mode != ModeDebug) {
 		return nil
 	}
-	hist := t.Hist
-	if n := len(t.o.Hist); n <= len(hist) {
-		hist = hist[n:] // només aquest torn
-	}
-	fitxers := visualPendent(hist)
-	if len(fitxers) == 0 {
+	fitxers := t.visual.pending
+	gap := t.visual.gap()
+	if len(fitxers) == 0 && (gap == "" || t.visual.asked) {
 		return nil
 	}
 	t.visualDemanat = true
+	if gap != "" {
+		t.visual.asked = true
+		t.demanaSeguir(gap + reviewPlayerPath)
+		return []Event{notaClau("app.jocPendent")}
+	}
 	t.demanaSeguir(GuiaVisual(fitxers))
 	return []Event{notaClau("app.visualPendent", len(fitxers))}
 }

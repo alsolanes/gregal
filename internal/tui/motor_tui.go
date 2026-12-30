@@ -443,7 +443,7 @@ var clausDelMotor = []string{
 	"compact.fet", "compact.fallida", "app.reintentModel", "app.autonomAturat",
 	"app.serverReintentCurt", "app.repetida", "app.todosPendents",
 	"app.tornBuit", "app.ampliaSegueix", "app.ampliaPerChecklist", "app.passosEsgotats",
-	"app.verifReintent", "app.visualPendent", "app.senseAccionsNoves", "app.checkpoint", "app.ratxaVermella",
+	"app.verifReintent", "app.visualPendent", "app.jocPendent", "app.senseAccionsNoves", "app.checkpoint", "app.ratxaVermella",
 }
 
 // intervalViu és cada quant es repinta el text que va arribant. A cada
