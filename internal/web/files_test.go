@@ -2,7 +2,9 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -271,5 +273,70 @@ func TestDiffReviewRefusesStaleDiscard(t *testing.T) {
 	}
 	if files := load(); len(files) != 0 {
 		t.Fatalf("still changed: %+v", files)
+	}
+}
+
+func TestDiffListDefersLargeChangesAndLoadsAnExactPath(t *testing.T) {
+	s, dir := fileTestServer(t)
+	gitInit(t, dir)
+	write := func(name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 10; i++ {
+		write(fmt.Sprintf("test %d.go", i), "private draft\n")
+	}
+	const selected = "vent + [1].go"
+	write(selected, "target\n")
+	write("a.go", strings.Repeat("changed\n", 200))
+	get := func(query string) []tools.DiffFile {
+		t.Helper()
+		w := httptest.NewRecorder()
+		s.handleDiff(w, httptest.NewRequest("GET", "/api/diff?"+query, nil))
+		var view struct{ Files []tools.DiffFile }
+		if err := json.Unmarshal(w.Body.Bytes(), &view); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(w.Body.String(), "private draft") {
+			t.Fatal("unrelated preview loaded")
+		}
+		return view.Files
+	}
+	checkDeferredList(t, get)
+	full := get("path=" + url.QueryEscape(selected))
+	if len(full) != 1 || full[0].Path != selected || full[0].Deferred || full[0].Revision == "" {
+		t.Fatal("wrong preview")
+	}
+	if hunks := full[0].Hunks; len(hunks) != 1 || len(hunks[0].Lines) != 1 || hunks[0].Lines[0].Text != "target" {
+		t.Fatal("wrong preview content")
+	}
+	write(selected, "newer\n")
+	if _, ok := s.reviewedFiles(httptest.NewRecorder(), dir, []string{selected}, map[string]string{selected: full[0].Revision}); ok {
+		t.Fatal("a deferred preview must still protect against stale commits")
+	}
+}
+
+func checkDeferredList(t *testing.T, get func(string) []tools.DiffFile) {
+	t.Helper()
+	entries := get("list=1")
+	if len(entries) != 12 {
+		t.Fatalf("got %d entries", len(entries))
+	}
+	var revision string
+	for _, f := range entries {
+		if !f.Deferred || len(f.Hunks) != 0 || f.Untracked && f.Revision != "" {
+			t.Fatalf("invalid deferred entry: %q", f.Path)
+		}
+		if f.Path == "a.go" {
+			revision = f.Revision
+		}
+	}
+	if got := get("path=a.go"); len(got) != 1 || got[0].Revision != revision || revision == "" || len(got[0].Hunks) == 0 {
+		t.Fatal("tracked preview revision changed")
+	}
+	if len(get("path=../outside")) != 0 || len(get("path=*.go")) != 0 {
+		t.Fatal("path must match a literal Git entry")
 	}
 }
