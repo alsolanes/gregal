@@ -1178,7 +1178,10 @@ function speedAverage() {
   return speedText(s.pSec ? s.pTok / s.pSec : 0, s.gSec ? s.gTok / s.gSec : 0, s.est);
 }
 let turnPhase = 'idle', turnCompletedUntil = 0;
-const cua = [];
+// Each session retains its own queue, including while a steer request is in flight.
+let cua = [];
+const stoppingSessions = new Set();
+const currentSession = () => window.gregalSession || 'default';
 
 function durada(ms) {
   const s = Math.round(ms / 1000);
@@ -1324,7 +1327,7 @@ function resumePendingInteraction(id, st) {
   if (window.gregalPanels?.sessions.isLoading?.(id)) return;
   const pending = pendingInteractions.get(id);
   const busy = !!(st && st.agent_busy) || runningAgentSessions.has(id);
-  if (pending && busy && currentView === 'agent' && runEventHandlers.has(id)) {
+  if (pending && busy && chatVisible() && runEventHandlers.has(id)) {
     pendingInteractions.delete(id);
     paintPendingTitle();
     runEventHandlers.get(id)(pending.event, pending.value);
@@ -1332,6 +1335,10 @@ function resumePendingInteraction(id, st) {
     pendingInteractions.delete(id);
     paintPendingTitle();
   }
+}
+// Files, changes and terminal share a split pane with the live chat.
+function chatVisible() {
+  return currentView === 'agent' || !!window.gregalShell?.isTool?.(currentView);
 }
 // Keep the actual nodes: streamed bubbles, expanded work groups and scroll
 // positions belong to their session, including while another tab is visible.
@@ -2271,7 +2278,7 @@ async function doAgent(task, resumed) {
   const turnStart = Date.parse(resumed?.active?.started_at || '') || Date.now();
   let workGroup = resumed?.restored?.workGroup || beginWorkGroup();
   const closeWorkGroup = failed => {
-    if (runSession === (window.gregalSession || 'default') && currentView === 'agent') setActivity(null);
+    if (runSession === (window.gregalSession || 'default') && chatVisible()) setActivity(null);
     if (turnGroup === workGroup) endWorkGroup({ ms: Date.now() - turnStart, tools, failed });
   };
   setActivity('model', gregalT('act.now.model'));
@@ -2291,7 +2298,11 @@ async function doAgent(task, resumed) {
     return index < 0 ? pendents.shift() : pendents.splice(index,1)[0];
   }
   const deferredEvents = [];
-  let runFinished = false, replayingEvents = false;
+  let runFinished = false, replayingEvents = false, completed = false, pendingSummary;
+  const finishSummary = render => {
+    if (runSession !== currentSession() || window.gregalPanels?.sessions.isLoading?.(runSession)) pendingSummary = render;
+    else render();
+  };
   // El text en viu s'escriu a ritme (stream-reveal.js), no a les tandes en què
   // arriba; paintLiveNow ho mostra tot de cop quan la bombolla es tanca.
   const liveReveal={};
@@ -2306,6 +2317,7 @@ async function doAgent(task, resumed) {
     const onRunEvent = async(ev,d)=>{
       if (runVisualTokens.get(runSession) !== visualToken && !(runFinished && !runVisualTokens.has(runSession))) return;
       if (!replayingEvents && stoppedVisualSessions.has(runSession) && ev !== 'done' && ev !== 'error') return;
+      if (!replayingEvents && (ev === 'done' || ev === 'error')) completed = ev === 'done';
       if (ev === 'tool_result' && !replayingEvents) {
         if (d.name === 'preview' && window.gregalPreview) { try { window.gregalPreview.request(JSON.parse(d.output), true, runSession); } catch (e) {} }
         const previewMatch = String(d.output || '').match(/https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d+(?:\/[^\s<>"']*)?/);
@@ -2527,11 +2539,16 @@ async function doAgent(task, resumed) {
  }
       else if(ev==='error'){turnPhase='idle';turnNote='';pintaTurnBar();updateInspector(state);if(legacySummaryActive){legacySummary?.render?.({status:'interrupted'});legacySummaryDone=true;}errSys(d.message);activityItem('error',gregalT('act.interromput'),d.message,'bad');notify(notifyTitle(runSession,'Gregal')+' · error',d.message||gregalT('act.interromput'),'session:'+runSession);}
     };
+    onRunEvent.finishSummary = finishSummary;
+    onRunEvent.summaryEvents = resumed?.restored?.summaryEvents;
     onRunEvent.flushPending = () => {
       const events = deferredEvents.splice(0);
       replayingEvents = true;
       try { events.forEach(([event, data]) => onRunEvent(event, data)); }
       finally { replayingEvents = false; }
+      if (pendingSummary && runSession === currentSession()) {
+        const render = pendingSummary; pendingSummary = null; render();
+      }
       if (runFinished) {
         closeWorkGroup(false);
         if (runEventHandlers.get(runSession) === onRunEvent) runEventHandlers.delete(runSession);
@@ -2555,7 +2572,7 @@ async function doAgent(task, resumed) {
     }
     if (resumed) await window.gregalRuns.attach(resumed.active.id, resumed.after, onRunEvent, runSession);
     else await stream('/api/agent',{task:text,images:imgs,...(persistent?{persistent:true}:{})},onRunEvent,(ev,d)=>{
-      if (!legacySummary) legacySummary = window.gregalRuns?.createSummary?.();
+      if (!legacySummary) legacySummary = window.gregalRuns?.createSummary?.(runSession);
       legacySummaryActive = true;
       legacySummary?.record?.(ev,d);
       if(ev==='status'&&/cancel·lat|cancelled/i.test(String(d?.message||'')))legacySummaryOutcome='cancelled';
@@ -2574,7 +2591,7 @@ async function doAgent(task, resumed) {
     if (msg.includes('gated')) showGateBtns();
   }
   finally {
-    if (legacySummaryActive && !legacySummaryDone && runSession === (window.gregalSession || 'default')) legacySummary?.render?.({status:legacySummaryOutcome});
+    if (legacySummaryActive && !legacySummaryDone) finishSummary(() => legacySummary?.render?.({status:legacySummaryOutcome}));
     activeTurnSummaryCancel.delete(runSession);
     const ownsVisuals = runVisualTokens.get(runSession) === visualToken;
     if (ownsVisuals) stopRunVisuals(runSession);
@@ -2585,12 +2602,13 @@ async function doAgent(task, resumed) {
       runVisualTokens.delete(runSession);
       runningAgentSessions.delete(runSession);
       runFinished = true;
-      if (!deferredEvents.length) runEventHandlers.delete(runSession);
+      if (!deferredEvents.length && !pendingSummary) runEventHandlers.delete(runSession);
       pendingInteractions.delete(runSession);
       paintPendingTitle();
     }
     if (ownsVisuals && runSession === (window.gregalSession || 'default')) {
-      setSending(false); refresh(); input.focus();
+      setSending(false); refresh();
+      if (document.activeElement === document.body) input.focus();
     }
     window.gregalPanels?.sessions.render();
   }
@@ -3354,6 +3372,10 @@ window.gregal = {
   toolCard, toolCardDone, stepChips, beginWorkGroup, endWorkGroup, intoWorkGroup, relPath, openFileRef,
   isBusy: () => sending || !!state.agent_busy,
   isSending: () => sending,
+  hasOpenLayer: capaOberta,
+  ownsTurn: id => runningAgentSessions.has(id),
+  hasDraftExtras: id => id === currentSession() ? !!(pendingImgs.length || cua.length) :
+    !!(sessionViews.get(id)?.images?.length || sessionViews.get(id)?.queue?.length),
   newChat: novaConversa,
   // Engega l'agent en Actua amb una tasca preparada (el backlog, per exemple).
   async runTask(task) { setView('agent'); await setMode('act'); return doAgent(task); },

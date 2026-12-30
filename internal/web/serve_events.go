@@ -115,6 +115,11 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		"transcript":         transcriptView(s.convo, transcriptLimit),
 		"transcript_version": fmt.Sprintf("%s:%d:%d", s.convoFile, s.currentRunID, len(s.convo)),
 	}
+	if conversation && !queued && !s.agentBusy && !s.planRunning && s.currentRunID > 0 {
+		// The client can retrieve the final check results from this scoped
+		// run independently, without putting tool output into model history.
+		out["last_run_id"] = s.currentRunID
+	}
 	s.mu.Unlock()
 	// Opening a conversation must not wait for Git processes or a busy disk.
 	// Ordinary state refreshes still provide workspace metadata.

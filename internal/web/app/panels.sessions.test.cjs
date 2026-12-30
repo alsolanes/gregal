@@ -245,3 +245,36 @@ test('an attached live run restores only questions the server still accepts', as
   assert.equal(pending.length,1);
   assert.equal(pending[0].value.key,'q2');
 });
+
+test('failed remote attach retries while busy and clears a stuck stop button on first idle poll',async()=>{
+  for(const busy of [false,true]){
+    const {sessions,sandbox}=loadSessions();
+    sessions.current='alpha';
+    const visits=[];
+    sandbox.window.gregal.isSending=()=>true;
+    sandbox.window.gregal.ownsTurn=()=>false;
+    sessions.switchTo=async(id,options)=>visits.push([id,options.background]);
+    await sessions.syncCurrent([{id:'alpha',busy,msgs:1}]);
+    assert.deepEqual(visits,[['alpha',true]]);
+    sandbox.window.gregal.ownsTurn=()=>true;
+    await sessions.syncCurrent([{id:'alpha',busy,msgs:2}]);
+    assert.equal(visits.length,1,'local plans and chats must not reattach');
+  }
+});
+
+test('restored receipts include only tools and checks from the active run',async()=>{
+  const {sessions,sandbox}=loadSessions();
+  sandbox.refreshState={agent_busy:true,transcript:[]};
+  sandbox.activeResponse={active:{id:5,task:'check project'}};
+  sandbox.eventResponse={next:20,events:[
+    {id:16,run_id:4,kind:'tool_call',payload:{name:'edit',args:{path:'other'}}},
+    {id:17,run_id:5,kind:'tool_call',payload:{name:'bash',args:{command:'node --test'}}},
+    {id:18,run_id:5,kind:'token',text:'thinking'},
+    {id:19,run_id:5,kind:'tool_result',payload:{name:'bash',exit_code:'0'}},
+    {id:20,run_id:5,kind:'autonomous_checkpoint',payload:{number:1}},
+  ]};
+  let summary;
+  sandbox.window.gregal.attachActiveRun=(_active,restored)=>{summary=restored.summaryEvents;};
+  await sessions.switchTo('alpha');
+  assert.deepEqual(Array.from(summary,e=>e.id),[17,19,20]);
+});

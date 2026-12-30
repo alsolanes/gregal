@@ -436,6 +436,75 @@ test('only the matching successful edit appears when two writes finish out of or
   summary.render();assert.match(html,/two\.go/);assert.doesNotMatch(html,/one\.go/);
 });
 
+test('restored and live checks produce one receipt in the originating session only', async () => {
+  const rendered = [], delivered = [];
+  let finish;
+  const window = { gregalSession:'other', gregal:{
+    add:(_role,_heading,text)=>rendered.push(text),
+    api:async url => url==='/api/health' ? jsonResponse({capabilities:{...capabilities,event_stream:false}})
+      :jsonResponse({next:13,events:[
+        {id:11,run_id:9,kind:'tool_result',payload:{id:'b',name:'bash',output:'failure',exit_code:'2'}},
+        {id:12,run_id:9,kind:'done',text:'final'},
+        {id:13,run_id:9,kind:'run_completed'},
+      ]}),
+  }};
+  const receive = kind=>delivered.push(kind);
+  receive.summaryEvents = [
+    {id:8,run_id:9,kind:'tool_call',payload:{id:'a',name:'edit',args:{path:'one.go'}}},
+    {id:9,run_id:9,kind:'tool_result',payload:{id:'a',name:'edit',output:'edit aplicat a one.go'}},
+    {id:10,run_id:9,kind:'tool_call',payload:{id:'b',name:'bash',args:{command:'go test ./...'}}},
+  ];
+  receive.finishSummary = render=>{finish=render};
+  const {attach}=await module(window);
+  await attach(9,10,receive,'alpha');
+  assert.deepEqual(delivered,['tool_result','done'],'rehydration must not replay visible cards');
+  assert.equal(rendered.length,0);
+  finish();
+  assert.equal(rendered.length,0,'never add the card to another conversation');
+  window.gregalSession='alpha';
+  finish();finish();
+  assert.equal(rendered.length,1);
+  assert.match(rendered[0],/one\.go/);
+  assert.match(rendered[0],/data-outcome="needsReview"/);
+  assert.match(rendered[0],/exit 2/);
+});
+
+test('reload reconstructs checks only for the exact saved exchange without replaying requests',async()=>{
+  const results=[], queries=[];
+  let current=true;
+  const win={gregalSession:'a',gregal:{
+    add:(_role,_heading,text)=>results.push(text),
+    api:async(url,opts)=>{
+      queries.push(url);
+      assert.equal(opts.headers['X-Gregal-Session'],'a');
+      assert.ok(!opts.method);
+      if(url.endsWith('after=0'))return jsonResponse({next:500,events:[]});
+      return jsonResponse({next:507,events:[
+        {id:501,run_id:42,kind:'run_started',payload:{task:'verify'}},
+        {id:502,run_id:42,kind:'tool_call',payload:{name:'bash',id:'ok',args:{command:'pytest'}}},
+        {id:503,run_id:41,kind:'tool_result',payload:{name:'bash',id:'ok',output:'elsewhere',exit_code:'0'}},
+        {id:504,run_id:42,kind:'tool_result',payload:{name:'bash',id:'ok',output:'failure',exit_code:'2'}},
+        {id:505,run_id:42,kind:'approve_request',payload:{key:'old'}},
+        {id:506,run_id:42,kind:'done',text:'final'},
+        {id:507,run_id:42,kind:'run_completed'},
+      ]});
+    },
+  }};
+  const {restoreSummary}=await module(win);
+  const load=(q='verify',a='final',agent_busy=false)=>restoreSummary({last_run_id:42,agent_busy,
+    transcript:[{role:'user',content:q},{role:'assistant',content:a}]},'a',()=>current);
+  await load('verify','final',true);
+  current=false;await load();current=true;
+  assert.equal(queries.length,0);
+  await load('different');await load('verify','new reply');
+  assert.equal(results.length,0);
+  await load();
+  assert.equal(results.length,1);
+  assert.match(results[0],/needsReview/);
+  assert.doesNotMatch(results[0],/elsewhere/);
+  assert.ok(queries.every(url=>url.includes('run_id=42')));
+});
+
 test('a stalled cancel request times out independently of the final result',async()=>{
   let end;
   const events=new Promise(resolve=>{end=resolve}), seen=[];

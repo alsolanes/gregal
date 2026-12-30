@@ -441,6 +441,7 @@ export const sessions = {
               const runState = renderActiveRunEvents(replay.events);
               restored = Object.assign(restored, {
                 pendingCards: runState.pendingCards,
+                summaryEvents: replay.events.filter(e => ['tool_call','tool_result','autonomous_checkpoint'].includes(e.kind)),
                 liveElement: runState.liveElement, liveText: runState.liveText,
                 lastAssistantText: runState.lastAssistantText || restored.lastAssistantText,
                 steps: restored.steps + runState.steps,
@@ -457,7 +458,11 @@ export const sessions = {
       currentHandler?.flushPending?.();
       if (!currentHandler && replay?.active) G().attachActiveRun?.(replay.active, restored, replay.next, replay.pending);
       G().onSessionSwitch(id, st);
-      if (st?.agent_busy && !handler && !replay?.active) G().sys(T('sessions.stillWorking'));
+      if (!unchanged && !currentHandler && !replay?.active && st?.last_run_id) {
+        window.gregalRuns?.restoreSummary?.(st, id, () => version === this._switchVersion &&
+          id === this.current && !G().isSending?.() && st.transcript_version === G().state?.transcript_version);
+      }
+      if (!options.background && st?.agent_busy && !handler && !replay?.active) G().sys(T('sessions.stillWorking'));
       this.render();
       return st;
     } catch (e) {
@@ -476,11 +481,12 @@ export const sessions = {
     const signature = [!!live.busy, live.msgs, live.conversation].join(':');
     const previous = this._observedLive.get(id);
     this._observedLive.set(id, signature);
-    // isSending: aquesta mateixa pestanya fa la feina (p. ex. el Pla, que no
-    // té gestor de torn). Sense això cada sondeig la «recarregava» i afegia un
-    // «Aquesta sessió encara treballa…» nou: 12-26 línies per pla.
-    if (this._syncing || this.isLoading(id) || window.gregalRunEventHandlers?.has(id) || G().isSending?.()) return;
-    if (!live.busy && (previous === undefined || previous === signature)) return;
+    // A local turn (including a plan) owns the view. A remote busy flag
+    // without an attached reader also lights the stop button, but must be
+    // retried and reconciled when the remote finishes.
+    const local = G().ownsTurn?.(id) ?? G().isSending?.();
+    if (this._syncing || this.isLoading(id) || window.gregalRunEventHandlers?.has(id) || local) return;
+    if (!live.busy && !G().isSending?.() && (previous === undefined || previous === signature)) return;
     this._syncing = true;
     // Polling refreshes session data without navigating away from Winds,
     // scheduled tasks, or whichever workspace the user is viewing.
