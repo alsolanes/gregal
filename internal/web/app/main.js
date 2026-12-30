@@ -1694,7 +1694,7 @@ document.addEventListener('gregal:idioma', () => {
   if ($('permMenu') && !$('permMenu').hidden) togglePermMenu(true);
   if (currentView === 'programat') loadJobsPage();
   if (currentView === 'automatitzacions') window.gregalAutomations?.load();
-  if (currentView === 'vents') window.loadWindsPage?.();
+  // The winds workspace already repaints its local state on gregal:idioma.
   if (currentView === 'mcp') loadMcpPage();
 });
 // paintMode marca el mode actiu al commutador. Un sol lloc: abans el
@@ -2107,6 +2107,32 @@ async function obreCredencials() {
   return porta;
 }
 
+// Several independent surfaces mount in the same frame. Only share the
+// in-flight request, never a cached result. Every consumer gets its own body.
+// File contents, run/event streams and requests with custom options are out.
+const activeReads = new Map();
+const sharedRead = /^\/api\/(?:state|backlog|plugins|providers|models|sessions(?:\/live)?|workspaces|agents\/defined|winds(?:\/(?:threads|squads|rotllanes|tasks|meta|pending|shelf|import-skills))?)(?:\?|$)/;
+async function fetchForView(url, options) {
+  if ((options.method || 'GET').toUpperCase() !== 'GET') {
+    activeReads.clear();
+    try { return await fetch(url,options); }
+    finally { activeReads.clear(); }
+  }
+  if (!sharedRead.test(url) || Object.keys(options).some(k => k !== 'method' && k !== 'headers') ||
+      Object.keys(options.headers).some(k => k !== 'Authorization' && k !== 'X-Gregal-Session')) return fetch(url,options);
+  const scope = JSON.stringify([url,options.headers['X-Gregal-Session'] || '']);
+  const auth = options.headers.Authorization;
+  const existing = activeReads.get(scope);
+  if (existing && existing.auth === auth) {
+    const response = await existing.request;
+    return response.clone();
+  }
+  const task = {auth,request:fetch(url,options)};
+  activeReads.set(scope,task);
+  try { return await task.request; }
+  finally { if (activeReads.get(scope) === task) activeReads.delete(scope); }
+}
+
 // Fora de línia: quan el backend no respon (mort, reiniciant-se, port
 // canviat) la pàgina deia «Failed to fetch» dins d'una bombolla i els
 // sondejos continuaven picant cada segon en silenci. Ara una franja a
@@ -2121,7 +2147,7 @@ function marcaOffline(on) {
   document.body.classList.toggle('offline', !!on);
   const bar = document.getElementById('offlineBar');
   if (bar) bar.hidden = !on;
-  if (era && !on) { try { refresh(); } catch (e) {} }
+  if (era && !on) refresh().catch(() => {});
 }
 async function api(url, opts, authRetried = false) {
   if (loginChanged) throw new Error(window.gregalT('auth.required'));
@@ -2132,7 +2158,7 @@ async function api(url, opts, authRetried = false) {
   // G1: cada pestanya és una sessió del backend.
   if (window.gregalSession && !opts.headers['X-Gregal-Session']) opts.headers['X-Gregal-Session'] = window.gregalSession;
   let r;
-  try { r = await fetch(url, opts); }
+  try { r = await fetchForView(url, opts); }
   catch (e) {
     if (opts.signal && opts.signal.aborted) throw e;
     marcaOffline(true);
@@ -2727,7 +2753,8 @@ async function doAgent(task, resumed) {
    else if(live){ live=null; acc=''; }
    activityItem('agent', gregalT(goalMode ? 'act.objectiu.fet' : 'act.tasca.fet'), stepLine(),'ok');
    if (legacySummaryActive) { legacySummary?.render?.({status:'completed'}); legacySummaryDone = true; legacySummaryOutcome = 'completed'; }
-   if(window.gregalPanels){window.gregalPanels.changes.load();window.gregalPanels.sessions.render(); if(window.gregalPanels.office) window.gregalPanels.office.refresh();}
+   if (tools) document.dispatchEvent(new CustomEvent('gregal:project-edited'));
+   if(window.gregalPanels){if(currentView==='canvis')window.gregalPanels.changes.load();window.gregalPanels.sessions.render(); if(window.gregalPanels.office) window.gregalPanels.office.refresh();}
    if (goalMode) notify(notifyTitle(runSession, 'Gregal'), gregalT('goal.proposed'), 'session:' + runSession); else notifyDone(runSession, d.reply, gregalT('act.tasca.fet'));
  }
       else if(ev==='error'){turnPhase='idle';turnNote='';pintaTurnBar();updateInspector(state);if(legacySummaryActive){legacySummary?.render?.({status:'interrupted'});legacySummaryDone=true;}errSys(d.message);activityItem('error',gregalT('act.interromput'),d.message,'bad');notify(notifyTitle(runSession,'Gregal')+' · error',d.message||gregalT('act.interromput'),'session:'+runSession);}
@@ -2942,7 +2969,7 @@ function backlogChatCard(d) {
   return box;
 }
 async function loadGoals() {
-  const box = $('goals'); if (!box) return;
+  const box = $('goals'); if (!box || PRODUCT !== 'codi') return;
   let r = { items: [] };
   try { const res = await api('/api/backlog'); if (!res.ok) return; r = await res.json(); } catch (e) { return; }
   const order = ['in_progress', 'in_review', 'ready', 'blocked', 'proposed'];

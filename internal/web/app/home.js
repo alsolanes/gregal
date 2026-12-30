@@ -17,13 +17,16 @@
   let diff = null, goals = [], lastDiffAt = 0, lastGoalsAt = 0;
   let projectID = '', pending = null, version = 0;
 
+  let diffVersion = 0;
   async function loadDiff(since) {
+    const current = ++diffVersion;
+    const valid = () => since === version && current === diffVersion;
     try {
       const r = await G().api('/api/diff?summary=1');
       const data = r.ok ? await r.json() : null;
-      if (since === version) diff = data;
-    } catch (e) { if (since === version) diff = null; }
-    if (since === version) lastDiffAt = Date.now();
+      if (valid()) diff = data;
+    } catch (e) { if (valid()) diff = null; }
+    if (valid()) lastDiffAt = Date.now();
   }
   async function loadGoals(since) {
     try {
@@ -60,7 +63,8 @@
   // mateixa que Vents (i18n-boot.js la posa a window.gregalGreeting).
   function greet() {
     const h = $('heroTitle');
-    if (!h) return;
+    if (!h || (!window.gregalMode?.isSimple() && (G()?.state?.project || G()?.state?.cwd))) return;
+    h.removeAttribute('title');
     // Mode simple: «Bona tarda, Aleix», amb el nom si se sap (app/mode-simple.js).
     const nom = window.gregalMode?.isSimple() ? window.gregalUserAvatar?.ownName?.() : '';
     h.textContent = window.gregalGreeting() + (nom ? ', ' + nom : '');
@@ -186,7 +190,27 @@
       else if (heroVisible()) render();
     });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(false); });
-    document.addEventListener('gregal:project-edited', () => refresh(true));
+    document.addEventListener('gregal:changes-loaded', () => {
+      // The review can be newer than the post-turn overview (e.g. local
+      // memory written in the background). Keep only its light metadata.
+      const review = P()?.changes?.data;
+      if (!review || review.partial || diff?.conflicts || G()?.state?.cwd !== projectID) return;
+      const files = review.files || [];
+      diffVersion++;
+      diff = {
+        available: !!(review.branch || files.length || G().state.git),
+        branch: review.branch, count: files.length,
+        files: files.slice(0, 4).map(f => ({path:f.path, status:f.untracked ? 'untracked' : f.status})),
+      };
+      lastDiffAt = Date.now();
+      render();
+    });
+    document.addEventListener('gregal:project-edited', () => {
+      if (document.hidden || window.gregalProduct !== 'codi') { lastDiffAt = 0; return; }
+      // An older status read in flight must not overwrite a completed edit.
+      if (G()?.state?.cwd !== projectID) refresh(true);
+      else loadDiff(version).then(render);
+    });
   }
   function wire() {
     setupHome();
@@ -209,7 +233,8 @@
     if (hero) new MutationObserver(() => { syncMore(); if (heroVisible()) refresh(true); }).observe(hero, { attributes: true, attributeFilter: ['style', 'hidden'] });
     document.addEventListener('gregal:idioma', render);
     document.addEventListener('gregal:mode', render);
-    document.addEventListener('gregal:perfil', greet);
+    document.addEventListener('gregal:perfil', render);
+    document.addEventListener('gregal:live-sessions', render);
     setInterval(() => refresh(false), 10000);
     refresh(true);
   }
