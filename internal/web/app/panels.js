@@ -207,13 +207,28 @@ export const sessions = {
     } catch (e) { this._drafts = {}; }
     return this._drafts;
   },
+  hasUnsent(id) {
+    return !!(this.drafts()[id]?.trim() || G().hasDraftExtras?.(id));
+  },
+  cycle(direction) {
+    const list = this._lastList;
+    const index = list.findIndex(s => s.id === this.current);
+    if (index < 0 || list.length < 2) return;
+    const id = list[(index + direction + list.length) % list.length].id;
+    return this.switchTo(id).then(() => { if (this.current === id) $('in')?.focus?.(); });
+  },
   saveDraft() {
     const input = $('in');
     if (!input) return;
     const drafts = this.drafts();
+    const before = drafts[this.current];
     if (input.value) drafts[this.current] = input.value;
     else delete drafts[this.current];
     try { localStorage.setItem(this._draftKey, JSON.stringify(drafts)); } catch (e) {}
+    if (before !== input.value && convs.drawDrafts) {
+      clearTimeout(this._draftTimer);
+      this._draftTimer = setTimeout(() => convs.drawDrafts?.(), 220);
+    }
   },
   restoreDraft(id) {
     const input = $('in');
@@ -237,15 +252,18 @@ export const sessions = {
     window.addEventListener('beforeunload', save);
     await this.switchTo(this.current);
   },
+  _listVersion: 0,
   async list() {
+    const version = ++this._listVersion;
     try {
       const list = (await j('/api/sessions/live')).sessions || [];
+      if (version !== this._listVersion) return this._lastList;
       this._lastList = list;
       this._lastOkAt = Date.now();
       this._error = '';
       return list;
     } catch (e) {
-      this._error = T('sessions.loadFailed') + String(e.message || e);
+      if (version === this._listVersion) this._error = T('sessions.loadFailed') + String(e.message || e);
       return this._lastList;
     }
   },
@@ -256,6 +274,7 @@ export const sessions = {
     const bar = $('sessionTabs');
     if (!bar) return;
     const list = llista || await this.list();
+    convs.updateLiveSessions?.(list);
     // Si res no ha canviat, no toquem el DOM: repintar la barra mentre
     // arrossegues o cliques és part del que es notava.
     const pending = window.gregalPendingInteractions;
@@ -267,6 +286,7 @@ export const sessions = {
     const firma = list.map(s => s.id + ':' + (s.busy ? 1 : 0) + ':' + (waits(s) ? 1 : 0) + ':' + (s.title || '') + ':' + (s.project || '') + ':' + (s.worktree || '')).join('|') + '#' + this.current + '#' + this._error + '#' + document.body.classList.contains('tabs-inline');
     if (firma === this._firma) return;
     this._firma = firma;
+    document.dispatchEvent?.(new CustomEvent('gregal:live-sessions'));
     // Amb una sola sessió la pestanya no aporta res: la barra queda com a
     // franja de títol amb ＋ i ⎇＋ (calma.css amaga la pestanya sola).
     bar.classList.toggle('single', list.length <= 1);
@@ -495,7 +515,12 @@ export const sessions = {
   },
   async close(id) {
     const session = this._lastList.find(s => s.id === id);
-    if (session && session.busy && !await (globalThis.gregalConfirm||confirm)(T('sessions.closeBusyConfirm'))) return;
+    const warnings = [];
+    if (session?.busy) warnings.push(T('sessions.closeBusyConfirm'));
+    if (this.hasUnsent(id)) warnings.push(T('sessions.closeDraftConfirm'));
+    if (warnings.length && !await (globalThis.gregalConfirm||confirm)(warnings.join('\n'), {
+      danger:true, ok:T('sessions.closeConfirmAction'),
+    })) return;
     try {
       await j('/api/sessions/close', { method: 'POST', body: JSON.stringify({ id }) });
     } catch (e) {
@@ -1639,6 +1664,12 @@ export function boot() {
   // Canvis i Fitxers són de Codi: des dels Vents, la drecera hi porta i Codi
   // obre la vista en arrencar (no es queda sense fer res).
   const enCodi = () => !window.gregalProduct || window.gregalProduct === 'codi';
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || !e.ctrlKey || e.altKey || !window.gregalDesktop || !enCodi() || e.isComposing ||
+        G().hasOpenLayer?.() || window.gregalPalette?.isOpen?.()) return;
+    e.preventDefault(); e.stopPropagation();
+    sessions.cycle(e.shiftKey ? -1 : 1);
+  }, true);
   const aCodi = view => { try { sessionStorage.setItem('gregal_obre_vista', view); } catch (e) {} location.href = window.gregalDesktop ? '/' : '/codi/'; };
   if (enCodi()) {
     let vista = null;
@@ -1685,7 +1716,6 @@ export function boot() {
     nextSessionPoll = Date.now() + delay;
     try {
       const list = await sessions.list();
-      convs.updateLiveSessions(list);
       sessions.syncCurrent(list).catch(() => {});
       if (G()?.viewActual() === 'workshop') await workshop.update(list);
       await sessions.render(list);

@@ -223,3 +223,27 @@ test('a session the server reports as waiting shows «needs input» even without
   assert.doesNotMatch(box.innerHTML,/conv-live-state waiting/);
   assert.match(box.innerHTML,/conv-live-state busy/);
 });
+
+test('new drafts are reachable, escaped, filterable and never mark the old conversation current',async()=>{
+  const {convs,window,document}=await loadConvs();
+  const box={hidden:true,innerHTML:''};
+  const tabs=window.gregalPanels.sessions;
+  tabs.current='beta';
+  tabs.drafts=()=>({beta:'<draft> working'});
+  tabs.hasUnsent=id=>id==='beta';
+  document.getElementById=id=>id==='sessionDrafts'?box:null;
+  convs.items=[{name:'saved',current:true,live_session:'default'}];
+  convs._activeName='saved';
+  convs.updateLiveSessions([{id:'default',conversation:'saved'},{id:'beta',project:'Tramuntana'}]);
+  convs.setActiveBySession('beta');
+  assert.equal(convs.items[0].current,false);
+  assert.equal(box.hidden,false);
+  assert.match(box.innerHTML,/&lt;draft&gt; working/);
+  assert.match(box.innerHTML,/aria-current="true"/);
+  assert.doesNotMatch(box.innerHTML,/data-session="default"/);
+  convs.filtre='other project';convs.draw();
+  assert.equal(box.hidden,true);
+  convs.filtre='';
+  convs.updateLiveSessions([{id:'default',conversation:'saved'},{id:'beta',conversation:'sent'}]);
+  assert.equal(box.hidden,true);
+});

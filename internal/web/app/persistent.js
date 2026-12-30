@@ -314,6 +314,18 @@ window.gregalPersistent=showPersistent;
 // Mode belongs to the composer thread. Changing it never stops submitted work.
 const chatModes=new Map();
 const mountedChat=new WeakMap();
+// Remember the explicit Codi choice in this window only. No messages,
+// queued requests, task IDs or permissions are stored here.
+function codeMode(key){
+  const mode={enabled:false};
+  if(!key.startsWith('code:'))return mode;
+  mode.storageKey='gregal_mode:'+key;
+  try{
+    const choice=sessionStorage.getItem(mode.storageKey);
+    mode.inline=choice==='persistent';mode.enabled=choice==='goal';
+  }catch{}
+  return mode;
+}
 function mountChat(input,key,allowInline=true){
   if(!input)return;
   const previous=mountedChat.get(input);
@@ -324,47 +336,113 @@ function mountChat(input,key,allowInline=true){
       stale.node=null;
       if(!stale.inline&&!stale.enabled&&!stale.sending)chatModes.delete(previous.key);
     }
+    previous.node.closeMenu?.();
     previous.node.receipt?.remove();
     previous.node.remove();
   }
   const node=document.createElement('button');
   node.type='button';node.className='pr-inline';node.hidden=true;
-  const row=input.closest('form')?.querySelector('.composer-row');
+  const row=key.startsWith('code:')&&input.closest('#composer')?.querySelector('.composer-row');
+  if(row){
+    node.classList.add('pr-mode');
+    node.setAttribute('aria-haspopup','menu');
+    node.setAttribute('aria-expanded','false');
+  }
   if(row)row.prepend(node);else input.before(node);
   mountedChat.set(input,{key,node,allowInline});
-  const mode=chatModes.get(key)||{enabled:false};
+  const mode=chatModes.get(key)||codeMode(key);
   chatModes.set(key,mode);
   mode.node=node;
   node.onclick=()=>{
     if(mode.sending)return;
+    if(row)return modeMenu(node,mode,input);
     switchMode(mode,mode.enabled?'normal':mode.inline||!allowInline?'goal':'persistent');
     input.focus();
     input.dispatchEvent(new Event('input'));
   };
   paintMode(mode);
 }
+// Show the scope and side effects before the user chooses a mode. Keep
+// keyboard focus inside the menu until selection, Tab, or Escape.
+function modeMenu(node,mode,input){
+  if(node.closeMenu){node.closeMenu();return}
+  const current=mode.enabled?'goal':mode.inline?'persistent':'normal';
+  const menu=tag('div','pr-mode-menu');
+  menu.setAttribute('role','menu');
+  menu.setAttribute('aria-label',t('Mode de treball','Work mode'));
+  const close=()=>{
+    menu.remove();node.setAttribute('aria-expanded','false');node.closeMenu=null;
+    document.removeEventListener('pointerdown',outside,true);
+    document.removeEventListener('focusin',outside,true);
+    window.removeEventListener('resize',close);
+  };
+  const outside=e=>{if(!menu.contains(e.target)&&!node.contains(e.target))close()};
+  const choices=[
+    ['normal','Normal',t('Treballa en aquest fil i espera el següent missatge.','Work in this thread and wait for the next message.')],
+    ['persistent','Persistent',t('Revisa la feina i continua en aquest fil si queda feina pendent.','Review the work and continue in this thread if more is needed.')],
+    ['goal',t('Objectiu','Goal'),t('Crea una tasca independent que pots seguir a Feina.','Start an independent task you can track in Work.')],
+  ];
+  const entries=choices.map(([id,label,help])=>{
+    const item=tag('button','pr-choice');
+    item.type='button';item.setAttribute('role','menuitemradio');
+    item.setAttribute('aria-checked',String(id===current));
+    item.append(tag('b','',label),tag('small','',help));
+    item.onclick=()=>{
+      if(current!==id)switchMode(mode,id);
+      close();input.focus();input.dispatchEvent(new Event('input'));
+    };
+    menu.append(item);return item;
+  });
+  menu.onkeydown=e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();node.focus();return}
+    const i=entries.indexOf(document.activeElement);
+    const next={ArrowDown:(i+1)%3,ArrowUp:(i+2)%3,Home:0,End:2}[e.key];
+    if(next!==undefined){e.preventDefault();e.stopPropagation();entries[next].focus()}
+  };
+  document.body.append(menu);
+  const rect=node.getBoundingClientRect();
+  menu.style.left=Math.max(8,Math.min(rect.left,innerWidth-menu.offsetWidth-8))+'px';
+  menu.style.bottom=Math.max(8,innerHeight-rect.top+8)+'px';
+  menu.style.maxHeight=Math.max(120,rect.top-16)+'px';
+  node.setAttribute('aria-expanded','true');node.closeMenu=close;
+  document.addEventListener('pointerdown',outside,true);
+  document.addEventListener('focusin',outside,true);
+  window.addEventListener('resize',close);
+  entries[choices.findIndex(([id])=>id===current)].focus();
+}
 function switchMode(mode,command){
   const inline=command==='persistent'&&!mode.inline;
   const enabled=(command==='goal'||command==='objectiu')&&!mode.enabled;
   Object.assign(mode,{inline,enabled,pending:null,error:'',label:'',id:''});
+  if(mode.storageKey)try{
+    if(inline||enabled)sessionStorage.setItem(mode.storageKey,inline?'persistent':'goal');
+    else sessionStorage.removeItem(mode.storageKey);
+  }catch{}
   paintMode(mode);
 }
 function paintMode(mode){
   const node=mode.node;
   if(!node)return;
   node.hidden=false;
-  node.setAttribute?.('aria-pressed',String(!!(mode.enabled||mode.inline)));
+  if(!node.classList?.contains('pr-mode'))node.setAttribute?.('aria-pressed',String(!!(mode.enabled||mode.inline)));
   node.textContent=mode.error||(mode.sending?t('Enviant…','Sending…'):mode.inline?'Persistent':
     mode.enabled?t('Objectiu','Goal'):'Normal');
   if(mode.id&&!node.receipt&&node.after){
     const receipt=document.createElement('button');
     receipt.className='pr-inline';receipt.type='button';
     receipt.onclick=()=>showPersistent({taskID:mode.id});
-    node.after(receipt);node.receipt=receipt;
+    if(node.classList?.contains('pr-mode'))node.closest('#composer').querySelector('#in').before(receipt);
+    else node.after(receipt);
+    node.receipt=receipt;
   }
   if(node.receipt){
     node.receipt.hidden=!mode.id;
     node.receipt.textContent=mode.label||t('Veure la feina','View task');
+  }
+  if(node.classList?.contains('pr-mode')){
+    node.title=t('Mode de treball','Work mode')+' · '+node.textContent;
+    node.setAttribute('aria-label',node.title);
+    return;
   }
   node.title=mode.enabled?t('Feina independent · Veure a Feina → Persistent · Clica per tornar a Normal','Independent task · See Work → Persistent · Click for Normal'):
     mode.inline?t('Continua al fil · Clica per passar a Objectiu','Stay in thread · Click for Goal'):t('Canvia el mode','Change mode');
@@ -443,4 +521,8 @@ function inherit(key){
 mountChat(document.getElementById('in'),'code:'+(window.gregalSession||'default'));
 window.gregalPersistentChat={inherit,mount:mountChat,send:sendChat,intent:chatIntent,active:key=>!!chatModes.get(key)?.inline};
 document.addEventListener('gregal:session',e=>mountChat(document.getElementById('in'),'code:'+e.detail.id));
-document.addEventListener('gregal:session-closed',e=>chatModes.delete('code:'+e.detail.id));
+document.addEventListener('gregal:session-closed',e=>{
+  const key='code:'+e.detail.id;
+  chatModes.delete(key);
+  try{sessionStorage.removeItem('gregal_mode:'+key)}catch{}
+});

@@ -96,7 +96,7 @@
 
   /* ---------- Capçalera: prima i sense filet ---------- */
   #top { min-height:56px; height:56px; border-bottom:0; background:var(--bg); gap:6px; }
-  #top .icon-btn { width:30px; height:30px; border-radius:var(--r-sm); color:var(--muted); transition:background-color .12s, color .12s; }
+  #top .icon-btn { width:var(--top-action-width,30px); height:30px; border-radius:var(--r-sm); color:var(--muted); transition:background-color .12s, color .12s; }
   #top .icon-btn:hover { background:var(--hover); color:var(--ink); }
   #top .folder-chip { border:0; border-radius:var(--r-sm); }
   #top .folder-chip:hover { background:var(--hover); }
@@ -381,3 +381,16 @@
   :root:is(.mode-dev, .mode-simple) body:not(.shell-winds):not(#codi#codi) :is(#main > .msg, #main .wg-body) { animation:none; }
   :root:is(.mode-dev, .mode-simple) body:not(.shell-winds):not(#codi#codi) #main .wg-live .wg-live-txt { animation:none; color:var(--muted); background:none; }
 }
+
+/* A draft is visible even before the project has a saved conversation. */
+html.mode-dev #sessionDrafts:not([hidden]) {display:grid;gap:3px;margin:2px 6px 10px}
+:is(#sessionDrafts,.project-drafts) .session-draft {position:relative;display:flex;align-items:center;min-width:0;border-radius:10px}
+:is(#sessionDrafts,.project-drafts) .session-draft:hover,:is(#sessionDrafts,.project-drafts) .session-draft:has([aria-current=true]) {background:var(--hover-alt)}
+:is(#sessionDrafts,.project-drafts) .open-draft {display:grid;gap:2px;width:100%;text-align:left;color:var(--ink);font:inherit;font-size:14px;background:none;border:0;padding:7px 30px 7px 11px}
+:is(#sessionDrafts,.project-drafts) .open-draft :is(span,small) {text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+:is(#sessionDrafts,.project-drafts) .open-draft small {font-size:12px;color:var(--muted)}
+:is(#sessionDrafts,.project-drafts) .open-draft[aria-current=true] small {color:var(--accent)}
+:is(#sessionDrafts,.project-drafts) .close-draft {position:absolute;right:4px;width:24px;padding:0;border:0;background:none;color:var(--muted);font-size:18px}
+:is(#sessionDrafts,.project-drafts) .close-draft:hover {color:var(--ink);background:var(--hover)}
+.project-drafts:not([hidden]) + .conv-empty {display:none}
+.project-drafts:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr);gap:2px}

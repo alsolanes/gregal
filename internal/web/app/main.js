@@ -1862,7 +1862,13 @@ function rewindSummary(s) {
   if (!txt || txt === 'res a desfer') return gregalT('act.resadesfer');
   return txt.replace(/(^|· )restaurats: /g, '$1' + gregalT('rewind.restored')).replace(/(^|· )esborrats: /g, '$1' + gregalT('rewind.deleted'));
 }
-$('menu').onclick = () => { const reopen=$('side').classList.contains('closed') || $('side').classList.contains('compact'); if(reopen) setSideCompact(false); setSide(reopen); };
+$('menu').onclick = () => {
+  const split = document.body.classList.contains('dock-focus');
+  if (split) setView('agent');
+  const reopen = split || $('side').classList.contains('closed') || $('side').classList.contains('compact');
+  if (reopen) setSideCompact(false);
+  setSide(reopen);
+};
 $('permBtn').onclick = e => { e.stopPropagation(); togglePermMenu(); };
 // Vista del transcript: Normal (eines plegades) · Detallada (tot) · Resum (només respostes).
 let viewMode = 'normal';
@@ -3482,12 +3488,25 @@ input.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&sending&&!capaOberta()){e.preventDefault();stopTurn();}
 });
 // Escriure o esborrar no mou res: la portada només se'n va en enviar (showMain).
-input.addEventListener('input',e=>{if(e.isTrusted)histIdx=-1;input.style.height='auto';input.style.height=Math.min(input.scrollHeight,180)+'px';$('send').innerHTML=sendLabel();});
+function fitInput() {
+  input.style.height = 'auto';
+  if (input.value) input.style.height = Math.min(input.scrollHeight,180) + 'px';
+}
+input.addEventListener('input',e=>{
+  if(e.isTrusted)histIdx=-1;
+  fitInput(); paintSendControls();
+});
+// Reflow a long draft after changing the split, including on a second screen.
+let composerWidth = 0;
+if (typeof ResizeObserver === 'function') new ResizeObserver(([entry]) => {
+  const width = Math.round(entry.contentRect.width);
+  if (width && width !== composerWidth) { composerWidth = width; fitInput(); }
+}).observe(input);
 // Hi ha una capa per sobre (diàleg, full de notes, paleta, menú)? Llavors
 // l'Esc és seu. I el torn només l'atura l'Esc fet des del xat.
 function capaOberta() {
   return !!document.querySelector('#prefsModal.on, #keysModal.on, #qnPanel:not([hidden]), #palette:not([hidden]), dialog[open], ' +
-    '#moreMenu:not([hidden]), #mpick:not([hidden]), #thinkMenu:not([hidden]), .perm-menu:not([hidden]), .folder-menu, #suggest:not([hidden])');
+    '.pr-mode-menu, #moreMenu:not([hidden]), #mpick:not([hidden]), #thinkMenu:not([hidden]), .perm-menu:not([hidden]), .folder-menu, #suggest:not([hidden])');
 }
 // D'on ve la tecla (e.target, no activeElement: el cercador de converses
 // es desenfoca amb el seu Esc abans que arribi aquí).

@@ -265,6 +265,8 @@ function dreceres() {
   const codi = [
     ['Enter', T('keys.enter')], ['↑ / ↓', T('keys.hist')], ['Tab', T('keys.modeCycle')],
     ['Ctrl+N', L('Conversa nova', 'New conversation')], ['Ctrl+T', T('keys.newSession')], ['Ctrl+F', L('Cerca a les converses', 'Search conversations')],
+    ...(window.gregalDesktop ? [['Ctrl+Tab', T('keys.cycleSession')]] : []),
+    ['Alt+Enter', T('keys.queue')], ['Ctrl+Enter', T('keys.steer')],
     ['Ctrl+D', T('keys.changes')], ['Ctrl+E', T('keys.filesView')], ['Ctrl+G', T('keys.graphsView')], ['@ / /', T('keys.filesCommands')],
   ];
   const files = rows => rows.map(([k, d]) => '<tr><td><kbd>' + esc(tecla(k)) + '</kbd></td><td>' + esc(d) + '</td></tr>').join('');

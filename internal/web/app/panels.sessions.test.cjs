@@ -278,3 +278,26 @@ test('restored receipts include only tools and checks from the active run',async
   await sessions.switchTo('alpha');
   assert.deepEqual(Array.from(summary,e=>e.id),[17,19,20]);
 });
+
+test('keyboard cycling visits open sessions in both directions and wraps',async()=>{
+  const {sessions}=loadSessions();
+  sessions.current='alpha';
+  sessions._lastList=[{id:'alpha'},{id:'beta'},{id:'gamma'}];
+  await sessions.cycle(-1);
+  assert.equal(sessions.current,'gamma');
+  await sessions.cycle(1);
+  assert.equal(sessions.current,'alpha');
+  await sessions.cycle(1);
+  assert.equal(sessions.current,'beta');
+});
+
+test('closing a hidden unsent draft asks before discarding it',async()=>{
+  const {sessions,sandbox}=loadSessions();
+  sessions.current='alpha';
+  sessions._lastList=[{id:'alpha'},{id:'beta'}];
+  sandbox.confirmResult=false;
+  await sessions.close('beta');
+  assert.equal(sandbox.confirmations[0],'sessions.closeDraftConfirm');
+  assert.equal(sessions.drafts().beta,'draft B');
+  assert.ok(!sandbox.requests?.length);
+});

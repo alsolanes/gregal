@@ -3,7 +3,13 @@ html body.has-tool-dock.doc-open #workbench{padding-right:0!important}
 html body.has-tool-dock.doc-open #docPane{display:none!important}
 html body.has-tool-dock #toolDock{min-width:0;background:var(--bg)}
 /* One width for every tab: switching never moves the chat. */
-@media(min-width:1101px){html body.has-tool-dock #toolDock:not(.cp-expanded){width:clamp(345px,var(--cx-width,47%),calc(100% - 440px))}}
+html.mode-dev body.has-tool-dock.dock-focus #side{display:none!important}
+@media(min-width:761px){
+  html.mode-dev body.has-tool-dock #toolDock:not(.cp-expanded){
+    position:relative;inset:auto;z-index:auto;box-shadow:none;
+    width:clamp(min(345px,44%),var(--cx-width,47%),max(44%,100% - 440px))
+  }
+}
 html body.has-tool-dock #toolDock.cp-expanded{width:100%;border:0}
 html body.has-tool-dock #workbench:has(#toolDock.cp-expanded) #conversationPane{display:none}
 html body #toolDock:has(.cp-workspace:not([hidden])) #toolDockBody{min-width:0;overflow:hidden}
@@ -17,19 +23,10 @@ html body #toolDock .tool-dock-tabs{border-bottom:0}
 html body #toolDock .cp-grip{position:absolute;inset:0 auto 0 -4px;z-index:5;cursor:ew-resize;width:8px;touch-action:none;outline-offset:-1px}
 html body #toolDock .cp-grip::before{content:"";position:absolute;inset:0 3px}
 html body #toolDock .cp-grip:is(:focus-visible,:hover,[data-drag])::before{background:var(--accent-hi)}
-#toolDock.cp-expanded .cp-grip,#toolDock:not(:has(.cp-workspace:not([hidden]))) .cp-grip{display:none}
-
-@media(max-width:1100px){
-  html body.has-tool-dock #toolDock:has(.cp-workspace:not([hidden])){position:fixed;inset:var(--cx-inset,50px) 0 0 auto;z-index:26;width:min(760px,calc(100vw - 272px));box-shadow:-12px 0 42px #08172718}
-  html body.has-tool-dock #toolDock.cp-expanded:has(.cp-workspace:not([hidden])){width:100vw}
-  html body #toolDock .cp-grip{display:none}
-}
-@media(max-width:660px){
-  html body.has-tool-dock #toolDock:has(.cp-workspace:not([hidden])){width:100%;border-left:0}
-}
-/* Amb la barra lateral plegada hi ha lloc per al panell al costat del xat: no el tapa. */
-@media(min-width:861px) and (max-width:1100px){
-  html body.has-tool-dock:has(#side.closed) #toolDock:not(.cp-expanded){position:relative;inset:auto;z-index:auto;box-shadow:none;width:clamp(345px,47%,calc(100% - 440px))}
+html body #toolDock.cp-expanded .cp-grip{display:none}
+@media(max-width:760px){
+  html.mode-dev body.has-tool-dock #workbench #toolDock{position:relative;inset:auto;width:100%;border:0;box-shadow:none}
+  html.mode-dev body.has-tool-dock #workbench #conversationPane,html body #toolDock .cp-grip{display:none}
 }
 html body #toolDock .cp-workspace:not([hidden]){
   display:flex;flex-direction:column;padding:0;overflow:hidden;height:100%;width:100%;min-height:0;
@@ -197,7 +194,7 @@ html.mode-dev body.studio-spaces #conversationPane{container-name:conversation;c
   html.mode-dev body.studio-spaces #conversationPane #hero .workspace-sky{width:31%}
   html.mode-dev body.studio-spaces #conversationPane #hero #heroTitle{font-size:clamp(28px,6cqw,42px)}
 }
-@container conversation (max-width:668px){
+@container conversation (max-width:748px){
   html.mode-dev body.studio-spaces #composer .composer-row #permBtn{padding:0 7px;flex:none}
   html.mode-dev body.studio-spaces #composer .composer-row #permBtn #permLabel{display:none}
   html.mode-dev body.studio-spaces #composer .composer-row #permBtn .perm-icon{display:inline-flex}
@@ -205,7 +202,7 @@ html.mode-dev body.studio-spaces #conversationPane{container-name:conversation;c
   html.mode-dev body.studio-spaces #conversationPane #heroMore #homeActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
   html.mode-dev body.studio-spaces #conversationPane #heroMore #homeActions button{justify-content:center;flex-direction:column;min-width:0;gap:6px;padding:10px 6px;font-size:var(--t1);text-wrap:balance;white-space:normal;text-align:center}
 }
-@container conversation (max-width:570px){
+@container conversation (max-width:610px){
   html.mode-dev body.studio-spaces #conversationPane #composer #box{padding-inline:11px}
   html.mode-dev body.studio-spaces #conversationPane #composer .composer-row{gap:2px}
   html.mode-dev body.studio-spaces #conversationPane #composer .composer-row #thinkPill:not([hidden]){width:28px;display:grid;place-items:center;font-size:0;padding:0;margin-inline:3px;flex:none}
@@ -244,6 +241,21 @@ html body #toolDock .cp-workspace #treeBody{width:100%;margin:0}
 @media(max-width:385px){
  html body #toolDock .tool-dock-tabs {gap:0!important;margin-right:39px;padding-left:4px;padding-right:2px}
  html body #toolDock .tool-dock-tabs button {font-size:11px!important;padding-inline:5px!important}
+}
+
+/* Codi · keep controls legible at the width of the conversation, including
+   after dragging the divider or changing the font size. */
+html.mode-dev body.studio-spaces:not(.shell-winds) #composer #box .composer-row{gap:4px;align-items:center}
+html.mode-dev body.studio-spaces #composer .composer-row #modelPill{min-width:0;flex:0 1 auto}
+html.mode-dev body.studio-spaces #composer .composer-row #modelPill #model{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.mode-dev body.studio-spaces #composer .composer-row :is(#send,#attach,#micBtn){flex:none}
+html.mode-dev body.studio-spaces #composer #box:focus-within{
+  border-color:color-mix(in srgb,var(--accent) 54%,var(--line));
+  box-shadow:0 0 0 3px var(--accent-soft),0 8px 26px #0f233307
+}
+html.mode-dev body.studio-spaces #composer #box #send:not(.stop):not([disabled]):not(:disabled){transition:background .14s,color .14s}
+html.mode-dev body.studio-spaces #composer #box:has(#in:not(:placeholder-shown)) #send:not(.stop){
+  background:var(--accent);color:var(--surface)
 }
 html.mode-dev body.studio-spaces #composer #queueList{max-height:min(20vh,150px);overflow:auto;overscroll-behavior:contain}
 html.mode-dev body.studio-spaces #composer .q-item{
@@ -321,6 +333,48 @@ html.mode-dev body #main .run-check .is-ok{color:var(--green)}
 html.mode-dev body #main .run-check .is-failed{color:var(--red)}
 html.mode-dev body #main .run-check pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;color:var(--ink);background:var(--desk-soft);font:12.5px/1.55 var(--mono);margin:8px 0 0;padding:12px;border-radius:9px}
 
+/* The desktop titlebar has a reserved native window-controls area. Size
+   breadcrumbs against the remaining width, not against the monitor. */
+@container top (max-width:980px){
+  html.mode-dev body.tabs-inline:not(.shell-winds) #top .breadcrumb #topSessionTitle{display:none}
+}
+@container top (min-width:860px) and (width < 1150px){
+  html.mode-dev body.tabs-inline:not(.shell-winds) #top .top-meta > button[data-view=canvis]{--top-action-width:max-content;flex:none;padding-inline:8px;display:inline-flex;gap:6px;align-items:center}
+  html.mode-dev body.tabs-inline:not(.shell-winds) #top .top-meta > button[data-view=canvis]::after{content:attr(aria-label);font-size:13px}
+}
+@container top (min-width:1150px){
+  html.mode-dev body.tabs-inline:not(.shell-winds) #top .top-meta > button[data-view]{--top-action-width:max-content;flex:none;padding-inline:9px;display:inline-flex;align-items:center;gap:7px}
+  html.mode-dev body.tabs-inline:not(.shell-winds) #top .top-meta > button[data-view]::after{content:attr(aria-label);font-size:13px}
+}
+html.mode-dev body:not(.shell-winds) #top .top-meta > button[data-view].active{color:var(--accent-hi);background:var(--accent-soft)}
+html.mode-dev body:not(.shell-winds) #top .top-meta > button[data-view] #navChangesBadge:not([hidden]){
+  background:var(--accent);color:var(--surface);font-size:10px;font-weight:600;min-width:14px;min-height:14px;line-height:14px;top:-3px;right:0
+}
+@container top (min-width:860px){
+  html.mode-dev body.tabs-inline:not(.shell-winds) #top .top-meta > button[data-view=canvis] #navChangesBadge:not([hidden]){
+    position:static;order:1;display:inline-grid;place-items:center;min-width:16px;min-height:16px;margin-inline-start:-1px;font-variant-numeric:tabular-nums
+  }
+}
+html.mode-dev body:not(.shell-winds) #main .msg.u{margin-top:19px}
+html.mode-dev body:not(.shell-winds) #main>.msg.a .body>p:last-child{margin-bottom:0}
+html.mode-dev body:not(.shell-winds) #main>.msg.a .msg-acts{margin-top:3px;min-height:24px}
+html.mode-dev body:not(.shell-winds) #main>.msg.a .msg-act{height:25px;width:25px}
+html.mode-dev body:not(.shell-winds) #main .work-group:not(.running) .wg-trace:not(:has(.failed)){display:none}
+html.mode-dev body:not(.shell-winds) #main .work-group:not(.running) .wg-meta{color:var(--muted)}
+html.mode-dev body:not(.shell-winds) #composer #hint{align-items:center;flex-wrap:nowrap;gap:0;min-width:0;margin-top:7px;min-height:23px}
+html.mode-dev body:not(.shell-winds) #composer #hint #hintFolder{min-width:0;max-width:46%;margin-left:auto;justify-content:flex-end}
+html.mode-dev body:not(.shell-winds) #composer #hint .hint-folder-where{display:none}
+html.mode-dev body:not(.shell-winds) #composer #hint :is(#speedReadout,#ctxGauge,#hudCost){flex:none}
+html.mode-dev body:not(.shell-winds) #composer #hint #ctxGauge:not([hidden]){width:36px;height:5px;margin-inline:8px 36px}
+html.mode-dev body:not(.shell-winds) #composer #hint #ctxGauge::before{
+  content:attr(aria-valuenow) "%";display:block;position:absolute;inset:auto;left:calc(100% + 6px);top:50%;
+  transform:translateY(-50%);color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums
+}
+html.mode-dev body:not(.shell-winds) #composer #hint #ctxGauge i{animation:none}
+html.mode-dev body:not(.shell-winds) #composer #hint #speedReadout{font-variant-numeric:tabular-nums}
+html.mode-dev body:not(.shell-winds) #conversationPane:has(#main.on) #composer #box{padding-block:12px 9px;border-radius:20px}
+html.mode-dev body:not(.shell-winds) #conversationPane:has(#main.on) #composer #in{display:block}
+html.mode-dev body:not(.shell-winds) #conversationPane:has(#main.on) #composer .composer-row{margin-top:8px}
 html.mode-dev body:not(.shell-winds) #composer #turnActions:not([hidden]){
   display:flex;align-items:center;gap:6px;min-height:30px;font-size:12px;color:var(--muted);padding:0 3px;flex-wrap:wrap
 }
@@ -336,6 +390,15 @@ html.mode-dev body:not(.shell-winds) #composer #turnActions:not([hidden]){
 #turnActions button:is(:hover,:focus-visible){background:var(--desk-soft);border-color:var(--line-hi)}
 html.mode-dev body:has(#main .work-group.running) #composer #turnTimer:is([data-phase=working],[data-phase=waiting]){display:none}
 html.mode-dev body #composer #turnTimer[data-phase=reconnecting]{display:inline-flex;color:var(--amber);background:var(--amber-soft)}
+@container conversation (max-width:550px){
+  html.mode-dev body #composer #hint #hintFolder .hint-folder-text{max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  html.mode-dev body #composer #hint:has(#speedReadout:not([hidden]))>:is(b,[data-i18n='ui.commands'],[data-i18n='ui.files']){display:none}
+  #turnActions span{display:none}
+}
+@container conversation (max-width:420px){
+  html.mode-dev body #composer #hint>:is(b,[data-i18n='ui.commands'],[data-i18n='ui.files']){display:none}
+}
+
 /* Decisions stay in the flow, with the exact command or diff and one
    primary action. The scope of a remembered decision is always visible. */
 html.mode-dev body #main .wg-body .msg.t:has(.tool.awaiting-permission){display:none}
