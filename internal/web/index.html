@@ -2001,6 +2001,11 @@ body.sense-inspector #inspector { display:none; }
           <div id="todoBox" hidden></div>
           <span id="turnTimer" aria-live="off"></span>
           <div id="queueList"></div>
+          <div id="turnActions" hidden>
+            <span data-i18n="steer.keys">Enter to steer · Ctrl Enter to interrupt</span>
+            <button type="button" id="queueNext" data-i18n="ui.cua.later">Queue</button>
+            <button type="button" id="stopActive" data-i18n="ui.stopTurn">Stop</button>
+          </div>
         </div>
         <div id="box">
           <textarea id="in" rows="1" data-i18n-aria="ui.message" aria-label="Message for Gregal" data-i18n-ph="composer.ph" placeholder="Describe the change you want…"></textarea>

@@ -126,7 +126,10 @@ function setView(view, loadedChanges = null) {
   if (currentView === 'workshop') $('workshopPage').focus();
   // Les permisos i preguntes també poden arribar mentre l'usuari mira una
   // altra vista. Torna'ls a obrir quan el fil sigui visible.
-  if (agent) resumePendingInteraction(window.gregalSession || 'default', state);
+  if (agent) {
+    resumePendingInteraction(window.gregalSession || 'default', state);
+    if (!sending) scheduleQueue(cua);
+  }
   if (currentView === 'programat') loadJobsPage();
   if (currentView === 'automatitzacions') window.gregalAutomations?.load();
   if (currentView === 'raco') window.gregalCorner?.load();
@@ -1199,8 +1202,6 @@ function pintaTurnBar() {
   const nowText = turnT0 && live ? activityLine(Math.abs(turnActivity.since - turnT0) < 1500) : turnNote;
   const activeAction = nowText ? ' · <span class="turn-note" title="' + escapeHTML(nowText) + '">' + escapeHTML(nowText) + '</span>' : '';
   if (typeof paintActivity === 'function') paintActivity();
-  const lastSpeed = turnT0 && typeof turnSpeed !== 'undefined' && turnSpeed && typeof speedText === 'function' && turnSpeed.last;
-  const speedHTML = lastSpeed ? ' · <span class="turn-speed" title="' + escapeHTML(gregalT('ui.speed.help')) + '">⚡ ' + escapeHTML(speedText(lastSpeed.pp, lastSpeed.tg, lastSpeed.estimated)) + '</span>' : '';
   // El pas en curs ja es veu a la capçalera del grup de feina i la velocitat al peu:
   // aquí només l'estat i el temps (una sola línia de «treballant»). Sense grup
   // (p. ex. un torn reprès), el pas sí que surt aquí.
@@ -1211,17 +1212,13 @@ function pintaTurnBar() {
   const tempsGrup = groupShows && groupShows.querySelector('.wg-time');
   if (tempsGrup) tempsGrup.textContent = turnT0 ? durada(Date.now() - turnT0) : '';
   t.innerHTML = visiblePhase === 'idle' ? '' : (visiblePhase === 'working' ? '<span class="spin">◌</span> ' : '') + phaseLabel + (turnT0 ? ' · <b>' + durada(Date.now() - turnT0) + '</b>' : '') + (groupShows ? '' : activeAction);
-  void speedHTML;
   // Mentre treballa, com dir-li alguna cosa sense esperar (steerNow).
-  if (visiblePhase === 'working' && typeof gregalT === 'function') t.innerHTML += ' <span class="turn-hint">' + escapeHTML(gregalT('steer.hint')) + '</span>';
+  if (visiblePhase === 'working' && !groupShows && typeof gregalT === 'function') t.innerHTML += ' <span class="turn-hint">' + escapeHTML(gregalT('steer.hint')) + '</span>';
   t.dataset.phase = visiblePhase;
   t.setAttribute('aria-live', 'off');
   const totBuit = visiblePhase === 'idle' && !cua.length && !todoActual.length;
   const llista = $('queueList');
-  llista.innerHTML = cua.map((txt, i) =>
-    '<div class="q-item"><b>' + gregalT('ui.cua.etiqueta') + '</b><span title="' + escapeHTML(txt) + '">' + escapeHTML(txt) + '</span>' +
-    '<button data-q="' + i + '" aria-label="' + gregalT('ui.cua.treu') + '" title="' + gregalT('ui.cua.treu') + '">×</button></div>').join('');
-  llista.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { cua.splice(+b.dataset.q, 1); pintaTurnBar(); });
+  if (cua.length || llista.firstChild) paintQueue(llista);
   bar.hidden = totBuit;
 }
 // Dir-li ara (POST /api/steer): el torn el llegeix al següent punt segur i
@@ -1229,9 +1226,15 @@ function pintaTurnBar() {
 // curs. Si ja no hi ha torn (acabava just ara), passa a la cua.
 async function steerNow(text, interrupt) {
   const row = steerRow(text, interrupt);
+  const queue = cua, item = queueItem(text), generation = queue.generation;
   try {
     const r = await api('/api/steer', { method: 'POST', body: JSON.stringify({ text, interrupt: !!interrupt }) });
-    if (r.status === 409) { row.remove(); encua(text); return; }
+    if (r.status === 409) {
+      row.remove();
+      if (generation === queue.generation) encua(text, queue, item);
+      return;
+    }
+    if (queue !== cua) return;
     if (!r.ok) throw new Error(await r.text());
     activityItem('steer', gregalT(interrupt ? 'steer.interrupted' : 'steer.sent'), text.slice(0, 70), 'warn');
   } catch (e) {
@@ -1275,20 +1278,99 @@ function steerUndelivered(text) {
   const row = [...document.querySelectorAll('.msg.steer:not(.steer-ok)')].find(r => r.dataset.steer === text);
   if (row) row.remove();
 }
-function encua(text) {
-  cua.push(text);
+function queueItem(text, images = []) {
+  const session = currentSession();
+  return { text, images, session, mode: state.mode, cwd: state.cwd,
+    persistent: !!window.gregalPersistentChat?.active?.('code:' + session) };
+}
+
+function canRunHere(item) {
+  return item.session === currentSession() && state.mode === item.mode && state.cwd === item.cwd;
+}
+
+function paintQueue(list) {
+  // The timer ticks every second. Leave focus on the same control while typing or tabbing.
+  const head = cua[0], blocked = head && !canRunHere(head);
+  if (list.queue === cua && list.head === head && list.count === cua.length &&
+      list.paused === cua.paused && list.blocked === blocked) return;
+  Object.assign(list, { queue: cua, head, count: cua.length, paused: cua.paused, blocked });
+  const button = (key, action, label) => {
+    const title = escapeHTML(gregalT('ui.cua.' + key));
+    return '<button type="button" data-action="' + action + '" title="' + title +
+      '" aria-label="' + title + '">' + (label || title) + '</button>';
+  };
+  list.innerHTML = cua.map((item, i) => {
+    const text = escapeHTML(item.text);
+    const label = i === 0 && cua.paused ? gregalT('ui.cua.paused') : gregalT('ui.cua.etiqueta') + ' ' + (i + 1);
+    return '<div class="q-item"><b>' + label + '</b>' +
+      '<span title="' + text + '">' + text + '</span>' +
+      (item.images.length ? '<small>+' + item.images.length + ' ' + gregalT('ui.cua.img') + '</small>' : '') +
+      (i ? button('first', 'first', '↑') : blocked ? '<small>' + gregalT('ui.cua.blocked') + '</small>' :
+         button(cua.paused ? 'resume' : 'pause', 'toggle')) +
+      button('recover', 'recover') + button('treu', 'remove', '×') + '</div>';
+  }).join('');
+  list.onclick = e => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn || list.queue !== cua) return;
+    const i = Array.from(list.children).indexOf(btn.closest('.q-item'));
+    if (!cua[i]) return;
+    const action = btn.dataset.action;
+    if (action === 'toggle') cua.paused = !cua.paused;
+    else if (action === 'first') cua.unshift(cua.splice(i, 1)[0]);
+    else if (action === 'recover') {
+      if (input.value || pendingImgs.length) { sys(gregalT('ui.cua.draft')); input.focus(); return; }
+      const item = cua.splice(i, 1)[0];
+      pendingImgs = item.images; renderImgs();
+      input.value = item.text; input.dispatchEvent(new Event('input')); input.focus();
+    } else cua.splice(i, 1);
+    if (!cua.length) cua.paused = false;
+    pintaTurnBar();
+    scheduleQueue(cua);
+  };
+}
+
+function encua(text, queue = cua, item = queueItem(text)) {
+  queue.push(item);
+  if (queue !== cua) return;
   pintaTurnBar();
   activityItem('cua', gregalT('act.encuat'), text.slice(0, 70), 'warn');
+  if (!sending) scheduleQueue(queue);
 }
-// buidaCua envia el primer missatge encuat quan el torn s'acaba. Un per
-// torn: enviar-los tots de cop seria fer parlar quatre vegades alhora.
-function buidaCua() {
-  if (!cua.length || sending) return;
-  const text = cua.shift();
+
+function scheduleQueue(queue) {
+  if (!queue.length || queue.paused || queue !== cua) return;
+  clearTimeout(queue.timer);
+  queue.timer = setTimeout(() => buidaCua(queue), 120);
+}
+
+// Dispatch the immutable request directly. The user may already be drafting
+// a different message, or looking at a different conversation.
+function buidaCua(queue) {
+  if (queue !== cua || !queue.length || queue.paused || sending || !chatVisible()) return;
+  const item = queue[0];
+  if (!canRunHere(item) || stoppingSessions.has(item.session) ||
+      window.gregalPanels?.sessions.isLoading?.(item.session)) return;
+  queue.shift();
   pintaTurnBar();
-  input.value = text;
-  input.dispatchEvent(new Event('input'));
-  setTimeout(() => { if (!sending) $('send').click(); }, 60);
+  marcaSortida();
+  if (item.mode === 'plan') return doPlan(false, item);
+  if (!(agentMode || goalMode)) return doChat(item);
+  return doAgent(item);
+}
+
+function imagesPending() {
+  return pendingImgs.some(image => typeof image !== 'string');
+}
+
+function sendDuringTurn(text, later, interrupt) {
+  if (imagesPending() || persistentInput()) return;
+  // Steering only transports text. Attachments belong to the next full task.
+  if (pendingImgs.length && !(agentMode || goalMode)) { sys(gregalT('ui.cua.imgMode')); return; }
+  if (later || pendingImgs.length || !(agentMode || goalMode)) {
+    encua(text, cua, queueItem(text, pendingImgs));
+    pendingImgs = []; renderImgs();
+  } else steerNow(text, interrupt);
+  input.value = ''; input.dispatchEvent(new Event('input')); input.style.height = 'auto';
 }
 
 function setSending(active, quiet = false) {
@@ -1309,7 +1391,7 @@ function setSending(active, quiet = false) {
     if (!quiet) {
       if (ms > 4000) sys(gregalT('ui.trigat').replace('{n}', durada(ms)));
       todoAlTranscript();
-      setTimeout(buidaCua, 120);
+      scheduleQueue(cua);
     }
   }
   pintaTurnBar();
@@ -1317,11 +1399,31 @@ function setSending(active, quiet = false) {
   // Abans el botó es deshabilitava durant el torn: el label canviava a ■
   // però no es podia prémer i /atura no alliberava sending. Ara ■ atura.
   btn.disabled = false;
-  btn.innerHTML = sendLabel();
-  btn.title = active ? gregalT('ui.sendQueue') : gregalT('ui.send');
-  btn.classList.toggle('stop', active);
+  paintSendControls();
   $('statusDot').classList.toggle('busy', visualWorking(state));
   updateInspector(state);
+}
+function paintSendControls() {
+  const button = $('send'), actions = $('turnActions');
+  const writing = !!input.value.trim();
+  const stopping = sending && !writing;
+  const key = stopping ? 'ui.stopTurn' : sending ?
+    (pendingImgs.length || !(agentMode || goalMode) ? 'ui.cua.later' : 'steer.sendNow') : 'ui.send';
+  const label = gregalT(key);
+  if (button.dataset.action !== key) {
+    button.dataset.action = key;
+    button.innerHTML = sendLabel();
+  }
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  button.classList.toggle('stop', stopping);
+  // Never disable Stop simply because the next draft is still loading.
+  button.disabled = !stopping && imagesPending();
+  if (actions) {
+    $('queueNext').disabled = imagesPending();
+    actions.hidden = !sending || !writing;
+    actions.querySelector('span').hidden = !!pendingImgs.length || !(agentMode || goalMode);
+  }
 }
 function resumePendingInteraction(id, st) {
   if (window.gregalPanels?.sessions.isLoading?.(id)) return;
@@ -1345,7 +1447,7 @@ function chatVisible() {
 const sessionViews = new Map();
 function saveSessionView(id) {
   sessionViews.set(id, { nodes: Array.from(main.childNodes), state, turnGroup, turnActivity,
-    turnNote, turnPhase, turnT0, todo: todoActual, queue: cua.slice(), scrollTop: main.scrollTop, alFinal: seguintFinal });
+    turnNote, turnPhase, turnT0, todo: todoActual, queue: cua, images: pendingImgs, scrollTop: main.scrollTop, alFinal: seguintFinal });
 }
 function restoreSessionView(id) {
   const saved = sessionViews.get(id);
@@ -1357,7 +1459,8 @@ function restoreSessionView(id) {
   turnNote = saved?.turnNote || '';
   turnPhase = saved?.turnPhase || 'idle';
   todoActual = saved?.todo || [];
-  cua.splice(0, cua.length, ...(saved?.queue || []));
+  cua = saved?.queue || [];
+  pendingImgs = saved?.images || []; renderImgs();
   if (saved?.nodes.length) showMain();
   else { hero.style.display = ''; hero.hidden = currentView !== 'agent'; main.classList.remove('on'); }
   setSending(!stoppedVisualSessions.has(id) && (runningAgentSessions.has(id) || !!state.agent_busy), true);
@@ -1384,55 +1487,56 @@ function onSessionSwitch(id, st) {
   // execució. L'estat del servidor cobreix també tirades d'altres finestres.
   setSending(!stoppedVisualSessions.has(id) && (runningAgentSessions.has(id) || !!(st && st.agent_busy)), true);
   if (st) resumePendingInteraction(id, st);
+  if (st && !sending && !window.gregalPanels?.sessions.isLoading?.(id)) scheduleQueue(cua);
 }
 // El lector SSE viu mentre dura el torn per poder-lo avortar amb ■ o Esc.
-let currentReader = null, currentAbort = null;
+const streamControllers = new Map();
 // Mentre s'espera la resposta d'una aturada, una segona premuda no en llança una altra.
-let aturantTorn = false;
 async function stopTurn() {
-  if (aturantTorn) return;
-  aturantTorn = true;
-  const sessio = window.gregalSession || 'default';
+  const sessio = currentSession(), queue = cua;
+  if (stoppingSessions.has(sessio)) return;
+  stoppingSessions.add(sessio);
+  const controller = streamControllers.get(sessio);
+  const token = runVisualTokens.get(sessio);
   const control = window.gregalRunControls?.get(sessio);
-  // El torn es marca aturat abans de preguntar: si el final arriba mentre
-  // s'espera la resposta, no ha de sortir com a interromput.
+  // Pause before contacting the server. Completion or a late steering
+  // response can arrive while the user is still waiting for Stop.
+  clearTimeout(queue.timer);
+  if (queue.length) queue.paused = true;
+  queue.generation = (queue.generation || 0) + 1;
+  pintaTurnBar();
   const grup = turnGroup && turnGroup.isConnected ? turnGroup : null;
-  if (grup) grup.dataset.stopped = '1';
-  // Primer es demana al servidor i només es fa veure aturat si ho diu:
-  // un error (401, xarxa) o cancelled:false (torn encuat) vol dir que el
-  // torn segueix, i la vista s'ha de quedar ocupada per tornar-ho a provar.
-  // null: no s'ha pogut demanar (xarxa, 401): el torn segueix, es queda ocupat per tornar-ho a provar.
-  // false: el servidor diu que no hi havia res en marxa (el torn ja havia acabat i la connexió no ho va dir):
-  // es tanca la vista igualment, que si no es quedaria «treballant» per sempre.
   let aturat = null;
   try {
     if (control) aturat = await control.cancel();
     else {
-      const resposta = await api('/api/agent/cancel', {method:'POST', body:'{}'});
+      const resposta = await api('/api/agent/cancel', {method:'POST', body:'{}',
+        headers:{'X-Gregal-Session':sessio},signal:globalThis.AbortSignal?.timeout?.(10000)});
       const cos = resposta && resposta.ok ? await resposta.json().catch(() => null) : null;
-      aturat = cos ? cos.cancelled === true : null;
+      aturat = typeof cos?.cancelled === 'boolean' ? cos.cancelled : null;
     }
   } catch (e) { aturat = null; }
-  finally { aturantTorn = false; }
-  if (aturat == null) {
-    if (grup) delete grup.dataset.stopped;
-    sys(gregalT('ui.noAturat'));
+  finally { stoppingSessions.delete(sessio); }
+  if (runVisualTokens.has(sessio) && runVisualTokens.get(sessio) !== token) return;
+  if (aturat !== true) {
+    // "Already finished" can race the last event. Let the original reader
+    // deliver the reply and its receipt instead of relabelling it cancelled.
+    if (queue === cua && sending) {
+      if (aturat == null) sys(gregalT('ui.noAturat'));
+      else if (!token && !control && !controller) setSending(false);
+    }
     return;
   }
   if (grup) grup.dataset.stopped = '1';
   for (const [stop, owner] of pendingApprovals) if (owner === sessio) stop();
   activeTurnSummaryCancel.get(sessio)?.();
   stopRunVisuals(sessio);
-  if (!control) {
-    try { if (currentAbort) currentAbort.abort(); } catch (e) {}
-    try { if (currentReader) currentReader.cancel(); } catch (e) {}
-  }
+  if (!control) controller?.abort();
   try { if (control) control.abort(); } catch (e) {}
-  // Aturar vol dir aturar-ho tot: si prems ■ perquè allò no anava, l'últim
-  // que vols és que tot seguit s'engegui el següent missatge de la cua.
-  const encuats = cua.length;
-  cua.length = 0;
-  sys(gregalT('ui.aturat') + (encuats ? gregalT(encuats > 1 ? 'ui.cua.tretMolts' : 'ui.cua.tretUn').replace('{n}', encuats) : '')).classList.add('stopped');
+  const encuats = queue.length;
+  if (encuats) queue.paused = true;
+  if (queue !== cua) return;
+  sys(gregalT('ui.aturat') + (encuats ? gregalT('ui.cua.stopped') : '')).classList.add('stopped');
   activityItem('agent', gregalT('act.aturat'), gregalT('act.aturat.sub'), 'warn');
   setSending(false);
 }
@@ -1499,7 +1603,7 @@ async function refresh(options = {}) {
   $('hmode').textContent = r.mode; $('hrole').textContent = (window.gregalModelName && window.gregalModelName(r.model)) || r.model || r.current_role;
   agentMode = r.mode === 'code' || r.mode === 'autonomous' || r.mode === 'debug'; goalMode = r.mode === 'goal';
   paintMode(r.mode);
-  $('send').innerHTML = sendLabel();
+  paintSendControls();
   // Mode simple: «Pregunta o encarrega qualsevol cosa…» en lloc de «Descriu el canvi…».
   const simple = window.gregalMode?.isSimple() && (MODE_PLACE[r.mode] || MODE_PLACE.chat) === MODE_PLACE.code;
   input.placeholder = gregalT(simple ? 'composer.ph.simple' : (MODE_PLACE[r.mode] || MODE_PLACE.chat));
@@ -1688,7 +1792,8 @@ function persistentInput(){
   return window.gregalPersistentChat?.send(input,'code:'+(window.gregalSession||'default'),'code',!!pendingImgs.length);
 }
 function sendByMode() {
-  if(persistentInput())return;
+  if (stoppingSessions.has(currentSession()) || imagesPending() || persistentInput()) return;
+  if (pendingImgs.length && !(agentMode || goalMode)) { sys(gregalT('ui.cua.imgMode')); return; }
   if(!pendingImgs.length && window.gregalNews?.command(input.value)){
     input.value='';input.dispatchEvent(new Event('input'));return;
   }
@@ -2065,9 +2170,14 @@ async function stream(url, payload, onEvent, onLegacyEvent) {
   }
   return new Promise((resolve, reject) => {
     const ctrl = new AbortController();
-    currentAbort = ctrl;
+    streamControllers.set(streamSession, ctrl);
     let settled = false;
-    const finish = fn => { if (settled) return; settled = true; currentReader = null; currentAbort = null; fn(); };
+    const finish = fn => {
+      if (settled) return;
+      settled = true;
+      if (streamControllers.get(streamSession) === ctrl) streamControllers.delete(streamSession);
+      fn();
+    };
     // Si la connexió mor en silenci, la bombolla "Analitzant…" es quedava
     // oberta per sempre i calia recarregar. Heartbeat: sense dades en 180s,
     // avorta i ho diu en clar.
@@ -2076,7 +2186,6 @@ async function stream(url, payload, onEvent, onLegacyEvent) {
       if (Date.now() - lastData > 180000) {
         clearInterval(watchdog);
         try { ctrl.abort(); } catch (e) {}
-        try { if (currentReader) currentReader.cancel(); } catch (e) {}
         finish(() => reject(new Error(gregalT('ui.streamStalled'))));
       }
     }, 5000);
@@ -2087,7 +2196,6 @@ async function stream(url, payload, onEvent, onLegacyEvent) {
         return;
       }
       const rd = resp.body.getReader(), dec = new TextDecoder(); let buf = '';
-      currentReader = rd;
       const pump = () => rd.read().then(({done,value}) => {
         if (done) { clearInterval(watchdog); finish(resolve); return; }
         lastData = Date.now();
@@ -2152,23 +2260,46 @@ async function openFromNotification(open) {
   try { await window.gregalPanels?.sessions?.switchTo?.(m[1]); setView('agent'); } catch (e) {}
 }
 try { window.gregalDesktop?.onNotificationOpen?.(open => { if (String(open).startsWith('session:')) openFromNotification(open); }); } catch (e) {}
-async function doChat() {
-  if (sending) return; const text=input.value.trim(); if (!text) return;
-  setSending(true); input.value=''; input.dispatchEvent(new Event('input')); input.style.height='auto'; add('u','',md(text));
+// Chat and plan can also outlive their tab. Keep their completion and any
+// outstanding cancel bound to that tab, as for a durable agent run.
+function beginSimpleTurn() {
+  const session = currentSession(), queue = cua, token = {};
+  runVisualTokens.set(session, token);
+  runningAgentSessions.add(session);
+  setSending(true);
+  return completed => {
+    if (runVisualTokens.get(session) !== token) return;
+    runVisualTokens.delete(session);
+    runningAgentSessions.delete(session);
+    if (!completed && queue.length) queue.paused = true;
+    if (queue !== cua) return;
+    setSending(false); refresh();
+    if (document.activeElement === document.body) input.focus();
+  };
+}
+
+async function doChat(queued) {
+  if (sending) return;
+  const text = queued ? queued.text : input.value.trim(); if (!text) return;
+  const persistent = queued ? queued.persistent : window.gregalPersistentChat?.active?.('code:' + currentSession());
+  const finish = beginSimpleTurn();
+  let completed = false;
+  if (!queued) { input.value=''; input.dispatchEvent(new Event('input')); input.style.height='auto'; }
+  add('u','',md(text));
   // .answering / .failed: l'estat del torn per al navegador de prompts.
   const box=add('a answering','', '<span class="spin">' + escapeHTML(gregalT('ui.analyzing')) + '</span>'); let acc='', paintTimer=null, lastPaintAt=0;
   activityItem('xat',gregalT('act.consulta'),text.slice(0,70),'warn');
   const paint=()=>{ if(paintTimer)return; paintTimer=setTimeout(()=>{paintTimer=null;mdLive(box.querySelector('.body'),acc);lastPaintAt=Date.now();fixaFinal();},Math.max(0,120-(Date.now()-lastPaintAt))); };
   try {
-    await stream('/api/chat',{message:text,...(window.gregalPersistentChat?.active?.('code:'+(window.gregalSession||'default'))?{persistent:true}:{})},(ev,d)=>{
+    await stream('/api/chat',{message:text,...(persistent?{persistent:true}:{})},(ev,d)=>{
       if(ev==='token'){acc+=d.text;paint();}
-      else if(ev==='done'){if(paintTimer){clearTimeout(paintTimer);paintTimer=null;}acc=d.reply;box.querySelector('.body').innerHTML=md(d.reply);mdBo(d.reply,box);activityItem('xat',gregalT('act.resposta'),'', 'ok');}
+      else if(ev==='done'){completed=true;if(paintTimer){clearTimeout(paintTimer);paintTimer=null;}acc=d.reply;box.querySelector('.body').innerHTML=md(d.reply);mdBo(d.reply,box);activityItem('xat',gregalT('act.resposta'),'', 'ok');}
       else if(ev==='verify_start')activityItem('revisor',gregalT('act.revisant.resp'),'', 'warn');
       else if(ev==='verify')verdict(d);
       else if(ev==='error'){box.classList.add('failed');box.querySelector('.body').innerHTML='<span style="color:var(--red)">Error: '+escapeHTML(d.message)+'</span>';activityItem('error',gregalT('ui.chatFailed'),d.message,'bad');}
     });
   } catch(e) { const msg=(e&&e.message)?e.message:String(e); box.classList.add('failed'); box.querySelector('.body').textContent='Error: '+msg; activityItem('error',gregalT('act.connexio'),msg,'bad'); notify('Gregal · error', msg); }
-  finally { box.classList.remove('answering'); setSending(false); refresh(); input.focus(); }
+  finally { clearTimeout(paintTimer); box.classList.remove('answering'); finish(completed); }
 }
 async function doParallel() {
   if (sending) return;
@@ -2266,12 +2397,15 @@ function showGateBtns(){
 async function doAgent(task, resumed) {
   if (sending && !resumed) return;
   const runSession = window.gregalSession || 'default';
-  const persistent=window.gregalPersistentChat?.active?.('code:'+runSession);
+  const queued = typeof task === 'object' && task;
+  const queue = cua;
+  const persistent = queued ? queued.persistent : window.gregalPersistentChat?.active?.('code:' + runSession);
   const visualToken = {};
-  const text = (task === undefined ? input.value : task).trim(); if (!text) return;
+  const text = (task === undefined ? input.value : queued ? queued.text : task).trim(); if (!text) return;
   if (!resumed) window.gregalPreview?.begin(runSession);
-  const imgs = (agentMode || goalMode) ? pendingImgs.slice(0, 3) : [];
-  pendingImgs = []; renderImgs();
+  const fromComposer = task === undefined && !resumed;
+  const imgs = queued ? queued.images : fromComposer && (agentMode || goalMode) ? pendingImgs.slice(0, 3) : [];
+  if (fromComposer) { pendingImgs = []; renderImgs(); }
   let legacySummary = null, legacySummaryActive = false, legacySummaryDone = false, legacySummaryOutcome = 'interrupted';
   activeTurnSummaryCancel.set(runSession, () => { legacySummaryOutcome = 'cancelled'; });
   runVisualTokens.set(runSession, visualToken);
@@ -2622,6 +2756,7 @@ async function doAgent(task, resumed) {
       runVisualTokens.delete(runSession);
       runningAgentSessions.delete(runSession);
       runFinished = true;
+      if (!completed && queue.length) queue.paused = true;
       if (!deferredEvents.length && !pendingSummary) runEventHandlers.delete(runSession);
       pendingInteractions.delete(runSession);
       paintPendingTitle();
@@ -2634,12 +2769,14 @@ async function doAgent(task, resumed) {
   }
 }
 // --- pla ---
-async function doPlan(cont) {
+async function doPlan(cont, queued) {
   if (sending) return;
   // Un Enter amb el camp buit a la portada no se n'ha d'anar per dir-te que escriguis.
-  const text = cont ? '' : input.value.trim(); if (!cont && !text) { if (hero.hidden) sys(gregalT('ui.pla.buit')); input.focus(); return; }
-  setSending(true);
-  if (!cont) { input.value=''; input.dispatchEvent(new Event('input')); input.style.height='auto'; add('u','',md(text)); }
+  const text = cont ? '' : queued ? queued.text : input.value.trim(); if (!cont && !text) { if (hero.hidden) sys(gregalT('ui.pla.buit')); input.focus(); return; }
+  const session = currentSession(), finish = beginSimpleTurn();
+  let completed = false;
+  if (!cont && !queued) { input.value=''; input.dispatchEvent(new Event('input')); input.style.height='auto'; }
+  if (!cont) add('u','',md(text));
   // «Explorant (sense actuar)» es desplega: a dins, cada lectura que fa
   // (/api/plan/progress, consultat cada segon mentre /api/plan espera), i a
   // la línia plegada el temps, quants passos porta i l'últim.
@@ -2653,7 +2790,7 @@ async function doPlan(cont) {
   const exPoll = async () => {
     if (exBusy) return; exBusy = true;
     try {
-      const pr = await api('/api/plan/progress'); if (!pr.ok) return;
+      const pr = await api('/api/plan/progress', { headers: { 'X-Gregal-Session': session } }); if (!pr.ok) return;
       const steps = ((await pr.json()).steps) || [];
       const ol = box.querySelector('.ex-steps'); if (!ol || steps.length === exSeen) return;
       if (!exSeen) ol.innerHTML = '';
@@ -2675,11 +2812,11 @@ async function doPlan(cont) {
     const r = await api('/api/plan',{method:'POST',body:JSON.stringify(cont ? {continue:true} : {task:text})});
     if (!r.ok) { box.querySelector('.body').textContent=gregalT('ui.planError')+await r.text(); activityItem('pla',gregalT('ui.planFailed'),String(r.status),'bad'); return; }
     const d = await r.json();
-    box.remove();
-    planCard(d.plan, d.critic, d.partial ? d : null, d.task || (cont ? '' : text));
+    completed = !d.partial;
+    planCard(d.plan, d.critic, d.partial ? d : null, d.task || (cont ? '' : text), box);
     activityItem('pla',gregalT(d.partial ? 'ui.planPartialAct' : 'ui.planProposed'),'',d.partial ? 'warn' : 'ok');
   } catch(e) { box.querySelector('.body').textContent=gregalT('ui.planError')+e; activityItem('error',gregalT('act.connexio'),String(e),'bad'); }
-  finally { clearInterval(planTick); setSending(false); refresh(); input.focus(); }
+  finally { clearInterval(planTick); finish(completed); }
 }
 // planParts separa el cos del pla de la verificació final («VERIFICATION:» o
 // «VERIFICACIÓ:», amb o sense negreta) i treu la línia «PLA:»/«PLAN:» sola.
@@ -2696,7 +2833,7 @@ function planParts(plan) {
   }
   return { steps: steps.join('\n').trim(), verify: verify ? verify.join('\n').trim() : '' };
 }
-function planCard(plan, critic, partial, task) {
+function planCard(plan, critic, partial, task, target) {
   // Parcial: el pressupost de passos (o el model) s'ha acabat abans del pla.
   // Es diu clarament i es pot continuar amb la conversa intacta.
   const partialNote = partial
@@ -2708,7 +2845,7 @@ function planCard(plan, critic, partial, task) {
   // peu, i el «PLA:» solt que alguns models posen davant dels passos es treu:
   // la capçalera ja diu que és un pla.
   const parts = planParts(plan);
-  const box = add('a','', '<div class="goal plan-card"><div class="goal-head plan-head">'
+  const html = '<div class="goal plan-card"><div class="goal-head plan-head">'
     + '<span class="plan-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>'
     + escapeHTML(gregalT('ui.planLabel')) + (partial ? ' · ' + escapeHTML(gregalT('ui.planPartialTag')) : '') + '</span>'
     + '<span class="plan-meta">' + escapeHTML(gregalT('ui.planReadOnly')) + '</span></div>'
@@ -2719,14 +2856,18 @@ function planCard(plan, critic, partial, task) {
     + '<div class="goal-row">'
     + (partial ? '<button class="primary" data-cont>↻ ' + escapeHTML(gregalT('ui.continuePlan')) + '</button>' : '')
     + '<button' + (partial ? '' : ' class="primary"') + ' data-run>' + escapeHTML(gregalT('ui.runPlan')) + '</button>'
-    + '<button data-del>' + escapeHTML(gregalT('ui.discardPlan')) + '</button></div></div>');
+    + '<button data-del>' + escapeHTML(gregalT('ui.discardPlan')) + '</button></div></div>';
+  const box = target || add('a', '', html);
+  if (target) target.querySelector('.body').innerHTML = html;
   const cont = box.querySelector('[data-cont]');
   if (cont) cont.onclick = () => { box.querySelector('.goal-row').textContent = gregalT('ui.planContinuing'); doPlan(true); };
   box.querySelector('[data-run]').onclick = async () => {
     box.querySelector('.goal-row').textContent = gregalT('ui.planRunning');
     // Executar el pla és cosa d'Actua: hi torna amb el permís que tenia.
     // En autònom el pla es revisa una vegada amb la crítica abans d'executar.
-    if (uiMode(state.mode) !== 'act') await setMode('act');
+    const session = currentSession();
+    if (uiMode(state.mode) !== 'act' && await setMode('act') === false) return;
+    if (session !== currentSession() || sending) return;
     const auto = state.mode === 'autonomous';
     const concerns = window.gregalCaps ? window.gregalCaps.criticPrompt(critic, auto) : '';
     // La tasca original va amb el pla: sense, l'agent seguia passos sense saber per a què.
@@ -3208,7 +3349,19 @@ function verdict(d) {
   add('a','', '<div class="verdict '+(ok?'ok':'no')+'">'+escapeHTML(gregalT(ok?'verdict.approved':'verdict.review'))+(d.detail?'<div class="body">'+md(d.detail.slice(0,1800))+'</div>':'')+'</div>');
   activityItem('revisor',gregalT(ok?'review.approved':'verdict.review'),d.detail||'',ok?'ok':'bad');
 }
-$('send').onclick=()=>{ if (sending) { const txt=input.value.trim();if(txt&&persistentInput())return; if(txt){histApunta(txt);steerNow(txt,false);input.value=''; input.dispatchEvent(new Event('input'));input.style.height='auto';$('send').innerHTML=sendLabel();}else stopTurn(); return; } sendByMode(); };
+if ($('turnActions')) {
+  $('stopActive').onclick = stopTurn;
+  $('queueNext').onclick = () => {
+    const text = input.value.trim();
+    if (sending && text) { histApunta(text); sendDuringTurn(text, true, false); input.focus(); }
+  };
+}
+$('send').onclick = () => {
+  if (!sending) return sendByMode();
+  const text = input.value.trim();
+  if (!text) return stopTurn();
+  histApunta(text); sendDuringTurn(text, false, false);
+};
 // Historial d'entrada del composer.
 //
 // El TUI el té des de sempre; la finestra no en tenia gens, i per repetir
@@ -3267,7 +3420,7 @@ function histNavega(amunt) {
 }
 
 input.addEventListener('keydown',e=>{
-  if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();setMode(nextMode());return;}
+  if(e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();setMode(nextMode());return;}
   // Les fletxes recuperen el que has escrit abans. El desplegable d'ordres
   // i el de mencions se les queden quan són oberts: allà serveixen per
   // triar de la llista.
@@ -3285,9 +3438,8 @@ input.addEventListener('keydown',e=>{
     // Amb un torn en marxa: Enter li diu ara, Ctrl/⌘+Enter l'interromp i
     // li diu, Alt+Enter ho deixa a la cua per després (com abans).
     if (sending && txt) {
-      if(persistentInput())return;
-      if (e.altKey) encua(txt); else steerNow(txt, e.ctrlKey || e.metaKey);
-      input.value=''; input.dispatchEvent(new Event('input')); input.style.height='auto'; return;
+      sendDuringTurn(txt, e.altKey, e.ctrlKey || e.metaKey);
+      return;
     }
     sendByMode();
   }

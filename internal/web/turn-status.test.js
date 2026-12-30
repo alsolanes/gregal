@@ -8,7 +8,8 @@ function extractFunction(source, name, nextName) {
   source = source.replace(/\r\n/g, '\n');
   const start = source.indexOf(`function ${name}(`);
   assert.notEqual(start, -1, `${name} exists in the inline app script`);
-  const end = source.indexOf(`\n}\nfunction ${nextName}(`, start);
+  const next = source.indexOf(`function ${nextName}(`, start);
+  const end = next < 0 ? -1 : source.lastIndexOf('\n}', next);
   assert.notEqual(end, -1, `${name} ends before ${nextName}`);
   return source.slice(start, end + 2);
 }
@@ -44,7 +45,7 @@ function loadTurnStatus() {
       })[key] || key;
     },
     escapeHTML: value => String(value),
-    sendLabel: () => 'Envia',
+    sendLabel: () => 'Envia', input:{value:''}, pendingImgs:[], agentMode:true,
     updateInspector() {}, sys() {}, todoAlTranscript() {},
     window: { gregalSession: 'default' },
     stoppedVisualSessions: new Set(),
@@ -55,8 +56,9 @@ function loadTurnStatus() {
   function $(id) { return elements.get(id); }
   sandbox.$ = $;
   const duration = extractFunction(source, 'durada', 'pintaTurnBar');
-  const pinta = extractFunction(source, 'pintaTurnBar', 'encua');
-  const sending = extractFunction(source, 'setSending', 'onSessionSwitch');
+  const pinta = extractFunction(source, 'pintaTurnBar', 'queueItem');
+  const sending = extractFunction(source, 'imagesPending', 'sendDuringTurn') + '\n' +
+    extractFunction(source, 'setSending', 'onSessionSwitch');
   vm.runInNewContext(`${duration}\n${pinta}\n${sending}\nglobalThis.turnApi = { pintaTurnBar, setSending };`, sandbox, { filename: 'index.html#turn-status' });
   return { api: sandbox.turnApi, elements, sandbox };
 }
