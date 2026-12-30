@@ -68,6 +68,8 @@
       // autenticació (attach.js). El text de l'enllaç es queda fora del
       // marcador: pot portar negreta o cursiva.
       t = t.replace(/\[([^\]\n]+)\]\((\/api\/(?:winds\/doc|office\/download)\?[^\s)"<]+|\/api\/docs\/[A-Za-z0-9_-]+\/export\?[^\s)"<]+)\)/g, (m, text, href) => keep('<a href="' + plain(href) + '" class="gregal-doc" data-gregal-doc="1">') + text + keep("</a>"));
+      // A named site's local root is resolved by the authenticated client, only on click.
+      t = t.replace(/\[([^\]\n]+)\]\((\/(?:wp|share|w)\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\/?)\)/g, (m, text, href) => keep('<a href="' + href + '" target="_blank" rel="noopener noreferrer">') + text + keep("</a>"));
       // [text](http://…) — només http/https; la resta es deixa com a text.
       t = t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, text, href) => keep('<a href="' + plain(href) + '" target="_blank" rel="noopener noreferrer">') + text + keep("</a>"));
       // [text](gregal://…) o qualsevol altre esquema: un enllaç que el model

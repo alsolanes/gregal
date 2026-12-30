@@ -25,6 +25,56 @@ async function api(path, body) {
   return j;
 }
 
+// No session key in a message, the clipboard or a link attribute. Only an
+// explicit click on a named root of this server can request an owner's ticket.
+export function chatWebsite(href, origin) {
+  if (!href || /[\\\s?#%]|\/\.{1,2}(?:\/|$)/.test(href) || !/^(?:\/(?!\/)|https?:\/\/[^/])/i.test(href)) return null;
+  let u;
+  try { u = new URL(href, origin); } catch { return null; }
+  if (u.origin !== origin || u.username || u.password) return null;
+  const m = /^\/(wp|share|w)\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\/?$/.exec(u.pathname);
+  if (!m || /^([0-9a-f]{40}$|xn--)/.test(m[2])) return null;
+  return { name: m[2], preview: m[1] === 'wp', path: '/' + m[1] + '/' + m[2] + '/' };
+}
+
+export async function chatWebsiteURL(site, origin, post = api) {
+  const { name, path, preview } = site;
+  try {
+    const { url } = await post('/api/webs/' + name + '/open', { preview, chat_path: path });
+    if (typeof url === 'string') {
+      const suffix = url.startsWith(origin + '/') ? url.slice(origin.length) : url;
+      if ((!preview && suffix === path) ||
+          (suffix.startsWith(path) && /^\?gregal_ticket=[0-9a-f]{40}$/.test(suffix.slice(path.length)))) {
+        return origin + suffix;
+      }
+    }
+  } catch { /* a public site may belong to another account */ }
+  return preview ? null : origin + path;
+}
+
+export async function openChatWebsite(e) {
+  if (!e.isTrusted || e.defaultPrevented || e.button !== 0) return;
+  // Server-rendered Markdown strips target. Match the destination itself.
+  const a = e.target.closest?.('a[href]');
+  const site = a && chatWebsite(a.getAttribute('href'), location.origin);
+  if (!site) return;
+  e.preventDefault();
+  // Reserve the tab in the click gesture. Electron delegates the final URL to the OS.
+  const tab = window.gregalDesktop ? null : window.open('about:blank', '_blank');
+  if (tab) tab.opener = null;
+  const url = await chatWebsiteURL(site, location.origin);
+  if (!url) {
+    tab?.close();
+    alert(t('webs.chatOpenError'));
+  } else if (tab) {
+    if (!tab.closed) tab.location.replace(url);
+  } else if (window.gregalDesktop) {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  } else {
+    location.assign(url);
+  }
+}
+
 async function copia(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (_) { return false; }
 }

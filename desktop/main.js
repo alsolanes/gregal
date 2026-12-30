@@ -19,7 +19,7 @@ const { loadState, saveState, fitBounds } = require("./window-state");
 const staleAssets = require("./stale-assets");
 const uiBundle = require("./ui-bundle");
 const { allowed, loadPreferences, savePreferences, keys: preferenceKeys } = require("./preferences");
-const { sameOrigin, externalURL, backendURLError, localServiceURL, trustedPage } = require('./navigation');
+const { sameOrigin, namedSiteURL, externalURL, backendURLError, localServiceURL, trustedPage } = require('./navigation');
 const { createUpdater } = require('./updater');
 const { createBrowserBridge, validGuest, guestWindowOpen, ownBackendURL, AGENT_BROWSER_PARTITION } = require('./browser-bridge');
 const { createMascotWindow, PREF_KEY: MASCOT_PREF, DOCK_PREF_KEY: MASCOT_DOCK_PREF } = require('./mascot-window');
@@ -1013,7 +1013,7 @@ async function createWindow() {
     });
     // Els enllaços externs, al navegador de debò.
     win.webContents.setWindowOpenHandler(({ url }) => {
-        if (externalURL(url) && !sameOrigin(url, BASE)) shell.openExternal(url).catch(() => {});
+        if (externalURL(url) && (!sameOrigin(url, BASE) || namedSiteURL(url, BASE))) shell.openExternal(url).catch(() => {});
         return { action: "deny" };
     });
     win.webContents.on('will-navigate', (event, url) => {

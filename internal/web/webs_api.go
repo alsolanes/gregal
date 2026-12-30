@@ -19,7 +19,7 @@ import (
 //	POST   /api/webs/{name}/undo            torna a la versió activa d'abans
 //	POST   /api/webs/{name}/activate        {version, visibility} comprova i activa una versió
 //	POST   /api/webs/{name}/check           torna a comprovar l'activa
-//	POST   /api/webs/{name}/open            {preview} → {url} (amb bitllet si cal sessió)
+//	POST   /api/webs/{name}/open            {preview,chat_path?} → {url} (amb bitllet si cal sessió)
 //	POST   /api/webs/publishers             {user, allow} (administrador)
 
 func registerWebsRoutes(h *Hub, handle func(string, http.HandlerFunc)) {
@@ -153,6 +153,7 @@ func (s *Server) handleWebAction(w http.ResponseWriter, r *http.Request) {
 		Visibility string `json:"visibility"`
 		Version    int    `json:"version"`
 		Preview    bool   `json:"preview"`
+		ChatPath   string `json:"chat_path"`
 	}
 	_ = json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&req)
 	base := requestBase(r)
@@ -198,7 +199,16 @@ func (s *Server) handleWebAction(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "draft changed; refresh the project", http.StatusConflict)
 			return
 		}
-		writeJSON(w, map[string]any{"url": s.webOpenURL(site, req.Preview, base)})
+		// In chat keep the link on this origin, including when a separate
+		// publish domain exists. Never send a ticket to a client-supplied URL.
+		if path := req.ChatPath; path != "" {
+			if (req.Preview && path != "/wp/"+name+"/") || (!req.Preview && path != "/w/"+name+"/" && path != webSharePath(name)) {
+				http.Error(w, "invalid chat path", http.StatusBadRequest)
+				return
+			}
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, map[string]any{"url": s.webOpenURL(site, req.Preview, base, req.ChatPath)})
 	default:
 		http.NotFound(w, r)
 	}
@@ -206,7 +216,7 @@ func (s *Server) handleWebAction(w http.ResponseWriter, r *http.Request) {
 
 // webOpenURL: l'adreça per obrir la web des de l'app. Si cal la sessió del
 // propietari (private o previsualització) porta un bitllet d'un sol ús.
-func (s *Server) webOpenURL(site *webSite, preview bool, base string) string {
+func (s *Server) webOpenURL(site *webSite, preview bool, base, chatPath string) string {
 	urls := s.webURLs(site, base)
 	u := urls["url"]
 	if preview {
@@ -218,6 +228,9 @@ func (s *Server) webOpenURL(site *webSite, preview bool, base string) string {
 		} else {
 			u = urls["path"]
 		}
+	}
+	if chatPath != "" {
+		u = chatPath
 	}
 	if preview || site.Visibility == webPrivate {
 		sep := "?"

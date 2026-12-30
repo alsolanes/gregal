@@ -72,3 +72,16 @@ test('desktop credentials are delivered by the guarded bridge, never URL query p
   assert.ok(main.includes("webPreferences: { partition: AGENT_BROWSER_PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false }"));
   assert.ok(main.includes("child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))"));
 });
+
+test('named sites in the external browser never include an API or a reusable login', () => {
+  const { namedSiteURL } = require('./navigation');
+  const base = 'https://gregal.test';
+  const ticket = '?gregal_ticket=' + 'a'.repeat(40);
+  for (const path of ['/share/garden/', '/w/garden/' + ticket, '/wp/garden/' + ticket]) {
+    assert.equal(namedSiteURL(base + path, base), true, path);
+  }
+  for (const path of ['/wp/garden/', '/w/garden/?token=test', '/api/sessions', '/wp/garden/test/',
+      '/share/' + 'a'.repeat(40) + '/', '/wp/garden/' + ticket + '#hash', '/wp/garden/' + ticket + '&token=test']) {
+    assert.equal(namedSiteURL(base + path, base), false, path);
+  }
+});
