@@ -190,19 +190,22 @@ function sessionHeaders(session) {
   return { 'X-Gregal-Session': session };
 }
 
-// cancelOutcome diu si una resposta de cancel·lació ha aturat res de debò:
-// només un 2xx amb cancelled:true. Un torn encuat o un error no ho és.
-// true: aturat. false: el servidor ha respost i no hi havia res a aturar. null: no s'ha pogut demanar.
+// true: stopped. false: already inactive. null: no confirmation.
 export async function cancelOutcome(response) {
   if (!response || !response.ok) return null;
   const body = await response.json().catch(() => null);
-  if (!body) return null;
-  return body.cancelled === true;
+  return typeof body?.cancelled === 'boolean' ? body.cancelled : null;
 }
 
 async function sendCancel(id, session) {
   if (!id) return false;
-  try { return await cancelOutcome(await G().api('/api/v2/runs/' + encodeURIComponent(id) + '/cancel', { method: 'POST', body: '{}', headers: sessionHeaders(session) })); } catch (e) { return null; }
+  const request = deadline(new AbortController().signal, 10000);
+  try {
+    return await cancelOutcome(await G().api('/api/v2/runs/' + encodeURIComponent(id) + '/cancel', {
+      method: 'POST', body: '{}', headers: sessionHeaders(session), signal:request.signal,
+    }));
+  } catch (e) { return null; }
+  finally { request.close(); }
 }
 
 export function parseFrame(frame) {
@@ -338,75 +341,200 @@ export function durableToAgent(e, onEvent) {
   return e.kind === 'run_completed' || e.kind === 'run_failed' || e.kind === 'run_cancelled';
 }
 
-async function consumeStream(id, session, after, ctrl, onEvent, onCursor = () => {}) {
-  const r = await G().api('/api/v2/events/stream?after=' + after + '&limit=100', { signal: ctrl.signal, headers: sessionHeaders(session) });
-  if (!r.ok) throw errorFor(r, await r.text());
-  if (!r.body || !r.body.getReader) throw new Error(T('run.err.stream', 'Event stream unavailable'));
-  const rd = r.body.getReader(), dec = new TextDecoder();
+// Bound individual network reads, never the duration of a model or tool.
+// The event service sends a heartbeat every 15 s, including during approvals.
+function deadline(parent, ms) {
+  const request = new AbortController();
+  const abort = () => request.abort();
+  let timer;
+  const reset = () => { clearTimeout(timer); timer = setTimeout(abort, ms); };
+  if (parent.aborted) abort();
+  else parent.addEventListener('abort', abort, { once: true });
+  reset();
+  return { signal: request.signal, reset, close() {
+    clearTimeout(timer);
+    parent.removeEventListener('abort', abort);
+  } };
+}
+
+function wait(signal, ms) {
+  if (signal.aborted) return Promise.resolve();
+  return new Promise(resolve => {
+    const done = () => { clearTimeout(timer); signal.removeEventListener('abort', done); resolve(); };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener('abort', done, { once: true });
+  });
+}
+
+async function requestJSON(url, session, ctrl, options = {}, timeout = 15000) {
+  const request = deadline(ctrl.signal, timeout);
   try {
-    let buf = '', finished = false;
-    for (;;) {
-      const x = await rd.read();
+    const r = await G().api(url, { ...options, signal: request.signal, headers: sessionHeaders(session) });
+    if (!r.ok) throw errorFor(r, await r.text());
+    return await r.json();
+  } finally { request.close(); }
+}
+
+async function consumeStream(id, session, after, ctrl, onEvent, onCursor) {
+  const request = deadline(ctrl.signal, 45000);
+  let reader;
+  try {
+    const r = await G().api('/api/v2/events/stream?after=' + after + '&limit=100', { signal: request.signal, headers: sessionHeaders(session) });
+    if (!r.ok) throw errorFor(r, await r.text());
+    if (!r.body?.getReader) throw new Error(T('run.err.stream', 'Event stream unavailable'));
+    reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (!ctrl.signal.aborted) {
+      const x = await reader.read();
       if (x.done) break;
-      buf += dec.decode(x.value, { stream: true });
+      request.reset();
+      buf = (buf + dec.decode(x.value, { stream: true })).replace(/\r\n/g, '\n');
       let at;
       while ((at = buf.indexOf('\n\n')) >= 0) {
         const frame = buf.slice(0, at); buf = buf.slice(at + 2);
-        const parsed = parseFrame(frame);
-        if (!parsed?.data) continue;
-        if (Number(parsed.data.run_id) === Number(id) && durableToAgent(parsed.data, onEvent)) finished = true;
-        const cursor = Number(parsed.data.id);
-        if (Number.isFinite(cursor)) onCursor(cursor);
+        if (!/^data:/m.test(frame)) continue;
+        const event = parseFrame(frame)?.data;
+        // Never advance beyond corrupt data. Recover from the last delivered ID.
+        const cursor = Number(event?.id);
+        if (!event?.kind || (event.id != null && (!Number.isSafeInteger(cursor) || cursor <= 0))) throw new Error(T('run.err.stream'));
+        if (cursor <= after) continue;
+        const finished = Number(event.run_id) === Number(id) && durableToAgent(event, onEvent);
+        if (Number.isFinite(cursor)) onCursor(after = cursor);
+        if (finished) return;
       }
-      if (finished) return;
     }
-    if (!ctrl.signal.aborted) throw new Error('stream v2 tancat abans d’acabar el torn');
+    if (!ctrl.signal.aborted) throw new Error(T('run.err.stream'));
   } finally {
-    try { await rd.cancel?.(); } catch (e) {}
-    rd.releaseLock?.();
+    request.close();
+    try { await reader?.cancel?.(); } catch (e) {}
+    reader?.releaseLock?.();
   }
 }
 
-async function consumePolling(id, session, after, ctrl, onEvent, onCursor = () => {}) {
+async function consumePolling(id, session, after, ctrl, onEvent, onCursor) {
+  let idle = 0, terminal = false;
   while (!ctrl.signal.aborted) {
-    const r = await G().api('/api/v2/events?after=' + after + '&limit=100', { signal: ctrl.signal, headers: sessionHeaders(session) });
-    if (!r.ok) throw errorFor(r, await r.text());
-    const page = await r.json();
+    const page = await requestJSON('/api/v2/events?after=' + after + '&limit=100&run_id=' + id, session, ctrl);
     const events = Array.isArray(page.events) ? page.events : [];
-    after = Number.isFinite(Number(page.next)) ? Number(page.next) : after;
     for (const e of events) {
-      if (Number(e.run_id) !== Number(id)) continue;
-      const finished = durableToAgent(e, onEvent);
-      onCursor(Number(e.id) || after);
+      const cursor = Number(e.id);
+      if (cursor && cursor <= after) continue;
+      const finished = Number(e.run_id) === Number(id) && durableToAgent(e, onEvent);
+      if (cursor) onCursor(after = cursor);
       if (finished) return;
     }
-    onCursor(after);
-    await new Promise(resolve => setTimeout(resolve, events.length ? 80 : 250));
+    if (Number(page.next) > after) onCursor(after = Number(page.next));
+    if (events.length) idle = 0;
+    else if (++idle % 12 === 0) {
+      // A server restart can leave no terminal event. Check twice, with a
+      // complete page read between checks, before reporting an incomplete log.
+      const { run } = await requestJSON('/api/v2/runs/' + id, session, ctrl);
+      const ended = ['completed','cancelled','failed'].includes(run?.state);
+      if (terminal && ended) {
+        const error = new Error(T('run.err.incomplete', 'The turn ended with an incomplete event log.'));
+        error.code = 'INCOMPLETE_LOG';
+        throw error;
+      }
+      terminal = ended;
+    }
+    if (events.length < 100) await wait(ctrl.signal, Math.min(1800, 100 + 150 * idle));
   }
 }
 
-/**
- * Envia un torn v2. Retorna false si el servidor no ofereix el contracte
- * complet i el caller ha de conservar el stream legacy /api/agent.
- */
+// A lost POST response is ambiguous. Find the exact run by the original key
+// in the original session. Never replay a mutation or match by task text.
+async function submit(payload, session, ctrl, onEvent) {
+  try {
+    const out = await requestJSON('/api/v2/runs', session, ctrl, { method: 'POST', body: JSON.stringify(payload) }, 30000);
+    if (out?.run?.id) return out;
+  } catch (e) {
+    if (e.routeUnavailable) return null;
+    if (e.status >= 400 && e.status < 500 && e.status !== 408) throw e;
+  }
+  onEvent('status', { reconnecting: true, message: T('estat.reconnectant', 'Reconnecting') });
+  for (const delay of [0, 400, 1200]) {
+    if (delay) await wait(ctrl.signal, delay);
+    if (ctrl.signal.aborted) break;
+    try {
+      const page = await requestJSON('/api/v2/runs', session, ctrl, {}, 4000);
+      const run = page.runs?.find(r => r.key === payload.idempotency_key);
+      if (run?.id) return { run, cursor: 0, recovered: true };
+    } catch (error) {
+      if (error.status >= 400 && error.status < 500) break;
+    }
+  }
+  throw new Error(T('run.err.unknown', 'Submission unconfirmed. Check this conversation before trying again.'));
+}
+
 export async function run(task, images, mode, onEvent, persistent=false) {
   const session = window.gregalSession || 'default';
-  const caps = await capabilities();
-  if (!canUseV2(caps)) return false;
-  const payload = { task, images: images || [], mode: mode || '', idempotency_key: key(), ...(persistent ? {persistent:true} : {}) };
-  const r = await G().api('/api/v2/runs', { method: 'POST', body: JSON.stringify(payload), headers: sessionHeaders(session) });
-  if (!r.ok) {
-    const body = await r.text();
-    const e = errorFor(r, body);
-    // Només el descobriment d'una ruta inexistent permet tornar a l'API v1.
-    if (e.routeUnavailable) return false;
-    throw e;
+  const ctrl = new AbortController();
+  const controls = window.gregalRunControls || (window.gregalRunControls = new Map());
+  let submission;
+  const pending = {
+    async cancel() {
+      if (!submission) { ctrl.abort(); return true; }
+      // A stop issued between POST and response targets only the new ID.
+      try {
+        const result = await submission;
+        return result?.run?.id ? sendCancel(result.run.id, session) : null;
+      } catch (e) { return null; }
+    },
+    abort: () => ctrl.abort(),
+  };
+  controls.set(session, pending);
+  try {
+    const caps = await capabilities();
+    if (ctrl.signal.aborted) return true;
+    if (!canUseV2(caps)) return false;
+    const payload = { task, images: images || [], mode: mode || '', idempotency_key: key(), ...(persistent ? {persistent:true} : {}) };
+    submission = submit(payload, session, ctrl, onEvent);
+    const out = await submission;
+    if (ctrl.signal.aborted) return true;
+    if (!out) return false;
+    const cursor = Math.max(0, Number(out.cursor) || 0);
+    // A recovered POST has no starting cursor. Use the run-filtered endpoint
+    // so old sessions do not have to replay their entire history over SSE.
+    return follow(out.run.id, session, cursor, onEvent,
+      out.recovered && caps.events ? { ...caps, event_stream: false } : caps, ctrl);
+  } finally {
+    if (controls.get(session) === pending) controls.delete(session);
   }
-  const out = await r.json();
-  const id = out && out.run && out.run.id;
-  if (!id) throw new Error(T('run.err.noId', 'Server response without a run ID'));
-  const cursor = Math.max(0, Number(out.cursor) || 0);
-  return follow(id, session, cursor, onEvent, caps);
+}
+
+// Recreate the latest completed receipt after reload. Never replay tool
+// side effects or approval prompts. A reused tab can now point at another
+// project, so require both the server ID and the exact saved exchange.
+export async function restoreSummary(state, session, current) {
+  const id = Number(state?.last_run_id);
+  if (!Number.isSafeInteger(id) || id < 1 || state.agent_busy || !current()) return;
+  const messages = state.transcript || [], final = messages.at(-1);
+  const question = messages.findLast(m => m.role === 'user');
+  if (final?.role !== 'assistant' || !question?.content || !final.content) return;
+  const ctrl = new AbortController(), summary = createSummary(session);
+  const kinds = 'run_started,tool_call,tool_result,autonomous_checkpoint,done,run_completed,run_failed,run_cancelled';
+  let after = 0, task, reply;
+  try {
+    while (current()) {
+      const page = await requestJSON('/api/v2/events?limit=500&run_id=' + id + '&kinds=' + kinds + '&after=' + after,
+        session, ctrl, {}, 7000);
+      if (!current()) return;
+      for (const e of page.events || []) {
+        if (Number(e.run_id) !== id || Number(e.id) <= after) continue;
+        if (e.kind === 'run_started') task = fields(e).task;
+        else if (e.kind === 'done') reply = e.text;
+        else if (e.kind === 'run_completed') {
+          if (task === question.content && reply === final.content && current()) return summary.render();
+          return;
+        } else if (e.kind === 'run_failed' || e.kind === 'run_cancelled') return;
+        else if (['tool_call','tool_result','autonomous_checkpoint'].includes(e.kind)) durableToAgent(e,summary.record);
+      }
+      // A server-side kinds filter may return zero events but advance next.
+      if (!Number.isSafeInteger(page.next) || page.next <= after) return;
+      after = page.next;
+    }
+  } catch { /* Optional evidence. Never hide the saved transcript. */ }
 }
 
 // Reconnect to an existing run without creating or restarting any work.
@@ -416,8 +544,14 @@ export async function attach(id, after, onEvent, session = window.gregalSession 
   return follow(id, session, Math.max(0, Number(after) || 0), onEvent, caps);
 }
 
-async function follow(id, session, cursor, onEvent, caps) {
+async function follow(id, session, cursor, onEvent, caps, ctrl = new AbortController()) {
   const summary = createSummary(session);
+  for (const event of onEvent.summaryEvents || []) durableToAgent(event, summary.record);
+  const finishSummary = options => {
+    const render = () => summary.render(options);
+    if (onEvent.finishSummary) onEvent.finishSummary(render);
+    else render();
+  };
   // The event and terminal run_failed records can wrap the same error in
   // different presentation text. Compare their underlying message per run.
   const seenErrors = new Set();
@@ -436,12 +570,12 @@ async function follow(id, session, cursor, onEvent, caps) {
     summary.record(event, data);
     onEvent(event, data);
   };
-  const ctrl = new AbortController();
   const controls = window.gregalRunControls || (window.gregalRunControls = new Map());
-  controls.set(session, { id, cancel: () => sendCancel(id, session), abort: () => ctrl.abort() });
+  const control = { id, cancel: () => sendCancel(id, session), abort: () => ctrl.abort() };
+  controls.set(session, control);
   try {
     let streaming = !!caps.event_stream, retry = 0;
-    const advance = value => { cursor = Math.max(cursor, value); };
+    const advance = value => { cursor = Math.max(cursor, value); retry = 0; };
     while (!ctrl.signal.aborted) {
       try {
         if (streaming) await consumeStream(id, session, cursor, ctrl, receive, advance);
@@ -449,31 +583,28 @@ async function follow(id, session, cursor, onEvent, caps) {
         break;
       } catch (error) {
         if (ctrl.signal.aborted) return true;
-        if (error.code === 'INTERACTION_PAYLOAD_MISSING' || (error.status >= 400 && error.status < 500 && !error.routeUnavailable)) throw error;
-        // Losing a read connection never cancels or resubmits the run.
-        // Resume polling from the last event delivered to the renderer.
+        if (error.code === 'INTERACTION_PAYLOAD_MISSING' || error.code === 'INCOMPLETE_LOG') throw error;
+        if (error.routeUnavailable && streaming) { streaming = false; continue; }
+        if (error.routeUnavailable || (error.status >= 400 && error.status < 500 && ![408,429].includes(error.status))) throw error;
+        // A dropped reader never cancels or resubmits work. Retry from the
+        // last delivered cursor, with a bounded delay even on an offline host.
         streaming = false;
-        if (error.routeUnavailable) continue;
-        receive('status', { message: T('estat.reconnectant', 'Reconnecting') });
-        await new Promise(resolve => {
-          const done = () => { clearTimeout(timer); ctrl.signal.removeEventListener('abort', done); resolve(); };
-          const timer = setTimeout(done, Math.min(5000, 250 * Math.pow(2, retry++)));
-          ctrl.signal.addEventListener('abort', done, { once: true });
-        });
+        if (!retry) receive('status', { reconnecting: true, message: T('estat.reconnectant', 'Reconnecting') });
+        await wait(ctrl.signal, Math.min(5000, 250 * Math.pow(2, retry++)));
       }
     }
-    summary.render();
+    if (!ctrl.signal.aborted) finishSummary();
     return true;
   } catch (e) {
-    summary.render({ status: 'interrupted' });
+    finishSummary({ status: 'interrupted' });
     if (e.code === 'INTERACTION_PAYLOAD_MISSING') {
       await sendCancel(id, session);
       ctrl.abort();
     }
     throw e;
   } finally {
-    if (controls.get(session)?.id === id) controls.delete(session);
+    if (controls.get(session) === control) controls.delete(session);
   }
 }
 
-if (typeof window !== 'undefined') window.gregalRuns = { run, attach, capabilities, canUseV2, createSummary };
+if (typeof window !== 'undefined') window.gregalRuns = { run, attach, capabilities, canUseV2, createSummary, restoreSummary };

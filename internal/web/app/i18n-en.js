@@ -1607,6 +1607,8 @@ export const EN = {
   'conv.pin.error': 'Could not update the pin: ',
   'run.err.payload': 'The server sent no structured data for this interaction',
   'run.err.stream': 'Event stream unavailable',
+  'run.err.unknown': 'Submission unconfirmed. Check this conversation before trying again.',
+  'run.err.incomplete': 'The turn ended with an incomplete event log. Check this conversation and the changes.',
   'run.err.noId': 'Server response without a run ID',
   'run.failed': 'The turn failed',
   'mcp.status.connected': 'Connected',

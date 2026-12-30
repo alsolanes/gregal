@@ -1592,6 +1592,8 @@ export const CA = {
   'conv.pin.error': 'No s’ha pogut actualitzar el fixat: ',
   'run.err.payload': 'servidor v2 sense dades estructurades per interactuar',
   'run.err.stream': 'stream v2 no disponible',
+  'run.err.unknown': 'No s’ha pogut confirmar l’enviament. Revisa la conversa abans de tornar-ho a provar.',
+  'run.err.incomplete': 'El torn ha acabat però en falta part del registre. Revisa la conversa i els canvis.',
   'run.err.noId': 'resposta v2 sense id d’execució',
   'run.failed': 'el torn ha fallat',
   'mcp.status.connected': 'Connectat',

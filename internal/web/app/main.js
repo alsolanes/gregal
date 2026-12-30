@@ -2338,7 +2338,11 @@ async function doAgent(task, resumed) {
         pendents.splice(0).forEach(stopToolAnimation);
         closeWorkGroup(ev === 'error');
       }
-      if(ev==='status' && d.message){ turnNote = d.message; pintaTurnBar(); }
+      if (turnPhase === 'reconnecting' && ev !== 'status') turnPhase = 'working';
+      if(ev==='status' && d.message){
+        if (d.reconnecting) turnPhase = 'reconnecting';
+        turnNote = d.reconnecting ? '' : d.message; pintaTurnBar();
+      }
       // El torn ha llegit un missatge escrit mentre treballava.
       else if(ev==='steer'){ steerDelivered(d.text); setActivity('model', gregalT('steer.applying')); }
       // Una crida al model tallada per «interromp»: el text a mig escriure ja no val.
