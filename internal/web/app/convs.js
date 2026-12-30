@@ -315,10 +315,21 @@ export const convs = {
   },
   updateLiveSessions(list) {
     this._liveSessions = Array.isArray(list) ? list : [];
+    // A summary may arrive just after the end-of-turn refresh. Use the
+    // existing session poll without replacing titles with a tab's custom label.
+    let renamed = false;
+    for (const live of this._liveSessions) {
+      if (!live.conversation || !live.conversation_title) continue;
+      const item = this.items.find(c => c.name === live.conversation);
+      if (item && item.title !== live.conversation_title) {
+        item.title = live.conversation_title;
+        renamed = true;
+      }
+    }
     const first = !this._liveReceived;
     this._liveReceived = true;
     const signature = this._liveSessions.map(s => s.id + ':' + (s.conversation || '') + ':' + (s.busy ? 1 : 0) + ':' + (s.waiting || window.gregalPendingInteractions?.has(s.id) ? 1 : 0)).join('|');
-    if (first || signature !== this._liveSignature) { this._liveSignature = signature; this.draw(); }
+    if (renamed || first || signature !== this._liveSignature) { this._liveSignature = signature; this.draw(); }
   },
   // Els desplegats es recorden entre obertures (localStorage) i entre
   // redibuixos (canvi d'idioma, recàrrega de la llista, un torn que acaba...).

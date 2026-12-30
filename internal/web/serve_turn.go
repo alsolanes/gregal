@@ -393,7 +393,10 @@ func (s *Server) turnExecutor(o turnOpts) func(ctx context.Context, run runs.Run
 		}
 		// La tasca va al payload: el #retro hi llegeix de què anava el torn
 		// (la conversa carregada pot ser una altra).
-		payload, _ := json.Marshal(map[string]string{"task": agent.SenseMapa(o.task)})
+		payload, _ := json.Marshal(struct {
+			Task       string `json:"task"`
+			Persistent bool   `json:"persistent,omitempty"`
+		}{agent.SenseMapa(o.task), o.persistent})
 		_ = s.Hub().appendEvent(events.Event{SessionID: s.id, User: s.usuari(), RunID: int(run.ID), Kind: "run_started", Text: "torn iniciat", Payload: payload})
 		// Cortesia pura ("hola"): resposta local, sense model ni eines. A la
 		// via SSE antiga es resol abans d'encuar; aquí el torn ja és a la cua
@@ -651,6 +654,12 @@ func (s *Server) runTurn(runCtx context.Context, task string, imgs []string, req
 	// El torn s'ha acabat: si el mòbil és fora de l'app, ha de saber-ho. Va
 	// per les novetats (push + sondeig + dedupe de l'app), no per un camí nou.
 	s.recordTornAcabat(lastReply, conversa)
+	if followFor(runCtx) != nil && lastReply != "" {
+		s.mu.Lock()
+		count := len(s.convo)
+		s.mu.Unlock()
+		s.nameAfterReply(conversa, count)
+	}
 	verdict := ""
 	if verifica && feinaDeVeritat(journalAbans, tools.Active.Seq(), diffAbans, tools.GitDiff(ws)) {
 		// A la sala, la verificació és feina del revisor.

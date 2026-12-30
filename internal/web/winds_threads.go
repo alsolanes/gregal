@@ -12,7 +12,7 @@ import (
 )
 
 // windThread és una conversa a soles amb un vent tal com surt a la llista de
-// converses: amb el títol de la primera cosa que li vas demanar.
+// converses, amb un nom curt del tema del fil.
 type windThread struct {
 	courtesy bool
 	Project  string `json:"project,omitempty"`
@@ -32,8 +32,8 @@ type windThread struct {
 // maxWindThreads són les converses a soles que surten a la barra lateral.
 const maxWindThreads = 150
 
-// freshTitles: les més noves agafen el títol de la història (el primer que vas
-// escriure); les de més avall, el desat, si en tenen. Llegir 150 històries a
+// freshTitles: les més noves agafen el tema de la història. Les de més
+// avall, el títol desat, si en tenen. Llegir 150 històries a
 // cada refresc (cada 5 s mentre una conversa treballa) seria massa.
 const freshTitles = 12
 
@@ -101,7 +101,7 @@ func laterRFC3339(a string, b time.Time) string {
 	return b.Format(time.RFC3339)
 }
 
-// threadTitle és el primer missatge de la persona, en una línia curta.
+// threadTitle prefereix el resum desat i, mentrestant, el tema local.
 func threadTitle(s *Server, name string) string {
 	if title := s.conversationTitles()[name]; title != "" {
 		return title
@@ -149,7 +149,7 @@ func threadSubtitle(msgs []llm.Message) (requests int, title string) {
 }
 
 func titleFromThread(msgs []llm.Message) string {
-	if first := session.TitleFrom(msgs); first != "" {
+	if first := session.SubjectFrom(msgs); first != "" {
 		return oneLine(first, 75)
 	}
 	// Si el vent ha parlat primer (rutina, cor), el títol és el que va dir.
