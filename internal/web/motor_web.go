@@ -216,7 +216,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		}
 		emit("status", map[string]string{"message": msg})
 		target := cfg.PrimTarget(p, role)
-		return s.client.Chat(llm.WithThink(check, "off"), target.BaseURL, target.APIKey, target.Model, h, 0, 650)
+		return s.client.Chat(llm.WithThink(check, "off"), target.BaseURL, target.APIKey, target.Model, h, 0, 1600)
 	}
 	torn := agent.NouTorn(agent.OpcionsTorn{
 		Cfg: cfg, Pol: pol, Mode: mode, Tasca: task, MaxSteps: maxSteps, Usage: uso,

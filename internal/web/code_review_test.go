@@ -103,7 +103,7 @@ func TestCodeReviewTextOnly(t *testing.T) {
 		}
 		return "not json", nil
 	}
-	if c.critique(context.Background(), "done", nil, reader) != "" || calls != 2 || c.pending() {
+	if !strings.Contains(c.critique(context.Background(), "done", nil, reader), "incomplete") || calls != 2 || c.pending() {
 		t.Fatal("invalid response handling")
 	}
 	c.observe(reviewTool("edit", "ok"))
@@ -131,5 +131,35 @@ func checkEvidence(t *testing.T, c *codeReview, h []llm.Message) {
 	t.Helper()
 	if len(c.logs) > 12 || len(h) != 2 || h[0].Content != independentReview || strings.Contains(h[1].Content, "DRAFT") || !strings.Contains(h[1].Content, "resizeCanvas") || len(h[1].Images) != 1 || h[1].Images[0] != "fresh" {
 		t.Fatal("invalid review evidence")
+	}
+}
+
+func TestCodeReviewTruncated(t *testing.T) {
+	c := newCodeReview("Crea un joc", agent.ModeCode, true)
+	c.observe(reviewTool("write", "done"))
+	c.observe(reviewTool("browser", "ok", "frame"))
+	doc := reviewTool("write", "done")
+	doc.Call.Function.Arguments = `{"path":"docs/README.md"}`
+	c.observe(doc)
+	calls := 0
+	result := c.critique(context.Background(), "DRAFT", nil, func(_ context.Context, h []llm.Message) (string, error) {
+		calls++
+		if len(h[1].Images) != 1 || strings.Contains(h[1].Content, "DRAFT") {
+			t.Fatal("lost evidence or exposed draft")
+		}
+		if calls == 1 {
+			return `{"evidence":"missing portrait","fix":"verify{}
+
+`, nil
+		}
+		return `{"evidence":"missing portrait","fix":"verify controls"}`, nil
+	})
+	if calls != 2 || !strings.Contains(result, "verify controls") || c.rounds != 1 {
+		t.Fatal(result, calls, c.rounds)
+	}
+	for _, response := range []string{"null", "{", "[]", `{"fix":"invalid"}`} {
+		if _, ok := parseIssue(response); ok {
+			t.Errorf("accepted %q", response)
+		}
 	}
 }
