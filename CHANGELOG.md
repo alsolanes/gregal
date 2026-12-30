@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v2.1.99 - 2026-12-30 - Codi amb pla tècnic, revisió independent i un escriptori més fiable
+
+- A Codi, els encàrrecs de desenvolupament complexos poden començar amb un pla tècnic. El model conserva l’objectiu quan es resumeix el fil i revisa les proves per separat abans de lliurar. Persistent permet fins a tres revisions amb canvis nous i respecta el límit de minuts configurat.
+- En crear jocs, Codi demana provar els controls reals i revisar les captures, la càmera i les animacions. El navegador informa dels recursos que fallen i de les proves que han quedat a mitges.
+- A l’escriptori, els esborranys, els adjunts, les cues i les confirmacions es mantenen al fil corresponent. La reconnexió recupera l’estat de la feina i els resultats de les ordres. Hi ha millores de teclat i de rendiment amb molts canvis a Git.
+- La revisió de Git mostra els fitxers seleccionats abans de fer un commit o enviar una proposta. Si han canviat, demana tornar-los a revisar.
+- Al web i a Android, els títols dels xats resumeixen l’encàrrec i el temps de feina diferencia les esperes de permisos. Pots obrir les previsualitzacions privades des del xat.
+- Els vents que segueixen versions a GitHub distingeixen les publicacions estables noves dels canvis en pàgines antigues.
+
 ## v2.1.98 - 2026-12-29 - Persistent al fil i Objectiu en segon pla
 
 - Al web, a l’escriptori i a Android, el selector del xat permet triar Normal, Persistent o Objectiu. Amb /persistent, Codi i els vents en converses privades mantenen el context, les eines i els permisos del fil i poden revisar la resposta abans de mostrar-la. Amb /normal tornes al mode habitual.
