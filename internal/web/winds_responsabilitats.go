@@ -145,6 +145,11 @@ type respCursor struct {
 	// Snapshot és el text normalitzat de l'última lectura, per treure'n el
 	// que és nou la propera vegada. Mai no surt per l'API.
 	Snapshot string `json:"snapshot,omitempty"`
+	// Les línies que excedeixen la finestra només deixen una empremta.
+	Tail    []string     `json:"tail,omitempty"`
+	Release *respRelease `json:"release,omitempty"`
+	// El projecte ha tornat a marcar una versió anterior com a última.
+	ReleaseBehind bool `json:"releaseBehind,omitempty"`
 	// Feed és el cursor opac d'una connexió de B5 (connexioChanges).
 	Feed string `json:"feed,omitempty"`
 }
@@ -814,6 +819,9 @@ func (s *Server) executeResponsibility(ctx context.Context, job jobs.Job, queued
 		}
 		for _, o := range got {
 			cur.Cursors[o.key] = o.cursor
+			if respReleaseRepo(o.key) != "" {
+				cur.dropSupersededReleases(o.key, o.cursor)
+			}
 			if o.change != nil && !containsStr(cur.Seen, o.change.Hash) && !respPendingHas(cur.Pending, o.change.Hash) {
 				cur.Pending = append(cur.Pending, *o.change)
 			}
@@ -842,7 +850,8 @@ func (s *Server) executeResponsibility(ctx context.Context, job jobs.Job, queued
 		_ = s.jobs.MarkRun(job.ID, run.FinishedAt, "waiting_computer")
 		return run, runs.ErrWaitingComputer
 	}
-	if len(r.Pending) == 0 {
+	pending := r.readyChanges()
+	if len(pending) == 0 {
 		// Sense informació nova: ni model ni avís.
 		return finish("ok", "", "")
 	}
@@ -862,7 +871,6 @@ func (s *Server) executeResponsibility(ctx context.Context, job jobs.Job, queued
 	if cur, err := s.respGet(r.ID); err != nil || cur.State != respActive {
 		return finish("ok", "", "")
 	}
-	pending := append([]respChange(nil), r.Pending...)
 	brief := s.respPrepBrief(w, r, pending)
 	pctx := context.WithValue(agentSkills(ctx, s, w.ID), respPrepKey{}, true)
 	steps := r.Budget.MaxSteps
@@ -889,6 +897,7 @@ func (s *Server) executeResponsibility(ctx context.Context, job jobs.Job, queued
 	}
 	out, proposal := respSplitProposal(windStripNext(strings.TrimSpace(res.text)))
 	out, _ = cleanSilence(windUpdateText(out))
+	out, proposal = r.groundReleaseOutput(out, proposal, pending)
 	act := respAct{At: respStamp(now), Sources: labels, Changes: excerpts, RunID: queued.ID, Proposal: proposal}
 	var msgText string
 	var held bool
@@ -1016,6 +1025,12 @@ func (s *Server) respPrepBrief(w companion.Wind, r *responsabilitat, pending []r
 		b.WriteString("\n<<<END SOURCE DATA>>>")
 	}
 	b.WriteString("\n\nDecide whether this matters for the objective. If it does not, reply with exactly: (res)")
+	for _, src := range r.Sources {
+		if respReleaseRepo(src.key()) != "" {
+			b.WriteString("\nFor GitHub releases, report only a NEW STABLE RELEASE marked in this check. Use one self-contained bullet per release, with its exact tag and permalink. Never infer an installed version or an upgrade from a publication. Ignore navigation, reaction counts, relative ages, historical notes and previously known versions. If these are the only differences, reply (res).")
+			break
+		}
+	}
 	b.WriteString("\nIf it does, do the preparatory work now (look up what is missing, compare, summarise or draft) and give the result in 1-6 sentences or a short list, citing source URLs inline like [title](url). " + windUpdateVoice + " Never invent facts.")
 	if mem := strings.TrimSpace(s.personalMemory()); mem != "" {
 		b.WriteString("\n\nWHAT YOU KNOW ABOUT THEM:\n" + mem)

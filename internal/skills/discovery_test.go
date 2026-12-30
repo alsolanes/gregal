@@ -340,3 +340,12 @@ func TestSessionDurationAndOwnerPreviewDiscovery(t *testing.T) {
 		}
 	}
 }
+
+func TestReleaseWatchHelp(t *testing.T) {
+	for _, q := range []string{"Per què rebo avisos de versions que ja tinc?", "Do GitHub releases show my installed version?"} {
+		b := ProductBrief(q)
+		if !strings.Contains(b, "gregal-versions:") || !strings.Contains(b, "versió instal·lada") {
+			t.Errorf("missing release watch guide for %q", q)
+		}
+	}
+}
