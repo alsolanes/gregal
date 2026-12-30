@@ -769,6 +769,13 @@ func (t *Torn) demanaSeguir(guia string) {
 	t.Hist = append(t.Hist, llm.Message{Role: "user", Content: avisAutomatic + guia + respostaSencera})
 }
 
+// RequestRevision leaves the normal permission and step limits in force.
+func (t *Torn) RequestRevision(note string) {
+	if note != "" {
+		t.demanaSeguir(note)
+	}
+}
+
 // sintesiSenseEines s'afegeix a la síntesi quan el primer intent ha estat
 // una crida d'eina en comptes d'una resposta.
 const sintesiSenseEines = "Tools are disabled now. Do not write any tool call (no tool_call, DSML or function markup): answer in plain text with what you did, what you verified and what is still left."

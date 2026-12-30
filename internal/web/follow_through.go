@@ -22,7 +22,7 @@ type followTurn struct {
 }
 
 func withFollow(ctx context.Context, minutes int) (context.Context, context.CancelFunc) {
-	limit := min(120, max(1, minutes))
+	limit := min(7*24*60, max(1, minutes))
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(limit)*time.Minute)
 	deadline, _ := ctx.Deadline()
 	return context.WithValue(ctx, followKey{}, deadline), cancel

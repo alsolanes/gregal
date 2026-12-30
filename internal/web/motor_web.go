@@ -206,6 +206,18 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		pol = &cp
 	}
 	follow := followFor(runCtx)
+	quality := newCodeReview(task, mode, follow != nil)
+	reader := func(ctx context.Context, h []llm.Message) (string, error) {
+		check, cancel := context.WithTimeout(ctx, 90*time.Second)
+		defer cancel()
+		msg := s.tr("Reviso el resultat amb l’encàrrec original…", "Checking the result against the original request…")
+		if h[0].Content == technicalPlan {
+			msg = s.tr("Preparo el pla tècnic i les proves…", "Planning the implementation and tests…")
+		}
+		emit("status", map[string]string{"message": msg})
+		target := cfg.PrimTarget(p, role)
+		return s.client.Chat(llm.WithThink(check, "off"), target.BaseURL, target.APIKey, target.Model, h, 0, 650)
+	}
 	torn := agent.NouTorn(agent.OpcionsTorn{
 		Cfg: cfg, Pol: pol, Mode: mode, Tasca: task, MaxSteps: maxSteps, Usage: uso,
 		Ctx: runCtx, Sessio: s.id, Workspace: workspace, RespondreAl: respondreAl,
@@ -366,6 +378,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		}
 		for _, m := range s.drainSteer() {
 			if torn.Interjeccio(m) {
+				quality.steer(m)
 				emit("steer", map[string]string{"text": m})
 			}
 		}
@@ -421,11 +434,12 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 				}
 				specs = lookup.With(core)
 			}
-			pas.Hist = follow.prompt(pas.Hist)
+			quality.prepare(ctx, reader)
+			pas.Hist = quality.prompt(follow.prompt(pas.Hist))
 			menu := localToolMenu(p.BaseURL, specs)
 			streamText := func(tok string) { emit("token", map[string]string{"text": tok}) }
 			draftStream := streamText
-			hold := follow.pending()
+			hold := follow.pending() || quality.pending()
 			if hold {
 				draftStream = func(string) {}
 			}
@@ -433,11 +447,16 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			if review, ok := follow.check(pas.Hist, content, calls, err); ok && ctx.Err() == nil {
 				history := pas.Hist
 				pas.Hist = review
-				content, raonament, calls, err = cond.PasModel(agent.WithStepEvidence(ctx, history), pas, menu, streamText, nil)
+				content, raonament, calls, err = cond.PasModel(agent.WithStepEvidence(ctx, history), pas, menu, draftStream, nil)
 				if repeatsFollowCall(history, calls) {
 					content, calls, err = "", nil, errFollowReplay
 				}
-			} else if hold && content != "" && err == nil && ctx.Err() == nil {
+			}
+			var correction string
+			if err == nil && pas.Passos < pas.Limit {
+				correction = quality.critique(ctx, content, calls, reader)
+			}
+			if hold && correction == "" && content != "" && err == nil && ctx.Err() == nil {
 				streamText(content)
 			}
 			interromput := fiCrida()
@@ -448,6 +467,10 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 				continue
 			}
 			progres.fiModel()
+			if correction != "" && runCtx.Err() == nil {
+				torn.RequestRevision(correction)
+				continue
+			}
 			if ev := velocitat.result(time.Now(), llm.EstimateTokens(pas.Hist)); ev != nil && err == nil {
 				ev["model"] = s.cfg.PrimTarget(p, role).Model
 				emit("speed", ev)
@@ -509,6 +532,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 				continue
 			}
 			for i, o := range outs {
+				quality.observe(o)
 				ev := map[string]string{"id": o.Call.ID, "name": o.Call.Function.Name, "output": agent.SenseMarcaExterna(o.Sortida)}
 				if exitCodes[i] != "" {
 					ev["exit_code"] = exitCodes[i]

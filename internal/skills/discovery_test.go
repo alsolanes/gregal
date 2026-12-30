@@ -353,8 +353,17 @@ func TestReleaseWatchHelp(t *testing.T) {
 func TestGameQualityHelp(t *testing.T) {
 	for _, q := range []string{"Com puc provar un joc en vertical i horitzontal?", "Does a playtest check game controls?"} {
 		b := ProductBrief(q)
-		if !strings.Contains(b, "gregal-jocs:") || !strings.Contains(b, "PASS") {
+		if !strings.Contains(b, "gregal-jocs:") || !strings.Contains(b, "PASS") || !strings.Contains(b, "poses") {
 			t.Errorf("missing game checks for %q", q)
+		}
+	}
+}
+
+func TestCodePlanHelp(t *testing.T) {
+	for _, q := range []string{"Com funciona el pla tècnic a Codi?", "Does Gregal run an independent review?"} {
+		b := ProductBrief(q)
+		if !strings.Contains(b, "gregal-qualitat-codi:") || !strings.Contains(b, "tres revisions") {
+			t.Errorf("missing code review guide for %q", q)
 		}
 	}
 }

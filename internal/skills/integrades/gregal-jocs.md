@@ -4,7 +4,7 @@ description: provar un joc | joc final | prova tàctil | crear un joc | controls
 ---
 A Codi, descriu el joc, els dispositius, què ha de poder fer el jugador i si vols una demo o una versió final. Si adjuntes un prompt anterior, indica què en canvies. En mode Persistent es mantenen el model i els permisos. Activar-lo no dona permís per publicar.
 
-Quan el torn modifica el joc, Gregal comprova si hi ha una captura del resultat i interacció amb el navegador. Si hi falten, pot ajornar un cop l’entrega per revisar-la. Aquesta revisió també pot aprofitar proves que s’han fet amb altres eines permeses. Una petició de captura sense imatge o una captura d’un recurs solt no validen el joc. Un PASS només acredita les comprovacions concretes de la prova.
+Quan el torn modifica el joc, Gregal comprova si hi ha una captura del resultat i interacció amb el navegador. Si hi falten, pot ajornar un cop l’entrega per revisar-la. Aquesta revisió també pot aprofitar proves que s’han fet amb altres eines permeses. Una petició de captura sense imatge o una captura d’un recurs solt no validen el joc. Si hi ha animacions, compara les poses en diversos moments del clip i comprova que es veuen en jugar. Un fitxer pot tenir pistes sense moviment. Un PASS només acredita les comprovacions concretes de la prova.
 
 Comença per la pantalla inicial, fes servir els controls visibles i comprova les accions en seqüència. Si cal, comprova el recorregut entre obstacles, l’efecte de cada acció, les animacions, els recursos carregats i el desament després de recarregar. Evita teletransportar el personatge per validar el moviment. En mòbils, comprova les dues orientacions i indica si la prova és en emulació o en un dispositiu real.
 

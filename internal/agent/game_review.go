@@ -24,7 +24,7 @@ var gameRequest = regexp.MustCompile(`(?i)\b(jocs?|videojocs?|jugable|games?|vid
 var gameAsset = regexp.MustCompile(`(?i)\.(js|mjs|ts|glb|gltf|blend|gd|tscn|unity|cs)$`)
 var gamePackage = regexp.MustCompile(`(?i)\.(zip|apk|aab|html?|exe|tar\.gz|tgz)$`)
 
-const gameBrief = `When building a playable game, follow the user's requested finish level over any prototype wording copied from an earlier draft. Keep a demo scoped as a demo. For a finished version define testable player outcomes, including the requested visual style, then build, inspect and refine before delivery. Check the real character, camera scale, motion, feedback, controls and asset loading in the running product. A placeholder, an idle loop or a color swap cannot stand in for requested animations or customization.
+const gameBrief = `When building a playable game, follow the user's requested finish level over any prototype wording copied from an earlier draft. Keep a demo scoped as a demo. For a finished version define testable player outcomes, including the requested visual style, then build, inspect and refine before delivery. Check the real character, camera scale, motion, feedback, controls and asset loading in the running product. A placeholder, an idle loop or a color swap cannot stand in for requested animations or customization. For exported animation, compare sampled transforms or vertices within each clip, then trigger it in the running game and compare frames. Clip names, counts and a successful import do not establish movement.
 Before marking tests done, packaging, sending or publishing, play from the normal entry through the visible controls in sequence. Check paths around obstacles, effects on the relevant state and what survives a real reload. On mobile inspect portrait and landscape with touch controls. Distinguish emulation from hardware testing. If a browser is unavailable, use an allowed local UI test through public controls and screenshot target page with wait_ms. Never bypass a denial. Teleporting, injecting state, fallback assets or a test page saying PASS do not prove the player journey. Fix and replay failures. State gaps honestly and label an incomplete build provisional. Respect any narrower request and the existing delivery permissions.`
 
 func (v *visualReview) observe(r Execucio) {
@@ -35,9 +35,7 @@ func (v *visualReview) observe(r Execucio) {
 	default:
 		return
 	}
-	result := ToolOutcome{Call: c}
-	result.record(llm.Message{Content: r.Sortida, Images: r.Imatges})
-	if !result.HasResult() {
+	if !r.Outcome().HasResult() {
 		return
 	}
 	switch name {
