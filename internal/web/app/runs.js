@@ -236,8 +236,45 @@ function checkpointFields(e) {
   return {};
 }
 
+// Measure work with server dates. Replaying a turn after a disconnected night
+// should show exactly the same duration as watching it live.
+export function createRunClock(active, events = []) {
+  let start = Date.parse(active?.started_at || ''), end = 0, waiting = 0, waited = 0, last = 0;
+  function observe(e) {
+    if (!e || (active?.id && Number(e.run_id) !== Number(active.id))) return;
+    if (e.id > 0 && e.id <= last) return;
+    if (e.id > last) last = Number(e.id);
+    if (!e.at || !/^(?:run_|approve_|question_|done$|error$)/.test(e.kind)) return;
+    const at = Date.parse(e.at);
+    if (!(at > 0)) return;
+    switch (e.kind) {
+      case 'run_started': start = at; break;
+      case 'question_request': case 'approve_request':
+        if (!waiting) waiting = at;
+        break;
+      case 'question_timeout': case 'approve_timeout': case 'approve_resolved': case 'question_resolved':
+        if (waiting >= start && start > 0 && at >= waiting) waited += at - waiting;
+        waiting = 0;
+        break;
+      case 'done': case 'error': case 'run_completed': case 'run_cancelled': case 'run_failed':
+        end = at;
+        break;
+    }
+  }
+  events.forEach(observe);
+  return {
+    observe,
+    summary() {
+      if (!(start > 0 && end >= start)) return null;
+      const waitMs = Math.min(end - start, waited + (waiting >= start && waiting <= end ? end - waiting : 0));
+      return { ms: end - start - waitMs, waitMs };
+    },
+  };
+}
+
 export function durableToAgent(e, onEvent) {
   if (!e || !e.kind) return false;
+  onEvent.clock?.observe(e);
   const d = e;
   // La versió actual pot posar el payload en camps nous o dins de text JSON;
   // acceptem les dues formes perquè també funcioni després d'una reconnexió.
@@ -251,7 +288,8 @@ export function durableToAgent(e, onEvent) {
     onEvent(e.kind, payload);
     return false;
   }
-  if (e.kind === 'text') onEvent('assistant', { text: e.text || '' });
+  if (/^(?:approve|question)_(?:resolved|timeout)$/.test(e.kind)) onEvent(e.kind, fields(e));
+  else if (e.kind === 'text') onEvent('assistant', { text: e.text || '' });
   else if (e.kind === 'token') onEvent('token', { text: e.text || '' });
   else if (e.kind === 'done') onEvent('done', { reply: e.text || '' });
   else if (e.kind === 'error') onEvent('error', { message: e.text || 'Error' });
@@ -394,6 +432,7 @@ async function follow(id, session, cursor, onEvent, caps) {
     summary.record(event, data);
     onEvent(event, data);
   };
+  receive.clock = onEvent.clock;
   const ctrl = new AbortController();
   const controls = window.gregalRunControls || (window.gregalRunControls = new Map());
   controls.set(session, { id, cancel: () => sendCancel(id, session), abort: () => ctrl.abort() });
@@ -434,4 +473,4 @@ async function follow(id, session, cursor, onEvent, caps) {
   }
 }
 
-if (typeof window !== 'undefined') window.gregalRuns = { run, attach, capabilities, canUseV2, createSummary };
+if (typeof window !== 'undefined') window.gregalRuns = { run, attach, capabilities, canUseV2, createSummary, createRunClock };

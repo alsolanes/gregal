@@ -438,6 +438,7 @@ export const sessions = {
               }
               const runState = renderActiveRunEvents(replay.events);
               restored = Object.assign(restored, {
+                clock: window.gregalRuns?.createRunClock?.(replay.active, replay.events),
                 pendingCards: runState.pendingCards,
                 liveElement: runState.liveElement, liveText: runState.liveText,
                 lastAssistantText: runState.lastAssistantText || restored.lastAssistantText,

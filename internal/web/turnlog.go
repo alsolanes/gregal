@@ -32,6 +32,7 @@ type turnRecord struct {
 	Kind            string `json:"kind"` // agent, wind, wind-task (encàrrec de l'agent), rotllana (una línia per veu)
 	ID              string `json:"id,omitempty"`
 	Model           string `json:"model,omitempty"`
+	Persistent      bool   `json:"persistent"`
 	FirstTokenMs    int64  `json:"first_token_ms,omitempty"`
 	FirstProgressMs int64  `json:"first_progress_ms,omitempty"`
 	TotalMs         int64  `json:"total_ms"`
@@ -125,6 +126,7 @@ func (t *turnLog) setRole(role config.Role) {
 }
 
 func (t *turnLog) withUsage(ctx context.Context) context.Context {
+	t.rec.Persistent = followFor(ctx) != nil
 	t.meter = &llm.UsageMeter{}
 	return llm.WithUsage(context.WithValue(ctx, turnLogKey{}, t), t.meter)
 }

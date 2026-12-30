@@ -42,7 +42,7 @@ func (f *followTurn) prompt(h []llm.Message) []llm.Message {
 	if f == nil || len(h) == 0 {
 		return h
 	}
-	return addFollowRule(h, fmt.Sprintf("Persistent turn. Follow the current request in this thread through execution and verification. Use available skills and tools as appropriate. If blocked try a different safe approach. Verify against actual results before finishing. Respect pauses, scope and permissions. Never repeat an external action whose outcome is uncertain. Stop when done, when input is needed or when there is no useful progress. Time remaining at most %d minutes. Do not spend it unnecessarily.", max(1, int(time.Until(f.until).Minutes())+1)))
+	return addFollowRule(h, fmt.Sprintf("Persistent turn. Follow the current request in this thread through execution and verification. Use available skills and tools as appropriate. If blocked try a different safe approach. Verify against actual results before finishing. Respect pauses, scope and permissions. For access questions, give the existing link and how to open it. For private web previews use the original in-app link or Webs. Do not republish or change visibility unless explicitly requested. Never repeat an external action whose outcome is uncertain. Stop when done, when input is needed or when there is no useful progress. Time remaining at most %d minutes. Do not spend it unnecessarily.", max(1, int(time.Until(f.until).Minutes())+1)))
 }
 
 func addFollowRule(h []llm.Message, rule string) []llm.Message {

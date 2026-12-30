@@ -552,9 +552,10 @@ function intoWorkGroup(el) {
 function paintWorkGroup(g, o) {
   if (!g) return;
   g.dataset.wg = JSON.stringify(o);
+  g.classList.toggle("has-wait", o.waitMs >= 1000);
   const tools = +o.tools || 0;
   const label = o.running ? gregalT('work.running')
-    : o.ms > 0 ? gregalT(o.failed || o.stopped ? 'work.stopped' : 'work.done').replace('{t}', durada(o.ms))
+    : o.ms > 0 || o.waitMs > 0 ? gregalT(o.failed || o.stopped ? 'work.stopped' : 'work.done').replace('{t}', o.ms > 0 && o.ms < 500 ? '<1s' : durada(o.ms))
     : gregalT('work.steps');
   g.querySelector('.wg-label').textContent = label;
   // El temps en marxa (pintaTurnBar el posa al dia cada segon); acabat, ja el
@@ -586,6 +587,7 @@ function paintWorkGroup(g, o) {
   }
   // La velocitat (PP/TG) ja surt al peu del compositor: aquí només en passar-hi.
   meta.textContent = tools ? (tools === 1 ? gregalT('ui.toolsCountOne') : gregalT('ui.toolsCount').replace('{n}', tools)) : '';
+  if (o.waitMs >= 1000) meta.textContent = [gregalT('work.waited').replace('{t}', durada(o.waitMs)), meta.textContent].filter(Boolean).join(' · ');
   meta.title = o.speed ? gregalT('ui.speed.average').replace('{v}', o.speed).replace('{n}', o.calls || 0) + '\n' + gregalT('ui.speed.help') : '';
 }
 document.addEventListener('gregal:idioma', () => {
@@ -1408,7 +1410,7 @@ async function stopTurn() {
     sys(gregalT('ui.noAturat'));
     return;
   }
-  [...pendingApprovals].forEach(atura => atura());
+  for (const stop of pendingApprovals) if (stop.session === sessio) stop();
   activeTurnSummaryCancel.get(sessio)?.();
   stopRunVisuals(sessio);
   if (!control) {
@@ -2264,11 +2266,21 @@ async function doAgent(task, resumed) {
   setSending(true);
   if (task === undefined) { input.value=''; input.dispatchEvent(new Event('input')); input.style.height='auto'; }
   if (!resumed) add('u','', imgsHTML(imgs) + md(text));
-  const turnStart = Date.parse(resumed?.active?.started_at || '') || Date.now();
+  const turnStart = Date.now();
+  const clock = resumed?.restored?.clock || window.gregalRuns?.createRunClock?.(resumed?.active);
   let workGroup = resumed?.restored?.workGroup || beginWorkGroup();
   const closeWorkGroup = failed => {
     if (runSession === (window.gregalSession || 'default') && currentView === 'agent') setActivity(null);
-    if (turnGroup === workGroup) endWorkGroup({ ms: Date.now() - turnStart, tools, failed });
+    const elapsed = clock?.summary();
+    if (turnGroup === workGroup) {
+      endWorkGroup({ ...(elapsed || { ms: resumed ? 0 : Date.now() - turnStart }), tools, failed });
+    } else if (elapsed && workGroup?.dataset.wg) {
+      // The reply can precede the terminal record. Refresh just this receipt.
+      const prior = JSON.parse(workGroup.dataset.wg);
+      if (!prior.running && (prior.ms !== elapsed.ms || prior.waitMs !== elapsed.waitMs || (failed && !prior.failed))) {
+        paintWorkGroup(workGroup, { ...prior, ...elapsed, failed: prior.failed || failed });
+      }
+    }
   };
   setActivity('model', gregalT('act.now.model'));
   if (!resumed) {
@@ -2297,6 +2309,9 @@ async function doAgent(task, resumed) {
   try {
     const onRunEvent = async(ev,d)=>{
       if (runVisualTokens.get(runSession) !== visualToken && !(runFinished && !runVisualTokens.has(runSession))) return;
+      if (!replayingEvents && (ev === 'done' || ev === 'error' || /^(?:approve|question)_(?:resolved|timeout)$/.test(ev))) {
+        settleRunPrompts(runSession, ev, d);
+      }
       if (!replayingEvents && stoppedVisualSessions.has(runSession) && ev !== 'done' && ev !== 'error') return;
       if (ev === 'tool_result' && !replayingEvents) {
         if (d.name === 'preview' && window.gregalPreview) { try { window.gregalPreview.request(JSON.parse(d.output), true, runSession); } catch (e) {} }
@@ -2315,11 +2330,6 @@ async function doAgent(task, resumed) {
           paintPendingTitle();
           window.gregalPanels?.sessions.render();
           notify(notifyTitle(runSession, gregalT('notify.needsAnswer')), (notifyTitle(runSession, '') ? gregalT('notify.needsAnswer') + ' · ' : '') + (d.query || d.name || ''), 'session:' + runSession);
-        }
-        if (ev === 'approve_timeout' || ev === 'question_timeout' || ev === 'done' || ev === 'error') {
-          pendingInteractions.delete(runSession);
-          paintPendingTitle();
-          window.gregalPanels?.sessions.render();
         }
         if (ev === 'done') notifyDone(runSession, d.reply, gregalT('act.tasca.fet'));
         if (ev === 'error') notify(notifyTitle(runSession, 'Gregal') + ' · error', d.message || gregalT('notify.taskInterrupted'), 'session:' + runSession);
@@ -2411,7 +2421,7 @@ async function doAgent(task, resumed) {
         sys(gregalT('ui.escalat') + d.message);
         activityItem('model',d.from+' → '+d.to,gregalT('act.autoEscalated'),'warn'); refresh();
       } else if(ev==='approve_timeout'){
-        sys(gregalT('ui.permis.timeout').replace('{n}', d.name));
+        sys(gregalT('ui.permis.timeout').replace('{n}', d.name || gregalT('actk.tool')));
         activityItem('permís',d.name,gregalT('act.timeoutDenied'),'bad');
         notify(gregalT('notify.permDenied'), d.name + gregalT('notify.noAnswerInTime'), 'session:' + runSession);
       } else if(ev==='review'){
@@ -2447,6 +2457,7 @@ async function doAgent(task, resumed) {
         const offerAuto = autoAllowed && !d.forced && !offeredAuto && permMode !== 'full' && (text.length >= 300 || approvals >= 3);
         if (offerAuto) offeredAuto = true;
         const ok=await askApprove(d, offerAuto);
+        if (ok == null) return;
         api('/api/approve',{method:'POST',body:JSON.stringify({key:d.key,approve:ok,remember:!!d.remember}),headers:{'X-Gregal-Session':runSession}});
         setActivity(ok ? 'tool:approved' : 'model', ok ? gregalT('act.now.tools').replace('{tools}', d.name || '') : gregalT('act.now.model'));
         turnPhase='working'; turnNote=''; pintaTurnBar(); updateInspector(state);
@@ -2458,6 +2469,7 @@ async function doAgent(task, resumed) {
         setActivity('answer', gregalT('act.now.answer'));
         notify(gregalT('notify.question'), d.query || '', 'session:' + runSession);
         const ans=await askQuestion(d);
+        if (ans == null) return;
         api('/api/question',{method:'POST',body:JSON.stringify({key:d.key,answer:ans}),headers:{'X-Gregal-Session':runSession}});
         setActivity('model', gregalT('act.now.model'));
         turnPhase='working'; turnNote=''; pintaTurnBar(); updateInspector(state);
@@ -2511,6 +2523,7 @@ async function doAgent(task, resumed) {
  }
       else if(ev==='error'){turnPhase='idle';turnNote='';pintaTurnBar();updateInspector(state);if(legacySummaryActive){legacySummary?.render?.({status:'interrupted'});legacySummaryDone=true;}errSys(d.message);activityItem('error',gregalT('act.interromput'),d.message,'bad');notify(notifyTitle(runSession,'Gregal')+' · error',d.message||gregalT('act.interromput'),'session:'+runSession);}
     };
+    onRunEvent.clock = clock;
     onRunEvent.flushPending = () => {
       const events = deferredEvents.splice(0);
       replayingEvents = true;
@@ -2561,7 +2574,10 @@ async function doAgent(task, resumed) {
     if (legacySummaryActive && !legacySummaryDone && runSession === (window.gregalSession || 'default')) legacySummary?.render?.({status:legacySummaryOutcome});
     activeTurnSummaryCancel.delete(runSession);
     const ownsVisuals = runVisualTokens.get(runSession) === visualToken;
-    if (ownsVisuals) stopRunVisuals(runSession);
+    if (ownsVisuals) {
+      settleRunPrompts(runSession, 'done', {});
+      stopRunVisuals(runSession);
+    }
     if (!deferredEvents.length) pendents.splice(0).forEach(stopToolAnimation);
     paintLiveNow();
     closeWorkGroup(false);
@@ -2884,6 +2900,30 @@ function alwaysLabel(d) {
 }
 // Les aprovacions que esperen resposta: stopTurn les resol en aturar.
 const pendingApprovals = new Set();
+
+// A decision can expire or be answered on another device. Retire only that
+// prompt, without sending a second answer or disturbing a different tab.
+function settleRunPrompts(session, event, data) {
+  const match = (kind, request) => {
+    if (event === 'done' || event === 'error') return true;
+    if (!event.startsWith(kind + '_')) return false;
+    if (data.key && request.key) return request.key === data.key;
+    return !data.call_id || !request.call_id || data.call_id === request.call_id;
+  };
+  const pending = pendingInteractions.get(session);
+  if (pending && match(pending.event.split('_')[0], pending.value)) {
+    pendingInteractions.delete(session);
+    paintPendingTitle();
+    window.gregalPanels?.sessions.render();
+  }
+  for (const stop of pendingApprovals) {
+    if (stop.session !== session || !match(stop.kind, stop.request)) continue;
+    stop.retire();
+    if (session === (window.gregalSession || 'default') && turnPhase === 'waiting') {
+      turnPhase = 'working'; turnNote = ''; setActivity('model', gregalT('act.now.model')); pintaTurnBar();
+    }
+  }
+}
 function askApprove(d, offerAuto = false) {
   return new Promise(res=>{
     const L = k => escapeHTML(gregalT(k));
@@ -2901,6 +2941,10 @@ function askApprove(d, offerAuto = false) {
     // Aturar el torn (■) resol les aprovacions pendents: abans quedaven amb
     // «Permet / Denega» actius sobre un torn que ja no existia (F2).
     const atura = () => finish(false, false, true);
+    Object.assign(atura, { session: window.gregalSession || 'default', kind: "approve", request: d, retire() {
+      if (settled) return;
+      settled = true; pendingApprovals.delete(atura); clearInterval(tick); box.remove(); res(null);
+    } });
     pendingApprovals.add(atura);
     const finish=(ok, recorda, aturat)=>{if(settled)return;settled=true;pendingApprovals.delete(atura);clearInterval(tick);d.remember=!!(ok&&recorda);const verdict=gregalT(aturat?'approve.stopped':d.remember?'approve.remembered':ok?'approve.allowed':'approve.denied');box.querySelector('.row').textContent=verdict;box.querySelector('.approve')?.classList.add('resolved',ok?'is-allowed':'is-denied');if(d.remember)box.querySelector('.approve')?.classList.add('is-remembered');activityItem('permís',d.name,verdict,ok?'ok':'bad');res(ok);};
     yes.onclick=()=>finish(true); no.onclick=()=>finish(false);
@@ -2963,6 +3007,10 @@ function askQuestion(d) {
     let settled = false;
     const tick = compteEnrere(box.querySelector('.qcount'), d, gregalT('question.agentContinues'), () => finish(''));
     const atura = () => finish('');
+    Object.assign(atura, { session: window.gregalSession || 'default', kind: "question", request: d, retire() {
+      if (settled) return;
+      settled = true; pendingApprovals.delete(atura); clearInterval(tick); box.remove(); res(null);
+    } });
     pendingApprovals.add(atura);
     const finish = ans => {
       if (settled) return; settled = true; pendingApprovals.delete(atura); clearInterval(tick);
