@@ -1005,10 +1005,14 @@ function toolShot(out, image) {
   img.onclick = () => img.classList.toggle('gran');
   out.appendChild(img);
 }
-function toolCardDone(card, name, output, image) {
+function toolCardDone(card, name, output, image, exitCode) {
   const txt = String(output == null ? '' : output);
   const call = card && card.closest('.msg.t')?.dataset.call;
   const res = window.gregalToolSummary.outcome(name, call ? JSON.parse(call).args : '', txt, document.documentElement.lang);
+  if (name === 'bash' && /^-?\d+$/.test(String(exitCode))) {
+    res.state = Number(exitCode) === 0 ? 'done' : 'failed';
+    res.note = 'exit ' + exitCode;
+  }
   const failed = res.state === 'failed';
   if (!card) { // resultat sense crida (no hauria de passar): targeta sencera
     const solt = add('t', '', '<details class="tool ' + (failed ? 'failed' : 'done') + '"><summary><span class="tspin">' +
@@ -2282,6 +2286,10 @@ async function doAgent(task, resumed) {
   let live=null, acc='', steps=0, tools=0, approvals=0, offeredAuto=false, livePaintTimer=null, lastLivePaint=0;
   // Crides d'eina esperant el seu resultat, en ordre d'arribada.
   const pendents=[]; let lastDoneCard=null;
+  function takeTool(id) {
+    const index = id ? pendents.findIndex(card => card?.dataset?.callId === id) : -1;
+    return index < 0 ? pendents.shift() : pendents.splice(index,1)[0];
+  }
   const deferredEvents = [];
   let runFinished = false, replayingEvents = false;
   // El text en viu s'escriu a ritme (stream-reveal.js), no a les tandes en què
@@ -2360,12 +2368,16 @@ async function doAgent(task, resumed) {
         // resultat. Abans n'hi havia dues (la crida i el «Fet ·») i la
         // primera duia «pas 1 · 1 eines», que es repetia sol i no deia res
         // que no digués ja la pestanya d'Activitat.
-        pendents.push(toolCard(d.name, d.args));
+        const card = toolCard(d.name,d.args);
+        if (card && d.id) card.dataset.callId = d.id;
+        pendents.push(card);
       } else if(ev==='tool_result'){
         turnPhase='working'; turnNote=''; pintaTurnBar();
-        activityItem('eina',d.name,gregalT('act.toolDone') + stepLine(),'ok');
-        if (d.name === 'todowrite' || d.name === 'todoread') { pendents.shift()?.closest?.('.msg')?.remove(); todoCard(d.output); }
-        else { lastDoneCard = pendents.shift(); toolCardDone(lastDoneCard, d.name, d.output, d.image); }
+        const failed = d.exit_code != null ? Number(d.exit_code) !== 0 : /^ERROR:/.test(d.output || '');
+        activityItem('eina',d.name,gregalT(failed ? 'run.summary.failed' : 'act.toolDone') + stepLine(),failed ? 'bad' : 'ok');
+        const card = takeTool(d.id);
+        if (d.name === 'todowrite' || d.name === 'todoread') { card?.closest?.('.msg')?.remove(); todoCard(d.output); }
+        else { lastDoneCard = card; toolCardDone(card, d.name, d.output, d.image, d.exit_code); }
         if (!pendents.length) setActivity('model', gregalT('act.now.model'));
       } else if(ev==='bet'){
         // Aposta de confiança resolta: xip a la fila de l'eina (app/caps.js).
@@ -2430,7 +2442,7 @@ async function doAgent(task, resumed) {
         // targeta: sense això quedava a la cua de pendents, cada resultat
         // posterior tancava la targeta d'abans i l'última girava per sempre.
         activityItem('eina',gregalT('act.bloquejada'),d.reason,'bad');
-        toolCardDone(pendents.shift(), d.name || gregalT('actk.tool'), gregalT('ui.toolBlocked')+(d.reason||''));
+        toolCardDone(takeTool(d.id), d.name || gregalT('actk.tool'), gregalT('ui.toolBlocked')+(d.reason||''));
         notify(gregalT('notify.toolBlocked'), d.reason || d.name, 'session:' + runSession);
       } else if(ev==='approve_request'){
         turnPhase='waiting'; turnNote=d.name || ''; pintaTurnBar(); updateInspector(state);

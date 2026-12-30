@@ -888,6 +888,8 @@ export const CA = {
   'estat.pot': 'Pot modificar el projecte',
   'estat.lectura': 'Xat, només lectura',
   'run.summary.title': 'Resum del torn',
+  'run.summary.needsReview': 'Hi ha comprovacions fallides',
+  'run.summary.unverified': 'Falten resultats',
   'run.summary.completed': 'Tasca completada',
   'run.summary.interrupted': 'Torn interromput',
   'run.summary.cancelled': 'Torn cancel·lat',

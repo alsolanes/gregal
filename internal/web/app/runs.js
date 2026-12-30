@@ -13,14 +13,26 @@ function commandFromArgs(args) {
   try { return JSON.parse(args); } catch (e) { return {}; }
 }
 
-// Resum per torn construït només amb esdeveniments observats. Els paths de
-// write/edit/patch provenen de crides completades; els checks són els que el
-// servidor publica explícitament als checkpoints autònoms.
+// Label only direct checks. Pipelines, compound commands and detached
+// processes can succeed independently of the test/build step. Never decide
+// success from output text, and don't copy arbitrary shell arguments here.
+function directCheck(args) {
+  const cmd = String(commandFromArgs(args).command || '').trim();
+  if (/[;&|\x60<>\r\n]|\$\(/.test(cmd)) return '';
+  const match = /^(?:go (?:test|build|vet)|node --test|(?:npm|pnpm|yarn|bun) (?:run )?(?:test|build|lint|check|typecheck)|cargo (?:test|build|check|clippy)|(?:uv run |python3? -m )?(?:pytest|unittest|ruff check)|(?:npx )?(?:vitest|jest|eslint|tsc|playwright test)|dotnet (?:test|build)|(?:\.\/)?gradlew? (?:test|build|check)|mvn (?:test|verify)|make (?:test|check))(?=\s|$)/i.exec(cmd);
+  return match ? match[0] : '';
+}
+
+function processExit(value) {
+  return typeof value === 'number' && Number.isSafeInteger(value) ? value :
+    typeof value === 'string' && /^-?\d+$/.test(value) ? Number(value) : null;
+}
+
 // Les eines que creen o editen documents (Word, Excel, PowerPoint, PDF):
 // el fitxer també és un lliurable del torn i surt com a targeta.
 const DOC_TOOLS = ['office_create', 'office_edit', 'pdf_create', 'pdf_edit'];
 export function createSummary(session = window.gregalSession || 'default') {
-  const writes = new Set(), pendingWrites = [];
+  const writes = new Set(), pendingWrites = [], commands = [];
   const checks = [], checkpoints = [];
   const seenCheckpoints = new Set();
   let status = 'completed', rendered = false;
@@ -28,15 +40,23 @@ export function createSummary(session = window.gregalSession || 'default') {
     const d = data || {};
     if (ev === 'tool_call') {
       const name = String(d.name || '').toLowerCase();
+      if (name === 'bash') commands.push({ id:d.id, label:directCheck(d.args) });
       if (['write', 'edit', 'patch', ...DOC_TOOLS].includes(name)) {
         const args = commandFromArgs(d.args);
         const paths = [args.path, args.file, ...(Array.isArray(args.paths) ? args.paths : [])]
           .filter(p => typeof p === 'string' && p.trim());
-        pendingWrites.push({ name, paths });
+        pendingWrites.push({ id:d.id, name, paths });
       }
     } else if (ev === 'tool_result') {
       const name = String(d.name || '').toLowerCase();
-      const pending = pendingWrites.findIndex(p => p.name === name);
+      const sameCall = p => !d.id || !p.id || p.id === d.id;
+      if (name === 'bash') {
+        const index = commands.findIndex(sameCall);
+        const command = index < 0 ? null : commands.splice(index,1)[0].label;
+        const code = processExit(d.exit_code);
+        if (command && code !== null) checks.push({ command, code, ok:code === 0, failed:code !== 0, output:String(d.output || '') });
+      }
+      const pending = pendingWrites.findIndex(p => p.name === name && sameCall(p));
       if (pending >= 0) {
         const [entry] = pendingWrites.splice(pending, 1);
         const output = String(d.output || '').trim();
@@ -67,6 +87,8 @@ export function createSummary(session = window.gregalSession || 'default') {
     rendered = true;
     const opts = options || {};
     if (opts.status) status = opts.status === 'failed' ? 'interrupted' : opts.status;
+    if (status === 'completed' && checks.some(c => c.failed)) status = 'needsReview';
+    if (status === 'completed' && checks.some(c => !c.ok)) status = 'unverified';
     const files = Array.from(writes).sort();
     const rows = [];
     if (files.length) {
@@ -88,7 +110,13 @@ export function createSummary(session = window.gregalSession || 'default') {
       checks.slice(-8).forEach(c => {
         const state = c.ok ? 'ok' : c.failed ? 'failed' : 'unknown';
         const cls = c.ok ? 'is-ok' : c.failed ? 'is-failed' : 'is-muted';
-        rows.push('<div class="run-summary-row"><span>' + html(c.command || T('run.summary.checks')) + '</span><span class="run-summary-pill ' + cls + '">' + T('run.summary.' + state) + '</span></div>');
+        const command = '<code>' + html(c.command || T('run.summary.checks')) + '</code>';
+        const result = '<span class="run-summary-pill ' + cls + '">' + html(T('run.summary.' + state)) + '</span>';
+        const exit = c.code == null ? '' : '<small>exit ' + c.code + '</small>';
+        const body = command + exit + result;
+        rows.push(c.output
+          ? '<details class="run-check"><summary>' + body + '</summary><pre>' + html(c.output.slice(0,3001)) + '</pre></details>'
+          : '<div class="run-summary-row run-check">' + body + '</div>');
       });
     }
     if (checkpoints.length) {
@@ -97,8 +125,13 @@ export function createSummary(session = window.gregalSession || 'default') {
       if (latest.review) rows.push('<div class="run-summary-row run-summary-muted">' + T('run.summary.review') + ': ' + html(latest.review) + '</div>');
     }
     const actionMarkup = files.length ? '<div class="run-summary-actions"><button type="button" class="run-summary-action">' + html(T('run.summary.changes')) + '</button></div>' : '';
-    const card = G()?.add?.('t', '', '<section class="run-summary" aria-label="' + html(T('run.summary.title')) + '"><div class="run-summary-title">' + html(T('run.summary.' + status)) + '</div>' + rows.join('') + actionMarkup + '</section>');
+    const card = G()?.add?.('t', '', '<section class="run-summary" data-outcome="' + html(status) + '" aria-label="' + html(T('run.summary.title')) + '"><div class="run-summary-title">' + html(T('run.summary.' + status)) + '</div>' + rows.join('') + actionMarkup + '</section>');
     const root = card && (card.querySelector ? card : card.el || card.node);
+    root?.querySelectorAll?.('details.run-check').forEach(check => {
+      check.addEventListener('toggle', () => {
+        if (check.open && check.isConnected) check.scrollIntoView({block:'nearest'});
+      });
+    });
     const actionBar = root?.querySelector?.('.run-summary-actions');
     const buttons = actionBar?.querySelectorAll?.('button');
     if (buttons && buttons[0]) buttons[0].onclick = () => G()?.setView?.('canvis');
@@ -256,8 +289,17 @@ export function durableToAgent(e, onEvent) {
   else if (e.kind === 'done') onEvent('done', { reply: e.text || '' });
   else if (e.kind === 'error') onEvent('error', { message: e.text || 'Error' });
   else if (e.kind === 'verify') onEvent('verify', { verdict: e.text || '' });
-  else if (e.kind === 'tool_call') onEvent('tool_call', { name: fields(e).name || e.text || T('actk.tool', 'tool'), args: fields(e).args || '' });
-  else if (e.kind === 'tool_result') onEvent('tool_result', { name: fields(e).name || e.text || T('actk.tool', 'tool'), output: fields(e).output || '' });
+  else if (e.kind === 'tool_call' || e.kind === 'tool_result') {
+    const data = fields(e);
+    const tool = { name:data.name || e.text || T('actk.tool', 'tool'), ...(data.id ? {id:data.id} : {}) };
+    if (e.kind === 'tool_call') tool.args = data.args || '';
+    else {
+      tool.output = data.output || '';
+      const code = processExit(data.exit_code);
+      if (code !== null) tool.exit_code = code;
+    }
+    onEvent(e.kind, tool);
+  }
   else if (e.kind === 'autonomous_checkpoint') {
     const payload = checkpointFields(e);
     const validNumber = typeof payload.number === 'number' && Number.isFinite(payload.number);
@@ -283,7 +325,7 @@ export function durableToAgent(e, onEvent) {
     try { texts = JSON.parse(e.text || '{}').texts || []; } catch (x) {}
     onEvent('steer_unread', { texts });
   }
-  else if (e.kind === 'blocked') onEvent('blocked', { reason: fields(e).reason || e.text || '' });
+  else if (e.kind === 'blocked') onEvent('blocked', { reason: fields(e).reason || e.text || '', ...(fields(e).id ? {id:fields(e).id} : {}) });
   else if (e.kind === 'review') onEvent('review', fields(e));
   else if (e.kind === 'bet') onEvent('bet', fields(e));
   // El mode objectiu ha desat una tasca al backlog: la targeta del xat.

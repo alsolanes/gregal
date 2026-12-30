@@ -284,3 +284,26 @@ html body #toolDock #canvisPage{padding:14px;container:review/inline-size}
   #canvisPage .page-head{gap:3px}
   #canvisPage .page-head button{font-size:12px;padding:5px 7px}
 }
+
+/* The turn receipt reports evidence, including nonzero exits. */
+html.mode-dev body #main .run-summary{padding:12px 14px;gap:8px 10px;border:1px solid var(--desk-edge);background:var(--surface);border-radius:14px}
+html.mode-dev body #main .run-summary .run-summary-title{min-width:0;font:inherit;font-weight:600;font-size:13px}
+html.mode-dev body #main .run-summary .run-check{order:10;width:100%;min-width:0;margin:0;font-family:inherit}
+html.mode-dev body #main .run-summary .run-check:is(div),html.mode-dev body #main .run-check summary{
+  display:flex;align-items:center;gap:10px;padding:7px 0 0;border-top:1px solid var(--desk-edge);font-size:13px;color:var(--ink)
+}
+html.mode-dev body #main .run-check summary{cursor:pointer;list-style:none}
+html.mode-dev body #main .run-check summary::before{
+  content:"";width:6px;height:6px;flex:none;border:solid var(--muted);border-width:0 1.5px 1.5px 0;
+  margin:0 2px;transform:rotate(-45deg)
+}
+html.mode-dev body #main .run-check[open] summary::before{transform:rotate(45deg) translateY(-2px)}
+html.mode-dev body #main .run-check code{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap;background:none;padding:0;font:500 13px/1.5 var(--mono);color:var(--ink)}
+html.mode-dev body #main .run-check small{color:var(--muted);font:12px var(--mono)}
+html.mode-dev body #main .run-check .run-summary-pill{border:0;box-shadow:none;margin-left:auto;font:inherit;font-size:12px;font-weight:500;flex:none;background:none;padding:0}
+html.mode-dev body #main .run-check .is-ok{color:var(--green)}
+html.mode-dev body #main .run-check .is-failed{color:var(--red)}
+html.mode-dev body #main .run-check pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;color:var(--ink);background:var(--desk-soft);font:12.5px/1.55 var(--mono);margin:8px 0 0;padding:12px;border-radius:9px}
+
+html.mode-dev body #main .step-auto:has(.step-chips:empty){display:none}
+html.mode-dev body #main .run-check[open]{scroll-margin-block:14px}

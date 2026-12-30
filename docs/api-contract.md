@@ -747,7 +747,7 @@ question) ·
 `question_request` (selectable question:
 `{key, query, options:[{label, description}], timeout_s}`; answer with
 `/api/question`; it also carries `conversation`) · `question_timeout` (no response within `timeout_s` seconds
-means the agent continues without it) · `tool_result` (`{id, name, output}`;
+means the agent continues without it) · `tool_result` (`{id, name, output, exit_code?}`, with decimal string `exit_code` only for a foreground shell command observed to exit,
 `browser` screenshots add `image`, a `data:image/…;base64` URL of at most
 1.5 MB) · `blocked` ·
 `review` (auto-review decision `{id, name, decision: allow|deny|ask, reason}`;

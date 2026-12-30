@@ -485,14 +485,20 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			if lane.Seq > 0 {
 				emit("lane", lanePayload(lane))
 			}
-			outs := agent.RunExecutions(pas.Calls, func(_ int, c llm.ToolCall) agent.Execucio {
+			// Each call owns one slot, including in a parallel batch.
+			exitCodes := make([]string, len(pas.Calls))
+			outs := agent.RunExecutions(pas.Calls, func(i int, c llm.ToolCall) agent.Execucio {
 				if runCtx.Err() != nil {
 					return agent.Execucio{Call: c}
 				}
 				if lookup != nil && c.Function.Name == loadToolName {
 					return agent.Execucio{Call: c, Sortida: lookup.Load(c.Function.Arguments)}
 				}
-				out, imgs := s.execToolCtx(pas.ToolContext(runCtx, c), c, workspace)
+				toolCtx := pas.ToolContext(runCtx, c)
+				if c.Function.Name == "bash" {
+					toolCtx = tools.WithCommandExit(toolCtx, func(code int) { exitCodes[i] = fmt.Sprint(code) })
+				}
+				out, imgs := s.execToolCtx(toolCtx, c, workspace)
 				return agent.Execucio{Call: c, Sortida: out, Imatges: imgs}
 			})
 			// El torn ha mort mentre corrien les eines: els outs són soroll
@@ -502,8 +508,11 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			if runCtx.Err() != nil {
 				continue
 			}
-			for _, o := range outs {
+			for i, o := range outs {
 				ev := map[string]string{"id": o.Call.ID, "name": o.Call.Function.Name, "output": agent.SenseMarcaExterna(o.Sortida)}
+				if exitCodes[i] != "" {
+					ev["exit_code"] = exitCodes[i]
+				}
 				if img := toolResultImage(o.Call.Function.Name, o.Imatges); img != "" {
 					ev["image"] = img
 				}

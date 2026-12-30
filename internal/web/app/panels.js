@@ -128,12 +128,14 @@ function renderActiveRunEvents(events) {
       if (!grouped && G().beginWorkGroup) { activeGroup = G().beginWorkGroup(); grouped = true; }
       const name = String(d.name || e.text || T('actk.tool'));
       const card = G().toolCard?.(name, d.args || '');
+      if (d.id && card?.dataset) card.dataset.callId = d.id;
       const list = pending.get(name) || []; list.push(card); pending.set(name, list);
       toolCount++;
     } else if (e.kind === 'tool_result') {
       const name = String(d.name || T('actk.tool'));
       const list = pending.get(name) || [];
-      G().toolCardDone?.(list.shift() || null, name, d.output || e.text || '');
+      const idx = d.id ? list.findIndex(el => el?.dataset?.callId === d.id) : -1;
+      G().toolCardDone?.((idx < 0 ? list.shift() : list.splice(idx,1)[0]) || null, name, d.output || e.text || '', null, d.exit_code);
       if (list.length) pending.set(name, list); else pending.delete(name);
     } else if (e.kind === 'text') {
       const text = String(e.text || d.text || '').trim();

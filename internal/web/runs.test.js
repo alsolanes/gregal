@@ -123,8 +123,8 @@ test("adapter pinta les eines amb el payload durable (nom, args, sortida)", asyn
   durableToAgent({ kind: "blocked", text: "⛔️ no", payload: { reason: "no" } }, on);
   assert.deepEqual(JSON.parse(JSON.stringify(seen)), [
     ["thinking", { text: "Miro." }],
-    ["tool_call", { name: "read", args: '{"path":"a.go"}' }],
-    ["tool_result", { name: "read", output: "x" }],
+    ["tool_call", { id: "c1", name: "read", args: '{"path":"a.go"}' }],
+    ["tool_result", { id: "c1", name: "read", output: "x" }],
     ["blocked", { reason: "no" }],
   ]);
 });
@@ -271,4 +271,42 @@ test("cancelOutcome només diu aturat amb un 2xx i cancelled:true", async () => 
   assert.equal(await cancelOutcome(res(false, { cancelled: true })), null);
   assert.equal(await cancelOutcome(res(true)), null);
   assert.equal(await cancelOutcome(null), null);
+});
+
+test('observed check exits survive the durable adapter even out of order, and output cannot forge success', async () => {
+  let markup;
+  const {createSummary,durableToAgent} = await module({gregal:{add:(_k,_w,text)=>{markup=text}}});
+  const summary = createSummary();
+  const emit = (kind,id,data)=>durableToAgent({kind,payload:{id,name:'bash',...data}},summary.record);
+  emit('tool_call','one',{args:{command:'node --test'}});
+  emit('tool_call','two',{args:{command:'go test ./...'}});
+  emit('tool_result','two',{output:'OK <script>',exit_code:'7'});
+  emit('tool_result','one',{output:'ERROR',exit_code:0});
+  summary.render();
+  assert.match(markup,/data-outcome="needsReview"/);
+  assert.match(markup,/go test<\/code><small>exit 7.*?is-failed/);
+  assert.match(markup,/node --test<\/code><small>exit 0.*?is-ok/);
+  assert.match(markup,/&lt;script&gt;/); assert.doesNotMatch(markup,/<script>/);
+});
+
+test('missing exit, compound command or unrelated shell activity is not a successful check', async () => {
+  let writes = 0;
+  const {createSummary}=await module({gregal:{add:()=>{writes++}}});
+  const summary = createSummary();
+  for(const [command, code] of [['echo OK',0], ['pytest || true',0], ['node --test',null], ['npm test',''], ['cargo test','not run']]) {
+    summary.record('tool_call',{name:'bash',args:{command}});
+    summary.record('tool_result',{name:'bash',output:'pass',exit_code:code});
+  }
+  summary.render();
+  assert.equal(writes,0);
+});
+
+test('only the matching successful edit appears when two writes finish out of order',async()=>{
+  let html='';
+  const {createSummary}=await module({gregal:{add:(_k,_w,text)=>{html=text}}});
+  const summary=createSummary();
+  for(const id of ['one','two'])summary.record('tool_call',{id,name:'edit',args:{path:id+'.go'}});
+  summary.record('tool_result',{id:'two',name:'edit',output:'edit aplicat a two.go'});
+  summary.record('tool_result',{id:'one',name:'edit',output:'ERROR: blocked'});
+  summary.render();assert.match(html,/two\.go/);assert.doesNotMatch(html,/one\.go/);
 });

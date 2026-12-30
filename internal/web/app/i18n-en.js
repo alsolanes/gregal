@@ -889,6 +889,8 @@ export const EN = {
   'estat.pot': 'Can modify the project',
   'estat.lectura': 'Chat, read-only',
   'run.summary.title': 'Turn summary',
+  'run.summary.needsReview': 'Some checks failed',
+  'run.summary.unverified': 'Incomplete results',
   'run.summary.completed': 'Task completed',
   'run.summary.interrupted': 'Turn interrupted',
   'run.summary.cancelled': 'Turn cancelled',

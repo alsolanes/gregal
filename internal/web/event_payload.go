@@ -14,10 +14,12 @@ import "encoding/json"
 var payloadFields = map[string][]string{
 	"approve_request":       {"key", "call_id", "name", "args", "timeout_s", "auto_approve_allowed", "reason", "forced", "conversation"},
 	"question_request":      {"key", "call_id", "query", "options", "timeout_s", "conversation"},
+	"approve_timeout":       {"call_id", "name"},
+	"question_timeout":      {"call_id"},
 	"approve_resolved":      {"key", "call_id", "approved"},
 	"question_resolved":     {"key", "call_id", "approved"},
 	"tool_call":             {"id", "name", "args"},
-	"tool_result":           {"id", "name", "output"},
+	"tool_result":           {"id", "name", "output", "exit_code"},
 	"thinking":              {"text"},
 	"blocked":               {"id", "reason"},
 	"review":                {"id", "name", "decision", "reason"},

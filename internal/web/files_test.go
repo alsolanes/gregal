@@ -340,3 +340,16 @@ func checkDeferredList(t *testing.T, get func(string) []tools.DiffFile) {
 		t.Fatal("path must match a literal Git entry")
 	}
 }
+
+func TestDurableShellResultIncludesProcessExit(t *testing.T) {
+	payload := interactiveEventPayload("tool_result", map[string]string{
+		"id": "call-1", "name": "bash", "output": strings.Repeat("x", 4500), "exit_code": "3", "unrelated": "no",
+	})
+	var result map[string]string
+	if err := json.Unmarshal(payload, &result); err != nil {
+		t.Fatal(err)
+	}
+	if result["id"] != "call-1" || result["exit_code"] != "3" || result["unrelated"] != "" || len(result["output"]) >= 4500 {
+		t.Fatal("tool status was truncated or unapproved data leaked")
+	}
+}
