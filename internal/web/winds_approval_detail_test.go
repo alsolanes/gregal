@@ -84,6 +84,26 @@ func TestWindPersonalControlRequiresHandoff(t *testing.T) {
 	}
 }
 
+func TestWindBlockedBrowserNeverWaitsForPermission(t *testing.T) {
+	t.Setenv("GREGAL_BROWSER_CDP", "127.0.0.1:1")
+	t.Setenv("GREGAL_ORDINADOR_OWNER", "")
+	s := decisionServer(t, decisionModel(t))
+	s.id = strings.Repeat("a", 64) + "-mobile"
+	p := permissionCards(t, s, func(req windAskReq) bool {
+		t.Fatal("account cannot use this browser even after approval")
+		return false
+	})
+	ctx := s.interactiveWindCtx(t.Context())
+	for _, args := range []string{
+		`{"action":"open","url":"https://example.org/","chrome":true}`,
+		`{"action":"batch","steps":[{"action":"open","url":"http://localhost:9000/"}]}`,
+	} {
+		if d, why := p.decide(ctx, "browser", args); d != "deny" || !strings.Contains(why, "screenshot") {
+			t.Fatalf("%s: %s (%s)", args, d, why)
+		}
+	}
+}
+
 func TestWindSensitiveVaultUseAndBrowserActions(t *testing.T) {
 	s := decisionServer(t, decisionModel(t))
 	s.actMode = agent.ModeAutonomous

@@ -34,9 +34,11 @@ type ScreenshotArgs struct {
 	// "page" (screenshot_page.go): Path, un .html o una carpeta del
 	// projecte, o URL, un servidor d'aquesta màquina; Width, l'amplada
 	// (0 = mòbil i escriptori).
-	Path  string `json:"path"`
-	URL   string `json:"url"`
-	Width int    `json:"width"`
+	Path   string `json:"path"`
+	URL    string `json:"url"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+	WaitMS int    `json:"wait_ms"`
 }
 
 // ScreenshotMaxWidth: més amplada només són tokens; el text d'una interfície

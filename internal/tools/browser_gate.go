@@ -260,6 +260,14 @@ func (r BrowserReview) ThisAction() BrowserReview {
 func ReviewBrowser(scope string, args map[string]any, autonomous bool) BrowserReview {
 	a := browserArgs(args)
 	chrome := wantFromArgs(scope, a) == BrowserModeChrome
+	// An approval cannot grant access to another account's supervised browser.
+	// Keep the check at attach time too. Closing our own tab remains possible.
+	if scope != "" && !strings.EqualFold(a.str("action"), "close") && ordinadorAttachAddr() != "" && attachAllowed(scope) != nil {
+		return BrowserReview{
+			Decision: "deny", site: browserSiteScope{session: scope, chrome: chrome},
+			Reason: "browser: the supervised browser is unavailable to this account. Do not retry or request a login. For a local project page, use screenshot with target page if allowed.",
+		}
+	}
 	b := sessionBrowser(scope)
 	current := ""
 	if b != nil && b.alive() && (b.want == BrowserModeChrome) == chrome {

@@ -206,11 +206,7 @@ func GetBrowserWant(scope, want string) (*Browser, error) {
 // openBrowser obre el navegador del mode demanat. GREGAL_BROWSER_CDP (o
 // browserAttach als tests) mana sobre tot: és un CDP ja en marxa.
 func openBrowser(want string, scopes ...string) (*Browser, error) {
-	attach := browserAttach
-	if attach == "" {
-		attach = strings.TrimSpace(os.Getenv("GREGAL_BROWSER_CDP"))
-	}
-	if attach != "" {
+	if attach := ordinadorAttachAddr(); attach != "" {
 		if len(scopes) > 0 && scopes[0] != "" {
 			return attachCDPScoped(attach, scopes[0])
 		}
