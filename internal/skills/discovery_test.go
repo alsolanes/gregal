@@ -310,3 +310,16 @@ func TestLargeWindDiscovery(t *testing.T) {
 		t.Fatal("shorter prefix won")
 	}
 }
+
+func TestDesktopCodeHelp(t *testing.T) {
+	for _, question := range []string{
+		"Com puc pausar la cua de missatges mentre programo a l’escriptori?",
+		"Com puc triar fitxers per fer un commit parcial sense pujar la memòria?",
+		"How do I select files to include in a commit?",
+	} {
+		b := ProductBrief(question)
+		if !strings.Contains(b, "gregal-codi:") || !strings.Contains(b, "Alt + Retorn") || !strings.Contains(b, "canvis marcats") {
+			t.Fatalf("missing code guide for %q", question)
+		}
+	}
+}
