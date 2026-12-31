@@ -122,6 +122,20 @@ func TestProjectIconHtmlLink(t *testing.T) {
 	}
 }
 
+// Amb diversos <link>, guanya la icona gran (apple-touch-icon o sizes) al favicon petit.
+func TestProjectIconHtmlPrefersLargeIcon(t *testing.T) {
+	root := t.TempDir()
+	writeIconFile(t, filepath.Join(root, "internal/web/index.html"),
+		`<!doctype html><html><head><link rel="icon" type="image/png" sizes="32x32" href="/app/favicon-32.png"><link rel="apple-touch-icon" href="/app/app-icon.png"></head><body></body></html>`)
+	writeIconFile(t, filepath.Join(root, "internal/web/app/favicon-32.png"), pngIcon)
+	writeIconFile(t, filepath.Join(root, "internal/web/app/app-icon.png"), pngIcon)
+	s := iconTestServer(t, root)
+	got := s.projectIconFor(root)
+	if got.Rel == "" || !strings.HasSuffix(got.Rel, "internal/web/app/app-icon.png") {
+		t.Fatalf("volia la icona gran d'internal/web, he tingut %+v", got)
+	}
+}
+
 // El favicon convencional, en una de les carpetes de sempre.
 func TestProjectIconFaviconConventional(t *testing.T) {
 	root := t.TempDir()

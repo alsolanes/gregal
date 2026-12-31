@@ -53,7 +53,7 @@ var (
 	htmlCandidates = []string{
 		"index.html", "public/index.html", "static/index.html", "web/index.html",
 		"www/index.html", "dist/index.html", "docs/index.html", "src/index.html",
-		"app/index.html", "site/index.html",
+		"app/index.html", "site/index.html", "internal/web/index.html",
 	}
 	websManifestCandidates = []string{
 		"manifest.webmanifest", "site.webmanifest", "manifest.json",
@@ -77,6 +77,7 @@ var (
 	linkTagRe   = regexp.MustCompile(`(?i)<link\b[^>]*>`)
 	relAttrRe   = regexp.MustCompile(`(?i)\brel\s*=\s*"([^"]*)"`)
 	hrefAttrRe  = regexp.MustCompile(`(?i)\bhref\s*=\s*"([^"]*)"`)
+	sizesAttrRe = regexp.MustCompile(`(?i)\bsizes\s*=\s*"([^"]*)"`)
 	xmlEntities = strings.NewReplacer("&amp;", "&", "&lt;", "<", "&gt;", ">", "&quot;", `"`, "&apos;", "'")
 )
 
@@ -454,14 +455,27 @@ func localIconHref(dir, href string) string {
 	return href
 }
 
-// htmlIconFromRel processa un candidat a index.html: torna la icona del
-// primer <link> útil que trobi. Els enllaços cap a fora (https, //,
-// data:) i els SVG no compten: res de xarxa, res de vectorial.
+// htmlLinkSizesArea és l'àrea més gran declarada a sizes="32x32 64x64".
+func htmlLinkSizesArea(s string) int {
+	best := 0
+	for _, f := range strings.Fields(s) {
+		if area := webManifestSizesArea(f); area > best {
+			best = area
+		}
+	}
+	return best
+}
+
+// htmlIconFromRel processa un candidat a index.html i tria la icona local
+// més bona: la del manifest, l'apple-touch-icon o el <link rel="icon"> de
+// més mida. Els enllaços cap a fora (https, //, data:) i els SVG no compten:
+// res de xarxa, res de vectorial.
 func htmlIconFromRel(rootResolved string, rroot *os.Root, htmlRel string) projectIcon {
 	raw, err := boundedReadRel(rroot, htmlRel, maxHTMLRead)
 	if err != nil {
 		return projectIcon{}
 	}
+	best, bestArea := projectIcon{}, 0
 	for _, tag := range linkTagRe.FindAllString(string(raw), -1) {
 		relm := relAttrRe.FindStringSubmatch(tag)
 		hrefm := hrefAttrRe.FindStringSubmatch(tag)
@@ -485,11 +499,28 @@ func htmlIconFromRel(rootResolved string, rroot *os.Root, htmlRel string) projec
 		if !strings.Contains(rel, "icon") {
 			continue
 		}
-		if f, kind, ok := iconRelInside(rroot, linked); ok {
-			return iconRelProjecte(rootResolved, f, kind)
+		f, kind, ok := iconRelInside(rroot, linked)
+		if !ok {
+			continue
+		}
+		area := 0
+		if sm := sizesAttrRe.FindStringSubmatch(tag); sm != nil {
+			area = htmlLinkSizesArea(sm[1])
+		}
+		// Un apple-touch-icon sense sizes sol ser la icona gran de l'app;
+		// el rel="icon" sense mida és el favicon petit de sempre.
+		if area == 0 {
+			if strings.Contains(rel, "apple-touch-icon") {
+				area = 180 * 180
+			} else {
+				area = 48 * 48
+			}
+		}
+		if area > bestArea {
+			best, bestArea = iconRelProjecte(rootResolved, f, kind), area
 		}
 	}
-	return projectIcon{}
+	return best
 }
 
 // htmlIcon segueix el <link rel="manifest"> o <link rel="icon"> de l'HTML

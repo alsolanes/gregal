@@ -513,6 +513,7 @@ func TestProjectIconGuideDiscovery(t *testing.T) {
 		"Quina icona de l'app d'Android fa servir l'escriptori?",
 		"Can the desktop app show my Android launcher icon?",
 		"On veig la icona del projecte a la portada de Codi d’Android?",
+		"Per què no surt la icona de gregal-live a la barra lateral?",
 	} {
 		b := ProductBrief(q)
 		if !strings.Contains(b, "gregal-icones-projecte:") || !strings.Contains(b, "favicon") || !strings.Contains(b, "portada de Codi") {
