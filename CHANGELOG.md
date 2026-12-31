@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.106 - 2026-12-31 - Icona de gregal-live
+
+- **Icona del projecte gregal-live.** El detector també mira `internal/web/index.html` i, si hi ha diversos enllaços, tria la icona més gran (`apple-touch-icon` o `sizes`). Així la barra lateral, el selector i l’app Android ensenyen la icona de Gregal en lloc de la carpeta.
+
 ## v2.1.105 - 2026-12-31 - Compositor de Codi renovat
 
 - **Compositor de Codi renovat.** La targeta del camp d’escriure creix fins a vuit línies i s’estira amb el text i els adjunts, que ara es veuen en miniatura a dins. La X esborra el camp d’un toc, els controls s’adapten a l’amplada del mòbil sense quedar tallats i el botó d’enviar i el micròfon fan servir l’accent de l’app.
