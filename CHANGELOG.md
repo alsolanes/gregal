@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.110 - 2026-12-31 - Navegació de Codi i release més ràpid
+
+- **Navegació de Codi més fàcil.** La píndola del projecte obre un full amb la Portada de Codi, Tots els xats (cerca i canvi de projecte), els xats del projecte —amb la conversa actual sempre inclosa, també mentre la llista carrega— i altres projectes amb la seva icona. Tocar un altre projecte canvia de projecte.
+- **Release més ràpid.** `build.sh` compila els sis binaris Go en paral·lel, la CI guarda les eines d’electron-builder entre versions i `release.cjs apk` es pot començar a compilar just després del tag perquè espera el draft mentre corre el workflow.
+
 ## v2.1.109 - 2026-12-31 - Icones del mode als Vents
 
 ### Android
