@@ -16,8 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
@@ -26,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -75,6 +74,7 @@ internal fun CodiHome(
     lang: String, projects: List<CodiProject>, branch: String, working: Boolean,
     onProject: (CodiProject) -> Unit, onChat: (SessionInfo) -> Unit, onFolder: () -> Unit,
     modifier: Modifier = Modifier, bars: PaddingValues = PaddingValues(0.dp), nowMs: Long = System.currentTimeMillis(),
+    icons: Map<String, ImageBitmap> = emptyMap(),
 ) {
     LazyColumn(modifier.fillMaxSize().testTag("codi-home"), contentPadding = bars) {
         items(projects, key = { it.path }) { p ->
@@ -82,8 +82,7 @@ internal fun CodiHome(
                 Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { onProject(p) }.semantics { selected = p.open }
                     .testTag("codi-project-" + p.name).heightIn(min = 48.dp).padding(horizontal = 20.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(if (p.open) Icons.Rounded.FolderOpen else Icons.Rounded.Folder, null,
-                        tint = if (p.open) Sea else Muted, modifier = Modifier.size(22.dp))
+                    ProjectIconBadge(p.path, p.open, icons, tint = if (p.open) Sea else Muted, size = 22.dp)
                     Text(p.name, color = Ink, style = GregalType.heading, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false))
                     if (p.open && branch.isNotBlank()) Text(branch, color = Muted, fontFamily = FontFamily.Monospace,

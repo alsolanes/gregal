@@ -682,7 +682,7 @@ private suspend fun GregalViewModel.stopBeforeNewConversation(): Boolean {
 }
 
 /** Una conversa nova de Codi al projecte obert; l'anterior ja és desada. */
-internal fun GregalViewModel.newCodeChat(then: () -> Unit) {
+internal fun GregalViewModel.newCodeChat(clearDraft: Boolean = false, then: () -> Unit) {
     viewModelScope.launch {
         try {
             if (!stopBeforeNewConversation()) {
@@ -693,6 +693,10 @@ internal fun GregalViewModel.newCodeChat(then: () -> Unit) {
             _msgs.value = emptyList()
             _codeChat.value = "code:new${nextMsgId()}"
             codiConversa = ""
+            if (clearDraft) {
+                saveDraft("")
+                _pendingImgs.value = emptyList()
+            }
             refresh()
             go(Screen.Chat)
             then()

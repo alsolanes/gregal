@@ -169,6 +169,18 @@ class CodiDrawerTest {
         }
     }
 
+    @Test fun theComposerModePillCyclesNormalPersistentGoal() {
+        val vm = vm()
+        ui.setContent { MaterialTheme { PersistentModePill(vm, "code:new", "ca") } }
+        fun mode() = vm.persistentChats.value.values.singleOrNull()
+        ui.onNodeWithTag("persistent-mode").performClick()
+        ui.runOnIdle { assertTrue(mode()?.inline == true) }
+        ui.onNodeWithTag("persistent-mode").performClick()
+        ui.runOnIdle { assertTrue(mode()?.enabled == true && mode()?.inline == false) }
+        ui.onNodeWithTag("persistent-mode").performClick()
+        ui.runOnIdle { assertTrue(mode()?.enabled == false && mode()?.inline == false) }
+    }
+
     @Test fun persistentCommandTogglesOnlyThisConversation() {
         val vm = vm()
         var consumed = 0

@@ -105,6 +105,7 @@ func TestNewChatWhileWorkingDiscovery(t *testing.T) {
 		"Què passa si premo el botó + mentre Codi treballa?",
 		"What happens if I start a new chat while the agent is working?",
 		"El botó + dona error perquè hi ha una tasca en marxa",
+		"Què passa amb el text que he escrit si premo +?",
 	} {
 		if brief := ProductBrief(q); !strings.Contains(brief, "gregal-codi:") || !strings.Contains(brief, "conversa nova") {
 			t.Errorf("missing new chat guidance for %q: %s", q, brief)
@@ -496,9 +497,10 @@ func TestProjectIconGuideDiscovery(t *testing.T) {
 		"Per què no surt el favicon del meu web com a icona?",
 		"Quina icona de l'app d'Android fa servir l'escriptori?",
 		"Can the desktop app show my Android launcher icon?",
+		"On veig la icona del projecte a la portada de Codi d’Android?",
 	} {
 		b := ProductBrief(q)
-		if !strings.Contains(b, "gregal-icones-projecte:") || !strings.Contains(b, "favicon") {
+		if !strings.Contains(b, "gregal-icones-projecte:") || !strings.Contains(b, "favicon") || !strings.Contains(b, "portada de Codi") {
 			t.Errorf("missing project icon guide for %q", q)
 		}
 	}

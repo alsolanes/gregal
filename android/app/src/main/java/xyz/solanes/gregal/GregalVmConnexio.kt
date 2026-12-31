@@ -81,6 +81,8 @@ internal fun GregalViewModel.resetServerState() {
     _userName.value = ""
     _userColor.value = USER_DEFAULT_COLOR
     _userPhoto.value = null
+    _projectIcons.value = emptyMap()
+    projectIconsTried.clear()
     _offline.value = false
     probeJob?.cancel()
     probeJob = null

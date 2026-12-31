@@ -1,8 +1,13 @@
 package xyz.solanes.gregal
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.update
@@ -109,6 +114,44 @@ internal fun GregalViewModel.chatPersistence(
         }
     }
     return true
+}
+
+/** El selector Normal / Persistent / Objectiu, dins del compositor de Codi. */
+@Composable
+internal fun PersistentModePill(vm: GregalViewModel, key: String, lang: String, modifier: Modifier = Modifier) {
+    if (vm.conn.value.local) return
+    val modes by vm.persistentChats.collectAsState()
+    val id = vm.companionEpoch.toString() + ":" + key
+    val mode = modes[id] ?: ChatPersistence()
+    DisposableEffect(vm, id) {
+        onDispose {
+            vm.persistentChats.update { all ->
+                val latest = all[id]
+                if (latest?.sending == true) all + (id to latest.copy(revision = latest.revision + 1)) else all
+            }
+        }
+    }
+    val en = lang == "en"
+    val label = when {
+        mode.sending -> if (en) "Sending…" else "Enviant…"
+        mode.inline -> "Persistent"
+        mode.enabled -> if (en) "Goal · Background" else "Objectiu · Segon pla"
+        else -> "Normal"
+    }
+    Row(modifier, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        CodiPill(label, onClick = {
+            val command = when {
+                mode.enabled -> "/normal"
+                mode.inline || !privateComposer(key) -> "/goal"
+                else -> "/persistent"
+            }
+            vm.persistentChats.update { it + (id to mode.selectMode(command)) }
+        }, modifier = Modifier.testTag("persistent-mode"), enabled = !mode.sending, compact = true, describe = label)
+        if (mode.task.isNotEmpty()) TextButton(onClick = { vm.openPersistent("", mode.task) },
+            contentPadding = PaddingValues(horizontal = 6.dp)) {
+            Text(if (en) "View task" else "Veure la feina", fontSize = GregalSize.label)
+        }
+    }
 }
 
 @Composable

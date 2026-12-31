@@ -144,7 +144,7 @@ fun GregalDrawerContent(
                 val home = screen == Screen.Company || screen == Screen.Ventet
                 val en = lang == "en"
                 // Una acció principal, clara: abans era una fila més entre setze.
-                NewConversationButton(lang) { close(); if (code) vm.newCodeChat { } else vm.openTab(NavDest.Home) }
+                NewConversationButton(lang) { close(); if (code) vm.newCodeChat(clearDraft = true) { } else vm.openTab(NavDest.Home) }
                 // El mode persistent (feina llarga al servidor, per rondes, fins que està feta): abans
                 // només era al menú «+» del compositor. Al dispositiu no hi ha servidor que el faci córrer.
                 if (!local) PersistentCard(lang) { close(); vm.openPersistent("") }

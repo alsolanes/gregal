@@ -1070,6 +1070,10 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal val _pendingImgs = MutableStateFlow<List<String>>(emptyList())
     val pendingImgs: StateFlow<List<String>> = _pendingImgs
 
+    internal val _projectIcons = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
+    val projectIcons: StateFlow<Map<String, ImageBitmap>> = _projectIcons
+    internal val projectIconsTried = mutableSetOf<String>()
+
     internal val _retro = MutableStateFlow<RetroChannel?>(null)
     val retro: StateFlow<RetroChannel?> = _retro
     /** "" en repòs; "loading" | "starting" | "replying"; o un avís per mostrar. */

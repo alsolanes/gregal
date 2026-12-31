@@ -19,7 +19,6 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Icon
@@ -35,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -62,7 +62,8 @@ internal fun SessionHeaderRow(row: SessionRow.Header, lang: String) {
 }
 
 @Composable
-internal fun SessionProjectRow(row: SessionRow.Project, lang: String, onToggle: () -> Unit) {
+internal fun SessionProjectRow(row: SessionRow.Project, lang: String,
+                               icons: Map<String, ImageBitmap> = emptyMap(), onToggle: () -> Unit) {
     val state = tr(lang, if (row.open) "app.sess.expanded" else "app.sess.collapsed")
     Row(Modifier.fillMaxWidth().clip(GregalShape.large)
         .clickable(role = Role.Button, onClickLabel = tr(lang, if (row.open) "app.sess.collapse" else "app.sess.expand")) { onToggle() }
@@ -72,8 +73,7 @@ internal fun SessionProjectRow(row: SessionRow.Project, lang: String, onToggle: 
         verticalAlignment = Alignment.CenterVertically) {
         Icon(if (row.open) Icons.Rounded.ExpandMore else Icons.Rounded.ChevronRight, null, tint = Muted, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(6.dp))
-        Icon(if (row.open) Icons.Rounded.FolderOpen else Icons.Rounded.Folder, null,
-            tint = if (row.current) Sea else Muted, modifier = Modifier.size(19.dp))
+        ProjectIconBadge(row.project.path, row.open, icons, tint = if (row.current) Sea else Muted, size = 19.dp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

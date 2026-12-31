@@ -618,6 +618,13 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
     /** Una imatge que ha fet un vent (VentsImages.kt): la ruta ja validada. */
     fun windImage(path: String): ByteArray = download(path)
 
+    /** La icona real del projecte (/api/project-icon); null si el projecte no en té o no es pot llegir. */
+    fun projectIcon(path: String): ByteArray? = try {
+        download("/api/project-icon?path=" + URLEncoder.encode(path, "UTF-8"))
+    } catch (_: Exception) {
+        null
+    }
+
     /** Proveïdors i d'on surten les imatges (null si el servidor no ho diu). */
     fun getProvidersAndImages(): Pair<List<ProviderInfo>, ImagesSetting?> {
         val r = exec("/api/providers", "GET")

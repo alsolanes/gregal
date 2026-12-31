@@ -665,7 +665,6 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     }
                 }
                 modeChips()
-                PersistentHint(vm, persistentKey, lang)
                 val queued by vm.queue.collectAsState()
                 QueuedMessages(queued.map { it.text }, lang, canSteer = sending, onSteer = { vm.steerQueued(it) }, onRemove = { vm.removeQueued(it) })
                 if (busy && input.isNotBlank()) {
@@ -739,6 +738,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                     inner()
                                 },
                             )
+                            PersistentModePill(vm, persistentKey, lang, Modifier.padding(start = 4.dp))
                         }
                         Row(
                             Modifier.fillMaxWidth().testTag("chat-composer-controls"),
@@ -819,7 +819,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     codeChatTitle(lang, st.project), st.branch, lang,
                     onMenu = onMenu,
                     onProject = { showProjectSheet = true },
-                    onNew = { vm.newCodeChat { } },
+                    onNew = { vm.newCodeChat(clearDraft = true) { } },
                     onRewind = { vm._showRewind.value = true },
                     onGithub = if (!conn.local && admin) ({ vm.obreGithub() }) else null,
                     projectOpen = showProjectSheet,
@@ -878,11 +878,14 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             val sessions by vm.sessions.collectAsState()
             val folders by vm.workspaces.collectAsState()
             LaunchedEffect(conn) { vm.loadSessions(quiet = true); vm.loadWorkspaces() }
+            val projects = remember(sessions, folders, st.cwd) { codiProjects(sessions, folders?.list.orEmpty(), st.cwd) }
+            val projectIcons by vm.projectIcons.collectAsState()
+            LaunchedEffect(projects.map { it.path }) { projects.forEach { vm.loadProjectIcon(it.path) } }
             CodiHome(
-                lang, remember(sessions, folders, st.cwd) { codiProjects(sessions, folders?.list.orEmpty(), st.cwd) }, st.branch, working,
+                lang, projects, st.branch, working,
                 onProject = { if (!it.open) vm.triarCarpeta(it.path) },
                 onChat = { if (it.current && msgs.isNotEmpty()) home = false else vm.resumeSession(it.name) },
-                onFolder = { vm.go(Screen.Carpeta) }, bars = pad,
+                onFolder = { vm.go(Screen.Carpeta) }, bars = pad, icons = projectIcons,
             )
         } else {
             val (outer, inner) = chatListPadding(pad, frosted = frost != null)
@@ -1626,6 +1629,8 @@ fun SessionsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val tree = remember(sessions, filtre) { sessionTree(sessions, filtre) }
     // Llegeix els desplegats (estat de Compose): plegar o desplegar torna a pintar.
     val rows = sessionRows(tree, currentProject, { folds.projectOpen(it, openProject) }, folds::groupOpen, searching, showAll)
+    val projectIcons by vm.projectIcons.collectAsState()
+    LaunchedEffect(rows) { rows.filterIsInstance<SessionRow.Project>().forEach { vm.loadProjectIcon(it.project.path) } }
     GregalBg {
         Scaffold(
             containerColor = Color.Transparent,
@@ -1655,7 +1660,7 @@ fun SessionsScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 items(rows, key = { it.key }) { row ->
                     when (row) {
                         is SessionRow.Header -> SessionHeaderRow(row, lang)
-                        is SessionRow.Project -> SessionProjectRow(row, lang) { folds.toggleProject(row.project.key, openProject) }
+                        is SessionRow.Project -> SessionProjectRow(row, lang, icons = projectIcons) { folds.toggleProject(row.project.key, openProject) }
                         is SessionRow.More -> SessionMoreRow(row, lang) {
                             showAll = if (row.target in showAll) showAll - row.target else showAll + row.target
                         }
