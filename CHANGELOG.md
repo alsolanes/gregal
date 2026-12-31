@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v2.1.105 - 2026-12-31 - Compositor de Codi renovat
+
+- **Compositor de Codi renovat.** La targeta del camp d’escriure creix fins a vuit línies i s’estira amb el text i els adjunts, que ara es veuen en miniatura a dins. La X esborra el camp d’un toc, els controls s’adapten a l’amplada del mòbil sense quedar tallats i el botó d’enviar i el micròfon fan servir l’accent de l’app.
+- **Editor a pantalla completa.** Amb textos llargs apareix el botó d’ampliar, que obre l’editor a pantalla completa per escriure i enviar des d’allà mateix.
+
 ## v2.1.104 - 2026-12-31 - Icones de projecte i mode Normal dins el compositor
 
 - **Icones reals de projecte a Codi d’Android.** La portada de Codi i la llista de xats mostren la icona de cada projecte (la de l’app Android o el favicon del web) al lloc de la carpeta; si no n’hi ha cap, queda la carpeta de sempre.
