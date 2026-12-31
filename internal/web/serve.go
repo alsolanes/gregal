@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"gregal/internal/agent"
+	"gregal/internal/catalog"
 	"gregal/internal/companion"
 	"gregal/internal/config"
 	"gregal/internal/jobs"
@@ -308,10 +309,35 @@ func (s *Server) roleRefBase(name string) (config.Provider, config.Role) {
 			p, m = s.cfg.Roles[key].Provider, ov
 		}
 		if prov, ok := s.cfg.Providers[p]; ok {
-			return prov, r.UseModel(p, m)
+			r = r.UseModel(p, m)
+			// Una finestra fixa del config que ve d'un model anterior no ha
+			// de tancar un model remot que el catàleg sap més gran (el
+			// 122880 de Halogen tancava DeepSeek V4.1 Flash a 1M).
+			if remoteModelContext(prov, p, m) > r.ContextWindow {
+				r.ContextWindow = 0
+			}
+			return prov, r
 		}
 	}
 	return s.cfg.Providers[r.Provider], r
+}
+
+// remoteModelContext torna la finestra coneguda pel catàleg o pel mateix
+// proveïdor per a un model remot; 0 si no se sap o si el proveïdor és local
+// (on la finestra configurada al rol sí que mana).
+func remoteModelContext(prov config.Provider, provider, model string) int {
+	base := strings.TrimRight(strings.TrimSpace(prov.BaseURL), "/")
+	if base == "" || strings.Contains(base, "localhost") || strings.Contains(base, "127.0.0.1") ||
+		strings.Contains(strings.ToLower(provider), "local") || model == "" {
+		return 0
+	}
+	if n, ok := agent.KnownWindow(base, model); ok && n > 0 {
+		return n
+	}
+	if m, _, ok := catalog.Lookup(base, model); ok && m.Context > 0 {
+		return m.Context
+	}
+	return 0
 }
 
 func splitModel(ov string) (string, string, bool) {

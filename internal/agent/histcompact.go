@@ -452,9 +452,26 @@ func MakeRoom(ctx context.Context, client *llm.Client, prim llm.Target, fb *llm.
 		if sys == "" && len(res.Hist) > 0 && res.Hist[0].Role == "system" {
 			lang = config.LangOfPrompt(res.Hist[0].Content)
 		}
-		if h, err := CompactHist(ctx, client, prim, fb, res.Hist, KeepRecentOnCompact, lang); err == nil {
+		// Tria quanta cua recent cap amb el resum: si les últimes eines són
+		// grosses, conservar-ne sis deixava el resultat al límit i la eina
+		// següent tornava a compactar a cada pas.
+		keep := KeepRecentOnCompact
+		if low := int(float64(window) * CompactThreshold * MaskLowWater); low > 0 {
+			tailBudget := max(0, low-6144)
+			for keep > 1 && EstimaCalibrat(prim.Model, res.Hist[SafeCut(res.Hist, keep):]) > tailBudget {
+				keep--
+			}
+		}
+		if h, err := CompactHist(ctx, client, prim, fb, res.Hist, keep, lang); err == nil {
 			res.Hist, res.Summarized = h, true
 			oblidaLectures(ctx) // les lectures resumides ja no hi són
+			// Deixa marge per sota del llindar: quedar-se just a prop feia
+			// que la propera eina tornés a disparar la compactació a cada pas.
+			if !baix(res.Hist) {
+				var n int
+				res.Hist, n = PruneToolOutputsUntil(res.Hist, baix)
+				res.Pruned += n
+			}
 			if !fits(res.Hist) {
 				var n int
 				res.Hist, n = PruneToolOutputsUntil(res.Hist, fits)

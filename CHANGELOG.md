@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.101 - 2026-12-31 - Context net i conversa nova mentre Codi treballa
+
+- **Finestra de context del model triat.** Una finestra vella del `config` ja no tanca els models remots que el catàleg sap més grans: DeepSeek V4.1 Flash torna a tenir 1.000.000 de tokens en lloc de 122.880.
+- **Compactació amb marge.** En compactar, Codi conserva només la cua recent que hi cap amb marge per sota del llindar i ja no torna a compactar a cada eina.
+- **Botó + amb una tasca en marxa.** A Android atura el torn actual i obre una conversa nova; l’anterior queda desada a Converses i ja no surt l’error 409 «aquesta sessió encara té una tasca en marxa».
+
 ## v2.1.100 - 2026-12-31 - Vents amb seguiment visual de Codi i icones de projecte
 
 - A Gregal Vents, Codi mostra les imatges generades i les captures de les proves mentre treballa. El visor permet revisar-les durant el torn.

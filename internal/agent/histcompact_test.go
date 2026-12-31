@@ -116,6 +116,35 @@ func TestMakeRoomEnEtapes(t *testing.T) {
 	}
 }
 
+func TestMakeRoomDeixaMargeSiLaCuaRecentEsGrossa(t *testing.T) {
+	srv := servidorResum(t)
+	defer srv.Close()
+	client := llm.New()
+	prim := llm.Target{BaseURL: srv.URL, Model: "m"}
+	h := histDeProva(6)
+	gros := strings.Repeat("sortida d'eina molt llarga\n", 300)
+	for i := 0; i < 3; i++ {
+		c := crida("read", `{"path":"gran.go"}`)
+		h = append(h, llm.Message{Role: "assistant", ToolCalls: []llm.ToolCall{c}})
+		h = append(h, llm.Message{Role: "tool", ToolCallID: c.ID, Name: "read", Content: gros})
+	}
+	window := 4000
+	if !NeedsCompact(EstimaCalibrat(prim.Model, h), window) {
+		t.Fatal("la prova necessita una conversa que passi del llindar")
+	}
+	r := MakeRoom(context.Background(), client, prim, nil, "", h, window)
+	if !r.Summarized || r.Trimmed {
+		t.Fatalf("havia de resumir sense retallar: %s (err %v)", r.Note(), r.Err)
+	}
+	if NeedsCompact(r.After, window) {
+		t.Fatalf("després de compactar encara supera el llindar: %d de %d", r.After, window)
+	}
+	low := int(float64(window) * CompactThreshold * MaskLowWater)
+	if r.After > low {
+		t.Fatalf("no deixa marge per sota: %d > %d", r.After, low)
+	}
+}
+
 func TestPlanInspectionOnlyRunsConfirmedReadsWithinBudget(t *testing.T) {
 	calls := []llm.ToolCall{
 		crida("write", `{"path":"file","content":"test"}`),

@@ -87,6 +87,31 @@ func TestWindCourtesyDiscovery(t *testing.T) {
 	}
 }
 
+func TestContextWindowDiscovery(t *testing.T) {
+	for _, q := range []string{
+		"Per què em compacta el context cada pas amb DeepSeek?",
+		"How big is the context window of the model I picked?",
+		"Quin context té DeepSeek V4.1 Flash?",
+		"Why does «Context compactat automàticament» appear after every tool?",
+	} {
+		if brief := ProductBrief(q); !strings.Contains(brief, "gregal-context:") || !strings.Contains(brief, "1.000.000") {
+			t.Errorf("missing context guidance for %q: %s", q, brief)
+		}
+	}
+}
+
+func TestNewChatWhileWorkingDiscovery(t *testing.T) {
+	for _, q := range []string{
+		"Què passa si premo el botó + mentre Codi treballa?",
+		"What happens if I start a new chat while the agent is working?",
+		"El botó + dona error perquè hi ha una tasca en marxa",
+	} {
+		if brief := ProductBrief(q); !strings.Contains(brief, "gregal-codi:") || !strings.Contains(brief, "conversa nova") {
+			t.Errorf("missing new chat guidance for %q: %s", q, brief)
+		}
+	}
+}
+
 func TestPersistentGoalDiscovery(t *testing.T) {
 	if b := ProductBrief("Com puc enviar un objectiu en segon pla i després tornar al mode persistent del fil?"); !strings.Contains(b, "/objectiu") || !strings.Contains(b, "mateix fil") {
 		t.Fatal(b)

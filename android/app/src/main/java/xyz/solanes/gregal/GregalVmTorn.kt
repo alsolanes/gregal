@@ -666,17 +666,37 @@ private fun GregalViewModel.noteConversation(name: String) { if (name.isNotBlank
 internal fun GregalViewModel.codiTarget(): String = codiConversa.takeIf { it.isNotBlank() }?.let { "code:$it" }
     ?: _codeChat.value.takeIf { it.startsWith("code:") && !it.startsWith("code:new") }.orEmpty()
 
+/** Atura el torn en curs i espera el temps just perquè el servidor quedi lliure. */
+private suspend fun GregalViewModel.stopBeforeNewConversation(): Boolean {
+    if (!_sending.value && !_state.value.agentBusy) return true
+    cancelCurrent()
+    var waited = 0
+    while ((_sending.value || _state.value.agentBusy) && waited < 15_000) {
+        delay(150)
+        waited += 150
+        if (waited % 1_000 == 0) {
+            try { _state.value = withContext(Dispatchers.IO) { _conn.value.api().getState() } } catch (_: Exception) { }
+        }
+    }
+    return !_sending.value && !_state.value.agentBusy
+}
+
 /** Una conversa nova de Codi al projecte obert; l'anterior ja és desada. */
 internal fun GregalViewModel.newCodeChat(then: () -> Unit) {
     viewModelScope.launch {
         try {
+            if (!stopBeforeNewConversation()) {
+                notify(appText("app.chat.busyTimeout"))
+                return@launch
+            }
             withContext(Dispatchers.IO) { _conn.value.api().post("/api/new", JSONObject()) }
             _msgs.value = emptyList()
+            _codeChat.value = "code:new${nextMsgId()}"
             codiConversa = ""
             refresh()
             go(Screen.Chat)
             then()
-        } catch (e: Exception) { notify(appText("app.status.sessionResume", e.message.orEmpty())) }
+        } catch (e: Exception) { notify(appText("app.status.sessionNew", e.message.orEmpty())) }
     }
 }
 

@@ -121,7 +121,26 @@ func (s *Server) compactaSiCal(ctx context.Context, p config.Provider, role conf
 	// Resum al davant com a missatge marcat i la cua sense mapes vells
 	// (tots de cop: la compactació ja reescriu el principi), i el system
 	// es refà amb el context del projecte d'ara.
-	s.convo = agent.CompactaConvo(s.convo, resum, 4)
+	origConvo := s.convo
+	budget := agent.Budget(s.cfg, role)
+	low := int(float64(budget) * agent.CompactThreshold * agent.MaskLowWater)
+	lowFit := func(h []llm.Message) bool {
+		full := make([]llm.Message, 0, len(h)+1)
+		full = append(full, llm.Message{Role: "system", Content: sys})
+		full = append(full, h...)
+		return agent.EstimaCalibrat(role.Model, full) <= low
+	}
+	// Conserva la cua recent que hi cap junt amb el resum; si les últimes
+	// eines són molt grosses, en quedarien poques o cap.
+	for _, keep := range []int{4, 2, 1, 0} {
+		s.convo = agent.CompactaConvo(origConvo, resum, keep)
+		if podat, n := agent.PruneToolOutputsUntil(s.convo, lowFit); n > 0 {
+			s.convo = podat
+		}
+		if lowFit(s.convo) {
+			break
+		}
+	}
 	s.lastPrompt.Store(0)
 	s.prefix.Reset()
 	if emet != nil {
