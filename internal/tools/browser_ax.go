@@ -91,6 +91,7 @@ var axInteractive = map[string]bool{
 	"tab": true, "menuitem": true, "menuitemcheckbox": true, "menuitemradio": true,
 	"option": true, "treeitem": true, "listbox": true, "textarea": true, "gridcell": false,
 	"columnheader": false, "disclosuretriangle": true, "PopUpButton": true,
+	"Date": true, "DateTime": true, "InputTime": true,
 }
 
 // Rols fulla: el text de dins ja és el seu nom; no cal baixar-hi.
@@ -99,6 +100,8 @@ var axLeaf = map[string]bool{
 	"radio": true, "switch": true, "slider": true, "spinbutton": true, "tab": true,
 	"menuitem": true, "menuitemcheckbox": true, "menuitemradio": true, "option": true,
 	"img": true, "image": true, "heading": true, "textarea": true, "PopUpButton": true,
+	// The browser localizes the picker internals, not the page author.
+	"Date": true, "DateTime": true, "InputTime": true,
 }
 
 // Rols que no diuen res per si sols: es travessen sense línia.
@@ -818,6 +821,7 @@ const jsFocusClear = `function(clear) {
   // A focus handler may redirect to a different input.
   if (this.getRootNode().activeElement !== this) return 'unfocused';
   if (check.call(this) !== 'ok') return 'blocked';
+  if ((` + jsCalendarType + `)(this)) return 'calendar';
   if (!clear) return 'ok';
   try {
     if (typeof this.select === 'function') { this.select(); return 'ok'; }
@@ -826,6 +830,56 @@ const jsFocusClear = `function(clear) {
   if (this.isContentEditable) { const r = document.createRange(); r.selectNodeContents(this); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
   return 'ok';
 }`
+
+// Input.insertText can return success for segmented controls without
+// changing a single digit. Validate on a detached input, then set the
+// native value like the select action. Preserve min/max violations so
+// the application can show its own validation. Never change type, remove
+// restrictions or submit the form to work around an invalid value.
+const jsCalendarType = `function(el) {
+  return el instanceof HTMLInputElement && /^(date|time|month|week|datetime-local)$/.test(el.type);
+}`
+
+const jsCalendarFill = `function(text, enter) {
+  const credential = (` + jsCredential + `);
+  const eligible = (` + jsCalendarType + `);
+  if (credential.call(this) !== 'ok') return 'blocked';
+  if (!eligible(this) || this.getRootNode().activeElement !== this) return 'unfocused';
+  if (this.readOnly || this.matches(':disabled')) return 'locked';
+  const probe = document.createElement('input');
+  probe.type = this.type;
+  probe.value = text;
+  if (text !== '' && !probe.value) return 'invalid';
+  const want = probe.value;
+  const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  native.set.call(this, want);
+  if (native.get.call(this) !== want) return 'rejected';
+  this.dispatchEvent(new Event('input', {bubbles:true, composed:true}));
+  this.dispatchEvent(new Event('change', {bubbles:true}));
+  if (!this.isConnected || this.type !== probe.type || native.get.call(this) !== want) return 'rejected';
+  if (enter && this.getRootNode().activeElement !== this) return 'unfocused';
+  if (credential.call(this) !== 'ok') return 'blocked';
+  return 'ok';
+}`
+
+func fillCalendar(clear bool, set func() (string, error)) error {
+	if !clear {
+		return fmt.Errorf("browser: calendar fields need a full replacement, not an append")
+	}
+	result, err := set()
+	if err != nil {
+		return err
+	}
+	switch result {
+	case "locked":
+		return fmt.Errorf("browser: this calendar field is read-only or disabled")
+	case "invalid":
+		return fmt.Errorf("browser: invalid calendar value. Use YYYY-MM-DD, HH:MM, YYYY-MM, YYYY-Www or YYYY-MM-DDTHH:MM for the matching field")
+	case "rejected":
+		return fmt.Errorf("browser: the calendar field changed or rejected the value. Read the updated form before proceeding")
+	}
+	return inputReady(result, nil)
+}
 
 // Both CSS and accessibility refs must verify the field, even when there
 // is no computer action recorder. A failed check cannot authorize typing.
@@ -842,18 +896,40 @@ func inputReady(result string, err error) error {
 	return fmt.Errorf("browser: could not verify the focused field. Read the page again or use action handoff")
 }
 
+func (b *Browser) enterField(focus, text string, clear bool, record func(), setCalendar func() (string, error)) error {
+	if focus == "calendar" {
+		if err := fillCalendar(clear, setCalendar); err != nil {
+			return err
+		}
+		record()
+		return nil
+	}
+	if err := inputReady(focus, nil); err != nil {
+		return err
+	}
+	record()
+	if text == "" {
+		if clear {
+			return b.Press("Backspace")
+		}
+		return nil
+	}
+	_, err := b.call("Input.insertText", map[string]any{"text": text})
+	return err
+}
+
 // TypeRef escriu en una ref (substituint el que hi hagi, si clear).
 func (b *Browser) TypeRef(r axRef, text string, clear, enter bool) (string, error) {
-	if err := inputReady(b.callOnString(r.node, jsFocusClear, clear)); err != nil {
+	focus, err := b.callOnString(r.node, jsFocusClear, clear)
+	if err != nil {
 		return "", err
 	}
-	b.emitRef(ComputerType, r, computerPoint{text: text})
-	if text != "" {
-		if _, err := b.call("Input.insertText", map[string]any{"text": text}); err != nil {
-			return "", err
-		}
-	} else if clear {
-		_ = b.Press("Backspace")
+	if err = b.enterField(focus, text, clear, func() {
+		b.emitRef(ComputerType, r, computerPoint{text: text})
+	}, func() (string, error) {
+		return b.callOnString(r.node, jsCalendarFill, text, enter)
+	}); err != nil {
+		return "", err
 	}
 	msg := fmt.Sprintf("typed %q into %s", truncateInline(text, 60), axDescribe(r))
 	if enter {

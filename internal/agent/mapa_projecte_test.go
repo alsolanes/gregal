@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"gregal/internal/config"
 	"gregal/internal/llm"
 )
 
@@ -102,5 +103,68 @@ func TestMarcaAnticaDelMapa(t *testing.T) {
 	hist := []llm.Message{{Role: "user", Content: vell}}
 	if !jaHiEs(hist, "abcd1234") {
 		t.Error("jaHiEs ha de reconèixer la marca antiga")
+	}
+}
+
+func TestVisualProjectMapOnlyOffersActualAttachments(t *testing.T) {
+	dir := projecteProva(t, false)
+	for file, contents := range map[string]string{
+		"big.md": strings.Repeat("X", maxAdjunt+1),
+		"bin.md": "image\x00data",
+		".env":   "TOKEN=redacted-sample",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(contents), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Some versions of Windows do not allow unprivileged symlinks.
+	target := filepath.Join(t.TempDir(), "elsewhere.md")
+	if err := os.WriteFile(target, []byte("outside project"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Symlink(target, filepath.Join(dir, "out.md"))
+	const request = "Llegeix TASK.md i també big.md bin.md out.md .env"
+	for _, rule := range []string{"allow", "ask", "deny"} {
+		var paths []string
+		opts := AdjuntsMapa{Mode: ModeCode, Policy: &Policy{ProjectDir: dir, Tools: map[string]string{"read": rule}}, EnAdjuntar: func(path, contents string) {
+			if path != "TASK.md" || contents != "# Tasca\nFes que Suma sumi.\n" {
+				t.Errorf("wrong attachment %q", path)
+			}
+			paths = append(paths, path)
+		}}
+		m := MapaProjecteAmbAdjunts(dir, request, nil, opts)
+		if strings.Contains(m, "redacted-sample") || strings.Contains(m, "outside project") || strings.Contains(m, "image\x00data") {
+			t.Fatal("unexpected data")
+		}
+		if (rule == "allow") != strings.Contains(m, "Fes que Suma sumi.") || (rule == "allow") != (len(paths) == 1) {
+			t.Errorf("rule %s, attachments %v", rule, paths)
+		}
+		if rule == "allow" {
+			second := MapaProjecteAmbAdjunts(dir, request, []llm.Message{{Role: "user", Content: request + "\n\n" + m}}, opts)
+			if !strings.Contains(second, "Fes que Suma sumi.") || len(paths) != 2 {
+				t.Error("lost fresh attachment on unchanged project")
+			}
+		}
+	}
+}
+
+func TestVisualProjectMapSelectiveRules(t *testing.T) {
+	dir := projecteProva(t, false)
+	for name, body := range map[string]string{
+		"main.go":      "package main\nfunc NeverPrefetchRestrictedFile() {}\n",
+		".env.local":   "not-for-automatic-attachment",
+		".env.example": "sample-for-project",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	opts := AdjuntsMapa{Mode: ModeCode, Policy: &Policy{ProjectDir: dir, Rules: map[string][]config.PermRule{
+		"read": {{Pattern: "*.go", Decision: "deny"}, {Pattern: "docs/*", Decision: "ask"}},
+	}}}
+	const task = "Fes els canvis a main.go amb docs/notes.md TASK.md .env.local .env.example"
+	m := MapaProjecteAmbAdjunts(dir, task, nil, opts)
+	if strings.Contains(m, "NeverPrefetchRestrictedFile") || strings.Contains(m, "--- docs/notes.md") || strings.Contains(m, "not-for-automatic-attachment") || !strings.Contains(m, "sample-for-project") || !strings.Contains(m, "Fes que Suma sumi.") {
+		t.Fatal(m)
 	}
 }

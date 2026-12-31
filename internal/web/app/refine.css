@@ -345,7 +345,8 @@ html body #side :is(.sidebar-section-head, .conv-head) { padding:18px 12px 6px 2
 html body #side #projectList { margin:0 10px; }
 html body #side #projectList .sidebar-project-row { min-height:34px; padding-right:0; }
 html body #side #projectList .project-open { min-height:34px; padding:0 12px; gap:12px; }
-html body #side #projectList .project-folder-ico { width:18px; height:16px; flex:0 0 18px; }
+html body #side #projectList .project-ico { width:18px; height:16px; flex:0 0 18px; }
+html body #side #projectList .project-ico .project-folder-ico { width:100%; height:100%; flex:0 0 auto; }
 html body #side .conv-search { padding:2px 10px 4px; }
 html body #side #convSearch { min-height:34px; padding:0 12px; }
 html body #side #convs { padding:0 10px 10px; }

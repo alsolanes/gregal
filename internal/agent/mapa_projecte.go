@@ -5,7 +5,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -53,11 +55,22 @@ const (
 // MapaProjecte torna el bloc de context per a la tasca, o "" si no hi
 // ha res a dir o si és igual a l'últim que ja porta l'historial.
 func MapaProjecte(dir, tasca string, hist []llm.Message) string {
+	return MapaProjecteAmbAdjunts(dir, tasca, hist, AdjuntsMapa{})
+}
+
+// AdjuntsMapa aplica la mateixa política de lectura del torn. EnAdjuntar
+// només rep textos complets que ja s'inclouen al mapa, mai el llistat,
+// els símbols o el resultat de cercar una marca dins del text.
+type AdjuntsMapa struct {
+	Mode       string
+	Policy     *Policy
+	EnAdjuntar func(path, text string)
+}
+
+func MapaProjecteAmbAdjunts(dir, tasca string, hist []llm.Message, opts AdjuntsMapa) string {
 	dir = strings.TrimSpace(dir)
 	if dir == "" {
-		if wd, err := os.Getwd(); err == nil {
-			dir = wd
-		}
+		dir, _ = os.Getwd()
 	}
 	if dir == "" {
 		return ""
@@ -74,12 +87,13 @@ func MapaProjecte(dir, tasca string, hist []llm.Message) string {
 			cos.WriteString("\nGit status:\n" + estat)
 		}
 	}
+	fitxers = opts.permesos(fitxers)
 	cos.WriteString(fetsProjecte(dir, fitxers, git))
 	// L'empremta és la del llistat i l'estat de git, no la dels símbols:
 	// els símbols depenen de la tasca i, si hi entressin, el mapa es
 	// repetiria a cada torn.
 	empremta := empremtaDe(cos.String())
-	adjunts := adjuntsAnomenats(dir, tasca, fitxers)
+	adjunts := adjuntsAnomenats(dir, tasca, fitxers, opts)
 	simbols := seccioSimbols(dir, tasca, fitxers, estat)
 	recordaMapa(empremta, cos.String())
 	// Si l'historial ja porta aquest mateix llistat, no cal repetir-lo: en
@@ -264,7 +278,7 @@ func estatGit(dir string) string {
 // adjuntsAnomenats inclou els fitxers petits que la tasca anomena pel seu
 // camí exacte: si la tasca diu «llegeix TASK.md», la primera volta del
 // model era llegir-lo. Només fitxers de text, petits i dins del projecte.
-func adjuntsAnomenats(dir, tasca string, fitxers []string) string {
+func adjuntsAnomenats(dir, tasca string, fitxers []string, opts AdjuntsMapa) string {
 	var b strings.Builder
 	total, n := 0, 0
 	for _, f := range fitxers {
@@ -274,8 +288,8 @@ func adjuntsAnomenats(dir, tasca string, fitxers []string) string {
 		if !anomenat(tasca, f) {
 			continue
 		}
-		dades, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(f)))
-		if err != nil || len(dades) == 0 || len(dades) > maxAdjunt || total+len(dades) > maxAdjuntsTotal || !esText(dades) {
+		dades := opts.llegeix(dir, f, min(maxAdjunt, maxAdjuntsTotal-total))
+		if len(dades) == 0 || !esText(dades) {
 			continue
 		}
 		total += len(dades)
@@ -283,6 +297,9 @@ func adjuntsAnomenats(dir, tasca string, fitxers []string) string {
 		// El model en té el contingut sencer: write el pot reescriure
 		// sense haver de fer abans un read (tools.GuardaEscriptura).
 		tools.VistSencer(filepath.Join(dir, filepath.FromSlash(f)), dades)
+		if opts.EnAdjuntar != nil {
+			opts.EnAdjuntar(f, string(dades))
+		}
 		fmt.Fprintf(&b, "\n--- %s (contents at the start of the turn; no need to read it again unless you changed it) ---\n%s", f, dades)
 		if !strings.HasSuffix(string(dades), "\n") {
 			b.WriteString("\n")
@@ -290,6 +307,74 @@ func adjuntsAnomenats(dir, tasca string, fitxers []string) string {
 		b.WriteString("--- end of " + f + " ---\n")
 	}
 	return b.String()
+}
+
+// El llistat de noms i l'estat git són independents d'una lectura.
+// Cap fitxer bloquejat no ha d'aportar ni símbols ni adjunts. Els .env
+// reals es reserven per a la lectura explícita, fins i tot al projecte.
+func (a AdjuntsMapa) permesos(files []string) []string {
+	pol := a.Policy
+	rules := pol.rulesFor("read")
+	base := ""
+	if pol != nil {
+		base = pol.Tools["read"]
+	}
+	// Build(nil) would rescan the whole tree even when nothing is allowed.
+	out := make([]string, 0, len(files))
+	for _, name := range files {
+		if tools.EsFitxerEnv(name) {
+			continue
+		}
+		decision := base
+		if len(rules) > 0 {
+			if d, _, ok := lastMatch(rules, pol.relPath(name), true); ok {
+				decision = d
+			}
+		}
+		if decision != "ask" && decision != "deny" {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// No anticipis un read que demanaria permís. Comprova la mida abans
+// de llegir i limita també els bytes si el fitxer canvia mentrestant.
+func (a AdjuntsMapa) llegeix(dir, name string, limit int) []byte {
+	path := filepath.FromSlash(name)
+	if limit <= 0 || !filepath.IsLocal(path) || !InsideProject(dir, path) {
+		return nil
+	}
+	pol := a.Policy
+	if pol == nil {
+		pol = &Policy{ProjectDir: dir}
+	}
+	args, _ := json.Marshal(map[string]string{"path": name})
+	if decision, _, ok := pol.ConfiguredTool("read", string(args)); ok && decision != "allow" {
+		return nil
+	}
+	if decision, _ := pol.Decide(a.Mode, "read", string(args)); decision != "allow" {
+		return nil
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = root.Close() }()
+	info, err := root.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > int64(limit) {
+		return nil
+	}
+	file, err := root.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = file.Close() }()
+	b, err := io.ReadAll(io.LimitReader(file, int64(limit)+1))
+	if err != nil || len(b) > limit {
+		return nil
+	}
+	return b
 }
 
 // anomenat diu si la tasca conté el camí com a paraula sencera (no
@@ -471,7 +556,7 @@ func fetsProjecte(dir string, fitxers []string, git bool) string {
 		b.WriteString("Not a git repository (or git is unavailable): git status, diff and log fail here, so do not run them.\n")
 	}
 	if fitxersCRLF(dir, fitxers) {
-		b.WriteString("Line endings: the text files use CRLF (Windows checkout). gofmt -l, prettier --check and similar tools list them only because of the CRLF; that is not caused by your edits and needs no fixing. Edits keep each file's line endings.\n")
+		b.WriteString("Line endings: most sampled files use CRLF. The edit and patch tools keep each file's endings. A formatter such as gofmt -w can convert them to LF. Match existing formatting. Avoid rewriting an entire file solely for line endings. A formatter warning may be due to CRLF or an actual formatting difference.\n")
 	}
 	return b.String()
 }
@@ -479,6 +564,14 @@ func fetsProjecte(dir string, fitxers []string, git bool) string {
 // fitxersCRLF mira el començament de fins a 12 fitxers de codi o text i diu
 // si la majoria tenen CRLF.
 func fitxersCRLF(dir string, fitxers []string) bool {
+	if len(fitxers) == 0 {
+		return false
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = root.Close() }()
 	mirats, crlf := 0, 0
 	for _, f := range fitxers {
 		if mirats >= 12 {
@@ -490,7 +583,11 @@ func fitxersCRLF(dir string, fitxers []string) bool {
 		default:
 			continue
 		}
-		fh, err := os.Open(filepath.Join(dir, f))
+		path := filepath.FromSlash(f)
+		if info, err := root.Lstat(path); err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		fh, err := root.Open(path)
 		if err != nil {
 			continue
 		}

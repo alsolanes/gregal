@@ -105,7 +105,7 @@ data class ToolSum(val label: String, val target: String = "", val meta: String 
 private val TOOL_EN = mapOf(
     "read" to "Read", "write" to "Write", "edit" to "Edit", "patch" to "Edit", "glob" to "Find files", "grep" to "Search",
     "bash" to "Run", "bash_background" to "Start", "bash_output" to "Check output", "bash_kill" to "Stop process",
-    "web_search" to "Search the web", "web_fetch" to "Fetch", "read_image" to "View image",
+    "web_search" to "Search the web", "web_fetch" to "Fetch", "read_image" to "View image", "local_art" to "Generate local artwork", "screenshot" to "Capture screen",
     "gh_issue" to "GitHub issue", "gh_pr" to "Pull request", "git_commit" to "Commit", "gh_pr_create" to "Create pull request",
     "office_read" to "Read document", "office_open" to "Open document", "office_edit" to "Edit document", "office_create" to "Create document",
     "dashboard_save" to "Save to dashboard", "delegate" to "Delegate", "question" to "Ask", "todowrite" to "Update plan", "todoread" to "Read plan",
@@ -130,7 +130,7 @@ private val TOOL_EN = mapOf(
 private val TOOL_CA = mapOf(
     "read" to "Llegeix", "write" to "Escriu", "edit" to "Edita", "patch" to "Edita", "glob" to "Cerca fitxers", "grep" to "Cerca",
     "bash" to "Executa", "bash_background" to "Engega", "bash_output" to "Mira la sortida", "bash_kill" to "Atura el procés",
-    "web_search" to "Cerca a la web", "web_fetch" to "Obre", "read_image" to "Mira la imatge",
+    "web_search" to "Cerca a la web", "web_fetch" to "Obre", "read_image" to "Mira la imatge", "local_art" to "Genera una imatge local", "screenshot" to "Captura la pantalla",
     "gh_issue" to "Issue de GitHub", "gh_pr" to "Pull request", "git_commit" to "Fes commit", "gh_pr_create" to "Obre una pull request",
     "office_read" to "Llegeix el document", "office_open" to "Obre el document", "office_edit" to "Edita el document", "office_create" to "Crea el document",
     "dashboard_save" to "Desa al dashboard", "delegate" to "Delega", "question" to "Pregunta", "todowrite" to "Actualitza el pla", "todoread" to "Llegeix el pla",
@@ -443,7 +443,7 @@ fun summarizeTool(name: String, args: String, lang: String = "ca"): ToolSum {
         "knowledge_search" -> { target = if (s("query").isNotEmpty()) "\"${oneLine(s("query"), 110)}\"" else ""; meta = s("collection") }
         "knowledge_note" -> { target = oneLine(s("title").ifEmpty { s("text") }, 110); meta = s("collection") }
         "web_fetch" -> { target = s("url"); if (s("find").isNotEmpty()) meta = "\"${oneLine(s("find"), 40)}\"" }
-        "read_image", "office_read", "office_open", "office_create" -> target = s("path")
+        "local_art", "read_image", "office_read", "office_open", "office_create" -> target = s("path")
         "office_edit" -> { target = s("path"); meta = listOf(s("op"), s("sheet"), s("cell")).filter { it.isNotEmpty() }.joinToString(" · ") }
         "gh_issue", "gh_pr" -> {
             target = listOf(s("action"), if (n("number") > 0) "#${n("number")}" else "",
@@ -477,7 +477,7 @@ fun summarizeTool(name: String, args: String, lang: String = "ca"): ToolSum {
 
 // --- Les eines dins de frases (sentence, chip i outcome de tool-summary.js) ---
 
-private val EDIT_TOOLS = setOf("edit", "patch", "write", "office_edit", "office_create", "pdf_create", "pdf_edit")
+private val EDIT_TOOLS = setOf("local_art", "edit", "patch", "write", "office_edit", "office_create", "pdf_create", "pdf_edit")
 private val READ_TOOLS = setOf("read_image", "office_read", "office_open", "pdf_read", "symbols", "lsp")
 
 // La família d'una crida, per a la icona de la pastilla i la frase que
@@ -658,6 +658,12 @@ fun parseTodos(output: String): List<TodoItem> = output.lines().mapNotNull { l -
     TODO_LINE.find(l)?.let { TodoItem(it.groupValues[1][0], it.groupValues[2].trim()) }
 }
 
+data class CodePreview(val kind: String, val data: String, val asset: String = "")
+
+private val previewAsset = Regex("""[\p{L}\p{N}][\p{L}\p{N}_.·’' -]{0,75}\.png""", RegexOption.IGNORE_CASE)
+
+private val previewKinds = setOf("art", "page", "android", "window", "browser")
+
 data class WorkGroup(
     val steps: List<WorkStep> = emptyList(),
     val started: Long = 0L,
@@ -671,12 +677,21 @@ data class WorkGroup(
     val todos: List<TodoItem> = emptyList(),
     /** Temps esperant una decisió, inclòs en la durada del servidor. */
     val waitMs: Long = 0L,
+    val previews: List<CodePreview> = emptyList(),
 ) {
     val running: Boolean get() = ended == 0L
     val toolCount: Int get() = steps.count { it.kind == StepKind.Tool }
     val failedCount: Int get() = steps.count { it.state == StepState.Failed }
 
     fun add(s: WorkStep): WorkGroup = copy(steps = steps + s)
+
+    fun withPreview(kind: String, data: String, second: String = "", asset: String = ""): WorkGroup {
+        if (kind !in previewKinds || previews.size >= 18 || data.length > 128 * 1024 ||
+            !data.startsWith("data:image/jpeg;base64,") || data.length <= 23) return this
+        val label = asset.takeIf { kind == "art" && it.length <= 160 && previewAsset.matches(it) }.orEmpty()
+        val result = if (previews.any { it.data == data }) this else copy(previews = previews + CodePreview(kind, data, label))
+        return if ((kind == "page" || kind == "browser" || kind == "android") && second.isNotEmpty()) result.withPreview(kind, second) else result
+    }
 
     /** Tanca el pas d'eina amb aquest id (o l'últim en curs amb el mateix nom). */
     fun finishTool(id: String, tool: String, output: String, failed: Boolean): WorkGroup {

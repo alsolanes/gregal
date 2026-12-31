@@ -70,7 +70,7 @@ func pedaça(path string, ops []PatchOp, seg *Seguiment) (string, error) {
 		}
 		nou, nivell, err := substitueix(cur, op.Old, op.New)
 		if err != nil {
-			return "", fmt.Errorf("patch: edit %d: %w", i+1, errEdicio(path, cur, op.Old, err))
+			return "", fmt.Errorf("patch: edit %d: %w. No edits in this patch were saved. Include the earlier edits when retrying if still needed", i+1, errEdicio(path, cur, op.Old, err, orig))
 		}
 		if nivell != nivExacte {
 			if !alDia {

@@ -200,6 +200,29 @@ func TrimKeep(convo []llm.Message, keep int) []llm.Message {
 	return append([]llm.Message(nil), convo[len(convo)-keep:]...)
 }
 
+type summaryRoomKey struct{}
+
+// A running agent knows its actual context budget. When a local turn
+// uses that same model for summaries, avoid several queued inferences for
+// text that fits once. A different target may have a smaller context.
+func localSummaryContext(ctx context.Context, prim llm.Target, fb *llm.Target, window int) context.Context {
+	if !llm.LocalProfileApplies(prim.BaseURL) {
+		return ctx
+	}
+	dest, fallback := targetsResum(ctx, prim, fb)
+	if dest != prim || fallback != nil {
+		return ctx
+	}
+	ctx = llm.WithAutoThink(ctx, "no")
+	// Count bytes conservatively and leave room for instructions and
+	// output even for tokenizers that split punctuation or multibyte text.
+	room := min(96<<10, window-summarizeMaxTokens-4096)
+	if room <= summarizeChunkRunes {
+		return ctx
+	}
+	return context.WithValue(ctx, summaryRoomKey{}, room)
+}
+
 // Summarize demana al model un resum dens de la conversa per compactar.
 // És una crida sense eines (amb failover si hi ha fallback).
 //
@@ -215,20 +238,8 @@ func Summarize(ctx context.Context, client *llm.Client, prim llm.Target, fb *llm
 	// Hook pre_compact: abans de perdre el detall (lifecycle.go).
 	hookPreCompact(ctx, len(convo), llm.EstimateTokens(convo))
 	text := convoText(convo)
-	// Mida de bloc: l'objectiu, eixamplat si cal perquè el nombre de crides
-	// no esclati en una conversa enorme.
-	size := summarizeChunkRunes
-	if n := (utf8.RuneCountInString(text) + summarizeMaxParts - 1) / summarizeMaxParts; n > size {
-		size = n
-	}
-	parts := splitText(text, size)
-	// splitText pot fer un tros de més si els talls cauen a la meitat; els
-	// fusionem per no superar el nombre de crides promès.
-	for len(parts) > summarizeMaxParts {
-		last := parts[len(parts)-1]
-		parts = parts[:len(parts)-1]
-		parts[len(parts)-1] += last
-	}
+	room, _ := ctx.Value(summaryRoomKey{}).(int)
+	parts := summaryParts(text, room)
 	instr, capConvo := instrResum(summarizeInstr, lang, "Conversation")
 	if len(parts) == 1 {
 		return summarizeText(ctx, client, prim, fb, instr, capConvo+parts[0])
@@ -325,6 +336,44 @@ func convoText(msgs []llm.Message) string {
 		b.WriteByte('\n')
 	}
 	return b.String()
+}
+
+// Avoid the cliff where one byte beyond the local window forced six
+// small summaries and a merge. Use byte-bounded UTF-8 chunks with room for
+// instructions and output. Keep the existing six-call cap and generic
+// strategy on unknown targets and exceptionally long conversations.
+func summaryParts(text string, room int) []string {
+	if room > summarizeChunkRunes && len(text) <= room*summarizeMaxParts {
+		var parts []string
+		rest := text
+		for len(rest) > room && len(parts) < summarizeMaxParts-1 {
+			at := room
+			// Prefer a nearby message boundary over a hard split.
+			if i := strings.LastIndex(rest[:at], "\n["); i > room*3/4 && len(rest)-i <= room*(summarizeMaxParts-1-len(parts)) {
+				at = i
+			} else if i := strings.LastIndexByte(rest[:at], '\n'); i > room*3/4 && len(rest)-i-1 <= room*(summarizeMaxParts-1-len(parts)) {
+				at = i + 1
+			}
+			for at > 0 && !utf8.RuneStart(rest[at]) {
+				at--
+			}
+			if at == 0 {
+				break
+			}
+			parts = append(parts, rest[:at])
+			rest = rest[at:]
+		}
+		if len(rest) <= room {
+			return append(parts, rest)
+		}
+	}
+	size := max(summarizeChunkRunes, (utf8.RuneCountInString(text)+summarizeMaxParts-1)/summarizeMaxParts)
+	parts := splitText(text, size)
+	if len(parts) > summarizeMaxParts {
+		parts[summarizeMaxParts-1] = strings.Join(parts[summarizeMaxParts-1:], "")
+		parts = parts[:summarizeMaxParts]
+	}
+	return parts
 }
 
 // splitText parteix un text en trossos de ~size runes, procurant tallar en

@@ -587,3 +587,62 @@ test('deadline and remote replies reach only their own prompt and never generate
   assert.deepEqual(live.retired, ['amine','atwo']);
   assert.equal(live.decisions.size, 1);
 });
+
+test('local artwork and visual progress survive only a matching completed run', async () => {
+  const renders = [], frames = [];
+  const win = {
+    gregalSession:'a',
+    gregalVisual: (group, data) => {
+      if (data.visual_kind === 'art') assert.equal(data.visual_asset, 'sky.png');
+      frames.push([group, data.visual_kind, data.visual, data.visual_second]);
+    },
+    gregal: {
+      add: (_, __, html) => { renders.push(html); return 'receipt'; },
+      api: async () => jsonResponse({next:11,events:[
+        {id:1,run_id:42,kind:'run_started',payload:{task:'website'}},
+        {id:2,run_id:42,kind:'tool_call',payload:{name:'local_art',id:'a',args:{path:'art/sky.png'}}},
+        {id:3,run_id:42,kind:'tool_result',payload:{name:'local_art',id:'a',output:'Local artwork saved to art/sky.png',visual:'jpeg1',visual_kind:'art',visual_asset:'sky.png'}},
+        {id:4,run_id:45,kind:'tool_result',payload:{name:'screenshot',visual:'other',visual_kind:'page'}},
+        {id:5,run_id:42,kind:'tool_result',payload:{name:'screenshot',visual:'jpeg2',visual_kind:'page',visual_second:'jpeg3'}},
+        {id:6,run_id:42,kind:'tool_result',payload:{name:'browser',visual:'jpeg4',visual_kind:'browser',visual_second:'jpeg5'}},
+        {id:7,run_id:42,kind:'tool_result',payload:{name:'bash',visual:'jpeg6',visual_kind:'android',visual_second:'jpeg7'}},
+        {id:8,run_id:45,kind:'visual_checkpoint',payload:{visual:'other run',visual_kind:'android'}},
+        {id:9,run_id:42,kind:'visual_checkpoint',payload:{visual:'jpeg8',visual_kind:'android'}},
+        {id:10,run_id:42,kind:'done',text:'final'},
+        {id:11,run_id:42,kind:'run_completed'},
+      ]}),
+    },
+  };
+  const {restoreSummary}=await module(win);
+  const state={last_run_id:42,transcript:[{role:'user',content:'website'},{role:'assistant',content:'unrelated'}]};
+  await restoreSummary(state,'a',()=>true);
+  assert.equal(frames.length,0);
+  state.transcript[1].content='final';
+  await restoreSummary(state,'a',()=>true);
+  assert.deepEqual(frames,[['receipt','art','jpeg1',undefined],['receipt','page','jpeg2','jpeg3'],['receipt','browser','jpeg4','jpeg5'],['receipt','android','jpeg6','jpeg7'],['receipt','android','jpeg8',undefined]]);
+  assert.match(renders[0],/art\/sky.png/);
+});
+
+test('completed work restores all 16 single-frame previews including both closing checkpoints', async () => {
+  const frames = [];
+  const events = [
+    {id:1,run_id:42,kind:'run_started',payload:{task:'website'}},
+    {id:2,run_id:42,kind:'tool_call',payload:{id:'art1',name:'local_art',args:{path:'art/night.png'}}},
+    ...Array.from({length:16}, (_,i)=>({
+      id:i+3,run_id:42,kind:i<14?'tool_result':'visual_checkpoint',
+      payload:{id:'art'+(i+1),name:i<4?'local_art':'screenshot',visual:'jpeg'+i,visual_kind:i<4?'art':'page',
+        output:i===0?'Local artwork saved to art/night.png':''},
+    })),
+    {id:19,run_id:42,kind:'done',text:'final'},
+    {id:20,run_id:42,kind:'run_completed'},
+  ];
+  const win={
+    gregalSession:'a',
+    gregalVisual:(_,data)=>frames.push(data.visual),
+    gregal:{add:()=> 'receipt',api: async()=>jsonResponse({next:20,events})},
+  };
+  const {restoreSummary}=await module(win);
+  const state={last_run_id:42,transcript:[{role:'user',content:'website'},{role:'assistant',content:'final'}]};
+  await restoreSummary(state,'a',()=>true);
+  assert.deepEqual(frames,Array.from({length:16},(_,i)=>'jpeg'+i));
+});

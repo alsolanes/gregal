@@ -76,6 +76,18 @@ func (j *Journal) SnapOp(path, op string) {
 			before = &cp
 		}
 	}
+	j.recordLocked(path, op, before)
+}
+
+// RecordCreation records a successful exclusive create. The OS already
+// established the previous state. Never snapshot an unrelated file on error.
+func (j *Journal) RecordCreation(path string) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.recordLocked(path, "write", nil)
+}
+
+func (j *Journal) recordLocked(path, op string, before *[]byte) {
 	j.events = append(j.events, Event{Seq: len(j.events) + 1, Op: op, Path: path, At: time.Now(), Before: before})
 	if _, ok := j.orig[path]; ok {
 		return

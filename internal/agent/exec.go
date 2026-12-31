@@ -432,7 +432,7 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		if err != nil {
 			return "", nil, err
 		}
-		apendix := apendixEdicio(ctx, a.Path)
+		apendix := apendixEdicio(ctx, a.Path, *a.Content)
 		seg.Coneix(a.Path)
 		return fmt.Sprintf("escrit %s (%d bytes%s)", a.Path, n, nota) + apendix, nil, nil
 	case "edit":
@@ -456,7 +456,7 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		if err != nil {
 			return "", nil, err
 		}
-		apendix := apendixEdicio(ctx, a.Path)
+		apendix := apendixEdicio(ctx, a.Path, a.New)
 		seg.Coneix(a.Path)
 		return "edit aplicat a " + a.Path + nota + apendix, nil, nil
 	case "patch":
@@ -482,7 +482,11 @@ func execCtxEina(ctx context.Context, session, dir, name, argsJSON string) (out 
 		if err != nil {
 			return "", nil, err
 		}
-		apendix := apendixEdicio(ctx, pa.Path)
+		changes := make([]string, len(ops))
+		for i, op := range ops {
+			changes[i] = op.New
+		}
+		apendix := apendixEdicio(ctx, pa.Path, changes...)
 		seg.Coneix(pa.Path)
 		return fmt.Sprintf("patch aplicat a %s (%d edicions)", pa.Path, len(ops)) + nota + apendix, nil, nil
 	case "grep":

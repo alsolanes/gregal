@@ -351,3 +351,19 @@ func BenchmarkBuildCalent(b *testing.B) {
 		Build(dir, fitxers, Options{Budget: time.Minute})
 	}
 }
+
+func TestProjectMapSkipsOutsideSource(t *testing.T) {
+	dir := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "other.go")
+	if err := os.WriteFile(outside, []byte("package x\nfunc Outside() {}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "own.go"), []byte("package x\nfunc Inside() {}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Symlink(outside, filepath.Join(dir, "external.go"))
+	s := Build(dir, []string{"own.go", "external.go", outside}, Options{Budget: time.Second})
+	if len(s.Files) != 1 || s.Files[0].Path != "own.go" {
+		t.Fatal("outside workspace source was indexed")
+	}
+}

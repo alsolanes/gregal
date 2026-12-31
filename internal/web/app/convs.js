@@ -58,6 +58,109 @@ function grup(at) {
 
 const normPath = p => String(p || '').replace(/[\\/]+$/, '').toLowerCase();
 const baseName = p => String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || String(p || '');
+
+// --- La icona real del projecte (/api/project-icon, projecticon.go) ---
+// El servidor llegeix la icona de l'app Android o el favicon del web de
+// dins del projecte (només lectura, només dins d'un projecte autoritzat).
+// La llista es repinta cada pocs segons: un sol demanament per projecte,
+// amb la cau recordant també els que no en tenen, per no demanar res dues
+// vegades ni reescanejar res al servidor.
+const projectIconCache = new Map();   // ruta normalitzada -> URL d'objecte
+const projectIconPending = new Set(); // demanats (també els sense icona)
+
+// El blob d'una icona viu un URL d'objecte: quan la cau el descarta (clear
+// o una icona nova del mateix projecte) cal revocar-lo, que no quedi penjat.
+function revocaObjecte(url) {
+  try { URL.revokeObjectURL?.(url); } catch (e) { /* ja era fora */ }
+}
+
+async function demanaIconaProjecte(path) {
+  try {
+    const gregal = typeof window !== 'undefined' ? window.gregal : null;
+    const url = '/api/project-icon?path=' + encodeURIComponent(path);
+    // window.gregal.api és un fetch amb sessió i token (main.js): retorna
+    // una Response de debò (ok, blob). Un pont que no ho sigui cau al fetch.
+    const r = gregal && typeof gregal.api === 'function' ? await gregal.api(url) : await fetch(url);
+    if (!r || !r.ok) return;
+    const blob = await r.blob();
+    if (!blob || !String(blob.type).startsWith('image/')) return;
+    projectIcons.receive(path, URL.createObjectURL(blob));
+  } catch (e) { /* sense icona: es queda la carpeta */ }
+}
+
+// El requadre de la icona: la carpeta de sempre com a fallback i, quan la
+// cau ja en té, la imatge a sobre. Mida fixa: pintar o llevar la icona no
+// mou ni una lletra del nom.
+export const projectIcons = {
+  span(path) {
+    const src = projectIconCache.get(normPath(path)) || '';
+    // Sense te-icona al markup: el classList el posen els events load/error,
+    // també per als repintats. Una URL del cau que ja no es pugui carregar
+    // (blob revocat, per exemple) torna a ensenyar la carpeta, mai un
+    // requadre buit amb una imatge trencada.
+    return '<span class="project-ico" data-pico="' + esc(path || '') + '" aria-hidden="true">' +
+      '<svg class="project-folder-ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.75 4.5a1 1 0 0 1 1-1h3.1l1.45 1.55h5.95a1 1 0 0 1 1 1v5.45a1 1 0 0 1-1 1h-10.5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>' +
+      (src ? '<img src="' + esc(src) + '" alt="" draggable="false">' : '') + '</span>';
+  },
+  // Quan arriba la icona: a les nodes que ja són al document s'hi afegeix
+  // la imatge i només amaga la carpeta quan la imatge ha carregat, que no
+  // hi quedi mai un requadre buit mig pintat.
+  receive(path, src) {
+    const key = normPath(path);
+    if (!key || !src) return;
+    const abans = projectIconCache.get(key);
+    if (abans === src) return;
+    projectIconCache.set(key, src);
+    if (abans) revocaObjecte(abans);
+    projectIconPending.delete(key);
+    document.querySelectorAll?.('.project-ico[data-pico]').forEach(el => {
+      if (normPath(el.dataset.pico) !== key || el.querySelector('img')) return;
+      const img = document.createElement('img');
+      img.alt = '';
+      img.draggable = false;
+      img.onload = () => el.classList.add('te-icona');
+      img.onerror = () => { img.remove(); el.classList.remove('te-icona'); };
+      img.src = src;
+      el.appendChild(img);
+    });
+  },
+  clear() {
+    for (const url of projectIconCache.values()) revocaObjecte(url);
+    projectIconCache.clear();
+    projectIconPending.clear();
+  },
+  // El demanament amb cau (un per projecte i pàgina), per als altres
+  // llocs que llisten projectes: el selector de workspaces de panels.js.
+  request(path) { demanaIconaSiCal(path); },
+};
+
+// Els repintats (la llista es torna a pintar cada pocs segons) creen <img>
+// nous amb el markup de span(): els events de load i error de les imatges
+// del requadre es senten amb captura al document, que és qui decideix si
+// es veu la icona o la carpeta de sempre. Una vegada instal·lat, ja és.
+function instalaEventsIcona() {
+  const doc = typeof document !== 'undefined' ? document : null;
+  if (!doc || typeof doc.addEventListener !== 'function') return;
+  doc.addEventListener('load', e => {
+    if (e.target?.tagName !== 'IMG') return;
+    const el = e.target.closest?.('.project-ico');
+    if (el) el.classList.add('te-icona');
+  }, true);
+  doc.addEventListener('error', e => {
+    if (e.target?.tagName !== 'IMG') return;
+    const el = e.target.closest?.('.project-ico');
+    e.target.remove();
+    if (el) el.classList.remove('te-icona');
+  }, true);
+}
+instalaEventsIcona();
+
+function demanaIconaSiCal(path) {
+  const key = normPath(path);
+  if (!key || projectIconCache.has(key) || projectIconPending.has(key)) return;
+  projectIconPending.add(key);
+  void demanaIconaProjecte(path);
+}
 const worktreeRe = /^(.*)[\\/]\.gregal[\\/]worktrees[\\/]([A-Za-z0-9._-]+)(?:[\\/].*)?$/;
 
 // worktreeOf diu el repo i el nom d'un worktree de Gregal a partir de la
@@ -642,7 +745,9 @@ export const convs = {
         '<div class="project-drafts" data-folder="' + esc(key) + '" hidden></div>' +
         (p.nodes.length ? this.projectRows(p.path, p.nodes, node) : '<div class="conv-empty">'+esc(gregalT('conv.empty.none') || 'No conversations yet.')+'</div>') + '</div>' : '';
       const count = !expanded && p.nodes.length ? (this._innerDot?.(treeNames(p.nodes)) || '') + '<span class="project-count">' + treeNames(p.nodes).length + '</span>' : '';
-      return '<section class="sidebar-project' + (key === cur ? ' selected' : '') + '"><div class="sidebar-project-row"><button class="project-open" data-path="'+esc(p.path)+'" aria-expanded="'+expanded+'" title="'+esc(p.path)+'"><span class="project-chevron" aria-hidden="true">'+(expanded?'⌄':'›')+'</span><svg class="project-folder-ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.75 4.5a1 1 0 0 1 1-1h3.1l1.45 1.55h5.95a1 1 0 0 1 1 1v5.45a1 1 0 0 1-1 1h-10.5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg><span class="project-name">'+esc(name)+'</span>'+(parent?'<span class="project-parent">'+esc(parent)+'</span>':'')+count+'</button><button class="project-new" data-path="'+esc(p.path)+'" title="'+esc(gregalT('shell.newProjectChat'))+'" aria-label="'+esc(gregalT('shell.newProjectChat')+' · '+name)+'">＋</button></div>' +
+      // La icona real si el projecte en té (cau + un sol demanament).
+      demanaIconaSiCal(p.path);
+      return '<section class="sidebar-project' + (key === cur ? ' selected' : '') + '"><div class="sidebar-project-row"><button class="project-open" data-path="'+esc(p.path)+'" aria-expanded="'+expanded+'" title="'+esc(p.path)+'"><span class="project-chevron" aria-hidden="true">'+(expanded?'⌄':'›')+'</span>'+projectIcons.span(p.path)+'<span class="project-name">'+esc(name)+'</span>'+(parent?'<span class="project-parent">'+esc(parent)+'</span>':'')+count+'</button><button class="project-new" data-path="'+esc(p.path)+'" title="'+esc(gregalT('shell.newProjectChat'))+'" aria-label="'+esc(gregalT('shell.newProjectChat')+' · '+name)+'">＋</button></div>' +
         rows+'</section>';
     }).join('') || '<div class="conv-empty">'+esc(gregalT('shell.noProjects'))+'</div>';
     if (total > limit && !this.filtre) {

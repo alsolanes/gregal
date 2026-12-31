@@ -404,6 +404,12 @@ func (b *Browser) prepara() error {
 	}
 	_, _ = b.call("Runtime.enable", nil)
 	_, _ = b.call("DOM.enable", nil)
+	// An inactive headless tab may report an activeElement but never
+	// dispatch focus/blur, so validation and focus redirects don't run.
+	// Scope this to the task's own tab in Gregal's headless Chrome.
+	if b.mode == BrowserModeHeadless && b.oc != nil && b.oc.headless {
+		_, _ = b.call("Emulation.setFocusEmulationEnabled", map[string]any{"enabled": true})
+	}
 	b.instrument()
 	return nil
 }
@@ -809,21 +815,21 @@ func (b *Browser) typeSelector(target, text string, clear, enter bool) (string, 
 	if err != nil {
 		return "", err
 	}
-	if err := inputReady(b.evalString(fmt.Sprintf(`(() => {
+	focus, err := b.evalString(fmt.Sprintf(`(() => {
 	  const e = document.querySelector(%s);
 	  if (!e) throw new Error("no hi és");
 	  return (%s).call(e, %t);
-	})()`, jsonStr(sel), jsFocusClear, clear))); err != nil {
+	})()`, jsonStr(sel), jsFocusClear, clear))
+	if err != nil {
 		return "", err
 	}
-	if f, ok := b.selectorField(sel); ok {
-		b.emitComputer(ComputerType, computerPoint{x: f.X + f.W/2, y: f.Y + f.H/2, box: f.box(), target: f.Label, text: text, secret: f.Secret})
-	}
-	if text == "" && clear {
-		if err := b.Press("Backspace"); err != nil {
-			return "", err
+	if err = b.enterField(focus, text, clear, func() {
+		if f, ok := b.selectorField(sel); ok {
+			b.emitComputer(ComputerType, computerPoint{x: f.X + f.W/2, y: f.Y + f.H/2, box: f.box(), target: f.Label, text: text, secret: f.Secret})
 		}
-	} else if _, err := b.call("Input.insertText", map[string]any{"text": text}); err != nil {
+	}, func() (string, error) {
+		return b.evalString(fmt.Sprintf(`(%s).call(document.querySelector(%s), %s, %t)`, jsCalendarFill, jsonStr(sel), jsonStr(text), enter))
+	}); err != nil {
 		return "", err
 	}
 	if enter {

@@ -52,3 +52,18 @@ func TestBlenderInstallPicksLatestWorkingVersion(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestVisualLocalToolsDistinguishPythonExecutables(t *testing.T) {
+	for _, e := range []einaTrobada{
+		{Nom: "python", Ruta: "/usr/bin/python3"},
+		{Nom: "python3", Ruta: "/usr/local/bin/python3", AlPath: true},
+	} {
+		d := descriuEina(e)
+		if !strings.Contains(d, "python3") || strings.Contains(d, "export PATH") || strings.Contains(d, "- python: on PATH") {
+			t.Error(d)
+		}
+	}
+	if d := descriuEina(einaTrobada{Nom: "python", Ruta: "/bin/python", AlPath: true}); d != "- python: on PATH" {
+		t.Error(d)
+	}
+}

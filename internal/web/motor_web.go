@@ -173,6 +173,8 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 	// lectura investiga abans del primer pas i el seu resum entra a la
 	// tasca. Si falla, el torn continua igual.
 	respondreAl := 0
+	var scoutResults chan string
+	var scoutBrief string
 	scout := agent.ScoutWantedIn(&delegateCfg, mode, task, workspace)
 	if scout {
 		if !s.scoutEnParallel(&delegateCfg, mode) {
@@ -185,18 +187,22 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			}
 		} else {
 			// Feina de codi: el coordinador arrenca ja i el brief entra al
-			// torn pel canal de steering quan l'investigador acaba. Abans,
+			// torn quan l'investigador acaba. Abans,
 			// el torn s'esperava 45-57 s (71-87% del total) a tenir-lo.
 			scoutCtx, tallaScout := context.WithCancel(runCtx)
 			defer tallaScout() // en acabar el torn, el scout es talla
 			log.Printf("scout: engegat en paral·lel amb el coordinador")
-			go s.scoutAlDarrere(scoutCtx, &delegateCfg, &delegateEmitMu, generation, mode, task, workspace, maxSteps, uso, role.Provider, emit)
+			scoutResults = make(chan string, 1)
+			go s.scoutAlDarrere(scoutCtx, scoutResults, &delegateCfg, &delegateEmitMu, generation, mode, task, workspace, maxSteps, uso, role.Provider, emit)
 		}
 	} else {
 		log.Printf("scout: saltat (%s)", agent.ScoutReason(&delegateCfg, mode, task, workspace))
 	}
 	var lookup *windToolLoader
-	lazy := mode == agent.ModeCode && llm.IsLocalBase(p.BaseURL) && !s.cfg.CompactFor(role) && !strings.EqualFold(strings.TrimSpace(role.Prompt), "full")
+	// Use local inference optimizations for a self-hosted model behind
+	// HTTPS too. This does not confer any network or image permissions.
+	localModel := (p.Local == nil || *p.Local) && llm.LocalProfileApplies(p.BaseURL)
+	lazy := mode == agent.ModeCode && localModel && !s.cfg.CompactFor(role) && !strings.EqualFold(strings.TrimSpace(role.Prompt), "full")
 	if lazy {
 		if pol == nil {
 			pol = agent.DefaultPolicy()
@@ -206,24 +212,77 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		pol = &cp
 	}
 	follow := followFor(runCtx)
-	quality := newCodeReview(task, mode, follow != nil)
+	quality := reviewForTurn(runCtx, task, mode, workspace, convo)
+	delivery := scopedDelivery(runCtx, task, mode, workspace)
+	visuals := visualProgress{workspace: workspace, localModel: localModel}
+	defer func() {
+		if runCtx.Err() == nil {
+			visuals.flushLatest(emit)
+		}
+	}()
+	// Keep one budget across steering, even if the user disables and
+	// later re-enables generation. A hidden tool must also be unavailable
+	// to calls emitted from an older menu.
+	var providerArt, art *projectArt
+	refreshArt := func() {
+		art = nil
+		if quality == nil {
+			return
+		}
+		if quality.visual && !quality.noArt && !disabledCodeTool(pol, "local_art") {
+			if providerArt == nil {
+				providerArt = s.projectArt(workspace)
+			}
+			art = providerArt
+			if art != nil {
+				art.poses.Store(quality.gameScene())
+			}
+		}
+		quality.localArt = art != nil
+	}
+	refreshArt()
 	reader := func(ctx context.Context, h []llm.Message) (string, error) {
-		check, cancel := context.WithTimeout(ctx, 90*time.Second)
+		wait := 90 * time.Second
+		if follow != nil && localModel {
+			wait = 3 * time.Minute
+		}
+		if until, ok := ctx.Deadline(); ok {
+			wait = min(wait, time.Until(until)-30*time.Second)
+		}
+		tokens := 1600
+		if h[0].Content == scenePointRule || h[0].Content == poseRule {
+			wait = min(wait, 25*time.Second)
+			tokens = 384
+		}
+		check, cancel := context.WithTimeout(ctx, wait)
 		defer cancel()
 		msg := s.tr("Reviso el resultat amb l’encàrrec original…", "Checking the result against the original request…")
-		if h[0].Content == technicalPlan {
+		if h[0].Content == scenePointRule {
+			msg = s.tr("Situo els objectes de l’escena…", "Locating objects in the scene…")
+		} else if h[0].Content == poseRule {
+			msg = s.tr("Reviso la postura durant l’acció…", "Checking the character’s pose during the action…")
+		} else if strings.HasPrefix(h[0].Content, artReview) {
+			msg = s.tr("Reviso la composició i la llegibilitat de la primera vista…", "Checking composition and readability of the first view…")
+		} else if strings.HasPrefix(h[0].Content, technicalPlan) {
 			msg = s.tr("Preparo el pla tècnic i les proves…", "Planning the implementation and tests…")
 		}
 		emit("status", map[string]string{"message": msg})
 		target := cfg.PrimTarget(p, role)
-		return s.client.Chat(llm.WithThink(check, "off"), target.BaseURL, target.APIKey, target.Model, h, 0, 1600)
+		text, err := s.client.Chat(llm.WithThink(check, "no"), target.BaseURL, target.APIKey, target.Model, h, 0, tokens)
+		if err != nil && check.Err() != nil {
+			return "", check.Err()
+		}
+		return text, err
 	}
 	torn := agent.NouTorn(agent.OpcionsTorn{
 		Cfg: cfg, Pol: pol, Mode: mode, Tasca: task, MaxSteps: maxSteps, Usage: uso,
 		Ctx: runCtx, Sessio: s.id, Workspace: workspace, RespondreAl: respondreAl,
 
-		Hist:      convo,
-		SysPrompt: func() string { return sys },
+		Hist:             convo,
+		LocalCode:        lazy,
+		LocalVisual:      quality != nil && quality.visual && localModel,
+		GameContinuation: quality != nil && quality.gameFollowup,
+		SysPrompt:        func() string { return sys },
 		Finestra: func() (int, int) {
 			return agent.Window(s.cfg, role), agent.Budget(s.cfg, role)
 		},
@@ -364,6 +423,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			progres.esperaModel()
 		}}
 
+	briefRequest := task
 	avisatEsgotat := false
 	// La traça viva és la que llegeix /btw mentre el torn corre.
 	defer s.clearLiveTrace()
@@ -378,7 +438,21 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 		}
 		for _, m := range s.drainSteer() {
 			if torn.Interjeccio(m) {
-				quality.steer(m)
+				scoutResults, scoutBrief = nil, "" // the brief predates this correction
+				if quality == nil {
+					quality = newCodeReview(m, mode, follow != nil)
+				} else {
+					quality.steer(m)
+				}
+				briefRequest = m
+				delivery = scopedDelivery(runCtx, m, mode, workspace)
+				if follow != nil {
+					follow.attempts = nil
+				}
+				if quality != nil && quality.visual {
+					torn.EnableVisualWork(localModel, gameVisualIntent.MatchString(agent.VisualTaskText(m)))
+				}
+				refreshArt()
 				emit("steer", map[string]string{"text": m})
 			}
 		}
@@ -428,33 +502,51 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			fiCrida := s.steerModelCall(tallaPas)
 			specs := agent.GateSpecs(ctx, s.id, agent.SpecsForHist(mode, s.cfg.CompactFor(role), pas.Hist))
 			if lazy {
-				core, deferred := deferSpecs(specs, codeCoreTool)
+				core, deferred := localCodeSpecs(specs, quality != nil && quality.visual, delivery.active(quality), pol)
 				if lookup == nil {
 					lookup = newWindToolLoader(deferred)
+				} else {
+					lookup.refreshCode(deferred)
 				}
 				specs = lookup.With(core)
 			}
-			quality.prepare(ctx, reader)
-			pas.Hist = quality.prompt(follow.prompt(pas.Hist))
+			if quality != nil && quality.visual {
+				specs = codeMenuByPolicy(pol, visualTools(specs, art))
+			}
+			if quality.prepare(ctx, reader) {
+				emit("status", map[string]string{"message": s.tr("No he rebut el pla del model. Continuo amb la pauta visual de Gregal.", "The model plan was unavailable. Continuing with Gregal’s visual guidelines.")})
+			}
+			selfCheck, secondReader := delivery.readers(follow, quality)
+			secondReader.checkpoint(ctx, pas.Passos, pas.Limit, torn.FinalChunk(), reader)
+			// Do not label internal research as a user message. It must not
+			// replace the objective, reset the plan or survive the turn.
+			select {
+			case scoutBrief = <-scoutResults:
+				scoutResults = nil
+			default:
+			}
+			pas.Hist = agent.InjectBriefFor(pas.Hist, scoutBrief, mode)
+			pas.Hist = follow.prompt(pas.Hist)
+			delivery.prepare(&pas, quality, localModel)
 			menu := localToolMenu(p.BaseURL, specs)
 			streamText := func(tok string) { emit("token", map[string]string{"text": tok}) }
 			draftStream := streamText
-			hold := follow.pending() || quality.pending()
+			hold := selfCheck.pending() || secondReader.pending()
 			if hold {
 				draftStream = func(string) {}
 			}
 			content, raonament, calls, err := cond.PasModel(ctx, pas, menu, draftStream, nil)
-			if review, ok := follow.check(pas.Hist, content, calls, err); ok && ctx.Err() == nil {
+			if review, ok := selfCheck.check(pas.Hist, content, calls, err); ok && ctx.Err() == nil {
 				history := pas.Hist
 				pas.Hist = review
 				content, raonament, calls, err = cond.PasModel(agent.WithStepEvidence(ctx, history), pas, menu, draftStream, nil)
-				if repeatsFollowCall(history, calls) {
+				if follow.repeated(torn.Hist, calls) {
 					content, calls, err = "", nil, errFollowReplay
 				}
 			}
 			var correction string
-			if err == nil && pas.Passos < pas.Limit {
-				correction = quality.critique(ctx, content, calls, reader)
+			if err == nil && (pas.Passos < pas.Limit || !torn.FinalChunk()) {
+				correction = secondReader.critique(ctx, content, calls, reader)
 			}
 			if hold && correction == "" && content != "" && err == nil && ctx.Err() == nil {
 				streamText(content)
@@ -483,6 +575,9 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			if err == nil && len(calls) > 0 && strings.TrimSpace(content) != "" {
 				emit("thinking", map[string]string{"text": content})
 			}
+			if err == nil {
+				follow.remember(calls)
+			}
 			pinta(torn.RepPasCapturat(content, raonament, calls, err))
 
 		case agent.OrdreCompacta:
@@ -510,7 +605,16 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			}
 			// Each call owns one slot, including in a parallel batch.
 			exitCodes := make([]string, len(pas.Calls))
-			outs := agent.RunExecutions(pas.Calls, func(i int, c llm.ToolCall) agent.Execucio {
+			visuals.batchStart = time.Now()
+			var requestedShot *shotPlan
+			if quality != nil && quality.visual {
+				requestedShot = visuals.requestedShot(pas.Calls, pol, mode)
+			}
+			// Streaming a result can narrow the scope based on a brief.
+			// A new tool must wait until a model step has seen that menu.
+			batchArt := art
+			live := quality != nil && quality.visual
+			outs := runProjectBatch(runCtx, pas.Calls, live, func(i int, c llm.ToolCall) agent.Execucio {
 				if runCtx.Err() != nil {
 					return agent.Execucio{Call: c}
 				}
@@ -521,33 +625,66 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 				if c.Function.Name == "bash" {
 					toolCtx = tools.WithCommandExit(toolCtx, func(code int) { exitCodes[i] = fmt.Sprint(code) })
 				}
+				if c.Function.Name == "image" && quality != nil && quality.visual {
+					return agent.Execucio{Call: c, Sortida: "TOOL BLOCKED: use only local_art when available for project graphics."}
+				}
+				if c.Function.Name == "local_art" {
+					if batchArt != art {
+						return agent.Execucio{Call: c, Sortida: "TOOL BLOCKED: project art availability changed. Check the current menu."}
+					}
+					out, imgs := batchArt.generate(toolCtx, c.Function.Arguments)
+					return agent.Execucio{Call: c, Sortida: out, Imatges: imgs}
+				}
 				out, imgs := s.execToolCtx(toolCtx, c, workspace)
 				return agent.Execucio{Call: c, Sortida: out, Imatges: imgs}
-			})
-			// El torn ha mort mentre corrien les eines: els outs són soroll
-			// ("ERROR: context canceled"), no troballes. Ni a l'historial ni
-			// a l'SSE; la capçalera del bucle avorta net. Les targetes
-			// penjades les recull stopToolAnimation en tancar visuals.
-			if runCtx.Err() != nil {
-				continue
-			}
-			for i, o := range outs {
-				quality.observe(o)
+			}, func(i int, o *agent.Execucio) {
 				ev := map[string]string{"id": o.Call.ID, "name": o.Call.Function.Name, "output": agent.SenseMarcaExterna(o.Sortida)}
 				if exitCodes[i] != "" {
 					ev["exit_code"] = exitCodes[i]
 				}
-				if img := toolResultImage(o.Call.Function.Name, o.Imatges); img != "" {
+				if q, changed := reviewFromBrief(quality, briefRequest, mode, workspace, *o); changed {
+					quality = q
+					if quality.visual {
+						torn.EnableVisualWork(localModel, quality.gameFollowup)
+						refreshArt()
+					}
+				}
+				projectView := o.Call.Function.Name != "browser" || quality == nil || tools.ProjectBrowserView(pas.ToolContext(runCtx, o.Call))
+				if quality != nil && quality.visual && projectView {
+					visuals.add(ev, o)
+					visuals.attachShot(requestedShot, ev, o)
+				} else if img := toolResultImage(o.Call.Function.Name, o.Imatges); img != "" {
 					ev["image"] = img
+				}
+				kind := ev["visual_kind"]
+				if o.DeviceCapture {
+					kind = "android"
+				}
+				if projectView {
+					quality.observeResult(*o, kind, ev["exit_code"])
+				} else {
+					visuals.adbPath, visuals.adbFile = "", nil
 				}
 				emit("tool_result", ev)
 				if o.Call.Function.Name == "doc" {
 					s.emitDocChanged(emit, s.sessionCwd(), "", o.Call.Function.Arguments, o.Sortida)
 				}
+			})
+			// No report or history from an interrupted batch. Any already
+			// published previews belonged to completed tools.
+			if runCtx.Err() != nil {
+				continue
 			}
 			if done, ok := s.endLane(generation, lane.Seq, laneResult(laneInfo, outs)); ok {
 				emit("lane", lanePayload(done))
 			}
+			if localModel && pas.Limit-pas.Passos >= 3 {
+				for i := range outs {
+					quality.locateScene(runCtx, &outs[i], reader)
+					quality.checkPose(runCtx, &outs[i], reader)
+				}
+			}
+			delivery.record(quality, outs, exitCodes)
 			pinta(torn.RepExecucions(outs))
 
 		case agent.OrdreAprova:
@@ -621,6 +758,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 				emit("steps_exhausted", map[string]any{"max": maxSteps})
 			}
 			progres.faseNova(faseRevisio, nil)
+			pas.Hist = quality.summary(runCtx, pas.Hist, reader)
 			pinta(cond.Sintesi(runCtx, pas, func(tok string) { emit("token", map[string]string{"text": tok}) }))
 
 		case agent.OrdreCheckpoint:
@@ -708,7 +846,7 @@ func retallaRunes(s string, n int) string {
 // autoEdicioEditaFitxer llista les eines que canvien un fitxer.
 func autoEdicioEditaFitxer(name string) bool {
 	switch name {
-	case "write", "edit", "patch", "office_edit", "office_create", "pdf_edit", "pdf_create":
+	case "write", "edit", "patch", "local_art", "office_edit", "office_create", "pdf_edit", "pdf_create":
 		return true
 	}
 	return false

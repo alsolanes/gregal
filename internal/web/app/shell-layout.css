@@ -123,6 +123,15 @@ body.has-tool-dock #inspector { display:none; }
 .project-open :is(.project-parent, .conv-inner-dot, .project-count) { order:2; }
 .project-folder-ico { flex:none; width:15px; height:15px; color:var(--muted); }
 .sidebar-project.selected .project-folder-ico { color:var(--accent); }
+/* La icona real del projecte (/api/project-icon) dins d'un requadre de
+   mida fixa: pintar-la o llevar-la no mou ni una lletra. La carpeta de
+   sempre només surt mentre no n'hi ha (o no ha carregat encara). El fons
+   discret fa que una icona amb marc blanc llegeixi bé en clar i en fosc. */
+.project-ico { position:relative; flex:none; width:15px; height:15px; border-radius:3px; }
+.project-ico .project-folder-ico { position:absolute; inset:0; width:100%; height:100%; }
+.project-ico.te-icona .project-folder-ico { display:none; }
+.project-ico img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; border-radius:inherit; }
+.ws-item .project-ico { flex:none; }
 #windContextNav { color:var(--text); background:var(--panel); border-left:1px solid var(--line); }
 .project-new { flex:none; border:0; border-radius:var(--r-sm); width:26px; height:26px; background:transparent; color:var(--muted); cursor:pointer; font-size:var(--t4); }
 .project-open:hover,.project-new:hover { background:var(--hover); }

@@ -27,6 +27,12 @@ const seenImageBytes = 1 << 20
 //
 // No modifica h: torna una còpia quan cal canviar algun missatge.
 func DropSeenToolImages(h []llm.Message) []llm.Message {
+	return dropSeenToolImages(h, 0)
+}
+
+// Local visual models also pay for the number of images, including tiny
+// JPEGs. Use the same hysteresis as the byte budget to keep the prefix stable.
+func dropSeenToolImages(h []llm.Message, maxImages int) []llm.Message {
 	lastAssistant := -1
 	for i := len(h) - 1; i >= 0; i-- {
 		if h[i].Role == "assistant" {
@@ -34,32 +40,36 @@ func DropSeenToolImages(h []llm.Message) []llm.Message {
 			break
 		}
 	}
-	size := func(m llm.Message) (n int) {
-		for _, img := range m.Images {
-			n += len(img)
-		}
-		return n
-	}
 	var kept []int
-	total, out := 0, h
+	total, count, out := 0, 0, h
 	for i := 0; i < lastAssistant; i++ {
 		if h[i].Role != "tool" || len(h[i].Images) == 0 {
 			continue
 		}
 		kept = append(kept, i)
-		if total += size(h[i]); total <= seenImageBytes {
+		count += len(h[i].Images)
+		if total += imageBytes(h[i]); total <= seenImageBytes && (maxImages == 0 || count <= maxImages) {
 			continue
 		}
-		for len(kept) > 0 && total > seenImageBytes/2 {
+		bytesExceeded := total > seenImageBytes
+		for len(kept) > 0 && (bytesExceeded && total > seenImageBytes/2 || maxImages > 0 && count > maxImages/2) {
 			if &out[0] == &h[0] {
 				out = append([]llm.Message{}, h...)
 			}
 			m := &out[kept[0]]
-			total -= size(*m)
+			total -= imageBytes(*m)
+			count -= len(m.Images)
 			m.Content += fmt.Sprintf("\n\n[%d imatge(s) d'aquesta eina ja vista(es) en un pas anterior: s'han tret de l'historial perquè no es tornin a enviar a cada pas. Si les tornes a necessitar, torna a cridar l'eina.]", len(m.Images))
 			m.Images = nil
 			kept = kept[1:]
 		}
 	}
 	return out
+}
+
+func imageBytes(m llm.Message) (n int) {
+	for _, img := range m.Images {
+		n += len(img)
+	}
+	return n
 }

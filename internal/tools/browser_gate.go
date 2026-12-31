@@ -250,6 +250,45 @@ func (r BrowserReview) WithContext(ctx context.Context) context.Context {
 	return context.WithValue(ctx, browserReviewKey{}, r)
 }
 
+// ProjectBrowserView only admits a reviewed local page in Gregal's
+// own browser to the durable coding gallery. Check the actual destination
+// as well as the approved hosts, so a redirect cannot opt itself in.
+func ProjectBrowserView(ctx context.Context) bool {
+	r, ok := ctx.Value(browserReviewKey{}).(BrowserReview)
+	if !ok || r.site.chrome || r.hosts == "" || (r.Decision != "allow" && r.Decision != "ask") {
+		return false
+	}
+	b := sessionBrowser(r.site.session)
+	if b == nil || b.mode == BrowserModeChrome {
+		return false
+	}
+	if !b.localProjectView() {
+		return false
+	}
+	for _, h := range strings.Split(r.hosts, "\x00") {
+		if !loopbackHost(h) {
+			return false
+		}
+	}
+	return true
+}
+
+func (b *Browser) localProjectView() bool {
+	// A screenshot refreshes lastURL, while the accessibility snapshot
+	// can still name the previous document. Fail closed on disagreement
+	// about locality, including a stale snapshot after a redirect.
+	b.mu.Lock()
+	last, snapshot := b.lastURL, ""
+	if b.ax != nil {
+		snapshot = b.ax.url
+	}
+	b.mu.Unlock()
+	if last == "" && snapshot == "" || last != "" && !loopbackHost(hostOf(last)) || snapshot != "" && !loopbackHost(hostOf(snapshot)) {
+		return false
+	}
+	return true
+}
+
 // ThisAction removes any reusable grant when the prompt was about a rule
 // or a specific effect, even if a site prompt would also have been needed.
 func (r BrowserReview) ThisAction() BrowserReview {

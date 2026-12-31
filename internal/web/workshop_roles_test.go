@@ -71,18 +71,20 @@ func TestConduirTornRunsScoutAndEmitsLanes(t *testing.T) {
 	s.cfg.Agent.Scout = "always"
 	// El proveïdor del test és httptest (loopback = una ranura), on el scout
 	// va en sèrie. Aquí es força el paral·lel perquè el test cobreixi el
-	// lliurament del brief pel canal de steering.
+	// lliurament del resum durant el torn.
 	s.cfg.Agent.ParallelSubagents = 4
 	s.permissive = true
 	role := config.Role{Provider: "p", Model: "m", MaxTokens: 4096, ContextWindow: 32768}
 	task := "add a describe() function to stats.py with tests"
 	gen := s.beginWorkshop(task, "m", 6)
 	ctx := context.WithValue(context.Background(), workshopRunKey{}, gen)
-	// La bústia del steering (el que lliura el brief del scout al torn) la
-	// obre el worker del torn, no conduirTorn. Aquí es fa igual, si no el
-	// lliurament no té on anar i el test no provaria el camí real.
+	// A late report must not end up in the user steering queue.
 	endSteer := s.steerBegin()
-	defer endSteer()
+	defer func() {
+		if len(endSteer()) != 0 {
+			t.Error("scout leaked into unread user messages")
+		}
+	}()
 	var mu sync.Mutex
 	var kinds []string
 	var handoffs []string
@@ -91,6 +93,8 @@ func TestConduirTornRunsScoutAndEmitsLanes(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		switch kind {
+		case "steer":
+			t.Error("research was incorrectly labeled as user input")
 		case "lane", "handoff":
 			kinds = append(kinds, kind)
 			if kind == "handoff" {

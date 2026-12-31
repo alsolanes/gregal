@@ -600,3 +600,45 @@ func fragmentSemblant(text, old string) string {
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
+
+// Report positions in the saved file, not offsets in a partially applied
+// patch. Bound both the scan for ambiguous matches and the size of the
+// hint. Never include new file contents or select a match for the model.
+func matchingLines(saved, old string) string {
+	saved, old = senseCR(saved), senseCR(old)
+	if old == "" {
+		return ""
+	}
+	line, previous := 1, 0
+	var positions []int
+	for i := 0; i < 32 && len(positions) < 6; i++ {
+		head, tail, ok := strings.Cut(saved, old)
+		if !ok {
+			break
+		}
+		line += strings.Count(head, "\n")
+		if line != previous {
+			positions = append(positions, line)
+			previous = line
+		}
+		line += strings.Count(old, "\n")
+		saved = tail
+	}
+	if len(positions) == 0 {
+		return ""
+	}
+	return fmt.Sprintf(". Exact matches in the saved file include lines %v. Read the nearby lines and include unique surrounding code in the edit", positions)
+}
+
+// Detect a common wire-format mistake, never reinterpret an edit. Real
+// source can contain literal backslashes, especially regexes and JSON.
+func escapedBlockHint(text, old string) string {
+	if len(old) > 32<<10 || !strings.Contains(old, `\n`) || strings.Contains(old, "\n") {
+		return ""
+	}
+	lines := strings.NewReplacer(`\r\n`, "\n", `\n`, "\n", `\t`, "\t").Replace(old)
+	if len(strings.TrimSpace(lines)) < 6 || !strings.Contains(text, lines) {
+		return ""
+	}
+	return "the requested block contains literal backslash escapes. It matches with actual line breaks and tabs. If that is the intended block, use real newlines and tabs in both old and new (escape once in JSON). The tool never unescapes source code."
+}

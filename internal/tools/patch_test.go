@@ -3,6 +3,7 @@ package tools
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -60,4 +61,31 @@ func mustReadPatch(t *testing.T, p string) []byte {
 		t.Fatal(err)
 	}
 	return raw
+}
+
+func TestPatchAmbiguousSavedLines(t *testing.T) {
+	orig := "one\r\nα\r\nSECRET_CONTEXT\r\nβ\r\nα\r\nend\r\n"
+	p := writePatchTmp(t, orig)
+	err := Patch(p, []PatchOp{{AfterLine: 1, New: "earlier\nchanges"}, {Old: "α", New: "x"}})
+	if err == nil || !strings.Contains(err.Error(), "lines [2 5]") || !strings.Contains(err.Error(), "No edits") || strings.Contains(err.Error(), "SECRET_CONTEXT") {
+		t.Fatal(err)
+	}
+	if got := string(mustReadPatch(t, p)); got != orig {
+		t.Fatal("failed patch saved earlier ops")
+	}
+	if err := Edit(p, "α", "x"); err == nil || !strings.Contains(err.Error(), "lines [2 5]") {
+		t.Fatal(err)
+	}
+}
+
+func TestAmbiguousLinesBounded(t *testing.T) {
+	if s := matchingLines(strings.Repeat("x\nx\n", 100), "x\nx\n"); !strings.Contains(s, "[1 3 5 7 9 11]") {
+		t.Fatal(s)
+	}
+	if s := matchingLines("abc abc\r\nabc\r\n", "abc"); !strings.Contains(s, "[1 2]") {
+		t.Fatal(s)
+	}
+	if s := matchingLines("llista", "missing"); s != "" {
+		t.Fatal(s)
+	}
 }

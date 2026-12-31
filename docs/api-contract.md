@@ -747,9 +747,33 @@ question) ·
 `question_request` (selectable question:
 `{key, query, options:[{label, description}], timeout_s}`; answer with
 `/api/question`; it also carries `conversation`) · `question_timeout` (no response within `timeout_s` seconds
-means the agent continues without it) · `tool_result` (`{id, name, output, exit_code?}`, with decimal string `exit_code` only for a foreground shell command observed to exit,
+means the agent continues without it) · `tool_result` (`{id, name, output, exit_code?, visual?, visual_kind?, visual_second?, visual_asset?}`, with decimal string `exit_code` only for a foreground shell command observed to exit,
 `browser` screenshots add `image`, a `data:image/…;base64` URL of at most
-1.5 MB) · `blocked` ·
+1.5 MB in the live stream). Private visual coding turns can instead carry a
+deduplicated JPEG thumbnail as `visual` (data URL up to 128 KiB) and
+`visual_kind` (`art`, `page`, `android`, `window` or `browser`) in live and
+durable tool results. For a generated asset, `visual_asset` may contain the PNG
+filename alone. Treat it as plain display text, never as a path or URL.
+The stream can report each completed image before the rest of that batch finishes.
+`visual_second` can show the second viewport of a page
+or a second preview from a browser or Android interaction with the same JPEG limit.
+On a local model, one approved shell command that explicitly requests a tap or
+swipe and fresh project PNGs can also return up to three frames to the model.
+A pair of gestures can supply two frames each. A matching app restart can
+return one view before and one after relaunch. A single tap or swipe followed
+by that restart can supply up to three post-gesture screenshots plus the
+relaunch screenshot. An explicit install, stop,
+launch and capture chain on a named emulator can return its fresh project
+PNG after successful install and launch receipts. It counts as a view only.
+This requires permission to read and capture the files. A turn can include up to four locally generated assets and eight live screenshots.
+After six live views, rapid bursts leave room for the next edit or a later capture.
+Up to two more live screenshots are reserved for later revisions at least two minutes after the last live screenshot.
+On longer runs, up to two additional
+`visual_checkpoint` events (`{visual, visual_kind}`) carry the latest distinct
+extra screenshots as the turn ends, with the same JPEG limit. They are
+previews only and do not count as tool results or an approval. Browser previews require a reviewed local page in
+Gregal’s own browser. Personal Chrome, external sites, arbitrary image reads
+and whole desktop captures do not create thumbnails · `blocked` ·
 `review` (auto-review decision `{id, name, decision: allow|deny|ask, reason}`;
 sent before the call's `tool_result`, `blocked` or `approve_request`; also
 stored in the durable log as kind `review`) ·
@@ -872,6 +896,7 @@ The working directory is selected per session rather than fixed at startup.
 | Route | Method | Notes |
 |---|---|---|
 | `/api/workspaces` | GET/POST | GET: `{current, project, project_dir, branch, stack, workspaces:[{path,name,last,missing?,project_dir}]}`; `project_dir` follows the same rule as in `/api/sessions` (`""` for a folder that is not a project). POST `{path}` changes it for the session. |
+| `/api/project-icon` | GET | `?path=<project folder>` → the project's own icon as an image (PNG/JPEG/GIF/WebP/ICO/BMP, detected by magic bytes), or 404 when the project has none (the UI keeps its folder icon). Detection, in order: the Android launcher icon (`AndroidManifest.xml` → `android:icon` alias resolved across `res/` density variants, including adaptive `anydpi-v26` icons whose foreground is a raster), the web app manifest (`icons[]`, largest raster), a local `<link rel="icon">`/`rel="manifest"` in a conventional `index.html`, and conventional favicons (`favicon.png`, `apple-touch-icon.png`, `favicon.ico`…). Read-only and strictly scoped: `path` must be the current workspace or a recent workspace (worktree repos resolve to their parent repo); candidates come from fixed lists (no directory walks); files are symlink-resolved and must stay inside the project; anything over 2 MiB, any SVG and any external/`data:` reference is ignored — no network requests, ever. Results are cached per project against a marker signature (size+mtime of the candidate files), so repeated sidebar redraws cost no rescans. `ETag`/304 supported; `Cache-Control: private`. |
 | `/api/preview` | GET | `{root, roots:[{Slug,Dir}], base, index, webs:[{path,name,size,mtime}]}` — what can be previewed (up to 20 `.html` per folder, `index.html` first). Two folders are published: `projectes` (the winds' project folder, `$GREGAL_PROJECTES` or `~/gregal/projectes`) and `carpeta` (the session working folder); `webs[].path` carries the folder slug, so the client only appends it to `base`. The files themselves are served read-only at `/p/<key>/<slug>/<path>` (outside `/api`, so a WebView or a phone browser opens it with no header); `<key>` is derived from the server token, so changing the token kills old links and the token never appears in the URL. A path with no slug is tried in every folder (old links). Anything outside the folders, dotfiles, `node_modules` or symlinks pointing out are 404; symlinked folders are resolved on both sides (Android's `/data/user/0` → `/data/data`). Directories answer with a plain index page. `Cache-Control: no-store`. |
 | `/api/apps` | GET/POST | Managed apps: projects that need their own server (node, python, go, a game server), run and watched by Gregal. GET → `{apps:[{id,name,dir,command,port,status,restarts,last_exit,path,url,created}]}` (the caller's); `?id=<id or name>&logs=1&lines=N` → `{app}` with `logs` (last N lines of output, `! ` marks stderr). POST `{action:"start",name,dir,command}` starts it (or restarts it with the new command; `dir` is resolved and permission-checked like `/api/file`), `{action:"stop"\|"restart"\|"remove",id\|name}` → `{app}`. Each app gets a free port on 127.0.0.1 and `PORT`, `HOST=127.0.0.1` and `BASE_PATH=/apps/<id>/` in its environment; it keeps running after the turn, is restarted when it crashes (backoff 1, 2, 4… s; after 5 crashes in 2 minutes `status:"crashed"`) and apps that were running start again with the server (`<data>/apps.json`). `status`: `running` (the port answers), `starting`, `restarting`, `crashed`, `stopped`. At most 20 apps per owner. Agents and winds use the same thing through the `app` tool (start, status, logs, restart, stop, list); with the Act permission `edits` (main chat and winds alike) starting an app is allowed alone only for a folder inside the project and a command that passes the same rules as `bash`; with `ask` it asks. |
 | `/api/dirs` | GET | `?path=` (defaults to the session workspace) → `{path, name, git, parent, home, roots, dirs:[{name,path,git}], hidden, truncat}`; directory picker for project selection, names only. |

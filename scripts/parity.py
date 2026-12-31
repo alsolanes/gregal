@@ -15,6 +15,11 @@ from pathlib import Path
 import requests
 import yaml
 
+if __package__:
+    from .parity_checks import intact_checks, visible_check
+else:
+    from parity_checks import intact_checks, visible_check
+
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = "deepseek-v4.1-flash"
 URL = "https://opencode.ai/zen/go/v1"
@@ -252,11 +257,11 @@ def trial(mode, task):
                 "linked": served,
                 "reply": reply[:350],
             }
-        visible = check(
-            work,
-            [PY, "-m", "unittest"] if task == "t9" else [PY, "-X", "utf8", "verify.py"],
-        )
-        if task == "studio3d":
+        visible = visible_check(work, source, task)
+        intact = intact_checks(work, source)
+        if not intact:
+            hidden = False
+        elif task == "studio3d":
             blender = shutil.which("blender") or os.environ["BENCH_BLENDER"]
             hidden = check(
                 work,
@@ -274,11 +279,8 @@ def trial(mode, task):
         elif task == "t9":
             hidden = check(work, [PY, ROOT / "bench/hidden/t9_hidden.py"])
         else:
-            hidden = check(work, ["node", ROOT / "bench/hidden/t7_hidden.cjs"])
-        intact = all(
-            (work / f.name).is_file() and (work / f.name).read_bytes() == f.read_bytes()
-            for f in source.glob("*.py")
-        )
+            hidden = check(work, ["node", ROOT / "bench/hidden" / f"{task}_hidden.cjs"])
+        intact = intact and intact_checks(work, source)
         if args.results:
             folder = args.results / task / mode
             folder.mkdir(parents=True, exist_ok=True)
@@ -332,7 +334,7 @@ if __name__ == "__main__":
         default=["opencode", "codi", "vents"],
     )
     parser.add_argument(
-        "--tasks", nargs="+", choices=["t7", "t9", "studio3d", "image"], default=["t9"]
+        "--tasks", nargs="+", choices=["t5", "t7", "t9", "studio3d", "image"], default=["t9"]
     )
     args = parser.parse_args()
     args.binary = args.binary.resolve()

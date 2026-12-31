@@ -739,6 +739,9 @@ func (h *Hub) mux() *http.ServeMux {
 	handle("/api/md", h.route((*Server).handleMarkdown))
 	// G2: workspaces (directori de treball per sessió).
 	handle("/api/workspaces", h.route((*Server).handleWorkspaces))
+	// Icona real del projecte per a la barra lateral i el selector
+	// (projecticon.go): només lectura, dins d'un projecte autoritzat.
+	handle("/api/project-icon", h.route((*Server).handleProjectIcon))
 	// Previsualitzar la carpeta de treball: la web que el vent acaba de fer,
 	// oberta al mòbil sense engegar cap servidor efímer.
 	handle(previewPrefix, func(w http.ResponseWriter, r *http.Request) { h.def.handlePreview(w, r) })

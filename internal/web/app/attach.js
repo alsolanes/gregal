@@ -7,6 +7,7 @@
 import { t as T } from './i18n.js';
 import { office, uploadDocument } from './office.js';
 import { openChatWebsite } from './webs.js';
+import { projectIcons } from './convs.js';
 
 const $ = id => document.getElementById(id);
 const G = () => window.gregal;
@@ -355,7 +356,11 @@ export const attach = {
     }
     let w;
     try { w = await j('/api/workspaces'); } catch (e) { G().sys(e.message); return; }
-    const llista = (w.workspaces || []).map(x => ({ val: x.path, txt: x.name || x.path, sub: x.path }));
+    const llista = (w.workspaces || []).map(x => {
+      // La icona real del projecte, la mateixa que la barra lateral.
+      projectIcons.request(x.path);
+      return { val: x.path, txt: x.name || x.path, sub: x.path, ico: projectIcons.span(x.path) };
+    });
     if (!llista.length) { G().sys(T('attach.projectRecentNone')); return; }
     this.llista(T('attach.chooseProject'), llista, p => this.canviaProjecte(p));
   },
@@ -390,7 +395,7 @@ export const attach = {
       const f = q.value.trim().toLowerCase();
       const vis = f ? items.filter(i => i.sub.toLowerCase().includes(f)) : items;
       llista.innerHTML = vis.length
-        ? vis.map(i => '<button data-v="' + esc(i.val) + '" title="' + esc(i.sub) + '">' + esc(i.txt) + '</button>').join('')
+        ? vis.map(i => '<button data-v="' + esc(i.val) + '" title="' + esc(i.sub) + '">' + (i.ico || '') + '<span class="ap-txt">' + esc(i.txt) + '</span></button>').join('')
         : '<div class="ap-buit">' + esc(T('attach.noMatch')) + '</div>';
       llista.querySelectorAll('button').forEach(b => {
         b.onclick = () => { box.hidden = true; tria(b.dataset.v); };

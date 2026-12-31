@@ -348,6 +348,7 @@ const GuiaEdicioFallida = "EDITS KEEP FAILING: your last 3 edits were not applie
 const GuiaLotRepetit = "REPEATED STEP: you have made exactly the same set of tool calls 3 steps in a row and got the same results. Nothing new will come out of it. Use what you already have: make the change, answer, or look somewhere different."
 
 var (
+	verdictFailure   = regexp.MustCompile(`(?m)^[ \t]*(?:fail|falla|fallo):(?:[ \t]+|$)`)
 	zeroFailures     = regexp.MustCompile(`\b0[ \t]+(?:tests?[ \t]+)?failed\b|\bfailed[ \t]*:[ \t]*0\b`)
 	positiveFailures = regexp.MustCompile(`\b[1-9][0-9]*[ \t]+(?:tests?[ \t]+)?failed\b|\bfailed[ \t]*:[ \t]*[1-9][0-9]*\b`)
 )
@@ -371,7 +372,7 @@ func SemblaFracas(out string) bool {
 		strings.HasPrefix(t, "failed ") || strings.HasPrefix(t, "failed\n") || t == "failed" {
 		return true
 	}
-	if strings.HasPrefix(t, "error:") {
+	if strings.HasPrefix(t, "error:") || verdictFailure.MatchString(t) {
 		return true
 	}
 	marques := []string{
@@ -398,7 +399,7 @@ func SemblaFracas(out string) bool {
 
 // Direct invocation of a test file is common in small projects without
 // a package manager. Inspect the script operand, never arbitrary arguments.
-var testScript = regexp.MustCompile(`^(?:(?:test|prova|prueba)(?:[._-][\w.-]+)?|[\w.-]+[._-](?:test|spec))\.(?:py|[cm]?js)$`)
+var testScript = regexp.MustCompile(`^(?:verify|verifica|(?:test|prova|prueba)(?:[._-][\w.-]+)?|[\w.-]+[._-](?:test|spec))\.(?:py|[cm]?js)$`)
 
 func runsTestFile(fields []string) bool {
 	interpreter := strings.TrimSuffix(fields[0], ".exe")
@@ -406,8 +407,13 @@ func runsTestFile(fields []string) bool {
 	if !python && interpreter != "node" {
 		return false
 	}
-	for _, arg := range fields[1:] {
-		if python && (arg == "-3" || arg == "-b" || arg == "-u") {
+	for i := 1; i < len(fields); i++ {
+		arg := fields[i]
+		if python && arg == "-x" && i+1 < len(fields) && fields[i+1] == "utf8" {
+			i++
+			continue
+		}
+		if python && (arg == "-3" || arg == "-b" || arg == "-u" || arg == "-i") {
 			continue
 		}
 		file := strings.Trim(arg, "\"'")

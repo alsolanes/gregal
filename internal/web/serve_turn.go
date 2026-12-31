@@ -596,8 +596,9 @@ func (s *Server) runTurn(runCtx context.Context, task string, imgs []string, req
 	}()
 	// En mode xat el mapa no s'envia: abans es calculava igualment.
 	mapa := ""
+	var brief briefHints
 	if mode != agent.ModeChat {
-		mapa = agent.MapaProjecte(cwdMapa, task, convoMapa)
+		mapa, brief = mapForTurn(cwdMapa, task, mode, convoMapa, pol)
 	}
 	novetats := s.sysPromptNovetats(mode, ws)
 	prep.Wait()
@@ -619,7 +620,8 @@ func (s *Server) runTurn(runCtx context.Context, task string, imgs []string, req
 	// El bucle viu al motor compartit (agent.Torn), com al TUI, Telegram
 	// i el headless: conduirTorn (motor_web.go) només en fa l'E/S.
 	tl := startTurnLog("agent", mode, role)
-	lastReply, hist, err := s.conduirTorn(tl.withUsage(runCtx), task, mode, roleName, p, role, maxSteps, ws, pol, tl.emitter(emit))
+	ctx := brief.bind(tl.withUsage(runCtx), ws, task, mode)
+	lastReply, hist, err := s.conduirTorn(ctx, task, mode, roleName, p, role, maxSteps, ws, pol, tl.emitter(emit))
 	tl.finish(err, err != nil && runCtx.Err() != nil, false, nil)
 	if err != nil {
 		// Sense rastre, la petició aturada quedava oberta a la conversa i

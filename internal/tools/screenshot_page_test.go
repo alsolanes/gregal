@@ -100,3 +100,35 @@ func TestPageTargetServeixElFitxer(t *testing.T) {
 	}
 	_ = resp.Body.Close()
 }
+
+func TestVisualPageConfirmsLocalDocument(t *testing.T) {
+	f := newFakeCDP(t)
+	defer f.srv.Close()
+	b, err := attachCDP(strings.TrimPrefix(f.srv.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	for _, n := range []string{"https://example.test/other", "about:blank", "file:///local.html", "ftp://localhost/file"} {
+		f.mu.Lock()
+		f.url = n
+		f.mu.Unlock()
+		const target = "http://127.0.0.1:8080/"
+		text, imgs, err := pageReport(b, ScreenshotArgs{URL: target}, target, []int{390, 1280})
+		if err == nil || text != "" || len(imgs) != 0 {
+			t.Fatal("unconfirmed preview accepted")
+		}
+	}
+}
+
+func TestPageReportTemporaryOrigin(t *testing.T) {
+	const origin = "http://127.0.0.1:43393"
+	const doc = origin + "/index.html"
+	const body = "Uncaught Error at " + origin + "/app.js:14. Missing " + origin + "/assets/icon.png and http://127.0.0.1:433930/different"
+	if s := pagePreviewReport(ScreenshotArgs{Path: "index.html"}, doc, body); s != "Uncaught Error at ./app.js:14. Missing ./assets/icon.png and http://127.0.0.1:433930/different" {
+		t.Error(s)
+	}
+	if s := pagePreviewReport(ScreenshotArgs{URL: doc}, doc, body); s != body {
+		t.Error(s)
+	}
+}

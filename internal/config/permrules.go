@@ -166,9 +166,15 @@ func (o *PermOverride) UnmarshalYAML(n *yaml.Node) error {
 
 func validDecision(d string) bool { return d == "allow" || d == "ask" || d == "deny" }
 
+// Image tools are scoped to a web-server turn. They may be restricted
+// by policy without registering them as global native tools.
+func permissionTool(name string) bool {
+	return name == "image" || name == "local_art" || tools.EsMCP(name) || tools.EsNativa(name)
+}
+
 func (r PermRules) validate(where string) error {
 	for tool, list := range r {
-		if !tools.EsMCP(tool) && !tools.EsNativa(tool) {
+		if !permissionTool(tool) {
 			return fmt.Errorf("%s.%s: unknown tool", where, tool)
 		}
 		for _, rule := range list {

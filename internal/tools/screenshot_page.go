@@ -170,12 +170,8 @@ func screenshotPageOnce(ctx context.Context, a ScreenshotArgs) (string, []string
 	if err := b.Navigate(target); err != nil {
 		return "", nil, fmt.Errorf("no s'ha pogut obrir %s: %w", target, err)
 	}
-	if a.WaitMS > 0 {
-		select {
-		case <-ctx.Done():
-			return "", nil, ctx.Err()
-		case <-time.After(time.Duration(min(a.WaitMS, 5000)) * time.Millisecond):
-		}
+	if err := waitForShot(ctx, a.WaitMS); err != nil {
+		return "", nil, err
 	}
 	if probe {
 		if err := b.waitForPageTest(ctx); err != nil {
@@ -202,15 +198,31 @@ func (b *Browser) waitForPageTest(ctx context.Context) error {
 	return ctx.Err()
 }
 
+// A local dev server can redirect after navigation or a responsive resize.
+// Recheck the top-level document before and after each screenshot so the
+// local page tool never publishes a remote view as project evidence.
+func (b *Browser) localPageDocument() bool {
+	raw, err := b.evalString("location.href")
+	if err != nil {
+		return false
+	}
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && pageHost(u)
+}
+
 // pageReport fa les captures d'una pàgina ja oberta i hi enganxa el que es veu
 // de seguida: el títol, el viewport, els desbordaments i la consola.
 func pageReport(b *Browser, a ScreenshotArgs, target string, widths []int) (string, []string, error) {
 	var out strings.Builder
-	fmt.Fprintf(&out, "page %s", target)
-	if a.URL == "" {
-		fmt.Fprintf(&out, " (served from %s)", a.Path)
+	// A file gets a private temporary origin for this capture only.
+	// Advertising it invites a doomed browser.open after the server exits.
+	if strings.TrimSpace(a.URL) == "" {
+		fmt.Fprintf(&out, "page %s (temporary file preview, server closes after capture)", a.Path)
+	} else {
+		fmt.Fprintf(&out, "page %s", target)
 	}
 	// The page can finish loading (and change its title) during layout.
+	changed := errors.New("target page: no s’ha pogut confirmar que la pàgina encara sigui local. Fes servir browser per a un lloc extern")
 	var captures strings.Builder
 	var imgs []string
 	for i, width := range widths {
@@ -221,9 +233,15 @@ func pageReport(b *Browser, a ScreenshotArgs, target string, widths []int) (stri
 				return "", nil, err
 			}
 		}
+		if !b.localPageDocument() {
+			return "", nil, changed
+		}
 		img, note, err := b.captureViewport(w, h, mobile, -1)
 		if err != nil {
 			return "", nil, err
+		}
+		if !b.localPageDocument() {
+			return "", nil, changed
 		}
 		imgs = append(imgs, img)
 		captures.WriteString("\n- capture" + strings.TrimSuffix(note, " · the browser is back to its normal size; do not click x/y from this image"))
@@ -251,6 +269,19 @@ func pageReport(b *Browser, a ScreenshotArgs, target string, widths []int) (stri
 			out.WriteString("\n- main frame console errors and warnings:\n" + c)
 		}
 	}
-	out.WriteString("\nThe images are attached in that order. To click or type in the page, serve it and use the browser tool if you have it.")
-	return out.String(), imgs, nil
+	out.WriteString("\nThe images are attached in that order.")
+	return pagePreviewReport(a, target, out.String()), imgs, nil
+}
+
+// Preserve resource paths in console errors and reports. The user may
+// supply a running server instead, in which case its URL stays intact.
+func pagePreviewReport(a ScreenshotArgs, target, report string) string {
+	if strings.TrimSpace(a.URL) != "" {
+		return report
+	}
+	u, err := url.Parse(target)
+	if err != nil || u.Host == "" || !pageHost(u) {
+		return report
+	}
+	return strings.ReplaceAll(report, u.Scheme+"://"+u.Host+"/", "./")
 }

@@ -78,15 +78,9 @@ func (s *Server) runScoutBrief(ctx context.Context, cfg *config.Config, generati
 	return res.Brief, true
 }
 
-// scoutAlDarrere executa l'investigador sense fer esperar el coordinador i
-// lliura el brief al tornar, pel canal de steering del torn en curs.
-//
-// Per què: mesurat en aquest repo, el scout s'enduia 45-57 s per torn
-// (71-87% del total) ABANS del primer pas del coordinador. El brief no cal
-// per al primer pas: cal quan el coordinador ja ha començat a moure's. Si el
-// torn s'acaba abans que l'investigador, el brief es descarta (queueSteer
-// torna false) i no queda res penjat.
-func (s *Server) scoutAlDarrere(ctx context.Context, cfg *config.Config, mu *sync.Mutex, generation uint64, mode, task, workspace string, maxSteps int, uso *llm.UsageMeter, provider string, emit func(string, any)) {
+// The asynchronous brief belongs to one turn only. Its channel is
+// buffered, so completion never needs to reopen a turn or another session.
+func (s *Server) scoutAlDarrere(ctx context.Context, result chan<- string, cfg *config.Config, mu *sync.Mutex, generation uint64, mode, task, workspace string, maxSteps int, uso *llm.UsageMeter, provider string, emit func(string, any)) {
 	t0 := time.Now()
 	// Els events del scout surten per la mateixa connexió SSE que els del
 	// coordinador: es serialitzen amb el mateix pany que els del delegate.
@@ -99,9 +93,10 @@ func (s *Server) scoutAlDarrere(ctx context.Context, cfg *config.Config, mu *syn
 	if !ok || brief == "" {
 		return
 	}
-	if !s.queueSteer(agent.ScoutNote(brief), false) {
-		log.Printf("scout: brief de %d caràcters descartat (el torn ja havia acabat, %.1fs)", len(brief), time.Since(t0).Seconds())
+	select {
+	case <-ctx.Done():
 		return
+	case result <- brief:
 	}
 	log.Printf("scout: brief lliurat al torn en curs al cap de %.1fs (%d caràcters)", time.Since(t0).Seconds(), len(brief))
 }

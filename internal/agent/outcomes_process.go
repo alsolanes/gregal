@@ -122,6 +122,8 @@ func (pending pendingCommands) complete(launch, o *ToolOutcome, i int, out strin
 	o.state = returned
 	if m[2] != "0" || (launch.check && SemblaFracas(after[len(lines):])) {
 		o.state = toolFailed
+	} else if launch.check && emptyTestRun(after[len(lines):]) {
+		o.state = noResult
 	}
 	launch.state = o.state
 }

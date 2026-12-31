@@ -141,3 +141,81 @@ private fun ShotNavButton(label: String, description: String, enabled: Boolean, 
         Text(label, color = if (enabled) Ink else Muted.copy(alpha = .4f), fontSize = GregalSize.large)
     }
 }
+
+/** Coding previews travel inline in the private event stream. No image URL
+ * is opened and no wind or shared conversation is consulted. */
+@Composable
+private fun codePreviewBitmap(preview: CodePreview): ImageBitmap? {
+    val bitmap by produceState<ImageBitmap?>(null, preview) {
+        value = withContext(Dispatchers.Default) {
+            val encoded = preview.data.substringAfter(',')
+            val bytes = try { android.util.Base64.decode(encoded, android.util.Base64.NO_WRAP) }
+            catch (_: IllegalArgumentException) { null }
+            decodeChatBytes(bytes)
+        }
+    }
+    return bitmap
+}
+
+private fun codePreviewLabel(lang: String, frame: CodePreview): String {
+    val en = lang.startsWith("en")
+    val origin = when (frame.kind) {
+        "art" -> if (en) "Generated locally" else "Generada en local"
+        "android" -> if (en) "Android screenshot" else "Captura d’Android"
+        "window" -> if (en) "Window capture" else "Captura de finestra"
+        else -> if (en) "Web preview" else "Vista web"
+    }
+    return if (frame.asset.isEmpty()) origin else "${frame.asset} · $origin"
+}
+
+@Composable
+internal fun CodePreviews(previews: List<CodePreview>, lang: String) {
+    if (previews.isEmpty()) return
+    var selected by remember(previews.first()) { mutableIntStateOf(-1) }
+    val scroll = rememberScrollState()
+    LaunchedEffect(previews.size) {
+        if (previews.size > 1 && selected < 0 && !scroll.isScrollInProgress) scroll.scrollTo(scroll.maxValue)
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).horizontalScroll(scroll),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        previews.forEachIndexed { index, preview ->
+            val bitmap = key(preview) { codePreviewBitmap(preview) }
+            val label = codePreviewLabel(lang, preview)
+            Column(Modifier.clip(GregalShape.sm).clickable { selected = index }
+                .semantics { role = Role.Button; contentDescription = "$label ${index + 1}" }
+                .testTag("code-preview-$index"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (bitmap != null) {
+                    Image(bitmap, null, contentScale = ContentScale.Fit, modifier = Modifier
+                        .height(110.dp).widthIn(max = 206.dp).aspectRatio(bitmap.width.toFloat() / bitmap.height)
+                        .clip(GregalShape.sm))
+                } else {
+                    Box(Modifier.size(112.dp, 110.dp).background(SuperficieAlta))
+                }
+                Text(preview.asset.ifEmpty { label }, color = Muted, fontSize = GregalSize.label,
+                    modifier = Modifier.widthIn(max = 206.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+    val current = previews.getOrNull(selected) ?: return
+    GregalDialog(onDismissRequest = { selected = -1 }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(Superficie).safeDrawingPadding().padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(codePreviewLabel(lang, current), color = Ink, modifier = Modifier.weight(1f),
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                ShotNavButton("✕", turnShotsCopy(lang, "close"), true) { selected = -1 }
+            }
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                key(selected) {
+                    codePreviewBitmap(current)?.let {
+                        Image(it, codePreviewLabel(lang, current), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                ShotNavButton("‹", turnShotsCopy(lang, "prev"), selected > 0) { selected-- }
+                Text("${selected + 1} / ${previews.size}", color = Muted, modifier = Modifier.padding(horizontal = 18.dp))
+                ShotNavButton("›", turnShotsCopy(lang, "next"), selected < previews.lastIndex) { selected++ }
+            }
+        }
+    }
+}

@@ -234,7 +234,7 @@ func edita(path, old, new string, totes bool, seg *Seguiment) (string, error) {
 	if nou == "" {
 		nou, nivell, err = editaText(text, old, new)
 		if err != nil {
-			return "", errEdicio(path, text, old, err)
+			return "", errEdicio(path, text, old, err, text)
 		}
 	}
 	if seg != nil && nivell != nivExacte {
@@ -262,13 +262,16 @@ func notaNivell(nivell string) string {
 }
 
 // errEdicio explica per què no s'ha pogut aplicar old.
-func errEdicio(path, text, old string, err error) error {
+func errEdicio(path, text, old string, err error, saved string) error {
 	var amb errAmbigu
 	if errors.As(err, &amb) {
-		return fmt.Errorf("%s in %s", amb.Error(), path)
+		return fmt.Errorf("%s in %s%s", amb.Error(), path, matchingLines(saved, old))
 	}
 	if errors.Is(err, errNoTrobat) {
 		pla, oldPla := senseCR(text), senseCR(old)
+		if hint := escapedBlockHint(pla, oldPla); hint != "" {
+			return fmt.Errorf("block not found in %s: %s", path, hint)
+		}
 		return fmt.Errorf("block not found in %s: %s%s", path, perQueNoHiEs(pla, oldPla), fragmentSemblant(pla, oldPla))
 	}
 	return fmt.Errorf("%s: %w", path, err)

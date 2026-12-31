@@ -181,6 +181,13 @@ func Build(dir string, fitxers []string, opt Options) *Snapshot {
 		codi = codi[:opt.MaxFiles]
 		snap.Partial = true
 	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		snap.Partial = true
+		snap.Elapsed = time.Since(t0)
+		return snap
+	}
+	defer func() { _ = root.Close() }()
 	ix := indexDe(dir)
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
@@ -193,8 +200,8 @@ func Build(dir string, fitxers []string, opt Options) *Snapshot {
 			break
 		}
 		vistos[rel] = true
-		abs := filepath.Join(dir, filepath.FromSlash(rel))
-		info, err := os.Stat(abs)
+		path := filepath.FromSlash(rel)
+		info, err := root.Lstat(path)
 		if err != nil || !info.Mode().IsRegular() {
 			delete(ix.entrades, rel)
 			continue
@@ -208,7 +215,7 @@ func Build(dir string, fitxers []string, opt Options) *Snapshot {
 		}
 		e = &entrada{mod: info.ModTime(), size: info.Size()}
 		if info.Size() > 0 && info.Size() <= opt.MaxFileSize {
-			if src, err := os.ReadFile(abs); err == nil {
+			if src, err := root.ReadFile(path); err == nil {
 				if syms := Extract(rel, src); len(syms) > 0 {
 					e.f = &File{Path: rel, Lang: LangOf(rel), Size: info.Size(), ModTime: info.ModTime(), Symbols: syms, Refs: extractRefs(src)}
 				}

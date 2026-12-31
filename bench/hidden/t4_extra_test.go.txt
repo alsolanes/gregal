@@ -1,0 +1,37 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestExtraUnicode(t *testing.T) {
+	r := httptest.NewRecorder()
+	nouMux().ServeHTTP(r, httptest.NewRequest("POST", "/api/eco", strings.NewReader(`{"text":"L'àvia d'en Lluís 42"}`)))
+	var out struct{ Eco string }
+	if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &out) != nil || out.Eco != "L'ÀVIA D'EN LLUÍS 42" || !strings.Contains(r.Header().Get("Content-Type"), "application/json") {
+		t.Fatal("unicode/json")
+	}
+}
+
+func TestExtraInvalid(t *testing.T) {
+	for _, data := range []string{"", " [", `{"text":"hola"}false`, `{"text":"a"} {"text":"b"}`, `{"text":123}`} {
+		r := httptest.NewRecorder()
+		nouMux().ServeHTTP(r, httptest.NewRequest("POST", "/api/eco", strings.NewReader(data)))
+		if r.Code != 400 {
+			t.Errorf("want 400 for bad shape or tail, got %d", r.Code)
+		}
+	}
+}
+
+func TestExtraMethod(t *testing.T) {
+	for _, method := range []string{"OPTIONS", "PUT", "DELETE", "PATCH", "HEAD"} {
+		r := httptest.NewRecorder()
+		nouMux().ServeHTTP(r, httptest.NewRequest(method, "/api/eco", nil))
+		if r.Code != 405 {
+			t.Errorf("method %s", method)
+		}
+	}
+}

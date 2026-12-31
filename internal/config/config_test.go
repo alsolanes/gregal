@@ -348,3 +348,22 @@ func TestValidatePermissionRules(t *testing.T) {
 		}
 	}
 }
+
+func TestVisualToolPolicyConfig(t *testing.T) {
+	config, _, err := Load(writeTemp(t, goodYAML+`
+permissions:
+  tools:
+    local_art: deny
+    image: ask
+  rules:
+    local_art:
+      "assets/*.png": ask
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := config.Permissions
+	if p.Tools["local_art"] != "deny" || p.Tools["image"] != "ask" || len(p.Rules["local_art"]) != 1 || p.Rules["local_art"][0].Decision != "ask" {
+		t.Fatal("missing visual policy")
+	}
+}

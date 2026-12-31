@@ -14,7 +14,7 @@ import (
 // que és on escriurà l'eina.
 func toolPath(name, argsJSON string) string {
 	switch name {
-	case "write", "edit", "patch", "read", "pdf_create",
+	case "write", "edit", "patch", "read", "pdf_create", "local_art",
 		"office_read", "office_edit", "office_create", "office_render", "office_open",
 		"lsp", "notebook":
 	case "pdf_edit":

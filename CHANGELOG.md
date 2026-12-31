@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.100 - 2026-12-31 - Vents amb seguiment visual de Codi i icones de projecte
+
+- A Gregal Vents, Codi mostra les imatges generades i les captures de les proves mentre treballa. El visor permet revisar-les durant el torn.
+- Codi pot generar recursos amb el servei d'imatges configurat, comprovar webs i apps Android i conservar les captures anteriors per revisar les correccions.
+- El web i el desktop mostren la icona dels projectes Android i web quan en troben una de compatible. Milloren les comprovacions de formularis, jocs i serveis JSON.
+
 ## v2.1.99 - 2026-12-30 - Codi amb pla tècnic, revisió independent i un escriptori més fiable
 
 - A Codi, els encàrrecs de desenvolupament complexos poden començar amb un pla tècnic. El model conserva l’objectiu quan es resumeix el fil i revisa les proves per separat abans de lliurar. Persistent permet fins a tres revisions amb canvis nous i respecta el límit de minuts configurat.

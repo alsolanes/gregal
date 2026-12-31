@@ -47,6 +47,9 @@ func TestGameReviewScopedAndRetained(t *testing.T) {
 		{"Repara el juego", ModeDebug, false, true},
 		{"Explain a game", ModeCode, true, false},
 		{"Improve the time display", ModeCode, false, false},
+		{"Build a game server", ModeCode, false, false},
+		{"Repara el servidor de jocs", ModeCode, false, false},
+		{"Create a game server and playable game", ModeCode, false, true},
 		{"Afegeix un camp\n\n[fitxers actuals: /jocs/]", ModeCode, false, false},
 	} {
 		turn := NouTorn(OpcionsTorn{Mode: tc.mode, Tasca: tc.task, SenseCaptura: tc.restricted, SysPrompt: func() string { return "rules" }})
@@ -195,5 +198,91 @@ func TestGameReviewMissingAssetsInvalidatePlay(t *testing.T) {
 	v.observe(Execucio{Call: cridaVis("browser", `{"action":"tap","target":"Play"}`), Sortida: "ok", Imatges: []string{"play"}})
 	if v.gap() != "" {
 		t.Fatal(v.gap())
+	}
+}
+
+func TestVisualDeviceEvidenceRequiresInteractionAndScreen(t *testing.T) {
+	v := visualReview{game: true}
+	v.observe(Execucio{Call: cridaVis("write", `{"path":"MainActivity.kt"}`), Sortida: "ok"})
+	v.observe(Execucio{Call: cridaVis("bash", `{"command":"adb shell input tap 10 20"}`), DeviceInput: true})
+	if !v.input || v.gap() == "" {
+		t.Fatal("no real frame")
+	}
+	frame := Execucio{Call: cridaVis("read_image", `{"path":"frame.png"}`), Sortida: "ok", Imatges: []string{"pixels"}}
+	v.observe(frame)
+	if v.gap() == "" {
+		t.Fatal("arbitrary image counted")
+	}
+	frame.DeviceCapture = true
+	v.observe(frame)
+	if v.gap() != "" {
+		t.Fatal(v.gap())
+	}
+}
+
+func TestVisualInteractionNeedsAfterFrame(t *testing.T) {
+	for _, action := range []Execucio{
+		{Call: cridaVis("browser", `{"action":"click","target":"Play"}`), Sortida: "ok"},
+		{Call: cridaVis("browser", `{"action":"batch","steps":[{"action":"screenshot"},{"action":"click","target":"Play"}]}`), Sortida: "ok", Imatges: []string{"before"}},
+		{Call: cridaVis("bash", `{"command":"adb shell input tap 10 20"}`), DeviceInput: true},
+	} {
+		v := visualReview{game: true, changed: true, viewed: true}
+		v.observe(action)
+		if !strings.Contains(v.gap(), "after the interaction") {
+			t.Fatalf("accepted stale screenshot after %s", action.Call.Function.Name)
+		}
+		v.observe(Execucio{Call: cridaVis("screenshot", `{"target":"page"}`), Sortida: "ok", Imatges: []string{"different tab"}})
+		if v.gap() == "" {
+			t.Fatal("unrelated page accepted")
+		}
+		shot := cridaVis("screenshot", `{"target":"android"}`)
+		if action.Call.Function.Name == "browser" {
+			shot = cridaVis("browser", `{"action":"screenshot"}`)
+		}
+		v.observe(Execucio{Call: shot, Sortida: "ok", Imatges: []string{"after"}})
+		if v.gap() != "" {
+			t.Fatal(v.gap())
+		}
+	}
+}
+
+func TestVisualSingleCommandMustHaveConfirmedFrame(t *testing.T) {
+	v := visualReview{game: true, changed: true}
+	r := Execucio{Call: cridaVis("bash", `{"command":"adb shell input tap 1 2 && adb exec-out screencap -p > tap.png"}`), DeviceInput: true, Sortida: "attached", Imatges: []string{"pixels"}}
+	v.observe(r)
+	if v.gap() == "" {
+		t.Fatal("unbound shell image")
+	}
+	r.DeviceCapture = true
+	v.observe(r)
+	if v.gap() != "" {
+		t.Fatal(v.gap())
+	}
+}
+
+func TestGameChecksForLaterVisualBrief(t *testing.T) {
+	for _, tc := range []struct {
+		mode             string
+		restricted, want bool
+	}{{ModeCode, false, true}, {ModeAutonomous, false, true}, {ModeCode, true, false}, {"chat", false, false}} {
+		turn := NouTorn(OpcionsTorn{Tasca: "Implement the brief", Mode: tc.mode, SenseCaptura: tc.restricted, SysPrompt: func() string { return "rules" }})
+		turn.EnableVisualWork(true, true)
+		if turn.o.LocalVisual != tc.want || turn.visual.game != tc.want || strings.Contains(turn.histAmbSys()[0].Content, gameBrief) != tc.want {
+			t.Error(tc)
+		}
+	}
+}
+
+func TestVisualRejectedDeviceInput(t *testing.T) {
+	for _, r := range []Execucio{
+		{Call: cridaVis("bash", `{}`), DeviceInput: true, Sortida: "ERROR: permission denied"},
+		{Call: cridaVis("bash", `{}`), DeviceInput: true, Sortida: "TOOL DENIED"},
+		{Call: cridaVis("read_image", `{}`), DeviceInput: true, Sortida: "ok"},
+	} {
+		v := visualReview{game: true, changed: true}
+		v.observe(r)
+		if v.input {
+			t.Error(r.Sortida)
+		}
 	}
 }

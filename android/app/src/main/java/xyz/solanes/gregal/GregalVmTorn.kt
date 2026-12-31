@@ -175,6 +175,7 @@ internal fun GregalViewModel.onEvent(kind: String, o: JSONObject, text: String =
             if (name == "preview") previewArgs[id] = args
             setActivity("tool:$id", sum.label + if (sum.target.isNotEmpty()) " · " + oneLine(sum.target, 48) else "")
         }
+        "visual_checkpoint" -> updateWork { it.withPreview(f("visual_kind"), f("visual")) }
         "tool_result" -> {
             val out = f("output").ifEmpty { text.substringAfter(": ", "") }
             // La llista de tasques va a la targeta de feina, no com a pas.
@@ -183,7 +184,11 @@ internal fun GregalViewModel.onEvent(kind: String, o: JSONObject, text: String =
                 if (todos.isNotEmpty()) updateWork { it.copy(todos = todos) }
                 return
             }
-            updateWork { it.finishTool(f("id"), f("name"), out, toolOutputFailed(out)) }
+            updateWork {
+                it.finishTool(f("id"), f("name"), out, toolOutputFailed(out))
+                    .withPreview(f("visual_kind"), f("visual"), f("visual_second"),
+                        if (f("name") == "local_art") f("visual_asset") else "")
+            }
             if (f("name") == "preview") {
                 val args = previewArgs.remove(f("id"))
                 if (!toolOutputFailed(out)) (parsePreviewRequest(out) ?: parsePreviewRequest(args))?.let {

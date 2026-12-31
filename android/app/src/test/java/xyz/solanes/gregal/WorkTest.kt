@@ -8,6 +8,41 @@ import org.junit.Test
 
 class WorkTest {
     @Test
+    fun onlySafeGeneratedFileNamesAreLabels() {
+        val image = "data:image/jpeg;base64,/9j/AAAA"
+        fun name(file: String, kind: String = "art") =
+            WorkGroup().withPreview(kind, image, asset = file).previews.single().asset
+        assertEquals("cuina_nit 2.png", name("cuina_nit 2.png"))
+        assertEquals("habitació.PNG", name("habitació.PNG"))
+        assertEquals("", name("cuina.png", "page"))
+        listOf("", "sub/record.png", "../bad.png", "C:\\bad.png", "https://x/a.png", "a\nb.png",
+            "x\u202E.txt.png", "x.bin", ".hidden.png", "a".repeat(77) + ".png").forEach { assertEquals("", name(it)) }
+    }
+
+    @Test
+    fun scopedVisualProgress() {
+        val image = "data:image/jpeg;base64,/9j/AAAA"
+        val first = WorkGroup().withPreview("art", image)
+        assertEquals(1, first.previews.size)
+        val pair = WorkGroup().withPreview("page", image + "A", image + "B")
+        assertEquals(2, pair.previews.size)
+        val motion = WorkGroup().withPreview("android", image + "A", image + "B")
+        assertEquals(2, motion.previews.size)
+        assertEquals(motion, motion.withPreview("android", image + "A", image + "B"))
+        val states = WorkGroup().withPreview("browser", image + "A", image + "B")
+        assertEquals(2, states.previews.size)
+        assertEquals(states, states.withPreview("browser", image + "A", image + "B"))
+        assertEquals(pair, pair.withPreview("page", image + "A", image + "B"))
+        assertEquals(1, WorkGroup().withPreview("art", image, image + "B").previews.size)
+        assertEquals(first, first.withPreview("android", image))
+        assertEquals(first, first.withPreview("page", "https://example.com/image.jpg"))
+        assertEquals(first, first.withPreview("screen", image + "A"))
+        assertEquals(first, first.withPreview("page", image + "A".repeat(131072)))
+        val many = (1..18).fold(first) { work, i -> work.withPreview("page", image + i) }
+        assertEquals(18, many.previews.size)
+    }
+
+    @Test
     fun miniJson() {
         val o = MiniJson.obj("""{"a":"x\ny","n":3,"l":[1,"b",true,null],"o":{"k":"é"}}""")!!
         assertEquals("x\ny", o["a"])

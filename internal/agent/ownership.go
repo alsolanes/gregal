@@ -23,7 +23,7 @@ import (
 func decideToolSpec() llm.ToolSpec {
 	str := map[string]any{"type": "string"}
 	return llm.ToolSpec{Name: "decide",
-		Description: "Ask the user to make a design decision BEFORE you write the code that commits to it (data model, library, architecture, security or performance trade-off). Give 2-4 options, each with its trade-off, and the one you recommend. The user picks one and gives a one-line reason; the decision is recorded as an ADR in .gregal/decisions. Never use it for trivial or stylistic choices. If nobody can answer (non-interactive run), the recommended option is followed provisionally and a call is left for the user.",
+		Description: "Ask the user to make a design decision BEFORE you write the code that commits to it (data model, library, architecture, security or performance trade-off). Give 2-4 options, each with its trade-off, and the one you recommend. The user picks one and gives a one-line reason; the decision is recorded as an ADR in .gregal/decisions. Choose reversible implementation details yourself, including sample data and layout in prototypes. Never ask again for a decision already made or delegated to you. If nobody can answer (non-interactive run), the recommended option is followed provisionally and a call is left for the user.",
 		Parameters: map[string]any{"type": "object", "properties": map[string]any{
 			"question": str,
 			"context":  str,
@@ -39,6 +39,7 @@ func decideToolSpec() llm.ToolSpec {
 const ownershipRules = `OWNERSHIP RULES (the user must stay the main developer and be able to defend every part of the project)
 - Before writing code that commits to a design choice the user would have to defend (data model, library or dependency, architecture, security or performance trade-off), call the decide tool with 2-4 options, their trade-offs and your recommendation. Wait for the answer and follow it.
 - Never call decide for trivial, reversible or stylistic choices (names, formatting, small refactors), nor for anything the user already decided in this conversation or in .gregal/decisions.
+- If the user delegated a decision, follow that instruction. Do not interrupt a prototype to select sample values or a reversible use of the existing platform toolkit. Explain meaningful assumptions at handoff. This does not grant tool permissions.
 - At most a few decide calls per task: group related choices into one decision.`
 
 // OwnershipRules és el bloc de regles d'ownership per a un nivell i un mode
