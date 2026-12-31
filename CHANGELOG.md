@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.104 - 2026-12-31 - Icones de projecte i mode Normal dins el compositor
+
+- **Icones reals de projecte a Codi d’Android.** La portada de Codi i la llista de xats mostren la icona de cada projecte (la de l’app Android o el favicon del web) al lloc de la carpeta; si no n’hi ha cap, queda la carpeta de sempre.
+- **Selector de mode dins el compositor.** El botó Normal, Persistent o Objectiu ja no sura damunt de la llista de projectes: és dins la targeta del camp d’escriptura.
+- **Conversa nova neta.** El botó + i «Nova conversa» de Codi buiden el camp d’escriptura i els adjunts pendents; el text escrit no s’executa sol i s’envia amb el botó d’enviar.
+
 ## v2.1.103 - 2026-12-31 - Capçalera flotant al mode Codi d’Android
 
 - **Capçalera flotant al mode Codi d’Android.** La conversa de Codi ja no porta la fletxa enrere de navegador ni la barra amb filet: té la mateixa capçalera flotant que els vents. El botó ☰ obre el calaix amb Vents | Codi, la píndola del projecte obre la Portada de Codi, els xats del projecte i el commutador de mode, i + i ⋯ guarden les accions de conversa.
