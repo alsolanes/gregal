@@ -298,6 +298,20 @@ dialog.pr-panel[open]{display:flex;flex-direction:column}
   color:var(--ink);background:color-mix(in srgb,var(--accent) 15%,transparent);
 }
 #composer .pr-inline:hover,.vw-composer .pr-inline:hover{color:var(--ink);background:var(--hover)}
+.pr-mode-ic{display:inline-grid;place-items:center;flex:none;width:17px;height:17px}
+.pr-mode-ic svg{display:block;width:17px;height:17px}
+/* Als vents, el mode és una icona al peu del compositor: l'estat actiu es
+   distingeix pel color i el fons, i el nom complet va al tooltip/aria-label. */
+.vw-composer .pr-inline[data-mode]{
+  display:inline-grid;place-items:center;width:34px;height:34px;min-width:34px;padding:0;
+  margin:0;border-radius:999px;color:var(--muted);font-size:0;line-height:0;
+  background:transparent;border:1px solid transparent;cursor:pointer;flex:none;order:-1
+}
+.vw-composer .pr-inline[data-mode] .pr-mode-ic{width:18px;height:18px}
+.vw-composer .pr-inline[data-mode] .pr-mode-ic svg{width:18px;height:18px}
+.vw-composer .pr-inline[data-mode]:is(:hover,[aria-pressed=true]){color:var(--ink);background:var(--hover)}
+.vw-composer .pr-inline[data-mode][aria-pressed=true]{color:var(--accent-hi);background:var(--accent-soft);border-color:var(--line-hi)}
+.vw-composer-foot .vw-composer-tools{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}
 
 /* The thread mode lives in the same toolbar as permissions, so switching
    modes never takes a line away from the editor or changes its height. */
@@ -319,12 +333,14 @@ dialog.pr-panel[open]{display:flex;flex-direction:column}
   color:var(--ink);box-shadow:0 10px 38px #091c351c,0 1px 5px #091c3509;overflow:auto
 }
 .pr-mode-menu .pr-choice{
-  display:grid;grid-template-columns:1fr 16px;align-items:center;gap:3px 12px;
+  display:grid;grid-template-columns:18px 1fr 16px;align-items:center;gap:3px 10px;
   padding:11px 12px;text-align:left;background:transparent;color:inherit;
   font:inherit;font-size:14px;cursor:pointer;border:none;border-radius:10px
 }
+.pr-mode-menu .pr-choice .pr-mode-ic{grid-area:1/1/3/2;color:var(--muted)}
+.pr-mode-menu .pr-choice[aria-checked=true] .pr-mode-ic{color:var(--accent-hi)}
 .pr-mode-menu .pr-choice b{font-weight:600}
-.pr-mode-menu .pr-choice small{display:block;color:var(--muted);font:inherit;font-size:12.5px;line-height:1.42;grid-area:2/1/3/3}
+.pr-mode-menu .pr-choice small{display:block;color:var(--muted);font:inherit;font-size:12.5px;line-height:1.42;grid-area:2/2/3/3}
 .pr-mode-menu .pr-choice:is(:hover,:focus-visible){background:var(--hover);outline-offset:-2px}
 .pr-mode-menu .pr-choice[aria-checked=true]{color:var(--accent-hi);background:var(--accent-soft)}
 .pr-mode-menu .pr-choice[aria-checked=true]::after{

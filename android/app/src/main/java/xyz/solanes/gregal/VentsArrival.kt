@@ -75,7 +75,9 @@ internal fun WindArrivalBanner(vm: GregalViewModel, lang: String, winds: List<Wi
     ) {
         val a = shown ?: return@AnimatedVisibility
         val wind = winds.firstOrNull { it.id == a.wind }
-        val name = a.name.ifBlank { wind?.name ?: a.wind }
+        // Un torn de Codi no és el xat de Gregal: el bàner diu «Codi», sense la seva cara.
+        val isCode = a.target.startsWith("code:")
+        val name = if (isCode) tr(lang, "app.mode.code") else a.name.ifBlank { wind?.name ?: a.wind }
         val dismiss = tr(lang, "app.vents.arrival.dismiss")
         val limit = with(LocalDensity.current) { 32.dp.toPx() }
         var dx by remember(a) { mutableFloatStateOf(0f) }
@@ -99,7 +101,7 @@ internal fun WindArrivalBanner(vm: GregalViewModel, lang: String, winds: List<Wi
             Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 NewsBounce(a) {
-                    WindHalo(wind?.let { Color(it.argb) } ?: Sea, wind?.faceStyle ?: windStyleOf("pso"), size = 30,
+                    if (!isCode) WindHalo(wind?.let { Color(it.argb) } ?: Sea, wind?.faceStyle ?: windStyleOf("pso"), size = 30,
                         mood = WindMood.HAPPY, online = false)
                 }
                 Text(tr(lang, "app.vents.arrival", name, arrivalPreview(a.text)), color = Ink, fontSize = GregalSize.body,

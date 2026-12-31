@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v2.1.109 - 2026-12-31 - Icones del mode als Vents
+
+### Android
+- **Icona del mode als Vents i a Codi.** El selector Normal / Persistent / Objectiu deixa de mostrar l'etiqueta de text i passa a una icona per estat, amb el nom i la explicació del mode actiu al nom accessible. Tocar-la segueix passant per Normal → Persistent → Objectiu → Normal.
+
+### Vents
+- **Icona del mode al compositor.** El botó de mode del peu del compositor mostra una icona diferent per a Normal, Persistent i Objectiu, amb l'estat actiu marcat per color i fons i el nom complet al tooltip. A Codi el menú de modes també porta icones.
+
 ## v2.1.108 - 2026-12-31 - Icones de projecte: marea-kotlin i rutes web
 
 - **Icona de projectes Android dins subcarpeta i rutes web amb `?v=…`.** El detector troba el manifest d’una app a `app-android/app/src/main/AndroidManifest.xml` i resol les icones dels manifests i enllaços web amb query string. Els subprojectes dins carpetes com `jocs/` ja no substitueixen la icona del projecte pare: `marea-kotlin` torna a ensenyar la seva icona i no la vella de Flutter.

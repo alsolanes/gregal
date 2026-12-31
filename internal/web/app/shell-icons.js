@@ -76,6 +76,11 @@
     sheet:'M4 5h16v14H4z M4 10h16 M10 5v14',
     deck:'M3 4h18v12H3z M12 16v4 M8 20h8',
     swap:'M7 4L3 8l4 4 M3 8h14 M17 12l4 4-4 4 M21 16H7',
+    // Modes de treball del compositor (Normal, Persistent, Objectiu): icones
+    // distingibles d'un cop d'ull, amb el nom al tooltip i a l'aria-label.
+    modeNormal:'M5 12h14 M13 6l6 6-6 6',
+    modePersistent:'M4 12a8 8 0 1 0 8-8 M4 4v5h5 M12 8v4l3 2',
+    modeGoal:'M12 3a9 9 0 1 0 9 9 M12 7a5 5 0 1 0 5 5 M12 12l8-8 M16 4h4v4',
   };
   const svg = name => '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + paths[name] + '"/></svg>';
   document.querySelectorAll('.side-view[data-view]').forEach(button => {

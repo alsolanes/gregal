@@ -2794,7 +2794,8 @@
  const askKey='gregal.winds.notifyAsked';
  function newsDot(n,w){n.dataset.wind=w.id;if(root.gregalWinds.hasNews?.(w.id))n.append(el('span','vw-news-dot'));}
  const newsText=n=>clip(String(n.text||'').replace(/[#*_`>]+/g,' '),140);
- const openNovetat=n=>{if(root.gregal?.viewActual?.()!=='vents')root.gregal?.setView?.('vents');return openActivity({wind:n.wind,kind:'news',ref:n.id,session:n.session||''},'chat');};
+ const isCode=n=>!!n.conversation;
+ const openNovetat=n=>{if(isCode(n)){root.gregal?.setView?.('agent');return window.gregalPanels?.convs?.obre?.(n.conversation)||Promise.resolve();}if(root.gregal?.viewActual?.()!=='vents')root.gregal?.setView?.('vents');return openActivity({wind:n.wind,kind:'news',ref:n.id,session:n.session||''},'chat');};
  async function heardNews(list){
   await refreshSolo();if(!mounted)return;renderNav();
   if(state.view==='home'&&content){startRecent();
@@ -2814,7 +2815,7 @@
  const notifiedAsks=new Map();
  if(!root.__gregalNewsOpenHooked){root.__gregalNewsOpenHooked=true;root.gregalDesktop?.onNotificationOpen?.(open=>root.__gregalNewsOpen?.(open));}
  function alertNews(n){
-  const name=state.winds.find(w=>w.id===n.wind)?.name||n.name||'';
+  const name=isCode(n)?t('Codi','Code'):state.winds.find(w=>w.id===n.wind)?.name||n.name||'';
   // A l'escriptori, també amb la finestra visible però darrere d'una altra (com agent-browser.js).
   if((document.hidden||document.hasFocus?.()===false)&&root.gregalDesktop?.notify){notified.set(String(n.id),n);root.gregalDesktop.notify(name||'Gregal',newsText(n),'novetat:'+n.id).then(ok=>{if(!ok)toast(n,name);},()=>toast(n,name));return;}
   if(document.hidden&&root.Notification?.permission==='granted'){const note=new root.Notification(name,{body:newsText(n),tag:n.id});note.onclick=()=>{root.focus?.();note.close();openNovetat(n).catch(fail);};return;}
@@ -2823,7 +2824,7 @@
  function toast(n,name){
   let box=document.body.querySelector('.vw-toasts');
   if(!box){box=el('div','vw-toasts');box.setAttribute('role','status');document.body.append(box);}
-  const item=el('div','vw-toast'),w=state.winds.find(w=>w.id===n.wind),close=()=>item.remove();
+  const item=el('div','vw-toast'),w=isCode(n)?null:state.winds.find(w=>w.id===n.wind),close=()=>item.remove();
   const open=btn('',()=>{close();return openNovetat(n);},'vw-toast-open');if(w)open.append(face(w,null,28));open.append(el('span','',t(name+' t’ha escrit: ',name+' wrote to you: ')+newsText(n)));item.append(open);
   // El permís del navegador es demana una sola vegada i només si la persona ho tria.
   if(!root.gregalDesktop&&root.Notification?.permission==='default'&&!localStorage.getItem(askKey)){const ask=btn(t('Avisa’m quan no miri','Notify me when I’m away'),async()=>{localStorage.setItem(askKey,'1');ask.remove();await root.Notification.requestPermission();},'vw-toast-ask');item.append(ask);}

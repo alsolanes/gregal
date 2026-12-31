@@ -104,6 +104,12 @@ func (s *Server) newTornNotice(lloc tornLloc, reply string) windNovetat {
 	}
 	if lloc.Wind != "" {
 		n.Wind, n.Name = lloc.Wind, firstNonEmpty(lloc.Name, lloc.Wind)
+	} else if n.Conversation != "" {
+		// Un torn de Codi no és el xat de Gregal: l'avís ho ha de dir així.
+		n.Name = "Code"
+		if s.cornerLang() == "Catalan" {
+			n.Name = "Codi"
+		}
 	}
 	return n
 }

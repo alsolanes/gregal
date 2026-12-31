@@ -123,6 +123,9 @@ class NotificationTargetTest {
         WindNotifications.veu(ctx, novetat(conversation = "2026-12-03-app"), origin)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val posted = nm.activeNotifications.single { it.tag?.contains("code:2026-12-03-app") == true }
+        // L'avís diu «Codi», no el nom del vent Gregal.
+        assertEquals(tr(Prefs(ctx).idioma, "app.mode.code"),
+            posted.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString())
         val intent = shadowOf(posted.notification.contentIntent).savedIntent
         val dest = NotificationNavigation.consume(intent)
         assertNotNull(dest)

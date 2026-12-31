@@ -18,7 +18,7 @@ func TestRecordTornAcabat(t *testing.T) {
 		t.Fatalf("novetats = %d, calia 1", len(got))
 	}
 	n := got[0]
-	if n.Source != "torn" || n.Wind != gregalWindID || n.Name != "Gregal" {
+	if n.Source != "torn" || n.Wind != gregalWindID || n.Name == "Gregal" {
 		t.Fatalf("novetat del torn = %+v", n)
 	}
 	// Tocar l'avís ha d'obrir aquesta conversa de Codi, no el xat de Gregal.

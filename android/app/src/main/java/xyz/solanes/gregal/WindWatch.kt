@@ -459,12 +459,14 @@ object WindNotifications {
             ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         ensureChannel(ctx)
         val source = NotificationOrigins.effective(ctx, origin)
-        val nom = n.name.ifBlank { text(ctx, "app.vents.notif.wind") }
+        val target = WindNotifications.targetOf(n)
+        // Un torn de Codi no és el xat de Gregal: l'avís diu «Codi», sense la seva cara.
+        val isCode = target.startsWith("code:")
+        val nom = if (isCode) text(ctx, "app.mode.code") else n.name.ifBlank { text(ctx, "app.vents.notif.wind") }
         val preview = if (n.source == "local") localDigestPreview(n.text) else n.text
         val cos = JobSchedule.excerpt(inboxPreview(preview.take(2400)), 600).ifBlank { text(ctx, "app.notifications.readyBody") }
-        val target = WindNotifications.targetOf(n)
         // Android ja mostra «Gregal Vents». Evita repetir el nom i deixa lloc al canvi.
-        val showAuthor = target != "wind:gregal" || !nom.equals("Gregal", ignoreCase = true)
+        val showAuthor = isCode || target != "wind:gregal" || !nom.equals("Gregal", ignoreCase = true)
         val builder = Notification.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_gregal)
             .setContentTitle(nom.takeIf { showAuthor })
@@ -477,7 +479,7 @@ object WindNotifications {
         // Glif, color i insígnia segons el que diu el vent (resum del matí, recordatori, temps…).
         val kind = NotifLook.apply(ctx, builder, NotifLook.of(n.source, "", n.text, hour = java.time.LocalTime.now().hour))
         // Un vent conegut hi posa el seu color i la seva cara, per sobre dels de la mena.
-        val face = windLook(ctx, source, n.wind)?.let { (color, face) ->
+        val face = if (isCode) null else windLook(ctx, source, n.wind)?.let { (color, face) ->
             builder.setColor(color).setLargeIcon(android.graphics.drawable.Icon.createWithBitmap(face))
             face
         }

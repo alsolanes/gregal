@@ -348,7 +348,8 @@ function mountChat(input,key,allowInline=true){
     node.setAttribute('aria-haspopup','menu');
     node.setAttribute('aria-expanded','false');
   }
-  if(row)row.prepend(node);else input.before(node);
+  const tools=input.closest('.vw-composer')?.querySelector('.vw-composer-tools');
+  if(row)row.prepend(node);else if(tools)tools.prepend(node);else input.before(node);
   mountedChat.set(input,{key,node,allowInline});
   const mode=chatModes.get(key)||codeMode(key);
   chatModes.set(key,mode);
@@ -386,7 +387,8 @@ function modeMenu(node,mode,input){
     const item=tag('button','pr-choice');
     item.type='button';item.setAttribute('role','menuitemradio');
     item.setAttribute('aria-checked',String(id===current));
-    item.append(tag('b','',label),tag('small','',help));
+    const ico=tag('span','pr-mode-ic');ico.setAttribute('aria-hidden','true');ico.innerHTML=modeIcon(id);
+    item.append(ico,tag('b','',label),tag('small','',help));
     item.onclick=()=>{
       if(current!==id)switchMode(mode,id);
       close();input.focus();input.dispatchEvent(new Event('input'));
@@ -420,13 +422,31 @@ function switchMode(mode,command){
   }catch{}
   paintMode(mode);
 }
+const MODE_LABELS={
+  normal:t('Normal','Normal'),
+  persistent:t('Persistent','Persistent'),
+  goal:t('Objectiu','Goal'),
+};
+const MODE_ICONS={normal:'modeNormal',persistent:'modePersistent',goal:'modeGoal'};
+const modeIcon=name=>window.gregalIcon?.(MODE_ICONS[name])||'';
+const modeHelp=mode=>mode.error||(mode.sending?t('Enviant…','Sending…'):
+  mode.inline?t('Persistent · Continua al fil','Persistent · Stay in thread'):
+  mode.enabled?t('Objectiu · Feina independent a Feina','Goal · Independent task in Work'):
+  t('Normal · Treballa en aquest fil','Normal · Work in this thread'));
 function paintMode(mode){
   const node=mode.node;
   if(!node)return;
   node.hidden=false;
-  if(!node.classList?.contains('pr-mode'))node.setAttribute?.('aria-pressed',String(!!(mode.enabled||mode.inline)));
-  node.textContent=mode.error||(mode.sending?t('Enviant…','Sending…'):mode.inline?'Persistent':
-    mode.enabled?t('Objectiu','Goal'):'Normal');
+  const current=mode.enabled?'goal':mode.inline?'persistent':'normal';
+  node.dataset.mode=current;
+  const label=MODE_LABELS[current];
+  if(!node.classList?.contains('pr-mode'))node.setAttribute?.('aria-pressed',String(current!=='normal'));
+  const text=mode.error||(mode.sending?t('Enviant…','Sending…'):label);
+  node.replaceChildren();
+  const ico=document.createElement('span');ico.className='pr-mode-ic';ico.setAttribute('aria-hidden','true');
+  ico.innerHTML=modeIcon(current);
+  node.icon=ico;
+  node.append(ico,document.createTextNode(text));
   if(mode.id&&!node.receipt&&node.after){
     const receipt=document.createElement('button');
     receipt.className='pr-inline';receipt.type='button';
@@ -440,12 +460,11 @@ function paintMode(mode){
     node.receipt.textContent=mode.label||t('Veure la feina','View task');
   }
   if(node.classList?.contains('pr-mode')){
-    node.title=t('Mode de treball','Work mode')+' · '+node.textContent;
+    node.title=t('Mode de treball','Work mode')+' · '+modeHelp(mode);
     node.setAttribute('aria-label',node.title);
     return;
   }
-  node.title=mode.enabled?t('Feina independent · Veure a Feina → Persistent · Clica per tornar a Normal','Independent task · See Work → Persistent · Click for Normal'):
-    mode.inline?t('Continua al fil · Clica per passar a Objectiu','Stay in thread · Click for Goal'):t('Canvia el mode','Change mode');
+  node.title=modeHelp(mode)+(current==='normal'?t(' · Clica per canviar el mode',' · Click to change mode'):t(' · Clica per tornar a Normal',' · Click for Normal'));
 }
 function updateChatTasks(tasks){
   for(const mode of chatModes.values()){

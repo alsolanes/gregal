@@ -181,6 +181,18 @@ class CodiDrawerTest {
         ui.runOnIdle { assertTrue(mode()?.enabled == false && mode()?.inline == false) }
     }
 
+    @Test fun theWindModeIconNamesTheActiveMode() {
+        val vm = vm()
+        val key = "wind:ada:1"
+        ui.setContent { MaterialTheme { PersistentHint(vm, key, "ca") } }
+        ui.onNodeWithContentDescription("Normal · Treballa en aquest fil").performClick()
+        ui.runOnIdle { assertTrue(vm.inlineMode(key)) }
+        ui.onNodeWithContentDescription("Persistent · Continua al fil").performClick()
+        ui.runOnIdle { assertTrue(vm.persistentChats.value.values.single().enabled) }
+        ui.onNodeWithContentDescription("Objectiu · Feina independent a Feina").performClick()
+        ui.runOnIdle { assertTrue(vm.persistentChats.value.values.single().let { !it.enabled && !it.inline }) }
+    }
+
     @Test fun persistentCommandTogglesOnlyThisConversation() {
         val vm = vm()
         var consumed = 0

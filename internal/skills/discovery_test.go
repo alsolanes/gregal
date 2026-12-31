@@ -168,6 +168,15 @@ func TestPersistentWindDiscovery(t *testing.T) {
 	}
 }
 
+func TestModeIconDiscovery(t *testing.T) {
+	for _, q := range []string{"Quina icona em diu quin mode està actiu als Vents?", "Which mode is active in the composer icons?"} {
+		b := ProductBrief(q)
+		if !strings.Contains(b, "gregal-persistent:") || !strings.Contains(b, "icona") || !strings.Contains(b, "tooltip") {
+			t.Errorf("missing mode icon guide for %q: %s", q, b)
+		}
+	}
+}
+
 func TestWindImportCatalogDiscovery(t *testing.T) {
 	for _, q := range []string{"Quantes skills d’Hermes puc importar de cop?", "Can I import skills from a large Hermes library?", "Com selecciono un lot de skills d’Hermes?", "Com puc revisar una skill d’Hermes abans d’importar-la a Android?"} {
 		if b := ProductBrief(q); !strings.Contains(b, "gregal-importacio:") || !strings.Contains(b, "8 MiB") || !strings.Contains(b, "Selecciona un lot") || !strings.Contains(b, "Desmarca-ho tot") {

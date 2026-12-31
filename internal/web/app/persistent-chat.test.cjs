@@ -5,7 +5,8 @@ test('persistent is a thread-local toggle, uses server limits and never posts th
   const calls=[];
   let windDrafts=true;
   global.document={documentElement:{lang:'ca'},hidden:true,addEventListener(){},getElementById(){return null;},
-    createElement(){return {isConnected:true,remove(){this.isConnected=false;}};}};
+    createElement(){return {isConnected:true,dataset:{},replaceChildren(){},append(){},setAttribute(){},remove(){this.isConnected=false;}};},
+    createTextNode(s){return s;}};
   global.window={gregal:{api:async(url,options)=>{
     const payload=options?.body&&JSON.parse(options.body);calls.push({url,payload});
     return {ok:true,json:async()=>payload?{id:'one'}:{
@@ -48,7 +49,8 @@ test('persistent is a thread-local toggle, uses server limits and never posts th
   assert.equal(calls[1].payload.autoRecover,true);
   assert.equal(input.value,'');
   send('/goal');
-  assert.equal(input.node.textContent,'Normal');
+  assert.equal(input.node.dataset.mode,'normal');
+  assert.match(input.node.title,/Normal/);
   assert.equal(send('normal'),false);
   send('/goal','code:abc');send('build','code:abc');
   await new Promise(resolve=>setImmediate(resolve));
@@ -60,7 +62,7 @@ test('persistent is a thread-local toggle, uses server limits and never posts th
   chat.mount(input,'wind:group',false);
   assert.equal(send('/persistent','wind:group'),true);
   assert.equal(chat.active('wind:group'),false);
-  assert.match(input.node.textContent,/privat/);
+  assert.match(input.node.title,/privat/);
   chat.inherit('wind:new');
   assert.equal(chat.active('wind:new'),true);
   const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -71,7 +73,7 @@ test('persistent is a thread-local toggle, uses server limits and never posts th
   send('/goal');
   start();
   chat.mount(input,'wind:ona');
-  assert.equal(input.node.textContent,'Normal');
+  assert.equal(input.node.dataset.mode,'normal');
   chat.mount(input,'wind:ada');
   await tick();
   assert.equal(calls.length,5,'switching away and back invalidates a pending request');
@@ -85,12 +87,12 @@ test('persistent is a thread-local toggle, uses server limits and never posts th
   start(()=>attachments);attachments=true;
   await tick();
   assert.equal(calls.length,7);
-  assert.match(input.node.textContent,/adjunts/);
+  assert.match(input.node.title,/adjunts/);
   windDrafts=false;
   start();
   await tick();
   assert.equal(calls.length,8);
-  assert.match(input.node.textContent,/Actualitza/);
+  assert.match(input.node.title,/Actualitza/);
   assert.equal(input.value,'fes el resum');
   windDrafts=true;
   start();start();await tick();
@@ -98,4 +100,32 @@ test('persistent is a thread-local toggle, uses server limits and never posts th
   assert.equal(calls[9].payload.wind,'ada');
   assert.equal(calls[9].payload.spec.task,'fes el resum');
   assert.equal(input.value,'');
+});
+
+test('the mode button shows an icon per state and names the active mode in its tooltip',async t=>{
+  global.document={documentElement:{lang:'ca'},hidden:true,addEventListener(){},getElementById(){return null;},
+    createElement(){return {isConnected:true,dataset:{},innerHTML:'',remove(){this.isConnected=false;},setAttribute(){},append(...kids){this.icon=kids[0];},replaceChildren(){}};},
+    createTextNode(s){return s;}};
+  global.window={gregalIcon:name=>'<svg data-icon="'+name+'"></svg>'};
+  t.after(()=>{delete global.window;delete global.document;});
+  await import('./persistent.js?icons');
+  const chat=window.gregalPersistentChat;
+  const tools={prepend(node){this.node=node;}};
+  const input={value:'',isConnected:true,closest(){return {querySelector(){return tools;}};},before(){},dispatchEvent(){}};
+  chat.mount(input,'wind:ada','draft');
+  const node=tools.node;
+  const html=()=>node.icon.innerHTML;
+  assert.equal(node.dataset.mode,'normal');
+  assert.match(node.title,/Normal/);
+  assert.match(html(),/data-icon="modeNormal"/);
+  chat.send(Object.assign(input,{value:'/persistent'}),'wind:ada','draft',false,null,'ada');
+  assert.equal(node.dataset.mode,'persistent');
+  assert.match(node.title,/Persistent/);
+  assert.match(html(),/data-icon="modePersistent"/);
+  chat.send(Object.assign(input,{value:'/goal'}),'wind:ada','draft',false,null,'ada');
+  assert.equal(node.dataset.mode,'goal');
+  assert.match(node.title,/Objectiu/);
+  assert.match(html(),/data-icon="modeGoal"/);
+  chat.send(Object.assign(input,{value:'/normal'}),'wind:ada','draft',false,null,'ada');
+  assert.equal(node.dataset.mode,'normal');
 });
