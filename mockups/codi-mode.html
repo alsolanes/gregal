@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Codi · capçalera i integració a l'app (Android)</title>
+<style>
+@font-face{font-family:"Cala";src:url("../internal/web/app/fonts/cala-400.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Cala";src:url("../internal/web/app/fonts/cala-500.woff2") format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Cala";src:url("../internal/web/app/fonts/cala-600.woff2") format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Cala";src:url("../internal/web/app/fonts/cala-700.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Plex Mono";src:url("../internal/web/app/fonts/plex-mono-400.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Plex Mono";src:url("../internal/web/app/fonts/plex-mono-500.woff2") format("woff2");font-weight:500;font-display:swap}
+:root{--font:"Cala","Inter","Segoe UI",system-ui,sans-serif;--mono:"Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-font-smoothing:antialiased}
+body{font-family:var(--font);background:#E8ECED;color:#0D1417;padding-bottom:40px}
+button{font:inherit;color:inherit;background:none;border:0}
+.page-head{max-width:1400px;margin:0 auto;padding:34px 24px 10px;display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
+.page-head .brand{width:42px;height:42px;border-radius:13px;background:linear-gradient(140deg,#5146B7,#2E2A73);display:grid;place-items:center;color:#fff;font-weight:700;font-size:17px;letter-spacing:-.04em;box-shadow:0 6px 16px rgba(81,70,183,.25)}
+.page-head h1{font-size:30px;line-height:1.1;font-weight:600;letter-spacing:-.025em}
+.page-head p{font-size:13.5px;color:#4A575D;margin-top:5px}
+.page-head .meta{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chiphead{font-size:12px;font-weight:500;color:#5146B7;background:#ECEAFA;border:1px solid #DCD8F4;border-radius:999px;padding:5px 11px}
+.sec{max-width:1400px;margin:20px auto;background:#fff;border:1px solid #D9E1E3;border-radius:20px;padding:28px 30px 32px;box-shadow:0 1px 2px rgba(13,20,23,.03)}
+.sec-head{display:flex;align-items:center;gap:12px;margin-bottom:7px}
+.sec-num{font:500 12px var(--mono);color:#5146B7;background:#ECEAFA;border-radius:6px;padding:3px 7px}
+.sec h2{font-size:23px;font-weight:600;letter-spacing:-.015em}
+.sec-intro{color:#4A575D;font-size:14px;line-height:1.55;max-width:920px;margin-bottom:22px}
+.row{display:flex;gap:34px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;align-items:center;gap:12px}
+.cap{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#0D1417;min-height:22px}
+.tag{font-size:11px;font-weight:600;letter-spacing:.02em;border-radius:999px;padding:3px 8px}
+.tag.now{background:#F1F3F4;color:#4A575D;border:1px solid #E0E5E7}
+.tag.rec{background:#E6EEF8;color:#245C9E}
+.tag.alt{background:#F1EEFC;color:#5146B7}
+.note{width:390px;font-size:13px;line-height:1.5;color:#364247;background:#F7F9F9;border:1px solid #E2E8EA;border-radius:12px;padding:12px 14px}
+.note h4{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#5B666B;font-weight:600;margin-bottom:6px}
+.note ul{padding-left:16px}
+.note li{margin:3px 0}
+.note.pro li::marker{color:#245C9E}
+.note.con li::marker{color:#B4674F}
+.note .verdict{margin-top:9px;padding:8px 10px;border-radius:8px;background:#EEF3F7;color:#253036;font-size:12.5px}
+
+/* ---------- telèfon Codi ---------- */
+.phone{width:390px;height:844px;border-radius:34px;overflow:hidden;display:flex;flex-direction:column;position:relative;flex:none;
+ background:var(--page);color:var(--text);box-shadow:0 0 0 1px rgba(13,20,23,.10),0 0 0 7px #121618,0 0 0 8px #2E3436,0 26px 55px -18px rgba(4,25,28,.36)}
+.phone.short{height:740px}
+.phone.light,.ctx.light{
+ --page:#FFFFFF;--surface:#FFFFFF;--hi:#E3E8EA;--soft:#E3E8EA;--ink:#0D1417;--text:#1B2428;--muted:#4A575D;--faint:#4E5B61;
+ --accent:#245C9E;--on-accent:#FFFFFF;--codi:#5146B7;--codi-bg:#E5E7F7;--green:#2D6A3F;--red:#B0283F;
+ --line:rgba(13,20,23,.12);--lineHi:rgba(13,20,23,.24);
+ --code-bg:#EEF2F4;--code-border:rgba(13,20,23,.10);--inline-bg:#E8EDF0;--inline-border:rgba(13,20,23,.08);
+ --kw:#855614;--str:#2D6A3F;--num:#A3461C;--com:#4E5B61;--fn:#1F5A85;--ty:#6B3FC7;--op:#4A575D;--nm:#1B2428;
+ --seg-bg:#E3E8EA;--seg-thumb:#E5E7F7;--seg-ink:#5146B7;
+}
+.phone.dark,.ctx.dark{
+ --page:#0D1417;--surface:#151F24;--hi:#1C282E;--soft:#1C282E;--ink:#F3F5F4;--text:#D9DEDF;--muted:#95A2A8;--faint:#8A989F;
+ --accent:#7FB2E5;--on-accent:#0D1417;--codi:#B4B3FF;--codi-bg:rgba(180,179,255,.15);--green:#7FCF9E;--red:#F08A8A;
+ --line:rgba(154,169,176,.16);--lineHi:rgba(154,169,176,.26);
+ --code-bg:#10181C;--code-border:rgba(154,169,176,.18);--inline-bg:rgba(255,255,255,.08);--inline-border:rgba(154,169,176,.16);
+ --kw:#E0A458;--str:#7FCF9E;--num:#F29A74;--com:#8A989F;--fn:#8FBBD9;--ty:#C3ACF5;--op:#95A2A8;--nm:#D9DEDF;
+ --seg-bg:#1C282E;--seg-thumb:#272634;--seg-ink:#B4B3FF;
+}
+.ctx{background:var(--page);color:var(--text);border-radius:12px;padding:12px}
+.ic{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ic.sm{width:15px;height:15px}
+.status{height:28px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:5px 20px 0;font-size:12px;font-weight:600;color:var(--ink)}
+.stat-icons{display:flex;align-items:center;gap:5px}
+.stat-icons .bars{display:flex;align-items:flex-end;gap:1.5px;height:10px}
+.stat-icons .bars i{width:2.5px;background:currentColor;border-radius:1px;display:block}
+.stat-icons .bars i:nth-child(1){height:4px}.stat-icons .bars i:nth-child(2){height:6px}.stat-icons .bars i:nth-child(3){height:8px}.stat-icons .bars i:nth-child(4){height:10px}
+.stat-icons .bat{width:17px;height:9px;border:1.5px solid currentColor;border-radius:3px;position:relative;opacity:.9}
+.stat-icons .bat::before{content:"";position:absolute;inset:1.5px;right:4px;background:currentColor;border-radius:1px}
+.stat-icons .bat::after{content:"";position:absolute;right:-3.5px;top:2px;width:2px;height:4px;background:currentColor;border-radius:0 1px 1px 0}
+.p-body{flex:1;min-height:0;position:relative}
+
+/* capçalera actual (Ara) */
+.oldbar{flex:none;height:52px;display:flex;align-items:center;padding:0 4px;position:relative}
+.oldbar .ib{width:48px;height:48px;display:grid;place-items:center;color:var(--ink);flex:none}
+.oldbar .title{font-size:16px;font-weight:600;color:var(--ink);letter-spacing:-.01em;margin-left:8px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oldbar .sub{display:block;font:400 11.5px var(--mono);color:var(--muted)}
+.hairline{height:1px;background:var(--lineHi);flex:none;opacity:.6}
+
+/* capçalera proposta: flotant, igual que Vents */
+.p-head{flex:none;display:flex;align-items:center;gap:6px;padding:3px 8px 9px;position:relative;z-index:2}
+.pbtn{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;flex:none;padding:0}
+.hp{flex:1;min-width:0;height:50px;border-radius:999px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;text-align:left}
+.cmark{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--codi-bg);color:var(--codi);font:600 13px var(--mono)}
+.hp-t{min-width:0;display:flex;flex-direction:column;line-height:1.15}
+.hp-t b{font-size:16px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hp-t small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;display:flex;align-items:center;gap:4px}
+.hp-t small .mode{color:var(--codi);font-weight:600}
+.hp-t small .mono{font-family:var(--mono);font-size:11.5px}
+.hp .chev{color:var(--faint);width:16px;height:16px;flex:none;margin-left:auto;margin-right:3px}
+
+/* variant B: commutador visible + fila projecte */
+.bhead{flex:none;padding:4px 8px 8px;display:flex;flex-direction:column;gap:8px}
+.brow1{display:flex;align-items:center;gap:8px}
+.brow1 .sp{flex:1}
+.brow2{display:flex;align-items:center;gap:8px;padding:0 6px 0 8px;min-height:36px}
+.brow2 .folder{color:var(--muted);width:17px;height:17px}
+.brow2 .pname{font-size:14.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow2 .branch{font:400 11.5px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px;background:var(--surface);white-space:nowrap}
+.brow2 .sp{flex:1}
+.brow2 .mini{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--ink);border:1px solid var(--line);background:var(--surface)}
+.seg{display:flex;align-items:center;background:var(--seg-bg);border-radius:999px;padding:3px;gap:2px;height:44px}
+.seg .opt{display:flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:999px;font-size:14px;font-weight:500;color:var(--muted);white-space:nowrap}
+.seg .opt.on{background:var(--seg-thumb);color:var(--ink);font-weight:600;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--codi) 18%,transparent)}
+.seg .opt.on .ico{color:var(--codi)}
+
+/* variant C: barra d'eines de projecte */
+.toolbar{flex:none;display:flex;align-items:center;gap:8px;padding:5px 8px 10px}
+.toolbar .proj{display:flex;align-items:center;gap:9px;min-width:0;flex:1;padding-left:4px}
+.toolbar .pmeta{min-width:0;display:flex;flex-direction:column;line-height:1.15}
+.toolbar .pmeta b{font-size:15.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toolbar .pmeta small{font:400 11.5px var(--mono);color:var(--muted);margin-top:2px;display:flex;align-items:center;gap:5px}
+.toolbar .badge{font:600 9.5px var(--font);letter-spacing:.03em;text-transform:uppercase;color:var(--codi);background:var(--codi-bg);border-radius:4px;padding:1px 5px}
+
+.thread{position:absolute;inset:0;padding:8px 16px 136px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.short .thread{padding-bottom:132px}
+.msg-u{align-self:flex-end;max-width:86%;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.bub{background:var(--soft);color:var(--ink);padding:10px 14px;border-radius:20px 20px 8px 20px;font-size:16px;line-height:22px}
+.msg-a{display:flex;flex-direction:column;gap:10px;font-size:16px;line-height:23px;color:var(--text)}
+.msg-a p{margin:0}
+.inl{font:500 .86em/1.3 var(--mono);background:var(--inline-bg);border:1px solid var(--inline-border);border-radius:5px;padding:1px 5px;color:var(--ink);white-space:nowrap}
+.cur-inl{font:400 .88em/1.3 var(--mono);background:var(--hi);border-radius:3px;padding:1px 4px;color:var(--ink);white-space:nowrap}
+
+/* codi */
+.cw{background:var(--code-bg);border:1px solid var(--code-border);border-radius:16px;overflow:hidden}
+.cw-head{height:34px;display:flex;align-items:center;gap:8px;padding:0 6px 0 14px}
+.cw-lang{display:inline-flex;align-items:center;gap:6px;font:500 11.5px var(--mono);color:var(--muted)}
+.cw-lang .dot{width:7px;height:7px;border-radius:50%;background:var(--codi);display:inline-block}
+.cw-head .sp{flex:1}
+.copybtn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px;border-radius:7px;color:var(--muted);font-size:12px;font-weight:500}
+.copybtn .ic{width:14px;height:14px}
+.cw-code{font:400 13px/20px var(--mono);color:var(--nm);padding:2px 14px 12px;white-space:pre;overflow:hidden}
+.tok-kw{color:var(--kw)}.tok-str{color:var(--str)}.tok-num{color:var(--num)}.tok-com{color:var(--com)}.tok-fn{color:var(--fn)}.tok-ty{color:var(--ty)}.tok-op{color:var(--op)}.tok-nm{color:var(--nm)}
+/* codi actual sense sintaxi */
+.cw-cur{background:var(--hi);border-radius:16px;padding:0 0 12px;overflow:hidden}
+.cw-cur .cw-head{height:36px}
+.cw-cur pre{font:400 13px/20px var(--mono);color:var(--ink);padding:2px 18px 2px;white-space:pre;overflow:hidden}
+
+/* compositor Codi */
+.cdock{position:absolute;left:0;right:0;bottom:0;padding:10px 16px 16px;background:linear-gradient(transparent,var(--page) 18%)}
+.ccomposer{border:1px solid var(--lineHi);border-radius:24px;background:var(--surface);padding:13px 12px 10px 14px;box-shadow:0 6px 18px -8px rgba(13,20,23,.12)}
+.ccomposer .cph{font-size:17px;line-height:24px;color:var(--muted);padding:0 2px 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ccontrols{display:flex;align-items:center;gap:7px}
+.ccontrols .plus{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--muted);flex:none}
+.cpill{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 10px;border-radius:999px;border:1px solid var(--line);font-size:13.5px;font-weight:500;color:var(--text);background:var(--surface);white-space:nowrap}
+.cpill .ic{width:14px;height:14px;color:var(--muted)}
+.cpill .chev{width:14px;height:14px;color:var(--faint)}
+.ccontrols .sp{flex:1}
+.csend{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--hi);color:var(--faint);flex:none}
+.csend.on{background:var(--codi);color:#fff}
+.dark .csend.on{color:#14112B}
+
+/* full de projecte */
+.sheet-scrim{position:absolute;inset:0;background:rgba(4,10,12,.38);z-index:3}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:24px 24px 0 0;padding:8px 0 18px;z-index:4;box-shadow:0 -18px 40px rgba(4,10,12,.18)}
+.grab{width:38px;height:4px;border-radius:2px;background:var(--lineHi);margin:2px auto 12px}
+.sheet-h{display:flex;align-items:center;gap:10px;padding:0 18px 12px}
+.sheet-h .cmark{width:36px;height:36px;border-radius:10px}
+.sheet-h b{display:block;font-size:17px;font-weight:600;color:var(--ink)}
+.sheet-h small{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+.sheet-sec{font-size:11.5px;color:var(--faint);padding:8px 20px 4px;font-weight:500}
+.srow{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 18px;color:var(--text);font-size:14.5px}
+.srow .ic{color:var(--muted);width:19px;height:19px;flex:none}
+.srow .x{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow .when{font-size:11.5px;color:var(--faint);white-space:nowrap}
+.srow.on{background:color-mix(in srgb,var(--codi) 9%,transparent);color:var(--ink);font-weight:600}
+.srow.on .ic{color:var(--codi)}
+.sheet-foot{padding:12px 16px 0;border-top:1px solid var(--line);margin-top:8px;display:flex;align-items:center;justify-content:center}
+
+/* peces */
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}
+.tile{background:#F7F9F9;border:1px solid #E1E7E9;border-radius:14px;padding:14px 15px 15px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.tile h3{font-size:14px;font-weight:600;color:#0D1417;display:flex;align-items:center;gap:8px}
+.tile h3 .n{font:500 10.5px var(--mono);color:#5146B7;background:#ECEAFA;border-radius:5px;padding:2px 5px}
+.tile p{font-size:12.5px;line-height:1.5;color:#4A575D}
+.tile .sample{background:#fff;border:1px solid #E2E8EA;border-radius:11px;padding:10px 11px}
+.hstrip{display:flex;align-items:center;gap:6px}
+.hstrip .pbtn{width:38px;height:38px}
+.hstrip .pbtn .ic{width:17px;height:17px}
+.hstrip .hp{height:42px;padding:3px 10px 3px 3px;width:auto;flex:1}
+.hstrip .cmark{width:34px;height:34px;font-size:11px}
+.hstrip .hp-t b{font-size:14px}
+.hstrip .hp-t small{font-size:11px}
+.hstrip .cpill{height:30px;font-size:12px;padding:0 8px}
+.dimline{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #E7ECEE;font:500 11.5px var(--mono);color:#4A575D}
+.dimline:last-child{border:0}
+.dimline b{color:#0D1417;font:600 12px var(--font)}
+.statelist{display:flex;flex-wrap:wrap;gap:6px}
+.statelist span{font-size:11.5px;border:1px solid #DFE5E8;border-radius:999px;padding:3px 9px;background:#fff;color:#364247}
+.statelist span.bad{border-color:#EDC9C9;background:#FBF1F1;color:#8D2B2B}
+.impl{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.impl .box{border:1px solid #E1E7E9;border-radius:12px;padding:14px 16px;background:#F8FAFA}
+.impl h3{font-size:14px;font-weight:600;margin-bottom:6px}
+.impl p,.impl li{font-size:13px;line-height:1.55;color:#3A464B}
+.impl ul{padding-left:16px;margin-top:4px}
+.impl li{margin:4px 0}
+.impl code{font:500 12px var(--mono);background:#EAEFF1;border-radius:4px;padding:1px 4px;color:#143D48}
+footer{max-width:1400px;margin:16px auto 0;padding:0 24px;font-size:12px;color:#5B666B;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+body.only header.page-head,body.only footer{display:none}
+body.only .sec{display:none;margin:22px auto}
+body.only .sec.on{display:block}
+@media(max-width:1200px){.tiles{grid-template-columns:1fr 1fr}.impl{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <div class="brand">&lt;/&gt;</div>
+  <div>
+    <h1>Mode Codi · una capçalera de casa</h1>
+    <p>Maquetes per a Android · treure la fletxa enrere de web externa i integrar Codi a Gregal</p>
+  </div>
+  <div class="meta"><span class="chiphead">Proposta de disseny</span><span class="chiphead">Clar + fosc</span></div>
+</header>
+
+<!-- ===================== 1 · ABANS I DESPRÉS ===================== -->
+<section class="sec" data-sec="1">
+  <div class="sec-head"><span class="sec-num">01</span><h2>Abans i després de la capçalera de Codi</h2></div>
+  <p class="sec-intro">Avui, en obrir una conversa de Codi, la primera cosa que es veu és una <b>fletxa enrere</b> en una barra fixa amb filet: el patró d’un navegador o d’una web dins l’app. La proposta la substitueix per la mateixa capçalera flotant que ja fa servir Vents, amb una píndola de projecte que diu on ets i que porta als xats i a la portada de Codi.</p>
+  <div class="row">
+    <div class="col">
+      <div class="cap">Ara <span class="tag now">CodiTopBar</span></div>
+      <div class="phone light">
+        <div class="status"><span>9:41</span><span class="stat-icons"><span class="bars"><i></i><i></i><i></i><i></i></span><span class="bat"></span></span></div>
+        <div class="oldbar">
+          <span class="ib"><svg class="ic" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></span>
+          <div class="title">Codi</div>
+          <span class="ib"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+          <span class="ib"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></span>
+        </div>
+        <div class="hairline"></div>
+        <div class="p-body"><div class="thread">
+          <div class="msg-u"><div class="bub">Per què falla el login amb tokens caducats?</div></div>
+          <div class="msg-a">
+            <p>El middleware compara <span class="cur-inl">exp</span> amb l’hora local sense marge. He afegit 30 s de tolerància a <span class="cur-inl">auth/token.go</span> i un test que ho cobreix.</p>
+            <div class="cw-cur">
+              <div class="cw-head"><span class="cw-lang"><span class="dot" style="background:var(--faint)"></span>go</span><span class="sp"></span><span class="copybtn"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>Copia</span></div>
+<pre>if now.After(exp.Add(30 * time.Second)) {
+    return ErrExpired
+}</pre>
+            </div>
+            <p>Els tests passen.</p>
+          </div>
+          <div class="msg-u"><div class="bub">Perfecte, fes-ne el commit</div></div>
+        </div>
+        <div class="cdock"><div class="ccomposer"><div class="cph">Explica què vols fer…</div><div class="ccontrols"><span class="plus"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="cpill"><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Edita sol<svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span><span class="cpill">Gregal<svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span><span class="sp"></span><span class="csend"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div></div></div>
+        </div>
+      </div>
+      <div class="note con">
+        <h4>Per què sembla una web externa</h4>
+        <ul>
+          <li>La <b>fletxa enrere</b> és la primera icona: és el patró d’un WebView o d’una pàgina oberta, no d’un mode de l’app.</li>
+          <li>Barra fixa de 52 dp amb filet a tot l’ample: trenca la capçalera flotant de Vents (botons rodons, píndola central, sense línia).</li>
+          <li>El títol només diu «Codi» o el projecte, sense branca ni pertinença al mode; la resta de context queda amagada.</li>
+          <li>Desapareixen el commutador Vents | Codi i el calaix: l’única sortida visible és enrere.</li>
+          <li>El filet i els botons plans fan que Codi sembli una mini-app enganxada a dins de Gregal.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">Proposta A · Píndola flotant de casa <span class="tag rec">Recomanada</span></div>
+      <div class="phone light">
+        <div class="status"><span>9:41</span><span class="stat-icons"><span class="bars"><i></i><i></i><i></i><i></i></span><span class="bat"></span></span></div>
+        <div class="p-head">
+          <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h11"/></svg></button>
+          <button class="hp">
+            <span class="cmark">&lt;/&gt;</span>
+            <span class="hp-t"><b>botiga</b><small><span class="mode">Codi</span> · <span class="mono">main</span></small></span>
+            <svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+          <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></button>
+        </div>
+        <div class="p-body"><div class="thread">
+          <div class="msg-u"><div class="bub">Per què falla el login amb tokens caducats?</div></div>
+          <div class="msg-a">
+            <p>El middleware compara <span class="inl">exp</span> amb l’hora local sense marge. He afegit 30 s de tolerància a <span class="inl">auth/token.go</span> i un test que ho cobreix.</p>
+            <div class="cw">
+              <div class="cw-head"><span class="cw-lang"><span class="dot"></span>go</span><span class="sp"></span><button class="copybtn"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>Copia</button></div>
+<pre class="cw-code"><span class="tok-kw">if</span> now.<span class="tok-fn">After</span>(exp.<span class="tok-fn">Add</span>(<span class="tok-num">30</span> <span class="tok-op">*</span> time.Second)) <span class="tok-op">{</span>
+    <span class="tok-kw">return</span> ErrExpired
+<span class="tok-op">}</span></pre>
+            </div>
+            <p>Els tests passen.</p>
+          </div>
+          <div class="msg-u"><div class="bub">Perfecte, fes-ne el commit</div></div>
+        </div>
+        <div class="cdock"><div class="ccomposer"><div class="cph">Explica què vols fer…</div><div class="ccontrols"><span class="plus"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="cpill"><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Edita sol<svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span><span class="cpill">Gregal<svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span><span class="sp"></span><span class="csend"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div></div></div>
+        </div>
+      </div>
+      <div class="note pro">
+        <h4>Què canvia</h4>
+        <ul>
+          <li>Mateixa geometria que la capçalera de Vents: botons rodons de 46 dp i píndola central de 50 dp, sense filet.</li>
+          <li>La fletxa passa a ser <b>☰</b> (calaix amb Vents | Codi i projectes); la píndola <b>botiga · Codi · main</b> obre els xats del projecte i la portada de Codi.</li>
+          <li>L’accent violeta de Codi només és a la icona <code>&lt;/&gt;</code> i al mot «Codi»; la resta és la capçalera de casa.</li>
+          <li>El fil llisca per sota i es difumina; el gest del sistema continua tornant enrere.</li>
+        </ul>
+        <div class="verdict">La sensació és «soc dins Gregal, en mode Codi», no «he obert una web des de Gregal».</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2 · TRES DIRECCIONS ===================== -->
+<section class="sec" data-sec="2">
+  <div class="sec-head"><span class="sec-num">02</span><h2>Tres maneres de resoldre la capçalera</h2></div>
+  <p class="sec-intro">Totes treuen la fletxa enrere i mantenen la tornada amb el gest del sistema. Canvien quant de Codi es veu a la capçalera i quant espai ocupa.</p>
+  <div class="row" style="gap:26px">
+    <div class="col">
+      <div class="cap">A · Píndola flotant <span class="tag rec">Recomanada</span></div>
+      <div class="phone light short">
+        <div class="status"><span>9:41</span><span class="stat-icons"><span class="bars"><i></i><i></i><i></i><i></i></span><span class="bat"></span></span></div>
+        <div class="p-head">
+          <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h11"/></svg></button>
+          <button class="hp"><span class="cmark">&lt;/&gt;</span><span class="hp-t"><b>botiga</b><small><span class="mode">Codi</span> · <span class="mono">main</span></small></span><svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+          <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></button>
+        </div>
+        <div class="p-body"><div class="thread">
+          <div class="msg-u"><div class="bub">Per què falla el login amb tokens caducats?</div></div>
+          <div class="msg-a">
+            <p>El middleware compara <span class="inl">exp</span> amb l’hora local sense marge. He afegit 30 s de tolerància a <span class="inl">auth/token.go</span> i un test que ho cobreix.</p>
+            <div class="cw">
+              <div class="cw-head"><span class="cw-lang"><span class="dot"></span>go</span><span class="sp"></span><button class="copybtn"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>Copia</button></div>
+<pre class="cw-code"><span class="tok-kw">if</span> now.<span class="tok-fn">After</span>(exp.<span class="tok-fn">Add</span>(<span class="tok-num">30</span> <span class="tok-op">*</span> time.Second)) <span class="tok-op">{</span>
+    <span class="tok-kw">return</span> ErrExpired
+<span class="tok-op">}</span></pre>
+            </div>
+            <p>Els tests passen.</p>
+          </div>
+        </div>
+        <div class="cdock"><div class="ccomposer"><div class="cph">Explica què vols fer…</div><div class="ccontrols"><span class="plus"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="cpill"><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Edita sol<svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span><span class="cpill">Gregal<svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span><span class="sp"></span><span class="csend"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div></div></div></div>
+      </div>
+      <div class="note pro" style="width:390px">
+        <ul>
+          <li>Consistència total amb Vents; capçalera lleugera i flotant.</li>
+          <li>El nom del projecte i la branca són a la píndola; l’acció de tornar és el gest o la píndola.</li>
+          <li>☰ obre el calaix amb Vents | Codi; ⋯ queda per a les accions del projecte (Desfés, GitHub…).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">B · Commutador Vents | Codi visible <span class="tag alt">Més explícit</span></div>
+      <div class="phone light short">
+        <div class="status"><span>9:41</span><span class="stat-icons"><span class="bars"><i></i><i></i><i></i><i></i></span><span class="bat"></span></span></div>
+        <div class="bhead">
+          <div class="brow1">
+            <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h11"/></svg></button>
+            <span class="sp"></span>
+            <div class="seg">
+              <span class="opt"><svg class="ic sm ico" viewBox="0 0 24 24"><path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1"/><circle cx="9.5" cy="7" r="3.2"/><path d="M21 19v-1a4 4 0 0 0-3-3.9M16 4.2a3.2 3.2 0 0 1 0 6.2"/></svg>Vents</span>
+              <span class="opt on"><svg class="ic sm ico" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Codi</span>
+            </div>
+            <span class="sp"></span>
+            <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div>
+          <div class="brow2">
+            <svg class="ic folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <span class="pname">botiga</span>
+            <span class="branch">main</span>
+            <span class="sp"></span>
+            <button class="mini"><svg class="ic sm" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+          </div>
+        </div>
+        <div class="p-body"><div class="thread">
+          <div class="msg-u"><div class="bub">Per què falla el login amb tokens caducats?</div></div>
+          <div class="msg-a">
+            <p>El middleware compara <span class="inl">exp</span> amb l’hora local sense marge. He afegit 30 s de tolerància a <span class="inl">auth/token.go</span> i un test que ho cobreix.</p>
+            <div class="cw">
+              <div class="cw-head"><span class="cw-lang"><span class="dot"></span>go</span><span class="sp"></span><button class="copybtn"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>Copia</button></div>
+<pre class="cw-code"><span class="tok-kw">if</span> now.<span class="tok-fn">After</span>(exp.<span class="tok-fn">Add</span>(<span class="tok-num">30</span> <span class="tok-op">*</span> time.Second)) <span class="tok-op">{</span>
+    <span class="tok-kw">return</span> ErrExpired
+<span class="tok-op">}</span></pre>
+            </div>
+            <p>Els tests passen.</p>
+          </div>
+        </div>
+        <div class="cdock"><div class="ccomposer"><div class="cph">Explica què vols fer…</div><div class="ccontrols"><span class="plus"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="cpill"><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Edita sol<svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span><span class="cpill">Gregal<svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span><span class="sp"></span><span class="csend"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div></div></div></div>
+      </div>
+      <div class="note con" style="width:390px">
+        <ul>
+          <li>El commutador fa evident que Codi és un mode de la mateixa app, com a la portada.</li>
+          <li>El projecte i la branca queden en una segona fila prima; el xat perd uns 40 dp més de pantalla.</li>
+          <li>Més càrrega visual i dos grups de controls competint; el commutador ja és al calaix.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">C · Barra d’eines de projecte <span class="tag now">Més d’eina</span></div>
+      <div class="phone light short">
+        <div class="status"><span>9:41</span><span class="stat-icons"><span class="bars"><i></i><i></i><i></i><i></i></span><span class="bat"></span></span></div>
+        <div class="toolbar">
+          <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h11"/></svg></button>
+          <button class="proj">
+            <span class="cmark" style="width:34px;height:34px;border-radius:10px;font-size:11px">&lt;/&gt;</span>
+            <span class="pmeta"><b>botiga</b><small><span class="badge">Codi</span> main</small></span>
+          </button>
+          <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+          <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></button>
+        </div>
+        <div class="p-body"><div class="thread">
+          <div class="msg-u"><div class="bub">Per què falla el login amb tokens caducats?</div></div>
+          <div class="msg-a">
+            <p>El middleware compara <span class="inl">exp</span> amb l’hora local sense marge. He afegit 30 s de tolerància a <span class="inl">auth/token.go</span> i un test que ho cobreix.</p>
+            <div class="cw">
+              <div class="cw-head"><span class="cw-lang"><span class="dot"></span>go</span><span class="sp"></span><button class="copybtn"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>Copia</button></div>
+<pre class="cw-code"><span class="tok-kw">if</span> now.<span class="tok-fn">After</span>(exp.<span class="tok-fn">Add</span>(<span class="tok-num">30</span> <span class="tok-op">*</span> time.Second)) <span class="tok-op">{</span>
+    <span class="tok-kw">return</span> ErrExpired
+<span class="tok-op">}</span></pre>
+            </div>
+            <p>Els tests passen.</p>
+          </div>
+        </div>
+        <div class="cdock"><div class="ccomposer"><div class="cph">Explica què vols fer…</div><div class="ccontrols"><span class="plus"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="cpill"><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Edita sol<svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span><span class="cpill">Gregal<svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span><span class="sp"></span><span class="csend"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div></div></div></div>
+      </div>
+      <div class="note con" style="width:390px">
+        <ul>
+          <li>Capçalera d’eina compacta, alineada a l’esquerra: guanya espai per a noms de projecte llargs.</li>
+          <li>La píndola desapareix; el projecte es toca directament. L’accent Codi queda en una etiqueta petita.</li>
+          <li>S’allunya una mica de la capçalera de Vents; útil si Codi ha de semblar una eina pròpia.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3 · NAVEGACIÓ I FOSC ===================== -->
+<section class="sec" data-sec="3">
+  <div class="sec-head"><span class="sec-num">03</span><h2>Navegar sense fletxa i el tema fosc</h2></div>
+  <p class="sec-intro">Tocar la píndola del projecte obre un full amb la portada de Codi, els xats del projecte i el commutador de mode. Així la fletxa desapareix sense deixar ningú atrapat, i el tema fosc conserva la mateixa capçalera i el mateix codi.</p>
+  <div class="row">
+    <div class="col">
+      <div class="cap">Tema fosc · Proposta A</div>
+      <div class="phone dark">
+        <div class="status"><span>9:41</span><span class="stat-icons"><span class="bars"><i></i><i></i><i></i><i></i></span><span class="bat"></span></span></div>
+        <div class="p-head">
+          <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h11"/></svg></button>
+          <button class="hp"><span class="cmark">&lt;/&gt;</span><span class="hp-t"><b>botiga</b><small><span class="mode">Codi</span> · <span class="mono">main</span></small></span><svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+          <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></button>
+        </div>
+        <div class="p-body"><div class="thread">
+          <div class="msg-u"><div class="bub">Per què falla el login amb tokens caducats?</div></div>
+          <div class="msg-a">
+            <p>El middleware compara <span class="inl">exp</span> amb l’hora local sense marge. He afegit 30 s de tolerància a <span class="inl">auth/token.go</span> i un test que ho cobreix.</p>
+            <div class="cw">
+              <div class="cw-head"><span class="cw-lang"><span class="dot"></span>go</span><span class="sp"></span><button class="copybtn"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>Copia</button></div>
+<pre class="cw-code"><span class="tok-kw">if</span> now.<span class="tok-fn">After</span>(exp.<span class="tok-fn">Add</span>(<span class="tok-num">30</span> <span class="tok-op">*</span> time.Second)) <span class="tok-op">{</span>
+    <span class="tok-kw">return</span> ErrExpired
+<span class="tok-op">}</span></pre>
+            </div>
+            <p>Els tests passen.</p>
+          </div>
+          <div class="msg-u"><div class="bub">Perfecte, fes-ne el commit</div></div>
+        </div>
+        <div class="cdock"><div class="ccomposer"><div class="cph">Explica què vols fer…</div><div class="ccontrols"><span class="plus"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="cpill"><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Edita sol<svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span><span class="cpill">Gregal<svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span><span class="sp"></span><span class="csend"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div></div></div></div>
+      </div>
+      <div class="note pro">
+        <h4>Tema fosc</h4>
+        <ul>
+          <li>La píndola i els botons són <code>surface</code> (#151F24) amb vora <code>line</code>, damunt del fons #0D1417.</li>
+          <li>L’accent Codi passa a #B4B3FF i el fons de la icona a un violeta al 15 %; la resta no canvia respecte de Vents.</li>
+          <li>La zona de codi usa fons #10181C i els tons de sintaxi foscos de la marca.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="cap">Tocar la píndola · full de projecte</div>
+      <div class="phone light">
+        <div class="status"><span>9:41</span><span class="stat-icons"><span class="bars"><i></i><i></i><i></i><i></i></span><span class="bat"></span></span></div>
+        <div class="p-head">
+          <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h11"/></svg></button>
+          <button class="hp" style="border-color:var(--codi);box-shadow:0 0 0 2px color-mix(in srgb,var(--codi) 14%,transparent)"><span class="cmark">&lt;/&gt;</span><span class="hp-t"><b>botiga</b><small><span class="mode">Codi</span> · <span class="mono">main</span></small></span><svg class="ic chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+          <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+          <button class="pbtn"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></button>
+        </div>
+        <div class="p-body"><div class="thread">
+          <div class="msg-u"><div class="bub">Per què falla el login amb tokens caducats?</div></div>
+          <div class="msg-a">
+            <p>El middleware compara <span class="inl">exp</span> amb l’hora local sense marge. He afegit 30 s de tolerància a <span class="inl">auth/token.go</span> i un test que ho cobreix.</p>
+            <div class="cw">
+              <div class="cw-head"><span class="cw-lang"><span class="dot"></span>go</span><span class="sp"></span><button class="copybtn"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>Copia</button></div>
+<pre class="cw-code"><span class="tok-kw">if</span> now.<span class="tok-fn">After</span>(exp.<span class="tok-fn">Add</span>(<span class="tok-num">30</span> <span class="tok-op">*</span> time.Second)) <span class="tok-op">{</span>
+    <span class="tok-kw">return</span> ErrExpired
+<span class="tok-op">}</span></pre>
+            </div>
+          </div>
+        </div>
+        <div class="sheet-scrim"></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <div class="sheet-h"><span class="cmark">&lt;/&gt;</span><div><b>botiga</b><small>Codi · main · 3 xats</small></div></div>
+          <div class="sheet-sec">PROJECTE</div>
+          <div class="srow on"><svg class="ic" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v9h12v-9"/></svg><span class="x">Portada de Codi</span></div>
+          <div class="sheet-sec">XATS RECENTS</div>
+          <div class="srow"><svg class="ic" viewBox="0 0 24 24"><path d="M5 5h14v10H9l-4 4z"/></svg><span class="x">Per què falla el login amb tokens caducats?</span><span class="when">ara</span></div>
+          <div class="srow"><svg class="ic" viewBox="0 0 24 24"><path d="M5 5h14v10H9l-4 4z"/></svg><span class="x">Formulari de reserves</span><span class="when">2 h</span></div>
+          <div class="srow"><svg class="ic" viewBox="0 0 24 24"><path d="M5 5h14v10H9l-4 4z"/></svg><span class="x">Pagament amb targeta</span><span class="when">ahir</span></div>
+          <div class="sheet-foot">
+            <div class="seg" style="height:42px">
+              <span class="opt" style="height:36px"><svg class="ic sm ico" viewBox="0 0 24 24"><path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1"/><circle cx="9.5" cy="7" r="3.2"/><path d="M21 19v-1a4 4 0 0 0-3-3.9M16 4.2a3.2 3.2 0 0 1 0 6.2"/></svg>Vents</span>
+              <span class="opt on" style="height:36px"><svg class="ic sm ico" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Codi</span>
+            </div>
+          </div>
+        </div>
+        </div>
+      </div>
+      <div class="note pro">
+        <h4>La fletxa, substituïda per llocs de debò</h4>
+        <ul>
+          <li><b>☰</b> obre el calaix de l’app (Vents | Codi, projectes, ajustos).</li>
+          <li><b>Píndola</b> obre aquest full: portada de Codi, xats del projecte i commutador de mode.</li>
+          <li><b>⋯</b> conserva les accions de la conversa (Desfés, GitHub…); <b>+</b> continua sent xat nou.</li>
+          <li>El gest o botó del sistema continua tornant enrere; no es perd cap camí.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 4 · PEÇES ===================== -->
+<section class="sec" data-sec="4">
+  <div class="sec-head"><span class="sec-num">04</span><h2>Peces i mesures</h2></div>
+  <p class="sec-intro">El que cal respectar perquè la capçalera de Codi i la de Vents siguin exactament la mateixa família.</p>
+  <div class="tiles">
+    <div class="tile">
+      <h3><span class="n">A</span>Anatomia</h3>
+      <div class="ctx light" style="padding:10px 11px">
+        <div class="hstrip">
+          <span class="pbtn" style="width:38px;height:38px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center"><svg class="ic" viewBox="0 0 24 24" style="width:17px;height:17px"><path d="M4 7h16M4 12h16M4 17h11"/></svg></span>
+          <span class="hp" style="display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 3px"><span class="cmark" style="width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--codi-bg);color:var(--codi);font:600 11px var(--mono)">&lt;/&gt;</span><span class="hp-t"><b style="font-size:13.5px;font-weight:600;display:block">botiga</b><small style="font-size:10.5px;color:var(--muted);display:block"><span style="color:var(--codi);font-weight:600">Codi</span> · <span style="font-family:var(--mono)">main</span></small></span></span>
+          <span class="pbtn" style="width:38px;height:38px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center"><svg class="ic" viewBox="0 0 24 24" style="width:17px;height:17px"><path d="M12 5v14M5 12h14"/></svg></span>
+          <span class="pbtn" style="width:38px;height:38px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center"><svg class="ic" viewBox="0 0 24 24" style="width:17px;height:17px"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></span>
+        </div>
+      </div>
+      <div>
+        <div class="dimline">Botons rodons <b>46 × 46 dp · radi 50 %</b></div>
+        <div class="dimline">Píndola central <b>50 dp d’alçada · radi 999</b></div>
+        <div class="dimline">Separació i marges <b>6 dp · 8 dp laterals</b></div>
+        <div class="dimline">Àrea tàctil mínima <b>48 dp</b></div>
+      </div>
+    </div>
+
+    <div class="tile">
+      <h3><span class="n">B</span>Vents i Codi, la mateixa família</h3>
+      <div class="ctx light" style="padding:10px 11px;display:flex;flex-direction:column;gap:8px">
+        <div class="hstrip">
+          <span class="pbtn" style="width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center"><svg class="ic" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></span>
+          <span class="hp" style="display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:3px 8px 3px 3px;flex:1"><span style="width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 34% 27%,#F0F9FF,#A8CDE2 60%,#5E92B4)"></span><span class="hp-t"><b style="font-size:12.5px;font-weight:600;display:block">Ponent</b><small style="font-size:10px;color:var(--muted);display:block">Codi i servidors</small></span></span>
+          <span class="pbtn" style="width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center"><svg class="ic" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></span>
+          <span class="pbtn" style="width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center"><svg class="ic" viewBox="0 0 24 24" style="width:15px;height:15px"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></span>
+        </div>
+        <div class="hstrip">
+          <span class="pbtn" style="width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center"><svg class="ic" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M4 7h16M4 12h16M4 17h11"/></svg></span>
+          <span class="hp" style="display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:3px 8px 3px 3px;flex:1"><span class="cmark" style="width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--codi-bg);color:var(--codi);font:600 10px var(--mono)">&lt;/&gt;</span><span class="hp-t"><b style="font-size:12.5px;font-weight:600;display:block">botiga</b><small style="font-size:10px;color:var(--muted);display:block"><span style="color:var(--codi)">Codi</span> · <span style="font-family:var(--mono)">main</span></small></span></span>
+          <span class="pbtn" style="width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center"><svg class="ic" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M12 5v14M5 12h14"/></svg></span>
+          <span class="pbtn" style="width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center"><svg class="ic" viewBox="0 0 24 24" style="width:15px;height:15px"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></span>
+        </div>
+      </div>
+      <p>Mateixa alçada, mateixa píndola, mateixos botons. Només canvien el glif central (avatar vs <code>&lt;/&gt;</code>) i l’accent (blau de Vents vs violeta de Codi).</p>
+    </div>
+
+    <div class="tile">
+      <h3><span class="n">C</span>Estats i comportament</h3>
+      <div class="statelist">
+        <span>normal</span><span>píndola premuda</span><span>full obert</span><span>fil buit → «Què fem a botiga?»</span>
+      </div>
+      <div class="ctx dark" style="padding:10px 11px">
+        <div class="hstrip">
+          <span class="pbtn" style="width:32px;height:32px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center"><svg class="ic" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M4 7h16M4 12h16M4 17h11"/></svg></span>
+          <span class="hp" style="display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:2px 8px 2px 2px;flex:1"><span class="cmark" style="width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--codi-bg);color:var(--codi);font:600 9px var(--mono)">&lt;/&gt;</span><span class="hp-t"><b style="font-size:12px;font-weight:600;display:block">botiga</b><small style="font-size:9.5px;color:var(--muted);display:block"><span style="color:var(--codi)">Codi</span> · <span style="font-family:var(--mono)">main</span></small></span></span>
+          <span class="pbtn" style="width:32px;height:32px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center"><svg class="ic" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M12 5v14M5 12h14"/></svg></span>
+        </div>
+      </div>
+      <p>En fer scroll, la capçalera no es mou ni posa filet: el fil s’esvaeix a sota. En obrir el full, la píndola queda marcada amb la vora violeta i el fons enfosquit.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 5 · NOTES ===================== -->
+<section class="sec" data-sec="5">
+  <div class="sec-head"><span class="sec-num">05</span><h2>Notes d’implementació (orientatives)</h2></div>
+  <p class="sec-intro">Tocaria sobretot `CodiFrame.kt` i la crida de `Screens.kt`; la resta són peces que ja existeixen (ModeSwitcher, calaix, fulls).</p>
+  <div class="impl">
+    <div class="box">
+      <h3>Fitxers i canvis</h3>
+      <ul>
+        <li><code>CodiFrame.kt · CodiTopBar</code>: treure <code>ArrowBack</code> i el <code>hairline</code>; afegir botó <code>Menu</code>, píndola central clicable (projecte + «Codi · branca» amb <code>&lt;/&gt;</code>) i accions <code>+</code> / <code>⋯</code> amb els mateixos <code>onNew</code> i <code>onMore</code>.</li>
+        <li><code>Screens.kt · ChatScreen</code>: la capçalera passa <code>onMenu</code> al botó ☰; la píndola obre un <code>ModalBottomSheet</code> amb «Portada de Codi» (<code>home = true</code> / <code>vm.back()</code>), els xats del projecte i el <code>ModeSwitcher</code>.</li>
+        <li><code>ModeSwitcher.kt</code>: reutilitzar el mateix commutador al full; no cal cap estat nou.</li>
+        <li><code>CodiFrameTest</code> i captures: actualitzar tags (<code>chat-top-bar</code>, <code>top-bar-title</code>, <code>top-bar-subtitle</code>) perquè la capçalera nova conservi els mateixos identificadors.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Detalls de la píndola</h3>
+      <ul>
+        <li>Títol: nom del projecte (<code>codeChatTitle(lang, st.project)</code>); subtítol: <code>Codi</code> en violeta + <code>·</code> + branca en monoespaiada. Si no hi ha branca, només «Codi».</li>
+        <li>La píndola és un botó amb <code>contentDescription</code> «botiga, Codi, branca main. Obre els xats del projecte».</li>
+        <li>Àrea tàctil de 50 dp d’alçada; el caret apunta avall i gira cap amunt quan el full és obert.</li>
+        <li>Si la conversa és nova (<code>msgs.isEmpty()</code>), la píndola porta a la portada de Codi; el gest del sistema continua fent el mateix que abans.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Consistència visual</h3>
+      <ul>
+        <li>Reutilitzar les mides de <code>VentsChatHeader</code>: botons 46 dp, píndola 50 dp, gap 6 dp, padding lateral 8 dp, vora <code>Line</code> i fons <code>Superficie</code>.</li>
+        <li>Accent Codi: <code>#5146B7</code> clar / <code>#B4B3FF</code> fosc, només al glif <code>&lt;/&gt;</code>, al mot «Codi» i a la vora activa.</li>
+        <li>El fil comença amb prou padding per sota la capçalera flotant (62 dp + status bar) i es difumina a dalt com a Vents (<code>chatEdges</code>).</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Decisió recomanada</h3>
+      <p><b>A · Píndola flotant</b> és la recomanada: elimina la fletxa enrere, conserva tota la navegació en dos tocs i fa que Codi es vegi com un mode de Gregal i no com una web dins l’app.</p>
+      <p style="margin-top:8px">Ordre suggerit: 1) capçalera A + full de projecte; 2) tema fosc i zona de codi; 3) opcionalment, si es vol més èmfasi de mode, provar B amb el commutador visible.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <span>Maqueta estàtica · mode Codi de Gregal Android · colors mostrejats de <code>android/app/build/code-mode</code> i de la paleta de <code>docs/identitat.md</code>.</span>
+  <span>Les dades i el text són d’exemple.</span>
+</footer>
+
+<script>
+(() => {
+  const only = new URLSearchParams(location.search).get('only');
+  if (!only) return;
+  document.body.classList.add('only');
+  const sec = document.querySelector('.sec[data-sec="' + only + '"]');
+  if (sec) sec.classList.add('on');
+})();
+</script>
+</body>
+</html>

@@ -482,6 +482,8 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val lang by vm.idioma.collectAsState()
     val msgs by vm.msgs.collectAsState()
     val sending by vm.sending.collectAsState()
+    val conn by vm.conn.collectAsState()
+    val admin by vm.isAdmin.collectAsState()
     // Visor a pantalla completa (Viewer.kt): el que el Gregal ha ensenyat aquí.
     ViewerItemsFrom(remember(msgs) {
         msgs.mapNotNull { if (it.role == "assistant" && it.kind == "text") it.text else null }
@@ -543,7 +545,11 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     var composerFocused by remember { mutableStateOf(false) }
     // La portada (els projectes) per damunt d'una conversa oberta: què hi ha i com s'hi torna.
     var home by rememberSaveable { mutableStateOf(false) }
+    // El full de la píndola del projecte: portada de Codi, xats i commutador de mode.
+    var showProjectSheet by rememberSaveable { mutableStateOf(false) }
     val sessionsForMode by vm.sessions.collectAsState()
+    LaunchedEffect(showProjectSheet) { if (showProjectSheet) vm.loadSessions(quiet = true) }
+    val projectChats = remember(sessionsForMode, st.project) { drawerRecentSessions(sessionsForMode, st.project, max = 6) }
     val persistentKey = "code:" + if (home) "home" else sessionsForMode.firstOrNull { it.current }?.name.orEmpty()
     fun persistentInput(): Boolean {
         val text = vm.draft.value
@@ -811,7 +817,12 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 if (opening) CodiHomeBar(lang, onMenu, { vm.switchArea(AppArea.Vents) }, { vm.go(Screen.Sessions) }, Modifier.frostGlass(frost))
                 else CodiTopBar(
                     codeChatTitle(lang, st.project), st.branch, lang,
-                    onBack = { if (msgs.isEmpty()) vm.back() else home = true }, onNew = { vm.newCodeChat { } }, onMore = onMenu,
+                    onMenu = onMenu,
+                    onProject = { showProjectSheet = true },
+                    onNew = { vm.newCodeChat { } },
+                    onRewind = { vm._showRewind.value = true },
+                    onGithub = if (!conn.local && admin) ({ vm.obreGithub() }) else null,
+                    projectOpen = showProjectSheet,
                     modifier = Modifier.frostGlass(frost),
                 )
             }
@@ -819,7 +830,8 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
             // Sense la barra de baix de l'app: la conversa ocupa tota la pantalla,
-            // com els agents de codi; s'hi torna amb la fletxa o el gest d'Enrere.
+            // com els agents de codi; s'hi torna amb el gest del sistema o la
+            // píndola del projecte (portada de Codi i xats), no amb una fletxa.
             Column {
                 // Mentre falta el proveïdor no hi ha res a enviar, i amb el
                 // teclat obert el composer tapava «Desa i comença».
@@ -865,7 +877,6 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
         } else if (opening) {
             val sessions by vm.sessions.collectAsState()
             val folders by vm.workspaces.collectAsState()
-            val conn by vm.conn.collectAsState()
             LaunchedEffect(conn) { vm.loadSessions(quiet = true); vm.loadWorkspaces() }
             CodiHome(
                 lang, remember(sessions, folders, st.cwd) { codiProjects(sessions, folders?.list.orEmpty(), st.cwd) }, st.branch, working,
@@ -996,6 +1007,25 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     // Pregunta de l'agent (`question_request`): la web i el TUI l'esperen i
     // el mòbil ni la veia — el torn es quedava 120 s aturat sense dir res.
     question?.let { q -> QuestionSheet(lang, q) { ans -> vm.answerQuestion(q.key, ans) } }
+
+    if (showProjectSheet) {
+        CodiProjectSheet(
+            lang, codeChatTitle(lang, st.project), st.branch, projectChats,
+            onHome = {
+                showProjectSheet = false
+                if (msgs.isEmpty()) vm.back() else home = true
+            },
+            onChat = { s ->
+                showProjectSheet = false
+                if (s.current && msgs.isNotEmpty()) home = false else vm.resumeSession(s.name)
+            },
+            onMode = { area ->
+                showProjectSheet = false
+                if (area == AppArea.Vents) vm.switchArea(AppArea.Vents)
+            },
+            onDismiss = { showProjectSheet = false },
+        )
+    }
 
     if (showPerm) {
         PermissionDialog(st, lang, onPick = { vm.pickPermission(it); showPerm = false },

@@ -112,6 +112,19 @@ func TestNewChatWhileWorkingDiscovery(t *testing.T) {
 	}
 }
 
+func TestCodiHeaderDiscovery(t *testing.T) {
+	for _, q := range []string{
+		"On és la fletxa enrere del mode Codi a Android?",
+		"Com torno als xats del projecte des de Codi a Android?",
+		"How do I go back in Code mode on Android?",
+		"How do I open the project chats in Code mode?",
+	} {
+		if b := ProductBrief(q); !strings.Contains(b, "gregal-codi:") || !strings.Contains(b, "Portada de Codi") || !strings.Contains(b, "píndola") {
+			t.Errorf("missing Code header guidance for %q: %s", q, b)
+		}
+	}
+}
+
 func TestModelNamesDiscovery(t *testing.T) {
 	for _, q := range []string{
 		"Per què no surt Hy4.1 Flash al selector?",

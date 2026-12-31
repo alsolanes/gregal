@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.103 - 2026-12-31 - Capçalera flotant al mode Codi d’Android
+
+- **Capçalera flotant al mode Codi d’Android.** La conversa de Codi ja no porta la fletxa enrere de navegador ni la barra amb filet: té la mateixa capçalera flotant que els vents. El botó ☰ obre el calaix amb Vents | Codi, la píndola del projecte obre la Portada de Codi, els xats del projecte i el commutador de mode, i + i ⋯ guarden les accions de conversa.
+
 ## v2.1.102 - 2026-12-31 - Noms de models del proveidor
 
 - **Noms dels models.** El selector i els xats fan servir el camp `name` que retorna `/models` del proveïdor; si no hi és, el catàleg models.dev o l’id. Així surten noms com Hy4.1 Flash i la cerca els troba.

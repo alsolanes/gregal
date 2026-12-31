@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
 
-/** El marc d'una conversa de Codi: la capçalera baixa, les pastilles i l'anell de context. */
+/** El marc d'una conversa de Codi: la capçalera flotant, les pastilles i l'anell de context. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h780dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -29,13 +29,42 @@ class CodiFrameTest {
         assertEquals("Full auto", permPillLabel("en", "act", "full"))
     }
 
-    @Test fun theTopBarHasBackTheProjectAndTheBranch() {
-        var back = 0
-        ui.setContent { CodiTheme(CodiClar) { CodiTopBar("codi-demo", "master", "ca", onBack = { back++ }, onNew = {}, onMore = {}) } }
+    @Test fun theTopBarHasTheMenuTheProjectAndTheBranch() {
+        var menu = 0
+        var project = 0
+        var fresh = 0
+        ui.setContent {
+            CodiTheme(CodiClar) {
+                CodiTopBar("codi-demo", "master", "ca", onMenu = { menu++ }, onProject = { project++ },
+                    onNew = { fresh++ }, onRewind = {}, onGithub = {})
+            }
+        }
         ui.onNodeWithText("codi-demo").assertIsDisplayed()
         ui.onNodeWithText("master").assertIsDisplayed()
-        ui.onNodeWithContentDescription(tr("ca", "app.vents.back")).performClick()
-        assertEquals(1, back)
+        ui.onNodeWithContentDescription(tr("ca", "app.vents.back")).assertDoesNotExist()
+        ui.onNodeWithTag("code-menu").performClick()
+        ui.onNodeWithTag("code-project-pill").performClick()
+        ui.onNodeWithTag("code-new").performClick()
+        assertEquals(1, menu)
+        assertEquals(1, project)
+        assertEquals(1, fresh)
+    }
+
+    @Test fun theProjectPillOpensTheProjectSheetWithHomeAndChats() {
+        val touched = mutableListOf<String>()
+        val chat = SessionInfo("xat-1", 2, "", "El login falla", "", current = true, workspace = "/p/botiga")
+        ui.setContent {
+            CodiTheme(CodiClar) {
+                CodiProjectBody("ca", "botiga", "main", listOf(chat),
+                    onHome = { touched += "home" },
+                    onChat = { touched += "chat " + it.name },
+                    onMode = { touched += "mode " + it.name })
+            }
+        }
+        ui.onNodeWithText("Portada de Codi").assertIsDisplayed()
+        ui.onNodeWithTag("code-project-home").performClick()
+        ui.onNodeWithTag("code-project-chat-xat-1").performClick()
+        assertEquals(listOf("home", "chat xat-1"), touched)
     }
 
     @Test fun theContextRingOnlyShowsOnceItCounts() {
