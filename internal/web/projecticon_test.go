@@ -162,6 +162,62 @@ func TestProjectIconConventionalNestedGeneric(t *testing.T) {
 	}
 }
 
+// Un manifest Android dins una subcarpeta (app-android/...) guanya a una
+// web antiga de Flutter que també té icones i manifest al projecte.
+func TestProjectIconNestedAndroidBeatsLegacyWeb(t *testing.T) {
+	root := t.TempDir()
+	writeIconFile(t, filepath.Join(root, "app-android/app/src/main/AndroidManifest.xml"), androidManifest)
+	writeIconFile(t, filepath.Join(root, "app-android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"), pngIcon)
+	writeIconFile(t, filepath.Join(root, "app-android/web-legacy/index.html"),
+		`<!doctype html><html><head><link rel="apple-touch-icon" href="icons/Icon-192.png"></head><body></body></html>`)
+	writeIconFile(t, filepath.Join(root, "app-android/web-legacy/manifest.json"),
+		`{"icons":[{"src":"icons/Icon-512.png","sizes":"512x512","type":"image/png"}]}`)
+	writeIconFile(t, filepath.Join(root, "app-android/web-legacy/icons/Icon-512.png"), pngIcon)
+	writeIconFile(t, filepath.Join(root, "app-android/web-legacy/icons/Icon-192.png"), pngIcon)
+	writeIconFile(t, filepath.Join(root, "web/index.html"),
+		`<!doctype html><html><head><link rel="manifest" href="marea.webmanifest?v=212"></head><body></body></html>`)
+	writeIconFile(t, filepath.Join(root, "web/marea.webmanifest"),
+		`{"icons":[{"src":"./assets/tile-512.png?v=212","sizes":"512x512","type":"image/png"}]}`)
+	writeIconFile(t, filepath.Join(root, "web/assets/tile-512.png"), pngIcon)
+	s := iconTestServer(t, root)
+	got := s.projectIconFor(root)
+	if got.Rel == "" || !strings.HasSuffix(got.Rel, "app-android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png") {
+		t.Fatalf("volia la icona Android de l'app, he tingut %+v", got)
+	}
+}
+
+// Un subprojecte dins d'una carpeta (jocs/vida-android/...) no roba la
+// icona del projecte pare: mana la icona pròpia del pare.
+func TestProjectIconNestedSubprojectAndroidDoesNotSteal(t *testing.T) {
+	root := t.TempDir()
+	writeIconFile(t, filepath.Join(root, "internal/web/index.html"),
+		`<!doctype html><html><head><link rel="apple-touch-icon" href="/app/app-icon.png"></head><body></body></html>`)
+	writeIconFile(t, filepath.Join(root, "internal/web/app/app-icon.png"), pngIcon)
+	writeIconFile(t, filepath.Join(root, "jocs/vida-android/app/src/main/AndroidManifest.xml"), androidManifest)
+	writeIconFile(t, filepath.Join(root, "jocs/vida-android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"), pngIcon)
+	s := iconTestServer(t, root)
+	got := s.projectIconFor(root)
+	if got.Rel == "" || got.Rel != "internal/web/app/app-icon.png" {
+		t.Fatalf("volia la icona del pare, he tingut %+v", got)
+	}
+}
+
+// Els ?v=… i les rutes ./ dels manifests i enllaços web no impedeixen resoldre la icona.
+func TestProjectIconQueryStringAndRelativeManifest(t *testing.T) {
+	root := t.TempDir()
+	writeIconFile(t, filepath.Join(root, "web/index.html"),
+		`<!doctype html><html><head><link rel="manifest" href="marea.webmanifest?v=3"><link rel="icon" href="assets/tile-192.png?v=3" sizes="192x192"></head><body></body></html>`)
+	writeIconFile(t, filepath.Join(root, "web/marea.webmanifest"),
+		`{"icons":[{"src":"./assets/tile-512.png?v=3","sizes":"512x512","type":"image/png"}]}`)
+	writeIconFile(t, filepath.Join(root, "web/assets/tile-512.png"), pngIcon)
+	writeIconFile(t, filepath.Join(root, "web/assets/tile-192.png"), pngIcon)
+	s := iconTestServer(t, root)
+	got := s.projectIconFor(root)
+	if got.Rel == "" || got.Rel != "web/assets/tile-512.png" {
+		t.Fatalf("volia la icona del manifest amb query, he tingut %+v", got)
+	}
+}
+
 // El favicon convencional, en una de les carpetes de sempre.
 func TestProjectIconFaviconConventional(t *testing.T) {
 	root := t.TempDir()

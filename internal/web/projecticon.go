@@ -311,6 +311,7 @@ func conventionalIconScore(name string) int {
 // iconWalk són els candidats trobats recorrent el projecte de manera
 // genèrica, sense una ruta feta a mida per a un projecte concret.
 type iconWalk struct {
+	android   []string
 	html      []string
 	manifests []string
 	icons     []string
@@ -357,6 +358,8 @@ func walkProjectIconFiles(rroot *os.Root) iconWalk {
 				continue
 			}
 			switch {
+			case lower == "androidmanifest.xml":
+				out.android = append(out.android, rel)
 			case lower == "index.html" || lower == "index.htm":
 				out.html = append(out.html, rel)
 			case lower == "manifest.json" || lower == "manifest.webmanifest" ||
@@ -432,12 +435,38 @@ func adaptiveForeground(rroot *os.Root, resDir, xmlRel string, prof int) (string
 	return "", ""
 }
 
+// androidManifestNearRoot accepta els manifests d'una app Android pròpia
+// del projecte (a l'arrel o en una carpeta de primer nivell com android/ o
+// app-android/), no els d'un subprojecte dins d'una carpeta com jocs/ o
+// packages/, que no és la icona d'aquest projecte.
+func androidManifestNearRoot(rel string) bool {
+	rel = path.Clean(filepath.ToSlash(rel))
+	if rel == "AndroidManifest.xml" {
+		return true
+	}
+	for _, tail := range []string{"/app/src/main/AndroidManifest.xml", "/src/main/AndroidManifest.xml"} {
+		if strings.HasSuffix(rel, tail) {
+			prefix := strings.TrimSuffix(rel, tail)
+			return prefix == "" || !strings.Contains(prefix, "/")
+		}
+	}
+	return false
+}
+
 // androidIcon segueix el manifest d'Android fins a un raster dins del
 // projecte: l'àlies android:icon (amb densitats i icona adaptativa) o una
 // ruta de fitxer directa. El res/ va al costat del manifest
 // (app/src/main/res) o, amb el manifest a l'arrel, a res/ del projecte.
-func androidIcon(rootResolved string, rroot *os.Root) projectIcon {
-	for _, manifestRel := range androidManifestCandidates {
+func androidIcon(rootResolved string, rroot *os.Root, discovered []string) projectIcon {
+	candidates := make([]string, 0, len(androidManifestCandidates)+len(discovered))
+	candidates = append(candidates, androidManifestCandidates...)
+	candidates = append(candidates, discovered...)
+	seen := map[string]bool{}
+	for _, manifestRel := range candidates {
+		if seen[manifestRel] {
+			continue
+		}
+		seen[manifestRel] = true
 		raw, err := boundedReadRel(rroot, manifestRel, maxManifestRead)
 		if err != nil {
 			continue
@@ -483,7 +512,7 @@ func webManifestSizesArea(s string) int {
 // webManifestEntry avalua una entrada del manifest: la icona local si n'hi
 // ha (les URLs externes i data: s'ignoren: res de xarxa) i la seva àrea.
 func webManifestEntry(rootResolved string, rroot *os.Root, dir, src, sizes, typ string) (projectIcon, int, bool) {
-	src = strings.TrimSpace(xmlEntities.Replace(src))
+	src = stripURLQuery(strings.TrimSpace(xmlEntities.Replace(src)))
 	if src == "" || strings.Contains(typ, "svg") || strings.HasSuffix(strings.ToLower(src), ".svg") {
 		return projectIcon{}, 0, false
 	}
@@ -545,15 +574,22 @@ func webManifestIcon(rootResolved string, rroot *os.Root, discovered []string) p
 			continue
 		}
 		seen[rel] = true
-		if icon, area, ok := webManifestFromRel(rootResolved, rroot, rel); ok && area >= bestArea {
+		if icon, area, ok := webManifestFromRel(rootResolved, rroot, rel); ok && area > bestArea {
 			best, bestArea = icon, area
 		}
 	}
 	return best
 }
 
+func stripURLQuery(raw string) string {
+	if i := strings.IndexAny(raw, "?#"); i >= 0 {
+		return raw[:i]
+	}
+	return raw
+}
+
 func localIconHref(dir, href string) string {
-	href = strings.TrimSpace(xmlEntities.Replace(href))
+	href = stripURLQuery(strings.TrimSpace(xmlEntities.Replace(href)))
 	if href == "" || strings.Contains(href, "://") || strings.HasPrefix(href, "data:") || strings.HasPrefix(href, "//") {
 		return ""
 	}
@@ -712,10 +748,19 @@ func scanProjectIcon(root string) projectIcon {
 		return projectIcon{}
 	}
 	defer func() { _ = rroot.Close() }()
-	if ic := androidIcon(rootResolved, rroot); !ic.Empty() {
+	if ic := androidIcon(rootResolved, rroot, nil); !ic.Empty() {
 		return ic
 	}
 	found := walkProjectIconFiles(rroot)
+	var nearAndroid []string
+	for _, rel := range found.android {
+		if androidManifestNearRoot(rel) {
+			nearAndroid = append(nearAndroid, rel)
+		}
+	}
+	if ic := androidIcon(rootResolved, rroot, nearAndroid); !ic.Empty() {
+		return ic
+	}
 	if ic := webManifestIcon(rootResolved, rroot, found.manifests); !ic.Empty() {
 		return ic
 	}
