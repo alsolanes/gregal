@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.112 - 2026-12-31 - Menys context fix i eines documentals només quan cal
+
 - **Menys context fix a cada crida.** Codi només envia al model les eines de documents (Office, PDF, notebook i documents vius) quan la conversa en parla, i les descripcions d'eines i regles del prompt són més curtes. En una tasca de codi normal el prompt fix baixa gairebé a la meitat sense treure la verificació visual ni la seguretat.
 
 ## v2.1.111 - 2026-12-31 - Respostes de Codi més clares i completes
