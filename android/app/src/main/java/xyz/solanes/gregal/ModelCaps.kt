@@ -18,11 +18,16 @@ data class ModelMeta(
     val kinds: Map<String, String> = emptyMap(),
     val caps: Map<String, ModelCaps> = emptyMap(),
     val windThinking: Map<String, List<String>> = emptyMap(),
+    /** Nom llegible que el proveïdor retorna a /models (id → name). */
+    val names: Map<String, String> = emptyMap(),
 ) {
     fun kind(provider: String, model: String): String =
         kinds["$provider/$model"]?.trim()?.lowercase()?.ifBlank { null } ?: "chat"
     fun isChat(provider: String, model: String) = kind(provider, model) == "chat"
     fun capsOf(provider: String, model: String): ModelCaps? = caps["$provider/$model"]
+    fun name(provider: String, model: String): String =
+        names["$provider/$model"]?.trim()?.takeIf { it.isNotBlank() }
+            ?: names[model]?.trim()?.takeIf { it.isNotBlank() }.orEmpty()
 }
 
 /** Tot el que torna GET /api/models que fa servir l'app. */
@@ -67,7 +72,19 @@ fun parseModelMeta(json: String): ModelMeta {
             ?.let { advertised -> order.filter { it in advertised } }
         if (levels == null || "default" !in levels || levels.size < 2) null else ref to levels
     }?.toMap().orEmpty()
-    return ModelMeta(kinds, caps, thinking)
+    val names = (o["names"] as? JsonObject)?.mapNotNull { (id, v) ->
+        (v as? JsonPrimitive)?.content?.trim()?.takeIf { it.isNotBlank() }?.let { id to it }
+    }?.toMap().orEmpty()
+    return ModelMeta(kinds, caps, thinking, names)
+}
+
+/** Nom per mostrar: el camp name del proveïdor, o el derivat de l'id si no n'hi ha. */
+fun modelDisplayName(meta: ModelMeta, ref: String): String {
+    val clean = ref.trim()
+    val cut = clean.indexOf('/')
+    val provider = if (cut > 0) clean.substring(0, cut) else ""
+    val model = if (cut > 0) clean.substring(cut + 1) else clean
+    return meta.name(provider, model).ifBlank { prettyModelName(clean) }
 }
 
 /** «images» de /api/providers; null si el servidor és antic i no en diu res. */

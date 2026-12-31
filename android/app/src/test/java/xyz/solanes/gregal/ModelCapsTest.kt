@@ -89,6 +89,17 @@ class ModelCapsTest {
         assertEquals(emptyList<String>(), modelHints("ca", null))
     }
 
+    @Test fun modelNamesComeFromTheProviderNameField() {
+        val meta = parseModelMeta("""{"names":{"hy4-flash":"Hy4.1 Flash","cloud/other":"Provider Name"}}""")
+        assertEquals("Hy4.1 Flash", meta.names["hy4-flash"])
+        assertEquals("Hy4.1 Flash", meta.name("cloud", "hy4-flash"))
+        assertEquals("Provider Name", meta.name("cloud", "other"))
+        assertEquals("Hy4.1 Flash", modelDisplayName(meta, "cloud/hy4-flash"))
+        val providers = listOf(ProviderInfo(name = "cloud", key = "sí"))
+        val models = mapOf("cloud" to listOf("hy4-flash"))
+        assertEquals(setOf("cloud"), configuredModelChoices(providers, models, "hy4.1 flash", meta).keys)
+    }
+
     @Test fun readsWherePicturesComeFrom() {
         assertEquals(ImagesSetting("model", "cloud", "gpt-image-1"),
             parseImagesSetting("""{"providers":[],"images":{"mode":"model","provider":"cloud","model":"gpt-image-1"}}"""))

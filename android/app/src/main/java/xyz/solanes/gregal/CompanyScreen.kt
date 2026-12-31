@@ -1107,9 +1107,11 @@ private fun windArgb(hex: String): Long = runCatching {
 }.getOrDefault(0xFFBFCCA8L)
 
 /** Model per defecte dels vents: fila + diàleg amb el catàleg del servidor. */
+/** Model per defecte dels vents: fila + diàleg amb el catàleg del servidor. */
 @Composable
 internal fun WindsModelRow(vm: GregalViewModel, lang: String, modifier: Modifier = Modifier) {
     val windsModel by vm.windsModel.collectAsState()
+    val meta by vm.modelMeta.collectAsState()
     var picker by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.loadModels() }
     Surface(
@@ -1128,9 +1130,8 @@ internal fun WindsModelRow(vm: GregalViewModel, lang: String, modifier: Modifier
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(tr(lang, "app.vents.defaultModel"), style = GregalType.heading, color = Ink)
                 Text(
-                    // El nom bonic, com al compositor i a la barra de dalt;
-                    // aquí hi sortia l'identificador sencer («zen/deepseek-v4.1-flash»).
-                    prettyModelName(windsModel).ifBlank { tr(lang, "app.vents.defaultModelSameAsWork") },
+                    // El nom del camp name del proveïdor, o el derivat de l'id.
+                    modelDisplayName(meta, windsModel).ifBlank { tr(lang, "app.vents.defaultModelSameAsWork") },
                     style = GregalType.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -1161,7 +1162,8 @@ private fun WindsModelDialog(vm: GregalViewModel, lang: String, onDismiss: () ->
                         item(key = "provider:$provider") { ModelProviderHeader(provider, choices.size) }
                         items(choices, key = { it.ref }) { c ->
                             ModelChoiceRow(lang, c, directory, meta.capsOf(c.provider, c.model), picked = c.ref == current,
-                                onClick = { vm.setWindsModel(c.ref); onDismiss() })
+                                onClick = { vm.setWindsModel(c.ref); onDismiss() },
+                                name = modelDisplayName(meta, c.ref))
                         }
                     }
                 }
@@ -1205,7 +1207,7 @@ internal fun WindChatModelDialog(vm: GregalViewModel, lang: String, windId: Stri
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(tr(lang, "app.vents.chatModelDefaultRow"), color = Ink, fontSize = GregalSize.body,
                                     fontWeight = if (picked.isBlank()) FontWeight.SemiBold else FontWeight.Normal)
-                                Text(prettyModelName(default), color = Muted, fontSize = GregalSize.caption,
+                                Text(modelDisplayName(meta, default), color = Muted, fontSize = GregalSize.caption,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                             if (picked.isBlank()) Icon(Icons.Rounded.Check, null, tint = Sea, modifier = Modifier.size(16.dp))
@@ -1225,7 +1227,8 @@ internal fun WindChatModelDialog(vm: GregalViewModel, lang: String, windId: Stri
                             // Només per a aquest xat: el per defecte no canvia.
                             ModelChoiceRow(lang, c, directory, meta.capsOf(c.provider, c.model), picked = c.ref == picked,
                                 onClick = { vm.setWindChatModel(windId, if (c.ref == default) "" else c.ref); onDismiss() },
-                                modifier = Modifier.testTag("vents-model-row"))
+                                modifier = Modifier.testTag("vents-model-row"),
+                                name = modelDisplayName(meta, c.ref))
                         }
                     }
                 }

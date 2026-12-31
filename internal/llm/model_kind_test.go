@@ -38,6 +38,7 @@ func TestClassifyModel(t *testing.T) {
 		{"openrouter raonament", `{"id":"openai/gpt-5","architecture":{"output_modalities":["text"]},"supported_parameters":["tools","reasoning","include_reasoning"]}`,
 			ModelInfo{ID: "openai/gpt-5", Kind: "chat", Reasoning: true}},
 		{"vllm max_model_len", `{"id":"meta-llama/Llama-3.1-8B","max_model_len":8192}`, ModelInfo{ID: "meta-llama/Llama-3.1-8B", Kind: "chat", Context: 8192}},
+		{"camp name del proveidor", `{"id":"hy4-flash","name":"Hy4.1 Flash"}`, ModelInfo{ID: "hy4-flash", Kind: "chat", Name: "Hy4.1 Flash"}},
 		{"llama.cpp meta.n_ctx", `{"id":"local","meta":{"n_ctx":4096}}`, ModelInfo{ID: "local", Kind: "chat", Context: 4096}},
 		{"ollama capabilities", `{"id":"llava:7b","capabilities":["completion","vision"]}`, ModelInfo{ID: "llava:7b", Kind: "chat", Vision: true}},
 		// Només l'id (Ollama, molts servidors propis): pel nom.

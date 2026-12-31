@@ -22,7 +22,7 @@ func kindsLLM(t *testing.T, calls *int32) *httptest.Server {
 			{"id":"xat-gran","architecture":{"input_modalities":["text","image"],"output_modalities":["text"]},"context_length":122880,"supported_parameters":["reasoning"]},
 			{"id":"flux2-klein-4b","task":"image"},
 			{"id":"nomic-embed-text"},
-			{"id":"xat-petit"}]}`))
+			{"id":"xat-petit","name":"Hy4.1 Flash"}]}`))
 	}))
 	t.Cleanup(srv.Close)
 	return srv
@@ -49,6 +49,7 @@ func TestModelsKindsICaps(t *testing.T) {
 	}
 	var got struct {
 		Models map[string][]string `json:"models"`
+		Names  map[string]string   `json:"names"`
 		Kinds  map[string]string   `json:"kinds"`
 		Caps   map[string]struct {
 			Vision    bool `json:"vision"`
@@ -58,6 +59,9 @@ func TestModelsKindsICaps(t *testing.T) {
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
+	}
+	if got.Names["xat-petit"] != "Hy4.1 Flash" {
+		t.Fatalf("el camp name del proveidor ha de manar als noms: %v", got.Names)
 	}
 	if strings.Join(got.Models["local"], ",") != "flux2-klein-4b,nomic-embed-text,xat-gran,xat-petit" {
 		t.Fatalf("models ha de quedar igual: %v", got.Models)

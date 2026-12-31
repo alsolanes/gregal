@@ -152,6 +152,7 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 	}
 	models := map[string][]string{}
 	errs := map[string]string{}
+	providerNames := map[string]string{}
 	// kinds i caps van per "provider/id": els clients que ja llegien models
 	// no canvien, i els nous saben què és cada model sense endevinar-ho.
 	kinds := map[string]string{}
@@ -164,6 +165,9 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, m := range r.infos {
 			ids = append(ids, m.ID)
+			if m.Name != "" {
+				providerNames[m.ID] = m.Name
+			}
 			key := r.name + "/" + m.ID
 			kinds[key] = m.Kind
 			if m.Vision || m.Reasoning || m.Context > 0 {
@@ -180,6 +184,7 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 			errs[r.name] = r.err
 		}
 	}
+	rememberProviderModelNames(providerNames)
 	s.mu.Lock()
 	for _, pr := range provs {
 		p, ok := s.cfg.Providers[pr.name]

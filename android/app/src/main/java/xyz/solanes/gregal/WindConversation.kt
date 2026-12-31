@@ -667,7 +667,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         }
         var editLevels by remember(thinking, available) { mutableStateOf(false) }
         if (editLevels) {
-            ThinkingCycleDialog(lang, prettyModelName(modelRef), available, levels,
+            ThinkingCycleDialog(lang, modelDisplayName(meta, modelRef), available, levels,
                 onClose = { editLevels = false },
                 onSave = {
                     thinking.saveCycle(available, it)
@@ -701,7 +701,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             }),
             busy = busy.contains(wind.id), accent = accent, st = st,
             tempesta = tempestaOn, onTempesta = { vm.toggleTempesta() },
-            frost = frost, modelLabel = prettyModelName(modelRef).ifBlank { "Auto" },
+            frost = frost, modelLabel = modelDisplayName(meta, modelRef).ifBlank { "Auto" },
             thinkOptions = levels, think = level.takeIf { it in levels } ?: "default",
             onThink = { thinking.set(it); level = it },
             onEditThinking = if (available.size > 2) ({ editLevels = true }) else null,

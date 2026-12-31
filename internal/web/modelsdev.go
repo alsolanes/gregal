@@ -213,6 +213,9 @@ func thinkOptionsFor(id string) []string {
 
 // modelDisplayName és el nom del catàleg, o buit (la UI llavors el treu de l'id).
 func modelDisplayName(id string) string {
+	if n := providerModelName(id); n != "" {
+		return n
+	}
 	if m, ok := modelInfoFor(id); ok {
 		return m.Name
 	}
@@ -230,4 +233,43 @@ func modelNames(models map[string][]string) map[string]string {
 		}
 	}
 	return out
+}
+
+// providerModelNames conserva el camp name que alguns proveïdors tornen a
+// /models («Hy4.1 Flash»), que és més fiable que derivar-lo de l'id o del
+// catàleg models.dev.
+var providerModelNames = struct {
+	sync.RWMutex
+	m map[string]string
+}{m: map[string]string{}}
+
+func rememberProviderModelNames(infos map[string]string) {
+	providerModelNames.Lock()
+	if providerModelNames.m == nil {
+		providerModelNames.m = map[string]string{}
+	}
+	for id, name := range infos {
+		id = strings.ToLower(strings.TrimSpace(id))
+		name = strings.TrimSpace(name)
+		if id != "" && name != "" {
+			providerModelNames.m[id] = name
+		}
+	}
+	providerModelNames.Unlock()
+}
+
+func providerModelName(id string) string {
+	id = strings.ToLower(strings.TrimSpace(id))
+	if id == "" {
+		return ""
+	}
+	providerModelNames.RLock()
+	defer providerModelNames.RUnlock()
+	if n := providerModelNames.m[id]; n != "" {
+		return n
+	}
+	if i := strings.LastIndex(id, "/"); i >= 0 {
+		return providerModelNames.m[id[i+1:]]
+	}
+	return ""
 }

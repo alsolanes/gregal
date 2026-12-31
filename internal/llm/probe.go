@@ -109,6 +109,7 @@ const (
 // finestra de context (0 = no ho diu).
 type ModelInfo struct {
 	ID, Kind  string
+	Name      string
 	Vision    bool
 	Reasoning bool
 	Context   int
@@ -138,7 +139,7 @@ func ProbeModelInfo(base, key string) ([]ModelInfo, error) {
 // supported_parameters, i Ollama no diu res més que l'id. Per ordre: el
 // camp task/type, les modalitats de sortida i, al final, el nom.
 func ClassifyModel(d map[string]any) ModelInfo {
-	m := ModelInfo{ID: strings.TrimSpace(strAny(d["id"]))}
+	m := ModelInfo{ID: strings.TrimSpace(strAny(d["id"])), Name: strings.TrimSpace(strAny(d["name"]))}
 	name := strings.ToLower(m.ID)
 	for _, k := range []string{"task", "type"} {
 		if m.Kind != "" {

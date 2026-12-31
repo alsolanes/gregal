@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.102 - 2026-12-31 - Noms de models del proveidor
+
+- **Noms dels models.** El selector i els xats fan servir el camp `name` que retorna `/models` del proveïdor; si no hi és, el catàleg models.dev o l’id. Així surten noms com Hy4.1 Flash i la cerca els troba.
+
 ## v2.1.101 - 2026-12-31 - Context net i conversa nova mentre Codi treballa
 
 - **Finestra de context del model triat.** Una finestra vella del `config` ja no tanca els models remots que el catàleg sap més grans: DeepSeek V4.1 Flash torna a tenir 1.000.000 de tokens en lloc de 122.880.

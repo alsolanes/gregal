@@ -112,6 +112,18 @@ func TestNewChatWhileWorkingDiscovery(t *testing.T) {
 	}
 }
 
+func TestModelNamesDiscovery(t *testing.T) {
+	for _, q := range []string{
+		"Per què no surt Hy4.1 Flash al selector?",
+		"Why is the model name Hy4.1 Flash instead of the id?",
+		"D’on surt el nom dels models?",
+	} {
+		if brief := ProductBrief(q); !strings.Contains(brief, "gregal-models:") || !strings.Contains(brief, "camp `name`") {
+			t.Errorf("missing model names guidance for %q: %s", q, brief)
+		}
+	}
+}
+
 func TestPersistentGoalDiscovery(t *testing.T) {
 	if b := ProductBrief("Com puc enviar un objectiu en segon pla i després tornar al mode persistent del fil?"); !strings.Contains(b, "/objectiu") || !strings.Contains(b, "mateix fil") {
 		t.Fatal(b)

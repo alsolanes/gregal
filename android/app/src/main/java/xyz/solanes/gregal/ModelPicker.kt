@@ -45,7 +45,7 @@ fun configuredModelChoices(providers: List<ProviderInfo>, models: Map<String, Li
                 val caps = meta.capsOf(p.name, id)
                 (filters.favorites == null || p.name + "/$id" in filters.favorites) &&
                     (!filters.vision || caps?.vision == true) && (!filters.reasoning || caps?.reasoning == true) &&
-                    (terms.isEmpty() || terms.all((p.name + "/$id " + prettyModelName(id)).lowercase()::contains))
+                    (terms.isEmpty() || terms.all((p.name + "/$id " + modelDisplayName(meta, p.name + "/" + id)).lowercase()::contains))
             }
             .map { ModelChoice(p.name, it) } }.filterValues { it.isNotEmpty() }
 }
@@ -170,7 +170,8 @@ fun ModelPickerContent(lang: String, providers: List<ProviderInfo>, models: Map<
                         items(choices, key = { it.ref }) { choice ->
                             ModelChoiceRow(lang, choice, directory, meta.capsOf(choice.provider, choice.model),
                                 picked = state.provider == choice.provider && state.model == choice.model,
-                                onClick = { onSelect(choice.ref) }, modifier = Modifier.padding(horizontal = 6.dp))
+                                onClick = { onSelect(choice.ref) }, modifier = Modifier.padding(horizontal = 6.dp),
+                                name = modelDisplayName(meta, choice.ref))
                         }
                     }
                 }
@@ -199,10 +200,10 @@ fun ModelProviderHeader(provider: String, count: Int) {
  */
 @Composable
 internal fun ModelChoiceRow(lang: String, choice: ModelChoice, directory: ModelDirectory, caps: ModelCaps?, picked: Boolean, onClick: () -> Unit,
-                   modifier: Modifier = Modifier) {
+                   modifier: Modifier = Modifier, name: String = "") {
     val model = choice.model
-    val name = prettyModelName(model)
-    val key = modelFamily(model).ifBlank { name }
+    val label = name.ifBlank { prettyModelName(model) }
+    val key = modelFamily(model).ifBlank { label }
     val hue = key.fold(7) { h, c -> (h * 31 + c.code) % 360 }.toFloat()
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
@@ -214,7 +215,7 @@ internal fun ModelChoiceRow(lang: String, choice: ModelChoice, directory: ModelD
             Text(key.take(1).uppercase(), color = Color.hsl(hue, 0.7f, 0.85f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(name, color = Ink, fontSize = GregalSize.body, fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Medium,
+            Text(label, color = Ink, fontSize = GregalSize.body, fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 3, overflow = TextOverflow.Ellipsis)
             if ('/' in model) Text(model, fontSize = GregalSize.label, color = Muted,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
