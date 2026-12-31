@@ -151,7 +151,7 @@ func TestProjectIconEnllacSimbolicFora(t *testing.T) {
 	root := t.TempDir()
 	writeIconFile(t, filepath.Join(root, "index.html"), `<!doctype html><html><head><link rel="icon" href="favicon.png"></head><body></body></html>`)
 	if err := os.Symlink(secret, filepath.Join(root, "favicon.png")); err != nil {
-		t.Skipf("no puc fer enllaços simbòlics aquí: %v", err)
+		t.Fatalf("no puc fer enllaços simbòlics aquí: %v", err)
 	}
 	s := iconTestServer(t, root)
 	if got := s.projectIconFor(root); got.Rel != "" {

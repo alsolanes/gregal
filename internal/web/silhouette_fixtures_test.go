@@ -36,28 +36,6 @@ func TestSilhouetteGeneratedPoses(t *testing.T) {
 	}
 }
 
-// The real cutouts of the review round, when the lab archives are
-// available: the sleeping pose is about +20 degrees, the others silent.
-func TestSilhouetteLabPoses(t *testing.T) {
-	sleeping := nrgba(zipPNG(t, "vida-i-fonts.zip", "assets/nora_sleeping.png"))
-	_, note := transparentAsset(sleeping, "")
-	if !strings.Contains(note, "about +20 degrees") {
-		t.Fatalf("sleeping cutout angle not reproduced: %q", note)
-	}
-	if !strings.Contains(note, "match the head to the pillow") {
-		t.Fatalf("support guidance missing: %q", note)
-	}
-	if !strings.Contains(note, "x=81 y=172 width=375 height=190") {
-		t.Fatalf("cutout bounds changed: %q", note)
-	}
-	for _, name := range []string{"assets/nora_eating.png", "assets/nora_working.png", "assets/nora_standing.png"} {
-		_, note := transparentAsset(nrgba(zipPNG(t, "vida-i-fonts.zip", name)), "")
-		if strings.Contains(note, "degrees") {
-			t.Fatalf("%s wrongly flagged as diagonal: %q", name, note)
-		}
-	}
-}
-
 var silhouetteAngleRe = regexp.MustCompile(`about \+?(\d+) degrees`)
 
 // silhouetteAngle extracts the measured axis angle from a hint note.

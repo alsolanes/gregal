@@ -1,57 +1,12 @@
 package web
 
 import (
-	"archive/zip"
-	"bytes"
 	"image"
 	"image/color"
 	"image/draw"
-	"image/png"
-	"io"
 	"math"
 	"math/rand"
-	"path/filepath"
-	"testing"
 )
-
-// zipPNG reads one PNG asset from a lab archive. The archives of the
-// review round are the offline fixtures; they are never modified and the
-// tests that use them skip without lab/.
-func zipPNG(t *testing.T, archive, path string) image.Image {
-	t.Helper()
-	r, err := zip.OpenReader(filepath.Join("..", "..", "lab", archive))
-	if err != nil {
-		t.Skipf("lab fixture %s unavailable: %v", archive, err)
-	}
-	defer r.Close()
-	for _, f := range r.File {
-		if f.Name != path {
-			continue
-		}
-		rc, err := f.Open()
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer rc.Close()
-		data := make([]byte, f.UncompressedSize64)
-		if _, err := io.ReadFull(rc, data); err != nil {
-			t.Fatal(err)
-		}
-		img, err := png.Decode(bytes.NewReader(data))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return nrgba(img)
-	}
-	t.Fatalf("%s: missing %s", archive, path)
-	return nil
-}
-
-func nrgba(img image.Image) *image.NRGBA {
-	dst := image.NewNRGBA(image.Rect(0, 0, img.Bounds().Dx(), img.Bounds().Dy()))
-	draw.Draw(dst, dst.Bounds(), img, img.Bounds().Min, draw.Src)
-	return dst
-}
 
 // The self-contained fixtures below are generated with the standard
 // library so the visual pipeline checks run on CI with no archives, no
@@ -73,7 +28,8 @@ func nightHero(w, h int) *image.NRGBA {
 	// A ridgeline with two peaks so no full row or column is uniform.
 	for x := 0; x < w; x++ {
 		u := float64(x) / float64(w-1)
-		ridge := float64(h) * (0.68 - 0.07*math.Sin(5*u*math.Pi) - 0.14*math.Exp(-math.Pow((u-0.55)/0.2, 2)))
+		d := (u - 0.55) / 0.2
+		ridge := float64(h) * (0.68 - 0.07*math.Sin(5*u*math.Pi) - 0.14*math.Exp(-d*d))
 		for y := int(ridge); y < h; y++ {
 			img.SetNRGBA(x, y, color.NRGBA{R: 26, G: 24, B: 32, A: 255})
 		}

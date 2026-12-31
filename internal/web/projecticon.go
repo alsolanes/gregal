@@ -110,9 +110,8 @@ var iconCache sync.Map // arrel del projecte -> *iconEntry
 // Quants escanejos complets s'han fet (per als tests: la cau ha d'estalviar-los).
 var iconScans atomic.Int64
 
-// iconContentType d'una icona per màgia, no per extensió: SVG i companyia
-// mai surten d'aquí.
-func iconContentType(raw []byte) string {
+// iconContentTypeMagic reconeix els format raster per la capçalera.
+func iconContentTypeMagic(raw []byte) string {
 	switch {
 	case len(raw) >= 8 && string(raw[:8]) == "\x89PNG\r\n\x1a\n":
 		return "image/png"
@@ -120,6 +119,13 @@ func iconContentType(raw []byte) string {
 		return "image/jpeg"
 	case len(raw) >= 6 && (string(raw[:6]) == "GIF87a" || string(raw[:6]) == "GIF89a"):
 		return "image/gif"
+	}
+	return ""
+}
+
+// iconContentTypeMore reconeix els formats amb capçalera més llarga.
+func iconContentTypeMore(raw []byte) string {
+	switch {
 	case len(raw) >= 12 && string(raw[:4]) == "RIFF" && string(raw[8:12]) == "WEBP":
 		return "image/webp"
 	case len(raw) >= 4 && raw[0] == 0 && raw[1] == 0 && raw[2] == 1 && raw[3] == 0:
@@ -128,6 +134,15 @@ func iconContentType(raw []byte) string {
 		return "image/bmp"
 	}
 	return ""
+}
+
+// iconContentType d'una icona per màgia, no per extensió: SVG i companyia
+// mai surten d'aquí.
+func iconContentType(raw []byte) string {
+	if ct := iconContentTypeMagic(raw); ct != "" {
+		return ct
+	}
+	return iconContentTypeMore(raw)
 }
 
 // sameDir compara dos directoris resolt-ne els enllaços simbòlics (i, a
@@ -349,112 +364,140 @@ func androidIcon(rootResolved string, rroot *os.Root) projectIcon {
 	return projectIcon{}
 }
 
+// webManifestSizesArea dona l'àrea declarada a "sizes" ("192x192"), o
+// zero si no es pot interpretar.
+func webManifestSizesArea(s string) int {
+	w, h, ok := strings.Cut(strings.ToLower(strings.TrimSpace(s)), "x")
+	if !ok {
+		return 0
+	}
+	wi, err1 := strconv.Atoi(strings.TrimSpace(w))
+	hi, err2 := strconv.Atoi(strings.TrimSpace(h))
+	if err1 != nil || err2 != nil || wi <= 0 || hi <= 0 {
+		return 0
+	}
+	return wi * hi
+}
+
+// webManifestEntry avalua una entrada del manifest: la icona local si n'hi
+// ha (les URLs externes i data: s'ignoren: res de xarxa) i la seva àrea.
+func webManifestEntry(rootResolved string, rroot *os.Root, dir, src, sizes, typ string) (projectIcon, int, bool) {
+	src = strings.TrimSpace(xmlEntities.Replace(src))
+	if src == "" || strings.Contains(typ, "svg") || strings.HasSuffix(strings.ToLower(src), ".svg") {
+		return projectIcon{}, 0, false
+	}
+	// Només fitxers locals: les URLs d'altres llocs no es toquen.
+	if strings.Contains(src, "://") || strings.HasPrefix(src, "data:") || strings.HasPrefix(src, "//") {
+		return projectIcon{}, 0, false
+	}
+	joined := strings.TrimPrefix(src, "/")
+	if dir != "." && !strings.HasPrefix(src, "/") {
+		joined = dir + "/" + joined
+	}
+	f, kind, ok := iconRelInside(rroot, joined)
+	if !ok {
+		return projectIcon{}, 0, false
+	}
+	return iconRelProjecte(rootResolved, f, kind), webManifestSizesArea(sizes), true
+}
+
+// webManifestFromRel llegeix un candidat a manifest i en torna la millor
+// icona local (l'última en cas d'empat d'àrea).
+func webManifestFromRel(rootResolved string, rroot *os.Root, rel string) (projectIcon, int, bool) {
+	raw, err := boundedReadRel(rroot, rel, maxWebsManifest)
+	if err != nil {
+		return projectIcon{}, 0, false
+	}
+	var manifest struct {
+		Icons []struct {
+			Src   string `json:"src"`
+			Sizes string `json:"sizes"`
+			Type  string `json:"type"`
+		} `json:"icons"`
+	}
+	if json.Unmarshal(raw, &manifest) != nil {
+		return projectIcon{}, 0, false
+	}
+	dir := path.Dir(rel)
+	best, bestArea, found := projectIcon{}, 0, false
+	for _, ic := range manifest.Icons {
+		icon, area, ok := webManifestEntry(rootResolved, rroot, dir, ic.Src, ic.Sizes, ic.Type)
+		if ok && area >= bestArea {
+			best, bestArea, found = icon, area, true
+		}
+	}
+	return best, bestArea, found
+}
+
 // webManifestIcon mira el manifest de la web app (icons[]) i n'agafa el
-// raster més gran. Les URLs externes i data: s'ignoren: res de xarxa.
+// raster més gran.
 func webManifestIcon(rootResolved string, rroot *os.Root) projectIcon {
 	best := projectIcon{}
 	bestArea := 0
-	sizesArea := func(s string) int {
-		w, h, ok := strings.Cut(strings.ToLower(strings.TrimSpace(s)), "x")
-		if !ok {
-			return 0
-		}
-		wi, err1 := strconv.Atoi(strings.TrimSpace(w))
-		hi, err2 := strconv.Atoi(strings.TrimSpace(h))
-		if err1 != nil || err2 != nil || wi <= 0 || hi <= 0 {
-			return 0
-		}
-		return wi * hi
-	}
-	tryManifest := func(rel string) {
-		raw, err := boundedReadRel(rroot, rel, maxWebsManifest)
-		if err != nil {
-			return
-		}
-		var manifest struct {
-			Icons []struct {
-				Src   string `json:"src"`
-				Sizes string `json:"sizes"`
-				Type  string `json:"type"`
-			} `json:"icons"`
-		}
-		if json.Unmarshal(raw, &manifest) != nil {
-			return
-		}
-		dir := path.Dir(rel)
-		for _, ic := range manifest.Icons {
-			src := strings.TrimSpace(xmlEntities.Replace(ic.Src))
-			if src == "" || strings.Contains(ic.Type, "svg") || strings.HasSuffix(strings.ToLower(src), ".svg") {
-				continue
-			}
-			// Només fitxers locals: les URLs d'altres llocs no es toquen.
-			if strings.Contains(src, "://") || strings.HasPrefix(src, "data:") || strings.HasPrefix(src, "//") {
-				continue
-			}
-			joined := strings.TrimPrefix(src, "/")
-			if dir != "." && !strings.HasPrefix(src, "/") {
-				joined = dir + "/" + joined
-			}
-			if f, kind, ok := iconRelInside(rroot, joined); ok {
-				if area := sizesArea(ic.Sizes); area >= bestArea {
-					best, bestArea = iconRelProjecte(rootResolved, f, kind), area
-				}
-			}
-		}
-	}
 	for _, rel := range websManifestCandidates {
-		tryManifest(rel)
+		if icon, area, ok := webManifestFromRel(rootResolved, rroot, rel); ok && area >= bestArea {
+			best, bestArea = icon, area
+		}
 	}
 	return best
 }
 
-// htmlIcon segueix el <link rel="manifest"> o <link rel="icon"> d'un
-// index.html local. Els enllaços cap a fora (https, //, data:) i els SVG
-// no compten: res de xarxa, res de vectorial.
-func htmlIcon(rootResolved string, rroot *os.Root) projectIcon {
-	for _, htmlRel := range htmlCandidates {
-		raw, err := boundedReadRel(rroot, htmlRel, maxHTMLRead)
-		if err != nil {
+func localIconHref(dir, href string) string {
+	href = strings.TrimSpace(xmlEntities.Replace(href))
+	if href == "" || strings.Contains(href, "://") || strings.HasPrefix(href, "data:") || strings.HasPrefix(href, "//") {
+		return ""
+	}
+	href = strings.TrimPrefix(href, "/")
+	if dir != "." {
+		href = dir + "/" + href
+	}
+	return href
+}
+
+// htmlIconFromRel processa un candidat a index.html: torna la icona del
+// primer <link> útil que trobi. Els enllaços cap a fora (https, //,
+// data:) i els SVG no compten: res de xarxa, res de vectorial.
+func htmlIconFromRel(rootResolved string, rroot *os.Root, htmlRel string) projectIcon {
+	raw, err := boundedReadRel(rroot, htmlRel, maxHTMLRead)
+	if err != nil {
+		return projectIcon{}
+	}
+	for _, tag := range linkTagRe.FindAllString(string(raw), -1) {
+		relm := relAttrRe.FindStringSubmatch(tag)
+		hrefm := hrefAttrRe.FindStringSubmatch(tag)
+		if relm == nil || hrefm == nil {
 			continue
 		}
-		dir := path.Dir(htmlRel)
-		localHref := func(href string) string {
-			href = strings.TrimSpace(xmlEntities.Replace(href))
-			if href == "" || strings.Contains(href, "://") || strings.HasPrefix(href, "data:") || strings.HasPrefix(href, "//") {
-				return ""
-			}
-			href = strings.TrimPrefix(href, "/")
-			if dir != "." {
-				href = dir + "/" + href
-			}
-			return href
+		rel := strings.ToLower(relm[1])
+		linked := localIconHref(path.Dir(htmlRel), hrefm[1])
+		if linked == "" || strings.HasSuffix(strings.ToLower(linked), ".svg") {
+			continue
 		}
-		for _, tag := range linkTagRe.FindAllString(string(raw), -1) {
-			relm := relAttrRe.FindStringSubmatch(tag)
-			hrefm := hrefAttrRe.FindStringSubmatch(tag)
-			if relm == nil || hrefm == nil {
-				continue
-			}
-			rel := strings.ToLower(relm[1])
-			linked := localHref(hrefm[1])
-			if linked == "" || strings.HasSuffix(strings.ToLower(linked), ".svg") {
-				continue
-			}
-			if strings.Contains(rel, "manifest") {
-				if f, kind, ok := iconRelInside(rroot, linked); ok {
-					return iconRelProjecte(rootResolved, f, kind)
-				}
-				if webm := webManifestIcon(rootResolved, rroot); !webm.Empty() {
-					return webm
-				}
-				continue
-			}
-			if !strings.Contains(rel, "icon") {
-				continue
-			}
+		if strings.Contains(rel, "manifest") {
 			if f, kind, ok := iconRelInside(rroot, linked); ok {
 				return iconRelProjecte(rootResolved, f, kind)
 			}
+			if webm := webManifestIcon(rootResolved, rroot); !webm.Empty() {
+				return webm
+			}
+			continue
+		}
+		if !strings.Contains(rel, "icon") {
+			continue
+		}
+		if f, kind, ok := iconRelInside(rroot, linked); ok {
+			return iconRelProjecte(rootResolved, f, kind)
+		}
+	}
+	return projectIcon{}
+}
+
+// htmlIcon segueix el <link rel="manifest"> o <link rel="icon"> de l'HTML
+// local.
+func htmlIcon(rootResolved string, rroot *os.Root) projectIcon {
+	for _, htmlRel := range htmlCandidates {
+		if icon := htmlIconFromRel(rootResolved, rroot, htmlRel); !icon.Empty() {
+			return icon
 		}
 	}
 	return projectIcon{}

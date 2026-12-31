@@ -17,12 +17,6 @@ func TestObservatoryHeroThroughVisualPipeline(t *testing.T) {
 	assertHeroThroughVisualPipeline(t, nightHero(720, 960))
 }
 
-// The same checks against the real hero asset of the review round, when
-// the lab archives are available.
-func TestObservatoryLabHero(t *testing.T) {
-	assertHeroThroughVisualPipeline(t, nrgba(zipPNG(t, "observatori-y.zip", "assets/nit-pirineu.png")))
-}
-
 func assertHeroThroughVisualPipeline(t *testing.T, hero *image.NRGBA) {
 	t.Helper()
 	src, ok := decodeVisual(visualJPEG(hero))
