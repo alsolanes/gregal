@@ -21,12 +21,18 @@
 //   node scripts/release.cjs apk 1.9.1 --vents
 //       The same for Gregal Vents (-Pgregal.plotsPreview): Gregal-Vents-*.apk
 //       and gregal-vents-version.json, which the Vents app's updater reads.
+//   node scripts/release.cjs local 1.9.1 [--publish]
+//       Builds the whole release locally (CLI in parallel with build.sh,
+//       Windows desktop with electron-builder, signed Vents APK with Gradle),
+//       verifies every artifact, writes SHA256SUMS.txt, creates the GitHub
+//       draft with all assets and, with --publish, publishes it as latest.
 'use strict';
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawn } = require('node:child_process');
+const os = require('node:os');
 const lib = require('./release-lib.cjs');
 
 const root = path.resolve(__dirname, '..');
@@ -131,41 +137,49 @@ function waitForDraft(tag, repo) {
   }
 }
 
-const [cmd, value] = process.argv.slice(2);
+function toolEnv(extra = {}) {
+  const bin = path.dirname(process.execPath);
+  const local = path.join(os.homedir(), '.local', 'bin');
+  return { ...process.env, PATH: [bin, local, process.env.PATH || ''].join(path.delimiter), ...extra };
+}
 
-if (cmd === 'check') {
-  const problems = lib.checkConsistency(loadAll());
-  if (problems.length) fail('inconsistent release metadata:\n  - ' + problems.join('\n  - '));
-  console.log('release metadata OK: v' + lib.mainVersion(read(lib.FILES.main)));
-} else if (cmd === 'bump') {
-  const files = loadAll();
-  let out;
-  try {
-    out = lib.bump(files, { version: value, title: arg('--title'), date: new Date().toISOString().slice(0, 10), android: arg('--android') });
-  } catch (e) { fail(e.message); }
-  for (const [k, rel] of Object.entries(lib.FILES)) if (out[k] !== files[k]) { write(rel, out[k]); console.log('updated ' + rel); }
-  const problems = lib.checkConsistency(out);
-  if (problems.length) fail('bump left inconsistencies:\n  - ' + problems.join('\n  - '));
-  console.log(`\nNext: open a PR with these changes, merge it, then tag:\n  git tag -a v${value} -m "Gregal v${value}" && git push origin v${value}\nCI builds every asset and creates a draft release with the notes from CHANGELOG.md.`);
-} else if (cmd === 'notes') {
-  try { process.stdout.write(lib.releaseNotes(read(lib.FILES.changelog), value) + '\n'); } catch (e) { fail(e.message); }
-} else if (cmd === 'title') {
-  const sec = lib.changelogSection(read(lib.FILES.changelog), value || '');
-  const t = sec ? lib.changelogTitle(sec.heading) : '';
-  process.stdout.write('Gregal v' + value + (t ? ' — ' + t : '') + '\n');
-} else if (cmd === 'apk') {
-  if (!lib.SEMVER.test(value || '')) fail('usage: release.cjs apk X.Y.Z');
-  const vents = process.argv.includes('--vents');
+function runAsync(cmd, args, opts = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, {
+      cwd: opts.cwd || root, env: opts.env || toolEnv(), stdio: 'inherit',
+      shell: opts.shell || false, windowsHide: true,
+    });
+    child.on('error', reject);
+    child.on('close', code => code === 0 ? resolve() : reject(new Error(`${cmd} ${args.join(' ')} ha acabat amb codi ${code}`)));
+  });
+}
+
+function androidKeystoreArgs() {
+  const found = [process.env.GREGAL_KEYSTORE,
+    path.join(os.homedir(), '.config', 'keystores', 'debug-android-DC79C210.keystore')]
+    .filter(Boolean).find(p => fs.existsSync(p));
+  return found ? ['-Pgregal.keystore=' + found] : [];
+}
+
+function sha256File(file) {
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
+
+function androidGradle(vents) {
+  const android = path.join(root, 'android');
+  return {
+    android,
+    gradle: path.join(android, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew'),
+    args: ['testDebugUnitTest', 'assembleRelease', '-q', ...(vents ? ['-Pgregal.plotsPreview'] : []), ...androidKeystoreArgs()],
+  };
+}
+
+function stageAndroid(value, vents) {
   const a = (vents ? lib.ventsVersion : lib.androidVersion)(read(lib.FILES.android));
   if (!a.name || !a.code) fail('could not read the ' + (vents ? 'Vents ' : '') + 'Android version from ' + lib.FILES.android);
-  const android = path.join(root, 'android');
-  // Ruta absoluta: cmd no sempre busca a la carpeta actual.
-  const gradle = path.join(android, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew');
-  console.log(`building Android ${a.name} (${a.code})…`);
-  execFileSync(gradle, ['testDebugUnitTest', 'assembleRelease', '-q', ...(vents ? ['-Pgregal.plotsPreview'] : [])], { cwd: android, stdio: 'inherit', shell: process.platform === 'win32' });
   const dir = path.join(root, 'output', 'release-' + value);
   fs.mkdirSync(dir, { recursive: true });
-  const built = path.join(android, 'app/build/outputs/apk/release');
+  const built = path.join(root, 'android', 'app/build/outputs/apk/release');
   lib.checkApkBuild(JSON.parse(fs.readFileSync(path.join(built, 'output-metadata.json'), 'utf8')), a, vents);
   const apks = lib.ANDROID_APKS.map(({ abi }) => {
     const from = lib.androidApkFrom(a.name, abi, vents);
@@ -194,15 +208,148 @@ if (cmd === 'check') {
   const manifestName = vents ? 'gregal-vents-version.json' : 'gregal-android-version.json';
   const manifestFile = path.join(dir, manifestName);
   fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
+  return { dir, a, apks, manifestName, manifestFile,
+    files: [...apks, { name: manifestName, file: manifestFile, sha256: sha256File(manifestFile) }] };
+}
+
+async function buildCliLocal(value) {
+  console.log('cli: compilant els sis binaris Go en paral·lel…');
+  await runAsync('sh', ['build.sh', 'v' + value], { cwd: root, env: toolEnv() });
+  return path.join(root, 'dist');
+}
+
+async function buildDesktopLocal(value) {
+  const desktop = path.join(root, 'desktop');
+  const env = toolEnv({ CSC_IDENTITY_AUTO_DISCOVERY: 'false' });
+  const lock = path.join(desktop, 'package-lock.json');
+  const installed = path.join(desktop, 'node_modules', '.package-lock.json');
+  const needsInstall = !fs.existsSync(path.join(desktop, 'node_modules', '.bin', 'electron-builder')) ||
+    !fs.existsSync(installed) || fs.statSync(installed).mtimeMs < fs.statSync(lock).mtimeMs;
+  if (needsInstall) {
+    console.log('desktop: npm ci…');
+    await runAsync('npm', ['ci'], { cwd: desktop, env });
+  }
+  await runAsync(process.execPath, ['node_modules/electron/install.js'], { cwd: desktop, env });
+  const outDir = path.join(root, 'output', 'desktop-' + value);
+  fs.rmSync(outDir, { recursive: true, force: true });
+  console.log('desktop: construint instal·lador, portable i latest.yml…');
+  await runAsync('npm', ['run', 'dist-win', '--', '--config.directories.output=' + path.relative(desktop, outDir)], { cwd: desktop, env });
+  await runAsync(process.execPath, ['desktop/verify-release.js', path.relative(root, outDir)], { cwd: root, env });
+  return outDir;
+}
+
+async function buildAndroidLocal(value) {
+  const g = androidGradle(true);
+  console.log('android: testant i compilant els APK de Vents…');
+  await runAsync(g.gradle, g.args, { cwd: g.android, env: toolEnv() });
+  return stageAndroid(value, true);
+}
+
+function releaseTitle(value) {
+  const sec = lib.changelogSection(read(lib.FILES.changelog), value);
+  const t = sec ? lib.changelogTitle(sec.heading) : '';
+  return 'Gregal v' + value + (t ? ' — ' + t : '');
+}
+
+function releaseExists(repo, tag) {
+  try {
+    execFileSync('gh', ['release', 'view', tag, '--repo', repo, '--json', 'tagName'], { cwd: root, stdio: 'ignore' });
+    return true;
+  } catch { return false; }
+}
+
+async function localRelease(value, publish, dryRun = false) {
+  if (!lib.SEMVER.test(value || '')) fail('usage: release.cjs local X.Y.Z [--publish] [--dry-run]');
+  const problems = lib.checkConsistency(loadAll());
+  if (problems.length) fail('inconsistent release metadata:\n  - ' + problems.join('\n  - '));
+  const stage = path.join(root, 'output', 'release-' + value);
+  fs.rmSync(stage, { recursive: true, force: true });
+  fs.mkdirSync(stage, { recursive: true });
+  const started = Date.now();
+  console.log(`release local v${value}: CLI, escriptori i APK en paral·lel…`);
+  const results = await Promise.allSettled([
+    buildCliLocal(value),
+    buildDesktopLocal(value),
+    buildAndroidLocal(value),
+  ]);
+  const bad = results.find(r => r.status === 'rejected');
+  if (bad) fail('ha fallat una compilació: ' + bad.reason.message);
+  const dist = results[0].value;
+  const desktopOut = results[1].value;
+  for (const name of fs.readdirSync(dist)) {
+    if (!name.startsWith('gregal-') || /SHA256SUMS|\.asc$/.test(name)) continue;
+    fs.copyFileSync(path.join(dist, name), path.join(stage, name));
+  }
+  const deskFiles = fs.readdirSync(desktopOut).filter(n => /\.exe$|^latest\.yml$|\.blockmap$/.test(n));
+  if (deskFiles.length < 4) fail('el build d\'escriptori ha produït pocs fitxers: ' + deskFiles.join(', '));
+  for (const name of deskFiles) fs.copyFileSync(path.join(desktopOut, name), path.join(stage, name));
+  const names = fs.readdirSync(stage).filter(n => n !== 'SHA256SUMS.txt' && !n.startsWith('.')).sort();
+  if (names.length < 14) fail('falten fitxers a la release: ' + names.join(', '));
+  fs.writeFileSync(path.join(stage, 'SHA256SUMS.txt'),
+    names.map(n => `${sha256File(path.join(stage, n))}  ${n}`).join('\n') + '\n');
+  const repo = execFileSync('gh', ['repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner'], { cwd: root, encoding: 'utf8' }).trim();
+  const tag = 'v' + value;
+  if (dryRun) {
+    console.log(`dry-run: ${names.length} assets preparats a ${stage}`);
+    console.log(names.concat('SHA256SUMS.txt').join('\n'));
+    return;
+  }
+  if (releaseExists(repo, tag)) fail(`la release ${tag} ja existeix; els assets publicats no es reemplacen`);
+  const notesFile = path.join(root, 'output', 'notes-' + value + '.md');
+  fs.writeFileSync(notesFile, lib.releaseNotes(read(lib.FILES.changelog), value));
+  const files = names.concat('SHA256SUMS.txt').map(n => path.join(stage, n));
+  console.log(`release: creant el draft ${tag} amb ${files.length} assets…`);
+  execFileSync('gh', ['release', 'create', tag, '--repo', repo, '--verify-tag', '--draft',
+    '--title', releaseTitle(value), '--notes-file', notesFile, ...files], { cwd: root, stdio: 'inherit' });
+  if (publish) {
+    execFileSync('gh', ['release', 'edit', tag, '--repo', repo, '--draft=false', '--latest'], { cwd: root, stdio: 'inherit' });
+  }
+  const secs = ((Date.now() - started) / 1000).toFixed(1);
+  console.log(`release v${value} ${publish ? 'publicada com a latest' : 'creada com a draft'} en ${secs} s`);
+  console.log(`https://github.com/${repo}/releases/tag/${tag}`);
+}
+
+const [cmd, value] = process.argv.slice(2);
+
+if (cmd === 'check') {
+  const problems = lib.checkConsistency(loadAll());
+  if (problems.length) fail('inconsistent release metadata:\n  - ' + problems.join('\n  - '));
+  console.log('release metadata OK: v' + lib.mainVersion(read(lib.FILES.main)));
+} else if (cmd === 'bump') {
+  const files = loadAll();
+  let out;
+  try {
+    out = lib.bump(files, { version: value, title: arg('--title'), date: new Date().toISOString().slice(0, 10), android: arg('--android') });
+  } catch (e) { fail(e.message); }
+  for (const [k, rel] of Object.entries(lib.FILES)) if (out[k] !== files[k]) { write(rel, out[k]); console.log('updated ' + rel); }
+  const problems = lib.checkConsistency(out);
+  if (problems.length) fail('bump left inconsistencies:\n  - ' + problems.join('\n  - '));
+  console.log(`\nNext: open a PR with these changes, merge it, then tag:\n  git tag -a v${value} -m "Gregal v${value}" && git push origin v${value}\nThen run node scripts/release.cjs local X.Y.Z [--publish] to build and publish the release locally.`);
+} else if (cmd === 'notes') {
+  try { process.stdout.write(lib.releaseNotes(read(lib.FILES.changelog), value) + '\n'); } catch (e) { fail(e.message); }
+} else if (cmd === 'title') {
+  const sec = lib.changelogSection(read(lib.FILES.changelog), value || '');
+  const t = sec ? lib.changelogTitle(sec.heading) : '';
+  process.stdout.write('Gregal v' + value + (t ? ' — ' + t : '') + '\n');
+} else if (cmd === 'apk') {
+  if (!lib.SEMVER.test(value || '')) fail('usage: release.cjs apk X.Y.Z');
+  const vents = process.argv.includes('--vents');
+  const g = androidGradle(vents);
+  const a = (vents ? lib.ventsVersion : lib.androidVersion)(read(lib.FILES.android));
+  if (!a.name || !a.code) fail('could not read the ' + (vents ? 'Vents ' : '') + 'Android version from ' + lib.FILES.android);
+  console.log(`building Android ${a.name} (${a.code})…`);
+  execFileSync(g.gradle, g.args, { cwd: g.android, stdio: 'inherit', shell: process.platform === 'win32' });
+  const staged = stageAndroid(value, vents);
+  const repo = execFileSync('gh', ['repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner'], { cwd: root, encoding: 'utf8' }).trim();
   const tag = 'v' + value;
   const draft = waitForDraft(tag, repo);
-  const pending = lib.pendingAndroidAssets(draft, tag, [...apks, {
-    name: manifestName, file: manifestFile, sha256: crypto.createHash('sha256').update(fs.readFileSync(manifestFile)).digest('hex'),
-  }]);
+  const pending = lib.pendingAndroidAssets(draft, tag, staged.files);
   if (pending.length) {
     execFileSync('gh', ['release', 'upload', tag, '--repo', repo, ...pending.map(x => x.file)], { cwd: root, stdio: 'inherit' });
   }
-  console.log(`attached ${apks.length} APKs and ${manifestName} to v${value}`);
+  console.log(`attached ${staged.apks.length} APKs and ${staged.manifestName} to v${value}`);
+} else if (cmd === 'local') {
+  localRelease(value, process.argv.includes('--publish'), process.argv.includes('--dry-run')).catch(e => fail(e.message));
 } else if (cmd === 'cert') {
   const apk = process.argv[3];
   if (!apk) fail('usage: release.cjs cert <apk>');
@@ -210,5 +357,5 @@ if (cmd === 'check') {
   if (!c) fail('no s\'ha pogut llegir la signatura de ' + apk);
   console.log(c + (c === EXPECTED_CERT_SHA256 ? '  (la clau de sempre)' : '  (NO és la clau de sempre: aquest APK no es pot publicar)'));
 } else {
-  fail('usage: release.cjs check | bump X.Y.Z --title "..." [--android A.B.C] | notes X.Y.Z | title X.Y.Z | apk X.Y.Z [--vents] | cert <apk>');
+  fail('usage: release.cjs check | bump X.Y.Z --title "..." [--android A.B.C] | notes X.Y.Z | title X.Y.Z | apk X.Y.Z [--vents] | local X.Y.Z [--publish] | cert <apk>');
 }

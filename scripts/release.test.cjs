@@ -102,6 +102,15 @@ test('apk waits for the draft created by the release workflow', () => {
   assert.match(src, /GREGAL_DRAFT_WAIT_S/);
 });
 
+test('local release builds CLI, desktop and APK and publishes locally', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'release.cjs'), 'utf8');
+  assert.match(src, /cmd === 'local'/);
+  assert.match(src, /buildCliLocal/);
+  assert.match(src, /buildDesktopLocal/);
+  assert.match(src, /buildAndroidLocal/);
+  assert.match(src, /--publish/);
+});
+
 test('release packaging refuses the signed test app, stale versions and wrong splits', () => {
   const version = lib.ventsVersion(real().android);
   const metadata = {

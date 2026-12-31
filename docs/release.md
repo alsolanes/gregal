@@ -1,8 +1,10 @@
 # Releasing Gregal
 
 There is one way to release. Everything that knows about versions lives in
-`scripts/release.cjs` (rules in `scripts/release-lib.cjs`), and everything
-that builds assets lives in `.github/workflows/release.yml`.
+`scripts/release.cjs` (rules in `scripts/release-lib.cjs`). The release
+assets are built **locally** on the signing server with `node scripts/release.cjs
+local`; pushing a tag only runs `.github/workflows/release.yml` to verify the
+tag, versions and changelog.
 
 ## Automatic backend updates
 
@@ -69,76 +71,96 @@ clearing the `rejected` file to retry. To pause future updates, run
    git tag -a v1.9.1 -m "Gregal v1.9.1" && git push origin v1.9.1
    ```
 
-   The Release workflow checks that the tag, the versions and the changelog
-   agree, builds the Windows installer, portable app and update metadata of
-   Gregal, the CLI/backend for Linux,
-   macOS and Windows (amd64 and arm64) with
-   `build.sh` (the six Go builds run in parallel), writes one
-   `SHA256SUMS.txt`, and creates a **draft** release titled and described
-   from the changelog section.
-4. **Attach the Android APKs of Gregal Vents** (built locally because they
-   are signed with this machine's key, so phones can update over the
-   previous version). Start this **right after pushing the tag**, without
-   waiting for the workflow to finish: Gradle compiles locally while CI
-   builds the desktop/CLI, and the command waits for the draft if it is not
-   there yet (up to 20 minutes; `GREGAL_DRAFT_WAIT_S` changes the limit):
+   The Release workflow only checks that the tag, the versions and the
+   changelog agree (and runs the public audit). It does not build or create
+   the release.
+
+4. **Build and publish the release locally** on the signing server:
 
    ```
-   node scripts/release.cjs apk 1.9.1 --vents
+   node scripts/release.cjs local 1.9.1
    ```
 
-   The argument is the release's version (the tag), not the app's: the
-   command uploads to that release and points the manifest's URLs at it.
+   This builds, in parallel:
+
+   - the six CLI/backend binaries with `build.sh` (Linux, macOS and Windows,
+     amd64 and arm64);
+   - the Windows installer, portable app, `latest.yml` and `.blockmap` with
+     `npm run dist-win`, verified by `desktop/verify-release.js`;
+   - the three signed Gregal Vents APKs and `gregal-vents-version.json` with
+     Gradle (`testDebugUnitTest assembleRelease -Pgregal.plotsPreview`).
+
+   It checks the APK certificate (`EXPECTED_CERT_SHA256`), stages everything
+   in `output/release-X.Y.Z/`, writes one `SHA256SUMS.txt`, creates the
+   **draft** GitHub release with the changelog notes and uploads all assets.
+   Review the draft, then publish it either in GitHub or by rerunning with
+   **`--publish`** (or run `local` with `--publish` from the start; it marks
+   the release `latest`):
+
+   ```
+   node scripts/release.cjs local 1.9.1 --publish
+   ```
+
+   The tag must exist on the remote (`--verify-tag`); push it in step 3
+   first. If the release already exists the command refuses to replace its
+   assets.
+
+   Requirements on the signing machine: Go 1.27, Node 24 with `desktop/`
+   dependencies (`npm ci` is run when missing/stale), the Android SDK with
+   `android/local.properties` and the production signing keystore
+   (`GREGAL_KEYSTORE` or `~/.config/keystores/debug-android-DC79C210.keystore`),
+   plus Wine 10 for electron-builder's NSIS uninstaller step on Linux. In this
+   server Wine is installed under `~/.local/opt/wine10` with its wrapper at
+   `~/.local/bin/wine` and its prefix at `~/.local/share/gregal/wineprefix`.
+
+   The APK details:
    Vents (the `-Pgregal.plotsPreview` build) has its own version line, the
    first branch of the `if` in `build.gradle.kts`; bump its `versionCode`
    and `versionName` by hand in the release PR whenever `android/` changed.
-
    Since v1.136.0 only Vents is published. The plain Gregal Android app
    (`release.cjs apk` without `--vents`, `Gregal-Android-*.apk`,
-   `gregal-android-version.json`) did the same as Vents once coding moved
-   into the winds, and had no update URL of its own, so it is no longer
-   built for releases; `bump --android` is no longer needed either.
+   `gregal-android-version.json`) is no longer built for releases;
+   `bump --android` is no longer needed either.
 
    The APKs include the Go backend for the "This device" mode, so this
    machine needs Go and, preferably, an Android NDK in the SDK (with an
    NDK the backend uses the system DNS resolver). See `docs/mobile.md`.
+   Gradle builds one APK per ABI plus a universal one, and stages all three
+   with `gregal-vents-version.json`, the in-app updater's manifest, which the
+   Vents app reads from the latest published release. Its top-level
+   `downloadUrl`, `sha256` and `sizeBytes` describe the universal APK (older
+   apps read only those), and `apks` has one entry per ABI; the app downloads
+   the first of its `Build.SUPPORTED_ABIS` listed there. All APKs share the
+   `versionCode` and signing key, so any of them installs over any other. The
+   build checks Gradle's release metadata against the production package,
+   version and all three outputs.
 
-   Gradle builds one APK per ABI plus a universal one, and the command
-   attaches all three with `gregal-vents-version.json`, the in-app
-   updater's manifest, which the Vents app reads from the latest published
-   release. Its top-level `downloadUrl`, `sha256` and `sizeBytes` describe
-   the universal APK (older apps read only those), and `apks` has one entry
-   per ABI; the app downloads the first of its `Build.SUPPORTED_ABIS` listed
-   there. All APKs share the `versionCode` and the signing key, so any of
-   them installs over any other. The upload checks Gradle's release
-   metadata against the production package, version and all three outputs.
-   It only fills gaps on the matching draft. A retry leaves files with
-   identical SHA-256 digests in place and stops on a conflicting digest.
-
-   That key is the debug keystore of the machine that runs the command
-   (`~/.android/debug.keystore`), and it must stay the same forever: Android
-   refuses to install an update signed with a different key
-   (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`), so an APK built anywhere else
-   breaks updates for everyone who already has the app — including the
-   in-app one-click updater. `release.cjs apk` checks each APK's certificate
-   before uploading and stops if it is not the usual one (the fingerprint
-   lives in `EXPECTED_CERT_SHA256`); `node scripts/release.cjs cert <apk>`
-   prints which key an APK carries. It finds `apksigner` through
+   That key must stay the same forever: Android refuses to install an update
+   signed with a different key (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`), so an
+   APK built with another key breaks updates for everyone who already has
+   the app, including the in-app updater. `release.cjs` checks each APK's
+   certificate before uploading and stops if it is not the usual one (the
+   fingerprint lives in `EXPECTED_CERT_SHA256`); `node scripts/release.cjs
+   cert <apk>` prints which key an APK carries. It finds `apksigner` through
    `ANDROID_HOME`, `ANDROID_SDK_ROOT` or `sdk.dir` in
-   `android/local.properties`; if none leads to the SDK it cannot read the
-   certificate and stops with the same message. Keep a copy of the keystore
-   outside the machine: if it is regenerated, every installed app has to be
-   uninstalled once before it can be replaced.
+   `android/local.properties`. Keep a copy of the keystore outside the
+   machine: if it is regenerated, every installed app has to be uninstalled
+   once before it can be replaced.
 
    **Every release must carry `gregal-vents-version.json`**, because the app
-   asks `releases/latest`: when Android does not change, upload the previous
-   release's manifest (its URLs keep pointing at the older APKs) with
-   `gh release upload vX.Y.Z output/release-<previous>/gregal-vents-version.json`.
-   Upload it before anyone requests the URL: GitHub caches a 404 for a few
-   minutes.
+   asks `releases/latest`: when Android does not change, the local command
+   still builds the APKs and creates a fresh manifest; if only reusing a
+   previous release without changes, upload its manifest with `gh release
+   upload vX.Y.Z output/release-<previous>/gregal-vents-version.json` before
+   anyone requests the URL.
 
-5. **Review the draft on GitHub and publish it.** The desktop app's
-   automatic updates only see published releases.
+   The separate `node scripts/release.cjs apk X.Y.Z --vents` command remains
+   available for attaching APKs to an already existing draft; it waits for
+   the draft if it is not there yet (up to 20 minutes;
+   `GREGAL_DRAFT_WAIT_S` changes the limit).
+
+5. **Review the draft on GitHub and publish it** (or use `--publish` in step
+   4). The desktop app's automatic updates only see published releases.
 
 ## Gregal Jocs lives in its own repository
 
@@ -174,7 +196,7 @@ routes.
 | `Gregal-Vents-A.B.C-x86_64.apk` | Gregal Vents for x86_64 emulators |
 | `Gregal-Vents-A.B.C.apk` | Universal Gregal Vents APK, both backends |
 | `gregal-vents-version.json` | In-app updater manifest for the APKs above (every release carries one) |
-| `SHA256SUMS.txt` | Checksums for every CI-built file |
+| `SHA256SUMS.txt` | Checksums for every release asset (made locally) |
 
 Windows packages are unsigned.
 
@@ -194,5 +216,7 @@ All gitignored:
   is wiped and rebuilt on every run.
 - `desktop/dist/` — local Electron builds (`npm run dist-win`).
 - `desktop/backend/` — the backend `build-backend.js` compiles (`gregal.exe`).
-- `output/` — scratch space, e.g. `output/release-X.Y.Z/` for the APKs
-  and manifest attached in step 4. Nothing here is part of a release by itself.
+- `output/` — scratch space: `output/release-X.Y.Z/` holds all staged release
+  assets and `SHA256SUMS.txt`, `output/desktop-X.Y.Z/` the electron-builder
+  output, and `output/notes-X.Y.Z.md` the release notes passed to `gh`.
+  Nothing here is part of the git repository or a release by itself.
