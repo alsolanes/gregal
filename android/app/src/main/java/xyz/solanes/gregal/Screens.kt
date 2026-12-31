@@ -501,6 +501,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     fun setInput(v: String) { vm.saveDraft(v) }
     fun consumeInput(): String { val t = vm.draft.value; setInput(""); return t }
     var showModelMenu by remember { mutableStateOf(false) }
+    var showPlus by remember { mutableStateOf(false) }
     // El diàleg de GitHub viu al ViewModel perquè també s'obre des del
     // calaix (a la barra de dalt ja no hi ha icones d'eines).
     val showGithub by vm.ghObert.collectAsState()
@@ -529,7 +530,6 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val liveId by vm.liveId.collectAsState()
     val needsProvider by vm.needsProvider.collectAsState()
     val activity by vm.activity.collectAsState()
-    var showPlus by remember { mutableStateOf(false) }
     var showPerm by remember { mutableStateOf(false) }
     val pickImgs = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         uris.take(3).forEach { vm.addImage(it) }
@@ -542,7 +542,6 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val codeChat by vm.codeChat.collectAsState()
     val listState = rememberChatList(codeChat, msgs.isNotEmpty())
     val haptic = LocalHapticFeedback.current
-    var composerFocused by remember { mutableStateOf(false) }
     // La portada (els projectes) per damunt d'una conversa oberta: què hi ha i com s'hi torna.
     var home by rememberSaveable { mutableStateOf(false) }
     // El full de la píndola del projecte: portada de Codi, xats i commutador de mode.
@@ -612,8 +611,6 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                         }
                     }
                 }
-                // Les imatges que aniran amb el missatge, en miniatura (no «🖼×1 ✕1»).
-                DataUrlThumbs(pendingImgs, { i -> vm.removeImage(i) })
                 // Mode autònom amb un model de pagament per crida: el sense límits, d'un toc.
                 val autonomyHint by vm.autonomyHint.collectAsState()
                 autonomyHint?.let { m -> AutonomyHintCard(lang, m.substringAfter('/'), vm::acceptAutonomyHint, vm::dismissAutonomyHint) }
@@ -671,136 +668,61 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     Text(tr(lang, "app.steer.hint"), color = Faint, fontSize = GregalSize.label,
                         modifier = Modifier.padding(start = 26.dp, bottom = 2.dp))
                 }
-                // Una caixa arrodonida (18 dp) amb un filet i una ombra que gairebé no es
-                // veu; en escriure, el filet s'enfosqueix una mica (com la web, codi.css).
-                // Abans: ombra de 10 dp i vora de l'accent, que la feien una targeta flotant.
-                Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-                        .shadow(if (LocalPal.current.glass || LocalPal.current.dark) 0.dp else 2.dp, CodiComposerShape),
-                    shape = CodiComposerShape, color = PillDark,
-                    border = BorderStroke(1.dp, if (composerFocused) Ink.copy(alpha = 0.22f) else LineHi),
-                ) {
-                    // Dues files sempre, com els agents de codi: el camp i, a sota, el «+»,
-                    // el permís i el model en pastilles, el context i enviar.
-                    val send: @Composable () -> Unit = {
-                        SendStopButton(
-                            busy = busy, canSend = input.isNotBlank(), voice = voiceOk, lang = lang,
-                            onSend = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                if (persistentInput()) return@SendStopButton
-                                follow.send()
-                                val persistent = vm.inlineMode(persistentKey)
-                                if (home) vm.newCodeChat {
-                                    home = false
-                                    vm.submit(consumeInput(), persistent = persistent)
-                                } else vm.submit(consumeInput(), persistent = persistent)
-                            },
-                            onInterrupt = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                if (persistentInput()) return@SendStopButton
-                                follow.send(); vm.submit(consumeInput(), interrupt = true)
-                            },
-                            onStop = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                vm.cancelCurrent()
-                            },
-                            onVoice = {
-                                try {
-                                    voice.launch(
-                                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (lang == "en") "en-US" else "ca-ES")
-                                            putExtra(RecognizerIntent.EXTRA_PROMPT, tr(lang, "app.chat.voicePrompt"))
-                                        },
-                                    )
-                                } catch (_: Exception) {
-                                    vm.notify(tr(lang, "app.chat.voiceUnavailable"))
-                                }
-                            },
-                        )
-                    }
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-                    ) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            BasicTextField(
-                                value = input,
-                                onValueChange = { setInput(it) },
-                                modifier = Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 10.dp).testTag("chat-composer-field")
-                                    .onFocusChanged { composerFocused = it.isFocused },
-                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
-                                cursorBrush = androidx.compose.ui.graphics.SolidColor(Sea),
-                                maxLines = 6,
-                                decorationBox = { inner ->
-                                    if (input.isEmpty()) Text(if (opening && st.project.isNotBlank()) (if (lang == "en") "What shall we build in " else "Què fem a ") + codeChatTitle(lang, st.project) + "?" else composerHint(st.mode, lang), color = Muted,
-                                        style = MaterialTheme.typography.bodyLarge, maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis)
-                                    inner()
+                CodiComposer(
+                    lang = lang, input = input, onInput = { setInput(it) },
+                    hint = if (opening && st.project.isNotBlank()) {
+                        (if (lang == "en") "What shall we build in " else "Què fem a ") + codeChatTitle(lang, st.project) + "?"
+                    } else composerHint(st.mode, lang),
+                    st = st, model = model, pendingImgs = pendingImgs,
+                    onRemoveImage = { vm.removeImage(it) },
+                    busy = busy, sending = sending, voiceAvailable = voiceOk,
+                    modePill = { chevron -> PersistentModePill(vm, persistentKey, lang, chevron = chevron) },
+                    modelMenu = { onClose -> ModelMenu(vm, st, showModelMenu, onClose) },
+                    showPlus = showPlus,
+                    onShowPlus = { showPlus = it },
+                    showModelMenu = showModelMenu,
+                    onShowModelMenu = { showModelMenu = it },
+                    onOpenPermissions = { showPerm = true },
+                    onPickMode = { vm.setMode(it) },
+                    onAttachImage = { pickImgs.launch("image/*") },
+                    onAttachDoc = { pickDocs.launch("*/*") },
+                    onCompare = { vm.parallel(consumeInput()) },
+                    onSend = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (!persistentInput()) {
+                            follow.send()
+                            val persistent = vm.inlineMode(persistentKey)
+                            if (home) vm.newCodeChat {
+                                home = false
+                                vm.submit(consumeInput(), persistent = persistent)
+                            } else vm.submit(consumeInput(), persistent = persistent)
+                        }
+                    },
+                    onInterrupt = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (!persistentInput()) {
+                            follow.send()
+                            vm.submit(consumeInput(), interrupt = true)
+                        }
+                    },
+                    onStop = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        vm.cancelCurrent()
+                    },
+                    onVoice = {
+                        try {
+                            voice.launch(
+                                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (lang == "en") "en-US" else "ca-ES")
+                                    putExtra(RecognizerIntent.EXTRA_PROMPT, tr(lang, "app.chat.voicePrompt"))
                                 },
                             )
-                            PersistentModePill(vm, persistentKey, lang, Modifier.padding(start = 4.dp))
+                        } catch (_: Exception) {
+                            vm.notify(tr(lang, "app.chat.voiceUnavailable"))
                         }
-                        Row(
-                            Modifier.fillMaxWidth().testTag("chat-composer-controls"),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box {
-                                IconButton(onClick = { showPlus = true }, modifier = Modifier.size(44.dp)) {
-                                    Icon(Icons.Rounded.Add, tr(lang, "app.mode.more"), tint = Muted, modifier = Modifier.size(23.dp))
-                                }
-                                ComposerPlusMenu(
-                                    expanded = showPlus, onClose = { showPlus = false }, lang = lang, st = st,
-                                    canUseInput = !busy && input.isNotBlank(), canAttach = !sending && pendingImgs.size < 3,
-                                    onAttach = { pickImgs.launch("image/*") },
-                                    onAttachDoc = { pickDocs.launch("*/*") },
-                                    onCompare = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.parallel(consumeInput()) },
-                                    onMode = { vm.setMode(it) },
-                                )
-                            }
-                            Spacer(Modifier.width(2.dp))
-                            CappedFontScale(1.3f) {
-                                // Un sol mode, com els agents actuals: «Planifica primer» i el
-                                // cadenat dels permisos (que inclou «Només lectura»).
-                                val readOnly = uiModeOf(st.mode) == "chat"
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    // El permís, dit amb paraules (abans, només un cadenat).
-                                    CodiPill(
-                                        permPillLabel(lang, st.mode, st.access), { showPerm = true },
-                                        Modifier.testTag("perm-button"),
-                                        icon = if (st.access == "full" && !readOnly) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-                                        tint = if (readOnly) Sea else if (st.access == "full" || st.autoReview) Sand else Muted,
-                                        enabled = !sending, describe = permButtonLabel(lang, st),
-                                    )
-                                    // Només quan és encès (per veure-ho i apagar-ho); s'encén des del «+».
-                                    if (!readOnly && uiModeOf(st.mode) == "plan") PlanFirstToggle(
-                                        on = uiModeOf(st.mode) == "plan", enabled = !sending, lang = lang,
-                                        onToggle = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            vm.setMode(planFirstTarget(st.mode))
-                                        },
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(6.dp))
-                            // El model, a la seva pastilla (abans es canviava tocant el títol).
-                            BoxWithConstraints(Modifier.weight(1f)) {
-                                val width = maxWidth.value / LocalDensity.current.fontScale.coerceAtLeast(1f)
-                                val label = shortModelLabel(model, width)
-                                if (label.isBlank()) IconButton(
-                                    onClick = { showModelMenu = true },
-                                    modifier = Modifier.testTag("model-pill").size(40.dp),
-                                ) {
-                                    Icon(Icons.Rounded.Memory, if (lang == "en") "Choose model, $model" else "Tria el model, $model",
-                                        tint = Muted, modifier = Modifier.size(20.dp))
-                                } else CodiPill(label, { showModelMenu = true }, Modifier.testTag("model-pill"),
-                                    describe = model, compact = true)
-                                ModelMenu(vm, st, showModelMenu, { showModelMenu = false })
-                            }
-                            ContextRing(st.usedTokens, st.contextWindow, lang)
-                            send()
-                        }
-                    }
-                }
+                    },
+                )
             }
     }
     val scope = rememberCoroutineScope()

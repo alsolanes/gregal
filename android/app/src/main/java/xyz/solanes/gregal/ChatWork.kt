@@ -154,12 +154,13 @@ fun PermIcon(open: Boolean, color: Color) =
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SendStopButton(busy: Boolean, canSend: Boolean, voice: Boolean, lang: String,
-                   onSend: () -> Unit, onStop: () -> Unit, onVoice: () -> Unit, onInterrupt: (() -> Unit)? = null) {
+                   onSend: () -> Unit, onStop: () -> Unit, onVoice: () -> Unit, onInterrupt: (() -> Unit)? = null,
+                   modifier: Modifier = Modifier) {
     // Camp buit i veu disponible -> micròfon: el botó fa el que mostra.
     // Sense veu, manté Send (apagat) perquè no hi ha res més a tocar.
     val mode = when { busy && !canSend -> 2; canSend -> 1; voice -> 0; else -> 1 }
     Box(
-        Modifier.size(48.dp).clip(CircleShape).combinedClickable(
+        modifier.size(48.dp).clip(CircleShape).combinedClickable(
             onClick = { when (mode) { 2 -> onStop(); 1 -> if (canSend) onSend(); else -> onVoice() } },
             // Mentre treballa: mantenir premut interromp i li diu ara.
             onLongClick = if (busy && canSend && onInterrupt != null) onInterrupt else null,
@@ -172,17 +173,26 @@ fun SendStopButton(busy: Boolean, canSend: Boolean, voice: Boolean, lang: String
             (fadeIn(tween(140)) + androidx.compose.animation.scaleIn(initialScale = 0.7f)) togetherWith
                 (fadeOut(tween(100)) + androidx.compose.animation.scaleOut(targetScale = 0.7f))
         }, label = "enviar") { m ->
+            val pal = LocalPal.current
             when (m) {
-                0 -> Icon(Icons.Rounded.Mic, tr(lang, "app.chat.dictate"), tint = Muted, modifier = Modifier.size(23.dp))
-                2 -> Surface(color = Ink, shape = CircleShape, modifier = Modifier.size(34.dp)) {
+                0 -> Surface(color = pal.surfaceHi, shape = CircleShape, modifier = Modifier.size(36.dp)) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Stop, tr(lang, "app.chat.stop"), tint = Pagina, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Mic, tr(lang, "app.chat.dictate"), tint = pal.muted, modifier = Modifier.size(20.dp))
                     }
                 }
-                // Rodó i del color de la tinta; buit, el mateix a un terç (com la web).
-                else -> Surface(color = Ink.copy(alpha = if (canSend) 1f else 0.35f), shape = CircleShape, modifier = Modifier.size(34.dp)) {
+                2 -> Surface(color = pal.ink, shape = CircleShape, modifier = Modifier.size(36.dp)) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.ArrowUpward, null, tint = Pagina, modifier = Modifier.size(19.dp))
+                        Icon(Icons.Rounded.Stop, tr(lang, "app.chat.stop"), tint = pal.page, modifier = Modifier.size(16.dp))
+                    }
+                }
+                // L'accent de l'app per a l'acció principal; apagat, un gris suau.
+                else -> Surface(
+                    color = if (canSend) pal.sea else pal.ink.copy(alpha = .10f), shape = CircleShape,
+                    shadowElevation = if (canSend) 2.dp else 0.dp, modifier = Modifier.size(36.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.ArrowUpward, null, tint = if (canSend) pal.onSea else pal.muted,
+                            modifier = Modifier.size(20.dp))
                     }
                 }
             }

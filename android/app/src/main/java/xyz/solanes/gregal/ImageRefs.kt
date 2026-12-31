@@ -114,9 +114,10 @@ internal fun ImageRefStrip(text: String, onText: (String) -> Unit, modifier: Mod
 
 /** Les imatges del xat de Codi (data URL, `pendingImgs`): les mateixes miniatures. */
 @Composable
-internal fun DataUrlThumbs(images: List<String>, onRemove: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun DataUrlThumbs(images: List<String>, onRemove: (Int) -> Unit, modifier: Modifier = Modifier,
+                           inset: androidx.compose.ui.unit.Dp = 16.dp) {
     if (images.isEmpty()) return
-    Row(modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp).testTag("composer-images"),
+    Row(modifier.horizontalScroll(rememberScrollState()).padding(horizontal = inset, vertical = 6.dp).testTag("composer-images"),
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         images.forEachIndexed { i, url ->
             val bmp = androidx.compose.runtime.remember(url) {

@@ -113,6 +113,21 @@ func TestNewChatWhileWorkingDiscovery(t *testing.T) {
 	}
 }
 
+func TestCodiComposerDiscovery(t *testing.T) {
+	for _, q := range []string{
+		"Com s'esborra el text del compositor de Codi a Android?",
+		"El camp d'escriure de Codi creix si escric diverses línies?",
+		"On es veuen els adjunts de Codi abans d'enviar?",
+		"Com amplio el camp d'escriure de Codi?",
+		"How do I clear the Codi composer text?",
+	} {
+		b := ProductBrief(q)
+		if !strings.Contains(b, "gregal-codi:") || !strings.Contains(b, "vuit línies") || !strings.Contains(b, "adjunts") || !strings.Contains(b, "pantalla completa") {
+			t.Errorf("missing composition guidance for %q: %s", q, b)
+		}
+	}
+}
+
 func TestCodiHeaderDiscovery(t *testing.T) {
 	for _, q := range []string{
 		"On és la fletxa enrere del mode Codi a Android?",

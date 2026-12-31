@@ -118,7 +118,8 @@ internal fun GregalViewModel.chatPersistence(
 
 /** El selector Normal / Persistent / Objectiu, dins del compositor de Codi. */
 @Composable
-internal fun PersistentModePill(vm: GregalViewModel, key: String, lang: String, modifier: Modifier = Modifier) {
+internal fun PersistentModePill(vm: GregalViewModel, key: String, lang: String, modifier: Modifier = Modifier,
+                                chevron: Boolean = true) {
     if (vm.conn.value.local) return
     val modes by vm.persistentChats.collectAsState()
     val id = vm.companionEpoch.toString() + ":" + key
@@ -146,7 +147,8 @@ internal fun PersistentModePill(vm: GregalViewModel, key: String, lang: String, 
                 else -> "/persistent"
             }
             vm.persistentChats.update { it + (id to mode.selectMode(command)) }
-        }, modifier = Modifier.testTag("persistent-mode"), enabled = !mode.sending, compact = true, describe = label)
+        }, modifier = Modifier.testTag("persistent-mode"), enabled = !mode.sending, compact = true, describe = label,
+            chevron = chevron)
         if (mode.task.isNotEmpty()) TextButton(onClick = { vm.openPersistent("", mode.task) },
             contentPadding = PaddingValues(horizontal = 6.dp)) {
             Text(if (en) "View task" else "Veure la feina", fontSize = GregalSize.label)

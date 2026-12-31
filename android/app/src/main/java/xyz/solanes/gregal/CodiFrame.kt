@@ -157,19 +157,31 @@ fun CodiTopBar(
 @Composable
 fun CodiPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null,
              tint: androidx.compose.ui.graphics.Color = Muted, enabled: Boolean = true, describe: String = text,
-             compact: Boolean = false) {
+             compact: Boolean = false, chevron: Boolean = true, iconOnly: Boolean = false) {
     val shape = RoundedCornerShape(50)
+    val box = if (iconOnly) Modifier.size(34.dp) else Modifier.height(34.dp).widthIn(max = 180.dp)
     Row(
-        modifier.height(32.dp).widthIn(max = 180.dp).clip(shape).border(1.dp, LineHi, shape)
+        modifier.then(box).clip(shape)
+            .background(if (enabled) SuperficieAlta.copy(alpha = .64f) else Color.Transparent, shape)
+            .border(1.dp, Line, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = describe }.padding(start = if (compact) 7.dp else if (icon != null) 9.dp else 12.dp,
-                end = if (compact) 3.dp else 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 5.dp),
+            .semantics { contentDescription = describe }
+            .padding(
+                start = if (iconOnly) 0.dp else if (compact) 7.dp else if (icon != null) 9.dp else 12.dp,
+                end = if (iconOnly) 0.dp else when { !chevron && compact -> 9.dp; !chevron -> 12.dp; compact -> 3.dp; else -> 6.dp },
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 5.dp, Alignment.CenterHorizontally),
     ) {
-        if (icon != null) Icon(icon, null, tint = tint, modifier = Modifier.size(15.dp))
-        Text(text, style = GregalType.bodySmall.copy(fontWeight = FontWeight.Medium), color = if (enabled) Tinta else Faint,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Faint, modifier = Modifier.size(16.dp))
+        if (iconOnly) {
+            Icon(icon ?: Icons.Rounded.KeyboardArrowDown, null, tint = if (enabled) tint else Faint,
+                modifier = Modifier.size(17.dp))
+        } else {
+            if (icon != null) Icon(icon, null, tint = tint, modifier = Modifier.size(15.dp))
+            Text(text, style = GregalType.bodySmall.copy(fontWeight = FontWeight.Medium), color = if (enabled) Tinta else Faint,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (chevron) Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Faint, modifier = Modifier.size(16.dp))
+        }
     }
 }
 
@@ -200,3 +212,7 @@ internal const val CONTEXT_RING_FROM = 20
 /** El text curt d'una pastilla de permís (pur: testejable). */
 internal fun permPillLabel(lang: String, mode: String, access: String): String =
     tr(lang, "app.perm.short." + permSelected(mode, access))
+
+/** El permís amb una paraula per quan el compositor va just d'amplada. */
+internal fun permTinyLabel(lang: String, mode: String, access: String): String =
+    tr(lang, "app.perm.tiny." + permSelected(mode, access))
