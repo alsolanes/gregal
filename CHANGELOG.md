@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.115 - 2026-12-31 - Vents amb Mistral Nano local: harness compacte
+
 - **Vents amb Mistral Nano local.** Quan un vent fa servir Mistral Nano local, també rep el harness compacte: menys eines actives (la resta darrere de `load_tool`), descripcions escurçades, el bloc de documents només quan cal i raonament `low` per defecte si el rol no en fixa cap. La identitat, l’ofici, les targetes i les regles dels vents es mantenen.
 
 ## v2.1.114 - 2026-12-31 - Mistral Nano local amb harness compacte
