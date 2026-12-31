@@ -1,6 +1,6 @@
 ---
 name: gregal-codi
-description: cua|triar fitxers|commit parcial|select|permet un cop|tasca en marxa|premo|new chat|mode codi|code mode|xats|compositor|composer|esborra|camp d'escriure|adjunts
+description: cua|triar fitxers|select|permet un cop|tasca en marxa|premo|new chat|mode codi|code mode|xats|compositor|composer|esborra|camp d'escriure|adjunts|respon
 ---
 A Codi, a l’escriptori, obre un projecte i desplega Normal al camp d’entrada per triar Normal, Persistent o Objectiu. El selector conserva el mode de cada sessió quan recarregues la finestra. Obre Fitxers, Canvis o Terminal a la dreta i arrossega la separació per ajustar l’espai. Si la finestra és estreta es plega la barra lateral. Amb Ctrl + T obres una sessió i amb Ctrl + Tab o Ctrl + Maj + Tab recorres les obertes. Si encara no has enviat res, l’esborrany apareix a Converses. Tancar la sessió descarta la feina que no has enviat.
 
@@ -13,3 +13,5 @@ A l’app Android, la conversa de Codi porta la mateixa capçalera flotant que e
 Davant d’un permís comprova l’ordre o el canvi i l’abast. Els valors + i − d’una edició compten les línies canviades en aquella operació. A Canvis veus el total acumulat respecte de Git. «Permet un cop» autoritza només aquella petició. També pots denegar-la. Si es perd la connexió, comprova si s’ha confirmat abans de tornar-ho a intentar. El Resum del torn mostra els fitxers escrits i les comprovacions reconegudes amb resultat disponible. Desplega una prova per veure’n la sortida. En recarregar, es recupera el resum de l’últim torn complet si el registre encara correspon al missatge i la resposta. L’absència de resultats no acredita que les proves hagin passat.
 
 A Canvis, amb més de vuit fitxers pots filtrar per nom o ruta tant a la llista com al diàleg de commit. Desplega un fitxer per llegir el detall. El filtre manté la selecció encara que amagui fitxers. Amb «Mostra la selecció» o «Fora del filtre» veuràs tot el que has marcat. «Marca com a revisat» només marca el bloc. Desfer modifica el fitxer o esborra el fitxer nou després de confirmar-ho. A «Fes commit» tria fitxers sencers. Els nous i els que Gregal identifica com a locals comencen desmarcats. Revisa sempre la selecció. «Suggereix» envia els canvis marcats al model de xat i proposa un missatge editable. El commit executa els hooks de Git i no fa push. Si un fitxer seleccionat ha canviat, torna a revisar la selecció.
+
+Quan acaba una feina, Codi dona una resposta curta i estructurada: primer el resultat, després els canvis rellevants per fitxer o símbol, la verificació feta i els pendents o supòsits; en canvis trivials pot ser una sola frase. Inclou detalls estàndard directament relacionats amb la tasca, com codis HTTP, capçaleres o validació, sense afegir funcions no demanades.

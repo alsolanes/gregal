@@ -142,6 +142,13 @@ func TestCodiHeaderDiscovery(t *testing.T) {
 	}
 }
 
+func TestCodeFinalResponseDiscovery(t *testing.T) {
+	b := ProductBrief("Com respon Codi en acabar una tasca?")
+	if !strings.Contains(b, "gregal-codi:") || !strings.Contains(b, "resposta curta i estructurada") {
+		t.Fatalf("missing Codi final response guidance: %s", b)
+	}
+}
+
 func TestModelNamesDiscovery(t *testing.T) {
 	for _, q := range []string{
 		"Per què no surt Hy4.1 Flash al selector?",
