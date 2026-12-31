@@ -399,7 +399,13 @@ func (p *Policy) DecideAmbPersona(mode, name, argsJSON string) (d, reason string
 	}
 	if d != "deny" && !ReadOnlyMode(mode) {
 		if why, gate := p.hardGate(name, argsJSON); gate {
-			return "ask", why, true
+			// A rule allow in the config is the user's explicit standing consent
+			// and pre-authorizes ordinary risky workflow actions (push, release
+			// uploads...). Secrets stay gated earlier and deleting the whole
+			// project is never pre-authorized.
+			if !p.explicitAllowRule(name, argsJSON) || p.deletesWholeProject(name, argsJSON) {
+				return "ask", why, true
+			}
 		}
 	}
 	if mode == ModeAutonomous && d == "ask" {
@@ -422,8 +428,10 @@ func scopedScreenshot(argsJSON string) bool {
 	return a.Target == "window" || a.Target == "android" || a.Target == "page"
 }
 
-// hardGate diu si una crida és d'aquelles que mai es fan sense el sí de la
-// persona, en cap mode: les de tools.Risky i buidar el projecte sencer.
+// hardGate diu si una crida és d'aquelles que necessiten el sí de la
+// persona: les de tools.Risky i buidar el projecte sencer. Una regla allow
+// explícita del config pot pre-autoritzar les de risc; els secrets i buidar
+// el projecte sencer continuen demanant sempre.
 func (p *Policy) hardGate(name, argsJSON string) (string, bool) {
 	switch name {
 	case "bash", "bash_background", "app":
@@ -454,6 +462,37 @@ func (p *Policy) hardGate(name, argsJSON string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// explicitAllowRule reports whether a matching permissions.rules pattern
+// explicitly allows this call. It is standing consent for risky workflow
+// actions such as pushing to a configured remote or uploading release assets.
+// Broad tools.<tool>: allow grants do not pre-authorize hard gates, and it
+// never relaxes hard classifier denials, credential gates or whole-project
+// deletes.
+func (p *Policy) explicitAllowRule(name, argsJSON string) bool {
+	if p == nil {
+		return false
+	}
+	d, _, ok := p.ruleDecision(name, argsJSON)
+	return ok && d == "allow"
+}
+
+// deletesWholeProject reports whether the call is a recursive delete of the
+// project root (., *, ./*, ..). This is never pre-authorized by a broad rule.
+func (p *Policy) deletesWholeProject(name, argsJSON string) bool {
+	switch name {
+	case "bash", "bash_background", "app":
+	default:
+		return false
+	}
+	var a struct {
+		Command string `json:"command"`
+	}
+	if json.Unmarshal([]byte(argsJSON), &a) != nil {
+		return false
+	}
+	return esborraElProjecte.MatchString(treuDades(a.Command))
 }
 
 func (p *Policy) decide(mode, name, argsJSON string) (string, string) {
@@ -664,7 +703,7 @@ func (p *Policy) actRule(name, argsJSON, d, reason string) (string, string) {
 	if d == "ask" && !p.AskEdits && p.ProjectDir != "" && p.WindAutoAllow(name, argsJSON) {
 		d, reason = "allow", "feina dins del projecte"
 	}
-	if d == "allow" && (name == "bash" || name == "bash_background") {
+	if d == "allow" && (name == "bash" || name == "bash_background") && !p.explicitAllowRule(name, argsJSON) {
 		var a struct {
 			Command string `json:"command"`
 		}

@@ -112,6 +112,18 @@ func TestDocumentToolContextDiscovery(t *testing.T) {
 	}
 }
 
+func TestPermissionAllowRulesDiscovery(t *testing.T) {
+	for _, q := range []string{
+		"Com puc fer que Codi no em demani permís per fer git push en una release?",
+		"Can I pre-approve gh release upload in the config?",
+		"On es configuren les regles allow dels permisos?",
+	} {
+		if brief := ProductBrief(q); !strings.Contains(brief, "gregal-permisos:") || !strings.Contains(brief, "consentiment previ") {
+			t.Errorf("missing permission allow rules guidance for %q: %s", q, brief)
+		}
+	}
+}
+
 func TestNewChatWhileWorkingDiscovery(t *testing.T) {
 	for _, q := range []string{
 		"Què passa si premo el botó + mentre Codi treballa?",

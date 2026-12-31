@@ -190,6 +190,41 @@ func TestPermissionsYAMLRoundTripAndValidate(t *testing.T) {
 	}
 }
 
+// An explicit allow rule in the config is prior consent for a risky workflow
+// action (push, release uploads...), but secrets and deleting the whole project
+// still require the person, and unmatched risks still ask.
+func TestAllowRulePreauthorizesRiskWithLimits(t *testing.T) {
+	cfg := rulesPolicy(t, `
+rules:
+  bash:
+    "git push origin main": allow
+    "gh release upload *": allow
+`)
+	p := PolicyFromConfig(&config.Config{Permissions: cfg}, t.TempDir())
+	for _, mode := range []string{ModeCode, ModeAutonomous} {
+		for _, cmd := range []string{"git push origin main", "gh release upload v2.1.112 dist/app.apk --clobber"} {
+			d, why, persona := p.DecideAmbPersona(mode, "bash", `{"command":`+jsonQuote(cmd)+`}`)
+			if d != "allow" || persona {
+				t.Errorf("%s %q: %s (%s) persona=%v, wanted allow", mode, cmd, d, why, persona)
+			}
+		}
+		for _, cmd := range []string{"git push origin other", "gh release delete v2.1.112"} {
+			d, _, persona := p.DecideAmbPersona(mode, "bash", `{"command":`+jsonQuote(cmd)+`}`)
+			if d != "ask" || !persona {
+				t.Errorf("%s %q: %s persona=%v, wanted forced ask", mode, cmd, d, persona)
+			}
+		}
+	}
+	// Broad allow rules still cannot delete the whole project or read a secret.
+	broad := PolicyFromConfig(&config.Config{Permissions: rulesPolicy(t, "rules:\n  bash:\n    \"*\": allow\n")}, t.TempDir())
+	if d, _, persona := broad.DecideAmbPersona(ModeAutonomous, "bash", `{"command":"rm -rf ."}`); d != "ask" || !persona {
+		t.Fatalf("rm -rf .: %s persona=%v, wanted forced ask", d, persona)
+	}
+	if d, _, persona := broad.DecideAmbPersona(ModeCode, "bash", `{"command":"cat ~/.ssh/id_ed25519"}`); d != "ask" || !persona {
+		t.Fatalf("secret: %s persona=%v, wanted forced ask", d, persona)
+	}
+}
+
 func jsonQuote(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)

@@ -36,7 +36,10 @@ passa a Actua i l'executa amb el permís d'Actua que tenies.
 El permís que triïs s'aplica a Codi i als Vents. Fins i tot amb autonomia
 total, cal confirmar una instal·lació al sistema, baixar paquets o binaris
 amb una ordre, esborrar fora del projecte, descartar canvis, tocar serveis
-del sistema, fer un `git push` o obrir una sol·licitud de canvis. Les eines
+del sistema, fer un `git push` o obrir una sol·licitud de canvis, tret que
+una regla `allow` explícita de `permissions.rules` pre-autoritzi aquella ordre
+concreta. Les regles no relaxen secrets, esborrar el projecte sencer ni les
+denegacions dures. Les eines
 MCP registrades com a lectura poden consultar dades. Actuar sobre un compte
 connectat demana aprovar l'acció concreta.
 

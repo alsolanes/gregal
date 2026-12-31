@@ -487,6 +487,11 @@ permissions:
   backticks or file redirection: `"git *": allow` does not let
   `git log > ~/.bashrc` through. `ask` and `deny` patterns also match the
   whole command.
+- **Prior consent.** An explicit config `allow` rule counts as your consent
+  for a risky command (for example `git push origin main` or
+  `gh release upload *`): it skips the risk confirmation without changing
+  modes. Secrets, deleting the whole project, writes outside the project and
+  hard denials still apply.
 - **Modes.** Read-only modes (chat, inspect, goal) ignore patterns, so a
   pattern cannot widen them. Autonomous mode keeps its contract: it never
   asks, so an `ask` pattern passes, while a `deny` pattern still denies.

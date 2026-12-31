@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Menys confirmacions en feines habituals.** Una regla `allow` explícita a `permissions.rules` (per exemple `git push origin main`, `git push origin v*` o `gh release upload *`) compta com a consentiment previ i salta la confirmació de risc, també en autonomia total. Els secrets, esborrar el projecte sencer i les denegacions dures continuen bloquejats. El config local ja porta les regles per al flux de release.
+
 ## v2.1.112 - 2026-12-31 - Menys context fix i eines documentals només quan cal
 
 - **Menys context fix a cada crida.** Codi només envia al model les eines de documents (Office, PDF, notebook i documents vius) quan la conversa en parla, i les descripcions d'eines i regles del prompt són més curtes. En una tasca de codi normal el prompt fix baixa gairebé a la meitat sense treure la verificació visual ni la seguretat.

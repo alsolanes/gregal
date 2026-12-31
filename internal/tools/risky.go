@@ -343,7 +343,7 @@ func riskySegment(seg, projectDir, workDir, home string, depth int) (Risk, bool)
 
 	switch prog {
 	case "sdkmanager", "avdmanager":
-		if has("--list", "--version", "--help") && !has("--licenses") {
+		if has("--list", "--list_installed", "--list-installed", "--version", "--help") && !has("--licenses") {
 			return Risk{}, false
 		}
 		return Risk{"install", short()}, true

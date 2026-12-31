@@ -36,7 +36,9 @@ it with the Act permission you had.
 Your choice applies to Codi and Vents. Even with full autonomy, you must
 confirm system installs, package or binary downloads through a command,
 deleting outside the project, discarding changes, changing system services,
-pushing to a remote or opening a pull request. MCP tools registered for
+pushing to a remote or opening a pull request, unless an explicit
+`permissions.rules` allow rule pre-authorizes that concrete command. Rules
+never relax secrets, deleting the whole project or hard denials. MCP tools registered for
 read-only access can fetch information. Acting on a connected account
 requires approval of the specific action.
 

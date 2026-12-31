@@ -128,6 +128,7 @@ func TestRiskyLeavesNormalProjectWorkAlone(t *testing.T) {
 		"curl -fsSL https://api.example.com/data.json",
 		"curl -I https://example.com/",
 		"sdkmanager --list",
+		"sdkmanager --list_installed",
 		"rm -rf dist node_modules",
 		"rm -rf " + filepath.Join(proj, "build"),
 		"rm -f notes.txt",

@@ -36,9 +36,12 @@ pot desfer o surt del projecte continua preguntant.
    ```
 
 Les portes dures de l'autònom són `agent.Policy.hardGate` (Codi) i
-`windRisky` (vents en «treballa sol»), totes dues sobre `tools.Risky`. Les
-colles no poden preguntar: una porta dura hi queda sense fer i el model ho
-sap.
+`windRisky` (vents en «treballa sol»), totes dues sobre `tools.Risky`. Una
+regla `allow` explícita de `permissions.rules` pot pre-autoritzar una ordre de
+risc concreta (per exemple un `git push` o un `gh release upload`), però els
+secrets, esborrar el projecte sencer i les denegacions dures continuen
+bloquejats. Les colles no poden preguntar: una porta dura hi queda sense fer i
+el model ho sap.
 
 Amb `-v` totes dues escriuen la taula sencera (cas → passa / pregunta /
 denega, amb el motiu). Un cas nou és una fila més a la taula del test.

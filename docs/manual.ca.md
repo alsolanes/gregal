@@ -494,6 +494,11 @@ permissions:
   `rm -rf /`, camins crítics). Un `allow` només es dóna si totes les etapes
   tenen un patró `allow` i l'ordre no porta `$(...)`, cometes inverses ni
   redirecció a fitxer: `"git *": allow` no deixa passar `git log > ~/.bashrc`.
+- **Consentiment previ.** Una regla `allow` explícita del config compta com
+  el teu sí per a una ordre de risc (per exemple `git push origin main` o
+  `gh release upload *`): salta la confirmació de risc sense haver de tocar
+  els modes. Es mantenen els secrets, esborrar el projecte sencer, les
+  escriptures fora del projecte i les denegacions dures.
 - **Modes.** Els modes de només lectura (xat, inspect, goal) ignoren els
   patrons. L'autònom no pregunta mai: un patró `ask` passa, un `deny` denega.
 - **Per subagent.** `permissions.subagents.<nom>` accepta `tools` i `rules`, que
