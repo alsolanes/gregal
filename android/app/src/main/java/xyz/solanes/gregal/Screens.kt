@@ -544,11 +544,30 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     // La portada (els projectes) per damunt d'una conversa oberta: què hi ha i com s'hi torna.
     var home by rememberSaveable { mutableStateOf(false) }
-    // El full de la píndola del projecte: portada de Codi, xats i commutador de mode.
+    // El full de la píndola del projecte: portada de Codi, xats, altres projectes i commutador de mode.
     var showProjectSheet by rememberSaveable { mutableStateOf(false) }
     val sessionsForMode by vm.sessions.collectAsState()
-    LaunchedEffect(showProjectSheet) { if (showProjectSheet) vm.loadSessions(quiet = true) }
-    val projectChats = remember(sessionsForMode, st.project) { drawerRecentSessions(sessionsForMode, st.project, max = 6) }
+    val sheetFolders by vm.workspaces.collectAsState()
+    val sheetLoading by vm.loading.collectAsState()
+    val projectIcons by vm.projectIcons.collectAsState()
+    val sheetProjects = remember(sessionsForMode, sheetFolders, st.project) {
+        codiProjects(sessionsForMode, sheetFolders?.list.orEmpty(), st.project)
+    }
+    val currentChatTitle = remember(msgs) {
+        msgs.firstOrNull { it.role == "user" && it.text.isNotBlank() }?.text
+            ?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }.orEmpty()
+    }
+    val projectChats = remember(sessionsForMode, st.project, codeChat, currentChatTitle, lang) {
+        projectSheetChats(sessionsForMode, st.project, codeChat,
+            currentChatTitle.ifBlank { tr(lang, "app.codi.thisChat") })
+    }
+    LaunchedEffect(conn) { vm.loadSessions(quiet = true); vm.loadWorkspaces() }
+    LaunchedEffect(showProjectSheet) {
+        if (showProjectSheet) { vm.loadSessions(quiet = true); vm.loadWorkspaces() }
+    }
+    LaunchedEffect(showProjectSheet, sheetProjects.map { it.path }) {
+        if (showProjectSheet) sheetProjects.forEach { vm.loadProjectIcon(it.path) }
+    }
     val persistentKey = "code:" + if (home) "home" else sessionsForMode.firstOrNull { it.current }?.name.orEmpty()
     fun persistentInput(): Boolean {
         val text = vm.draft.value
@@ -801,7 +820,6 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             val folders by vm.workspaces.collectAsState()
             LaunchedEffect(conn) { vm.loadSessions(quiet = true); vm.loadWorkspaces() }
             val projects = remember(sessions, folders, st.cwd) { codiProjects(sessions, folders?.list.orEmpty(), st.cwd) }
-            val projectIcons by vm.projectIcons.collectAsState()
             LaunchedEffect(projects.map { it.path }) { projects.forEach { vm.loadProjectIcon(it.path) } }
             CodiHome(
                 lang, projects, st.branch, working,
@@ -949,6 +967,18 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 if (area == AppArea.Vents) vm.switchArea(AppArea.Vents)
             },
             onDismiss = { showProjectSheet = false },
+            otherProjects = sheetProjects.filterNot { it.open }.take(5),
+            icons = projectIcons,
+            loading = "sessions" in sheetLoading,
+            onAllChats = {
+                showProjectSheet = false
+                vm.go(Screen.Sessions)
+            },
+            onProject = { p ->
+                showProjectSheet = false
+                home = true
+                vm.triarCarpeta(p.path)
+            },
         )
     }
 

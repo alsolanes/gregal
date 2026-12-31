@@ -134,8 +134,9 @@ func TestCodiHeaderDiscovery(t *testing.T) {
 		"Com torno als xats del projecte des de Codi a Android?",
 		"How do I go back in Code mode on Android?",
 		"How do I open the project chats in Code mode?",
+		"On puc veure tots els xats i altres projectes des d'un xat de Codi a Android?",
 	} {
-		if b := ProductBrief(q); !strings.Contains(b, "gregal-codi:") || !strings.Contains(b, "Portada de Codi") || !strings.Contains(b, "píndola") {
+		if b := ProductBrief(q); !strings.Contains(b, "gregal-codi:") || !strings.Contains(b, "Portada de Codi") || !strings.Contains(b, "Tots els xats") || !strings.Contains(b, "píndola") {
 			t.Errorf("missing Code header guidance for %q: %s", q, b)
 		}
 	}

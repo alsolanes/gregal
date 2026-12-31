@@ -206,7 +206,9 @@ internal fun drawerSessionTitle(s: SessionInfo, lang: String): String = s.displa
 
 /** Les converses del calaix de Codi: les cinc més noves del projecte obert (com la portada del xat) i l'oberta, si és més vella. */
 internal fun drawerRecentSessions(sessions: List<SessionInfo>, project: String, max: Int = 5): List<SessionInfo> {
-    val mine = sessions.filter { !it.missing && sameProject(it.workspace, project) }
+    val mine = sessions.filter {
+        !it.missing && (sameProject(projectOf(it), project) || sameProject(it.workspace, project))
+    }
     val top = mine.take(max)
     val open = mine.drop(max).firstOrNull { it.current }
     return if (open != null) top + open else top
