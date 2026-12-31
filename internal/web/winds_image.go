@@ -271,11 +271,19 @@ func (s *Server) editFlux(ctx context.Context, prompt string, sources []string) 
 }
 
 func requestFluxEdit(ctx context.Context, role config.Role, p config.Provider, prompt string, inputs [][]byte) ([]byte, string, string, error) {
+	raw, err := providerFluxEdit(ctx, p, role.Model, prompt, inputs, true)
+	if err != nil {
+		return nil, "", "", fmt.Errorf("image edit failed (Flux): %s", imageFailure(role, err))
+	}
+	return raw, imageExt(raw), role.Model, nil
+}
+
+func providerFluxEdit(ctx context.Context, p config.Provider, model, prompt string, inputs [][]byte, allowLink bool) ([]byte, error) {
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
-	for k, v := range map[string]string{"model": role.Model, "prompt": prompt, "size": "512x512"} {
+	for k, v := range map[string]string{"model": model, "prompt": prompt, "size": "512x512"} {
 		if err := form.WriteField(k, v); err != nil {
-			return nil, "", "", err
+			return nil, err
 		}
 	}
 	field := "image"
@@ -285,30 +293,28 @@ func requestFluxEdit(ctx context.Context, role config.Role, p config.Provider, p
 	for i, raw := range inputs {
 		part, err := form.CreateFormFile(field, fmt.Sprintf("image-%d.%s", i, imageExt(raw)))
 		if err != nil {
-			return nil, "", "", err
+			return nil, err
 		}
 		if _, err = part.Write(raw); err != nil {
-			return nil, "", "", err
+			return nil, err
 		}
 	}
 	if err := form.Close(); err != nil {
-		return nil, "", "", err
+		return nil, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(p.BaseURL, "/")+"/images/edits", &body)
 	if err != nil {
-		return nil, "", "", err
+		return nil, err
 	}
 	req.Header.Set("Content-Type", form.FormDataContentType())
-	raw, err := imageRequest(ctx, req, p)
-	if err != nil {
-		return nil, "", "", fmt.Errorf("image edit failed (Flux): %s", imageFailure(role, err))
-	}
-	return raw, imageExt(raw), role.Model, nil
+	return imageResponse(ctx, req, p, allowLink)
 }
 
 func imageRequest(ctx context.Context, req *http.Request, p config.Provider) ([]byte, error) {
 	return imageResponse(ctx, req, p, true)
 }
+
+var errImageTextBusy = errors.New("image server is busy generating text")
 
 func imageResponse(ctx context.Context, req *http.Request, p config.Provider, allowLink bool) ([]byte, error) {
 	if p.HasAPIKey() {
@@ -317,6 +323,16 @@ func imageResponse(ctx context.Context, req *http.Request, p config.Provider, al
 	client := *imageHTTP
 	if !allowLink {
 		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		// Connect only to the configured endpoint, even under HTTP(S)_PROXY.
+		if client.Transport == nil {
+			transport := &http.Transport{}
+			if std, ok := http.DefaultTransport.(*http.Transport); ok {
+				transport = std.Clone()
+			}
+			transport.Proxy = nil
+			client.Transport = transport
+			defer transport.CloseIdleConnections()
+		}
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -324,6 +340,15 @@ func imageResponse(ctx context.Context, req *http.Request, p config.Provider, al
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 3*maxImageBytes))
+	// The shared local accelerator may be completing a text request.
+	// Only this specific rejection is safe to retry. Rate limits and
+	// uncertain outcomes (transport failures, timeouts) are different.
+	if !allowLink && resp.StatusCode == http.StatusTooManyRequests {
+		var reply struct{ Error struct{ Message string } }
+		if json.Unmarshal(data, &reply) == nil && strings.EqualFold(strings.TrimSpace(reply.Error.Message), "Text generation in progress") {
+			return nil, errImageTextBusy
+		}
+	}
 	if resp.StatusCode/100 != 2 {
 		return nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, imgClip(string(data)))
 	}

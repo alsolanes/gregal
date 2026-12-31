@@ -185,3 +185,39 @@ func TestDesproporcionat(t *testing.T) {
 		t.Error("molts més caràcters és desproporcionat")
 	}
 }
+
+func TestEscapedBlockReportedOnlyOnMiss(t *testing.T) {
+	text := "package sample\r\nfunc write(){\r\n\tinvoke()\r\n}\r\n"
+	const old = "func write(){\\r\\n\\tinvoke()\\r\\n}"
+	for _, tc := range []string{"edit", "patch"} {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "main.go")
+		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var err error
+		if tc == "edit" {
+			err = Edit(path, old, "bad")
+		} else {
+			err = Patch(path, []PatchOp{{Old: "sample", New: "changed"}, {Old: old, New: "bad"}})
+		}
+		if err == nil || !strings.Contains(err.Error(), "literal backslash") {
+			t.Fatal(tc, err)
+		}
+		if s, err := os.ReadFile(path); err != nil || string(s) != text {
+			t.Fatal("failed edit changed the file")
+		}
+		if err := os.WriteFile(path, []byte(old+"\n"+text), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := Edit(path, old, "changed"); err != nil {
+			t.Fatal(err)
+		}
+		if s, err := os.ReadFile(path); err != nil || !strings.HasPrefix(string(s), "changed") || !strings.Contains(string(s), "invoke()") {
+			t.Fatal(string(s), err)
+		}
+	}
+	if escapedBlockHint("void main() {}", old) != "" {
+		t.Fatal("unrelated fragment")
+	}
+}

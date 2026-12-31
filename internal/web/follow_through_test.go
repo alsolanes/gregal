@@ -130,3 +130,62 @@ func TestTurnLogIncludesEffortForAgentAndWind(t *testing.T) {
 		t.Fatal("missing or stale effort setting", lines)
 	}
 }
+
+func TestPersistentRuleKeepsTheInitialBudget(t *testing.T) {
+	ctx, cancel := withFollow(t.Context(), 360)
+	defer cancel()
+	f := followFor(ctx)
+	h := []llm.Message{{Role: "system", Content: "original"}}
+	rule := f.prompt(h)[0].Content
+	if !strings.Contains(rule, "360 minutes") || !strings.Contains(rule, f.until.UTC().Format(time.RFC3339)) || strings.Contains(rule, "Time remaining") {
+		t.Fatal("mutable countdown in system prefix or wrong deadline")
+	}
+	f.checked = true
+	if f.prompt(h)[0].Content != rule || h[0].Content != "original" {
+		t.Fatal("unstable prefix")
+	}
+}
+
+func TestFollowThroughReviewSurvivesCompactedCalls(t *testing.T) {
+	var request llm.ToolCall
+	request.Function.Name = "write"
+	request.Function.Arguments = `{"path":"game.js","content":"` + strings.Repeat("x", 8192) + `"}`
+	f := &followTurn{until: time.Now().Add(time.Hour)}
+	f.remember([]llm.ToolCall{request})
+	copy := request
+	copy.ID = "fresh-id"
+	copy.Function.Arguments = `{"content":"` + strings.Repeat("x", 8192) + `","path":"game.js"}`
+	history := []llm.Message{{Role: "user", Content: "summary"}}
+	if !f.repeated(history, []llm.ToolCall{copy}) {
+		t.Fatal("lost the original call when the earlier write body left the context")
+	}
+	copy.Function.Name = "edit"
+	if f.repeated(history, []llm.ToolCall{copy}) {
+		t.Fatal("different tool denied")
+	}
+	copy.Function.Name = "write"
+	copy.Function.Arguments = `{"path":"game.js","content":"improved"}`
+	if f.repeated(history, []llm.ToolCall{copy}) {
+		t.Fatal("blocked a repair")
+	}
+	f.attempts = nil
+	if f.repeated(history, []llm.ToolCall{request}) {
+		t.Fatal("attempt crossed a user correction")
+	}
+}
+
+func TestFollowThroughOnlyRealUserInputResetsReplay(t *testing.T) {
+	var call llm.ToolCall
+	call.Function.Name = "publish"
+	call.Function.Arguments = `{"path":"dist"}`
+	calls := []llm.ToolCall{call}
+	turn := agent.NouTorn(agent.OpcionsTorn{Mode: agent.ModeCode, Hist: []llm.Message{{Role: "assistant", ToolCalls: calls}}})
+	turn.RequestRevision("Check the original goal")
+	if !repeatsFollowCall(turn.Hist, calls) {
+		t.Fatal("automatic review forgot the previous action")
+	}
+	turn.Hist = append(turn.Hist, llm.Message{Role: "user", Content: agent.GuiaInterjeccio("Torna-ho a fer")})
+	if repeatsFollowCall(turn.Hist, calls) {
+		t.Fatal("ignored human steering")
+	}
+}

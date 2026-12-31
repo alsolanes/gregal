@@ -49,6 +49,10 @@ const MaxDiagChars = 600
 // refactorització de tres fitxers hi seran, sí, però el model sap què
 // està fent i els resol al pas següent en comptes d'al final.
 func Diagnostica(path string) string {
+	return diagnosticaEdicio(path, nil)
+}
+
+func diagnosticaEdicio(path string, changes []string) string {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return "" // si no es pot llegir, ja ho dirà qui el necessiti
@@ -56,9 +60,17 @@ func Diagnostica(path string) string {
 	var sintaxi string
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".go":
-		sintaxi = diagGo(path, raw)
+		return diagGo(path, raw, changes)
 	case ".json":
 		return capDiag(diagJSON(raw))
+	case ".kt", ".kts":
+		sintaxi = diagKotlin(raw)
+		if sintaxi == "" && getDiagMode() != "syntax" {
+			if hint := kotlinBoundsHint(raw, changes); hint != "" {
+				return capDiagN(hint, MaxDiagChars)
+			}
+			return capDiagN(kotlinLoopHint(raw, changes), MaxDiagChars)
+		}
 	case ".yaml", ".yml":
 		return capDiag(diagYAML(raw))
 	case ".py":
@@ -112,12 +124,11 @@ func capDiag(s string) string {
 	return "[sintaxi] " + s
 }
 
-func diagGo(path string, raw []byte) string {
+func diagGo(path string, raw []byte, changes []string) string {
 	fs := token.NewFileSet()
-	// ParseComments i tot el fitxer: volem l'error de sintaxi, no una
-	// anàlisi.
-	if _, err := parser.ParseFile(fs, path, raw, parser.ParseComments|parser.AllErrors); err != nil {
-		return "el fitxer no compila (error de sintaxi):\n" + neteja(err.Error())
+	file, err := parser.ParseFile(fs, path, raw, parser.ParseComments|parser.AllErrors)
+	if err != nil {
+		return capDiag("el fitxer no compila (error de sintaxi):\n" + neteja(err.Error()))
 	}
 	// Sintaxi neta: un `go vet` al paquet caça l'error típic d'escriptura
 	// (import que falta, variable no usada) en dècimes de segon amb la
@@ -128,7 +139,10 @@ func diagGo(path string, raw []byte) string {
 	if getDiagMode() == "syntax" {
 		return ""
 	}
-	return diagGoVet(path)
+	if vet := diagGoVet(path); vet != "" {
+		return capDiag(vet)
+	}
+	return capDiagN(jsonBodyHint(fs, file, raw, changes), MaxDiagChars)
 }
 
 // diagGoVet passa `go vet` al directori del fitxer i en torna només els

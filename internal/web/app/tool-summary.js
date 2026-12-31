@@ -7,7 +7,7 @@
     en: {
       read: 'Read', write: 'Write', edit: 'Edit', patch: 'Edit', glob: 'Find files', grep: 'Search',
       bash: 'Run', bash_background: 'Start', bash_output: 'Check output', bash_kill: 'Stop process',
-      web_search: 'Search the web', web_fetch: 'Fetch', read_image: 'View image',
+      web_search: 'Search the web', web_fetch: 'Fetch', read_image: 'View image', local_art: 'Generate local artwork', screenshot: 'Capture screen',
       gh_issue: 'GitHub issue', gh_pr: 'Pull request', git_commit: 'Commit', gh_pr_create: 'Create pull request', office_read: 'Read document',
       office_open: 'Open document', office_edit: 'Edit document', office_create: 'Create document',
       dashboard_save: 'Save to dashboard', delegate: 'Delegate', question: 'Ask', todowrite: 'Update plan', todoread: 'Read plan',
@@ -30,7 +30,7 @@
     ca: {
       read: 'Llegeix', write: 'Escriu', edit: 'Edita', patch: 'Edita', glob: 'Cerca fitxers', grep: 'Cerca',
       bash: 'Executa', bash_background: 'Engega', bash_output: 'Mira la sortida', bash_kill: 'Atura el procés',
-      web_search: 'Cerca a la web', web_fetch: 'Obre', read_image: 'Mira la imatge',
+      web_search: 'Cerca a la web', web_fetch: 'Obre', read_image: 'Mira la imatge', local_art: 'Genera una imatge local', screenshot: 'Captura la pantalla',
       gh_issue: 'Issue de GitHub', gh_pr: 'Pull request', git_commit: 'Fes commit', gh_pr_create: 'Obre una pull request', office_read: 'Llegeix el document',
       office_open: 'Obre el document', office_edit: 'Edita el document', office_create: 'Crea el document',
       dashboard_save: 'Desa al dashboard', delegate: 'Delega', question: 'Pregunta', todowrite: 'Actualitza el pla', todoread: 'Llegeix el pla',
@@ -344,7 +344,7 @@
       case 'knowledge_search': out.target = s('query') ? `"${oneLine(s('query'), 110)}"` : ''; out.meta = s('collection'); break;
       case 'knowledge_note': out.target = oneLine(s('title') || s('text'), 110); out.meta = s('collection'); break;
       case 'web_fetch': out.target = s('url'); if (s('find')) out.meta = `"${oneLine(s('find'), 40)}"`; break;
-      case 'read_image': case 'office_read': case 'office_open': case 'office_create': out.target = s('path'); break;
+      case 'local_art': case 'read_image': case 'office_read': case 'office_open': case 'office_create': out.target = s('path'); break;
       case 'office_edit': out.target = s('path'); out.meta = [s('op'), s('sheet'), s('cell')].filter(Boolean).join(' · '); break;
       case 'gh_issue': case 'gh_pr':
         out.target = [s('action'), o.number ? '#' + o.number : '', s('query') && `"${oneLine(s('query'), 60)}"`].filter(Boolean).join(' ');
@@ -403,7 +403,7 @@
 
   // La família d'una crida, per a la icona de la pastilla i la frase que
   // Gregal escriu quan el model no n'ha dit cap.
-  const EDITS = new Set(['edit', 'patch', 'write', 'office_edit', 'office_create', 'pdf_create', 'pdf_edit']);
+  const EDITS = new Set(['edit', 'patch', 'write', 'local_art', 'office_edit', 'office_create', 'pdf_create', 'pdf_edit']);
   function family(name, args) {
     const tool = String(name || '');
     if (EDITS.has(tool)) return 'edit';

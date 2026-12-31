@@ -225,6 +225,8 @@ func (s *Server) recordActive(event string, value any) {
 	switch event {
 	case "thinking":
 		text = "💭 " + data["text"]
+	case "visual_checkpoint":
+		kind, text = event, data["visual_kind"]
 	case "delegate":
 		kind = "delegate"
 		text = data["status"] + ": " + data["task"]
@@ -283,7 +285,7 @@ func (s *Server) recordActive(event string, value any) {
 	s.flushTokensLocked()
 	// Els carrils i relleus de la sala són per a la sala i la repetició:
 	// a la llista d'activitat de /api/active serien soroll.
-	if event != "lane" && event != "handoff" {
+	if event != "lane" && event != "handoff" && event != "visual_checkpoint" {
 		s.active.Events = append(s.active.Events, liveEvent{Kind: kind, Text: text})
 		if len(s.active.Events) > 80 {
 			s.active.Events = s.active.Events[len(s.active.Events)-80:]

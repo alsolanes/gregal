@@ -112,7 +112,7 @@ func lotMecanic(res []Execucio) bool {
 		switch r.Call.Function.Name {
 		case "write", "edit", "patch", "todowrite":
 		case "bash":
-			if !esComprovacioCrida(r.Call) || unfinishedCommand(r.Sortida) || notExecuted(r.Sortida) {
+			if !esComprovacioCrida(r.Call) || unfinishedCommand(r.Sortida) || notExecuted(r.Sortida) || emptyTestRun(r.Sortida) {
 				return false
 			}
 		default:

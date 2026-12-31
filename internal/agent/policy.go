@@ -322,6 +322,28 @@ func (p *Policy) BrowserAlwaysAsk() bool {
 // pot respondre la persona (credencial o acció externa): qui executa no l'ha
 // d'aprovar sol ni recordar-lo.
 func (p *Policy) DecideAmbPersona(mode, name, argsJSON string) (d, reason string, persona bool) {
+	// A local project illustration creates a new file. It cannot grant an
+	// exception to either the image or the write policy, even for an
+	// invented call from a model which was never offered the tool.
+	if name == "local_art" {
+		if mode != ModeCode && mode != ModeAutonomous {
+			return "deny", "local artwork is only available for coding tasks", false
+		}
+		write, why, forced := p.DecideAmbPersona(mode, "write", argsJSON)
+		if write == "deny" {
+			return write, why, forced
+		}
+		for _, tool := range []string{"image", "local_art"} {
+			d, reason, _ := p.ConfiguredTool(tool, argsJSON)
+			if d == "deny" {
+				return d, reason, false
+			}
+			if d == "ask" {
+				write, why, forced = d, reason, true
+			}
+		}
+		return write, why, forced
+	}
 	// El camí que es jutja és el que l'eina farà servir (resolArgs):
 	// /c/dev/x de Git Bash és C:/dev/x a Windows.
 	argsJSON = tools.GitBashArgs(argsJSON)

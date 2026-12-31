@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"gregal/internal/agent"
 	"gregal/internal/llm"
 )
 
@@ -17,8 +19,10 @@ import (
 // No session-global state: queued requests and other tabs keep their own mode.
 type followKey struct{}
 type followTurn struct {
-	until   time.Time
-	checked bool
+	until         time.Time
+	budgetMinutes int
+	checked       bool
+	attempts      map[[sha256.Size]byte]bool
 }
 
 func withFollow(ctx context.Context, minutes int) (context.Context, context.CancelFunc) {
@@ -33,7 +37,8 @@ func followFor(ctx context.Context) *followTurn {
 	if !ok {
 		return nil
 	}
-	return &followTurn{until: until}
+	// Keep the system prefix stable for local inference during long turns.
+	return &followTurn{until: until, budgetMinutes: max(1, int((time.Until(until)+time.Minute-1)/time.Minute))}
 }
 
 // The progress reminder is only in the provider request, never in the saved
@@ -42,7 +47,7 @@ func (f *followTurn) prompt(h []llm.Message) []llm.Message {
 	if f == nil || len(h) == 0 {
 		return h
 	}
-	return addFollowRule(h, fmt.Sprintf("Persistent turn. Follow the current request in this thread through execution and verification. Use available skills and tools as appropriate. If blocked try a different safe approach. Verify against actual results before finishing. Respect pauses, scope and permissions. For access questions, give the existing link and how to open it. For private web previews use the original in-app link or Webs. Do not republish or change visibility unless explicitly requested. Never repeat an external action whose outcome is uncertain. Stop when done, when input is needed or when there is no useful progress. Time remaining at most %d minutes. Do not spend it unnecessarily.", max(1, int(time.Until(f.until).Minutes())+1)))
+	return addFollowRule(h, fmt.Sprintf("Persistent turn. Follow the current request in this thread through execution and verification. Use available skills and tools as appropriate. If blocked try a different safe approach. Verify against actual results before finishing. Respect pauses, scope and permissions. For access questions, give the existing link and how to open it. For private web previews use the original in-app link or Webs. Do not republish or change visibility unless explicitly requested. Never repeat an external action whose outcome is uncertain. Stop when done, when input is needed or when there is no useful progress. Initial time budget at most %d minutes, hard deadline %s. Finish once the requested work and checks are complete. Do not repeat equivalent checks without a change or an unresolved issue.", f.budgetMinutes, f.until.UTC().Format(time.RFC3339)))
 }
 
 func addFollowRule(h []llm.Message, rule string) []llm.Message {
@@ -65,12 +70,59 @@ func (f *followTurn) check(h []llm.Message, answer string, calls []llm.ToolCall,
 		return nil, false
 	}
 	f.checked = true
-	return append(slices.Clone(h), llm.Message{Role: "assistant", Content: clipRunes(text, 3000)}, llm.Message{Role: "user", Content: "Final self-check of this draft against my original request and actual results. If a necessary step remains, take it with the existing permissions. Do not replay actions already attempted. Otherwise return the complete verified answer directly in the language and format originally requested. If blocked, explain what is missing."}), true
+	return append(slices.Clone(h), llm.Message{Role: "assistant", Content: clipRunes(text, 3000)}, llm.Message{Role: "user", Content: "Privately check my original request against the actual results. Take any still necessary steps with existing permissions. Do not replay actions already attempted. Otherwise give me the final answer in the language and format I requested. Start with the outcome. Omit commentary about this check or the previous response. State gaps and blockers clearly."}), true
 }
 
 func (f *followTurn) pending() bool { return f != nil && !f.checked }
 
 var errFollowReplay = errors.New("persistent: repeated tool call during verification")
+
+// Internal review prompts also use the user role. Only real input,
+// including a correction received during execution, starts a new scope.
+func turnUserText(m llm.Message) (string, bool) {
+	if m.Role != "user" {
+		return "", false
+	}
+	text := agent.TextInterjeccio(m.Content)
+	return text, text != m.Content || !agent.EsGuiaInterna(m.Content)
+}
+
+// The model may only see a summary or an abbreviated earlier write by
+// the time it checks its draft. Remember fingerprints, not arguments or
+// outputs, for this check only. Real steering starts a new request.
+func followSignature(c llm.ToolCall) [sha256.Size]byte {
+	args := c.Function.Arguments
+	var data any
+	if json.Unmarshal([]byte(args), &data) == nil {
+		if encoded, err := json.Marshal(data); err == nil {
+			args = string(encoded)
+		}
+	}
+	return sha256.Sum256([]byte(c.Function.Name + "\x00" + args))
+}
+
+func (f *followTurn) remember(calls []llm.ToolCall) {
+	if !f.pending() || len(calls) == 0 {
+		return
+	}
+	if f.attempts == nil {
+		f.attempts = make(map[[sha256.Size]byte]bool)
+	}
+	for _, c := range calls {
+		f.attempts[followSignature(c)] = true
+	}
+}
+
+func (f *followTurn) repeated(h []llm.Message, calls []llm.ToolCall) bool {
+	if f != nil && len(f.attempts) > 0 {
+		for _, c := range calls {
+			if f.attempts[followSignature(c)] {
+				return true
+			}
+		}
+	}
+	return repeatsFollowCall(h, calls)
+}
 
 // Never dispatch an identical request from the extra review, even if the
 // provider reordered the JSON keys or generated a fresh tool-call ID.
@@ -80,7 +132,7 @@ func repeatsFollowCall(history []llm.Message, calls []llm.ToolCall) bool {
 	}
 	for i := len(history) - 1; i >= 0; i-- {
 		msg := history[i]
-		if msg.Role == "user" {
+		if _, human := turnUserText(msg); human {
 			break
 		}
 		for _, prev := range msg.ToolCalls {

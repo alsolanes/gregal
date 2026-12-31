@@ -118,32 +118,36 @@ fun CodiWorkGroup(work: WorkGroup, activity: Activity?, statusLine: String, lang
         if (running) {
             if (work.todos.isNotEmpty()) CodiTodos(work.todos, lang)
             CodiSteps(work.steps, lang)
+        } else {
+            val chevron by animateFloatAsState(if (open) 90f else 0f, spring(stiffness = 700f), label = "fletxa")
+            Row(
+                Modifier.clip(RoundedCornerShape(8.dp))
+                    .clickable(enabled = work.steps.isNotEmpty() || work.todos.isNotEmpty(), role = Role.Button) { open = !open }
+                    .padding(end = 6.dp, top = 4.dp, bottom = 4.dp).testTag("work-summary"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (work.failed) { Box(Modifier.size(6.dp).background(Red, CircleShape)); Spacer(Modifier.width(8.dp)) }
+                Text(workSummary(work, total, lang), modifier = Modifier.weight(1f, fill = false),
+                    style = CodiRow, color = Muted, maxLines = if (work.waitMs >= 1000L) 2 else 1, overflow = TextOverflow.Ellipsis)
+                if (work.steps.isNotEmpty()) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Faint,
+                    modifier = Modifier.size(18.dp).rotate(chevron))
+            }
+            if (open) {
+                Column(Modifier.padding(start = 5.dp, top = 2.dp, bottom = 6.dp).leftRule(LineHi).padding(start = 14.dp)) {
+                    if (work.todos.isNotEmpty()) CodiTodos(work.todos, lang)
+                    CodiSteps(work.steps, lang)
+                    if (onRetro != null) Text("# " + tr(lang, "app.retro.open"), style = CodiRow, color = Faint,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onRetro).padding(vertical = 6.dp))
+                }
+            }
+        }
+        CodePreviews(work.previews, lang)
+        if (running) {
             val stalled = activity != null && activity.key in setOf("model", "start") &&
                 System.currentTimeMillis() - activity.since > 90_000
             CodiLiveLine(activity?.text ?: statusLine.ifBlank { tr(lang, "app.work.thinking") }, total,
                 if (stalled) tr(lang, "app.work.stalled") else activity?.takeUnless { it.key == "think" }?.tail.orEmpty(), stalled)
             return@Column
-        }
-        val chevron by animateFloatAsState(if (open) 90f else 0f, spring(stiffness = 700f), label = "fletxa")
-        Row(
-            Modifier.clip(RoundedCornerShape(8.dp))
-                .clickable(enabled = work.steps.isNotEmpty() || work.todos.isNotEmpty(), role = Role.Button) { open = !open }
-                .padding(end = 6.dp, top = 4.dp, bottom = 4.dp).testTag("work-summary"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (work.failed) { Box(Modifier.size(6.dp).background(Red, CircleShape)); Spacer(Modifier.width(8.dp)) }
-            Text(workSummary(work, total, lang), modifier = Modifier.weight(1f, fill = false),
-                style = CodiRow, color = Muted, maxLines = if (work.waitMs >= 1000L) 2 else 1, overflow = TextOverflow.Ellipsis)
-            if (work.steps.isNotEmpty()) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Faint,
-                modifier = Modifier.size(18.dp).rotate(chevron))
-        }
-        if (open) {
-            Column(Modifier.padding(start = 5.dp, top = 2.dp, bottom = 6.dp).leftRule(LineHi).padding(start = 14.dp)) {
-                if (work.todos.isNotEmpty()) CodiTodos(work.todos, lang)
-                CodiSteps(work.steps, lang)
-                if (onRetro != null) Text("# " + tr(lang, "app.retro.open"), style = CodiRow, color = Faint,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onRetro).padding(vertical = 6.dp))
-            }
         }
         // Els fitxers que ha canviat, a la vista: el que més interessa del torn.
         val changes = remember(work.steps) { fileChanges(work.steps) }

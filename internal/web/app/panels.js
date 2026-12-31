@@ -8,7 +8,7 @@
 // El pont amb la pàgina és window.gregal (api, refresh, sys, activityItem…).
 
 import { office } from './office.js';
-import { convs, transcriptTurns } from './convs.js';
+import { convs, projectIcons, transcriptTurns } from './convs.js';
 import { prefs } from './prefs.js';
 import { collective } from './collective.js';
 import { attach } from './attach.js';
@@ -131,11 +131,14 @@ function renderActiveRunEvents(events) {
       if (d.id && card?.dataset) card.dataset.callId = d.id;
       const list = pending.get(name) || []; list.push(card); pending.set(name, list);
       toolCount++;
+    } else if (e.kind === 'visual_checkpoint') {
+      window.gregalVisual?.(activeGroup, d);
     } else if (e.kind === 'tool_result') {
       const name = String(d.name || T('actk.tool'));
       const list = pending.get(name) || [];
       const idx = d.id ? list.findIndex(el => el?.dataset?.callId === d.id) : -1;
       G().toolCardDone?.((idx < 0 ? list.shift() : list.splice(idx,1)[0]) || null, name, d.output || e.text || '', null, d.exit_code);
+      window.gregalVisual?.(activeGroup, d);
       if (list.length) pending.set(name, list); else pending.delete(name);
     } else if (e.kind === 'text') {
       const text = String(e.text || d.text || '').trim();
@@ -1781,9 +1784,12 @@ export const workspaces = {
     let recents = [], current = '';
     try { const r = await j('/api/workspaces'); recents = r.workspaces || []; current = r.current || ''; } catch (e) {}
     const rl = q('wsRecents');
-    rl.innerHTML = recents.length ? recents.slice(0, 8).map(w =>
-      '<div class="ws-item' + (w.path === current ? ' cur' : '') + '" data-p="' + esc(w.path) + '"><b>' + esc(w.name || w.path) + '</b><span>' + esc(w.path) + '</span>' +
-      (w.path === current ? '<span class="git">' + esc(t('ws.actual') || 'current') + '</span>' : '') + '</div>').join('')
+    rl.innerHTML = recents.length ? recents.slice(0, 8).map(w => {
+      // La icona real del projecte, la mateixa que la barra lateral.
+      if (w.path) projectIcons.request(w.path);
+      return '<div class="ws-item' + (w.path === current ? ' cur' : '') + '" data-p="' + esc(w.path) + '">' + (w.path ? projectIcons.span(w.path) : '') + '<b>' + esc(w.name || w.path) + '</b><span>' + esc(w.path) + '</span>' +
+      (w.path === current ? '<span class="git">' + esc(t('ws.actual') || 'current') + '</span>' : '') + '</div>';
+    }).join('')
       : '<div class="ws-item"><span>' + esc(t('ws.capRecent') || 'No recent projects.') + '</span></div>';
     rl.querySelectorAll('.ws-item[data-p]').forEach(el => { el.onclick = () => tria(el.dataset.p); });
 

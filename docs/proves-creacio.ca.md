@@ -36,3 +36,26 @@ node scripts/check-image-studio.cjs 18663
 ```
 
 Per a la primera ordre, configura el proveïdor cloud de Gregal amb OpenCode Go i inicia la sessió a OpenCode. Per a la segona ordre, indica a HALOGEN_URL l’origen local sense /v1. La prova del visor simula la resposta d’imatge i comprova selecció i desfer en dues amplades. Per repetir el recorregut real de generació i edició de Flux, assigna aquest mateix origen a GREGAL_TEST_FLUX_URL i executa `go test ./internal/web -count=1 -run TestFluxLiveRoundTrip -v`.
+
+## Repetir les proves locals de Go sense consultar cap model
+
+`scripts/parity_go.py` compara una solució de t4, t6 o t8 amb la còpia original de `bench/fixtures`. Cal conservar els fitxers de proves, `TASK.md` i `go.mod` exactament com eren al començament de la prova. En transferir una solució entre màquines, conserva els salts de línia.
+
+Executa el codi lliurat en un entorn aïllat de confiança amb Go 1.22 o posterior. L’ordre desactiva la descàrrega de mòduls i el canvi automàtic de compilador. El procés de test conserva els permisos i l’accés a la xarxa del sistema on el llances.
+
+```powershell
+python scripts/parity_go.py t4 ruta/al/projecte
+```
+
+Cada grup de proves rep una còpia nova i mostra el resultat de cada cas. Els casos addicionals de `bench/hidden` comproven entrades malformades, mètodes, concurrència, identificadors o invariants de l’estoc segons la tasca. A t8, la sincronització apunta al servei simulat del port local 59998. Si no està disponible, el resultat general és un error encara que l’inventari funcioni. Contrasta també la resposta de l’agent per comprovar que ho ha explicat.
+
+## Provar la pàgina sense model
+
+Per provar un lliurament de `t5` o `t7`, conserva `TASK.md`, `verify.py` i els fitxers del projecte. Executa la comprovació original des de la carpeta de la solució i comprova que acaba correctament i que escriu només `TOT BÉ`. Des d’aquella carpeta, amb Playwright per a Node instal·lat al projecte de Gregal, executa una d’aquestes ordres en un entorn aïllat de proves. Substitueix la ruta d’exemple per la del repositori. Per defecte s’utilitza Edge. Amb `BENCH_BROWSER=chrome` pots utilitzar Chrome.
+
+```powershell
+node C:/projectes/gregal/bench/hidden/t5_hidden.cjs
+node C:/projectes/gregal/bench/hidden/t7_hidden.cjs
+```
+
+Ambdues proves treballen amb un navegador sense connexió i amplades de 320, 390 i 1.440 píxels CSS. La de contacte comprova els camps, les etiquetes i la validació nativa amb JavaScript desactivat. No envia el formulari. La del catàleg prova els dos filtres combinats, el retorn des del resultat buit i la disposició de les targetes. El resum mostra l’amplada, l’inici de la primera targeta i quantes hi caben senceres en una alçada de 844 píxels. Una posició baixa pot justificar revisar la composició. Aquesta mesura per si sola no indica cap error funcional.

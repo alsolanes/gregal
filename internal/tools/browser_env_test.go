@@ -69,3 +69,54 @@ func TestEmulatedViewportKeepsTheProportionsOfEachDevice(t *testing.T) {
 		}
 	}
 }
+
+func TestResponsiveLayoutHints(t *testing.T) {
+	for _, tc := range []struct{ metrics, want string }{
+		{`{"below":12,"touch":{"small":2,"min":19}}`, "smallest 19 px"},
+		{`{"below":12,"touch":{"small":2,"min":33}}`, ""},
+		{`{"below":12,"touch":{"small":1,"min":19}}`, ""},
+		{`{"below":12,"touch":{"detached":1}}`, "keep each pair together"},
+		{`{"below":12,"touch":{"detached":99}}`, ""},
+		{`{"below":210,"fieldGap":121}`, "at least 121 CSS px below each of two controls"},
+		{`{"below":24,"wholeItems":2,"firstTop":160}`, "2 article/list item box(es) inside this viewport with centers exposed, first starts at y=160 CSS px"},
+		{`{"below":0,"popup":{"left":40,"right":320,"width":390,"top":80,"bottom":350,"height":844,"formOver":0,"sampled":13,"whole":13}}`, "within the form width. 13/13"},
+		{`{"below":0,"popup":{"left":40,"right":320,"width":320,"top":80,"bottom":350,"height":844,"formOver":20,"sampled":15,"whole":12}}`, "20 px beyond the form. 12/15"},
+		{`{"below":0,"popup":{"left":40,"right":320,"width":320,"top":80,"bottom":350,"height":844,"formOver":20,"sampled":15,"whole":16}}`, ""},
+		{`{"below":2,"joinedBreaks":1}`, "1 hidden line break"},
+		{`{"below":0,"coverWidth":22,"lowerPanel":true}`, "lower third"},
+		{`{"below":0,"coverWidth":80,"lowerPanel":true}`, ""},
+		{`{"below":0,"coverWidth":23}`, "23% of its source width"},
+		{`{"below":250,"coverHeight":39}`, "39% of its source height"},
+		{`{"below":0,"coverWidth":80,"coverHeight":50}`, ""},
+		{`{"below":0}`, ""},
+	} {
+		note := layoutNote(tc.metrics, nil)
+		if !strings.Contains(note, tc.want) || tc.want == "" && (strings.Contains(note, "Check") || strings.Contains(note, "lower third")) {
+			t.Errorf("%s -> %s", tc.metrics, note)
+		}
+	}
+}
+
+func TestFramingReportsOnlyValidSourceRegions(t *testing.T) {
+	frame := frameArea{Left: 35, Right: 83, Top: 0, Bottom: 100}
+	overlay := frameArea{Left: 40, Right: 60, Top: 15, Bottom: 72}
+	for _, tc := range []struct {
+		f    *coverFrame
+		want string
+	}{
+		{nil, ""},
+		{&coverFrame{}, ""},
+		{&coverFrame{Frame: frameArea{Right: 100, Bottom: 100}}, ""},
+		{&coverFrame{Frame: frame}, "x=35–83% y=0–100%"},
+		{&coverFrame{Frame: frame, Overlay: &overlay}, "x=40–60% y=15–72%"},
+		{&coverFrame{Frame: frame, Overlay: &frameArea{Left: 30, Right: 75, Bottom: 100}}, ""},
+		{&coverFrame{Frame: frameArea{Left: -1, Right: 70, Bottom: 33}}, ""},
+		{&coverFrame{Frame: frameArea{Left: 24, Right: 18, Bottom: 88}}, ""},
+		{&coverFrame{Frame: frameArea{Left: 24, Right: 101, Bottom: 44}}, ""},
+	} {
+		got := tc.f.note()
+		if (tc.want == "" && got != "") || !strings.Contains(got, tc.want) {
+			t.Errorf("want %q got %q", tc.want, got)
+		}
+	}
+}

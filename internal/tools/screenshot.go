@@ -3,6 +3,7 @@ package tools
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"image"
@@ -51,6 +52,9 @@ func Screenshot(ctx context.Context, a ScreenshotArgs) (string, error) {
 	return shotFile(ctx, func(ctx context.Context, out string) error {
 		switch a.Target {
 		case "android":
+			if err := waitForShot(ctx, a.WaitMS); err != nil {
+				return err
+			}
 			return screenshotAndroid(ctx, a.Device, out)
 		case "window":
 			if strings.TrimSpace(a.Window) == "" {
@@ -64,6 +68,20 @@ func Screenshot(ctx context.Context, a ScreenshotArgs) (string, error) {
 	})
 }
 
+// waitForShot delays a single requested capture, never takes an extra
+// picture. Allow a cold-start splash or an asynchronous page to settle.
+func waitForShot(ctx context.Context, ms int) error {
+	if ms <= 0 {
+		return ctx.Err()
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(time.Duration(min(ms, 5000)) * time.Millisecond):
+		return ctx.Err()
+	}
+}
+
 // shotFile fa la captura amb fes en un PNG fora del projecte (perquè no
 // surti al diff), la redueix i en torna el camí.
 func shotFile(ctx context.Context, fes func(ctx context.Context, out string) error) (string, error) {
@@ -71,13 +89,17 @@ func shotFile(ctx context.Context, fes func(ctx context.Context, out string) err
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	out := filepath.Join(dir, "captura-"+time.Now().Format("20060102-150405.000")+".png")
+	// Parallel captures may start in the same millisecond, including in
+	// different sessions. They must never write the same PNG.
+	out := filepath.Join(dir, "captura-"+time.Now().Format("20060102-150405.000")+"-"+rand.Text()+".png")
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	if err := fes(ctx, out); err != nil {
+		_ = os.Remove(out)
 		return "", err
 	}
 	if err := shrinkPNG(out, ScreenshotMaxWidth); err != nil {
+		_ = os.Remove(out)
 		return "", err
 	}
 	return out, nil

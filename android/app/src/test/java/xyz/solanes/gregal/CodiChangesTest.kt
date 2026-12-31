@@ -2,6 +2,7 @@ package xyz.solanes.gregal
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,6 +23,36 @@ import org.robolectric.annotation.LooperMode
 @LooperMode(LooperMode.Mode.PAUSED)
 class CodiChangesTest {
     @get:Rule val ui = createComposeRule()
+
+    @Test fun openPreviewSurvivesCompletionAndCanMoveToTheOtherViewport() {
+        fun jpeg(width: Int, height: Int): String {
+            val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+            val bytes = java.io.ByteArrayOutputStream()
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, bytes)
+            bitmap.recycle()
+            return "data:image/jpeg;base64," + android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP)
+        }
+        val work = androidx.compose.runtime.mutableStateOf(WorkGroup(started = System.currentTimeMillis())
+            .withPreview("page", jpeg(16, 9), jpeg(9, 16)))
+        ui.setContent { CodiTheme(CodiFosc) { CodiWorkGroup(work.value, null, "", "ca") } }
+        ui.onNodeWithTag("code-preview-0").performClick()
+        ui.onNodeWithText("1 / 2").assertIsDisplayed()
+        val latest = jpeg(17, 16)
+        ui.runOnIdle { work.value = work.value.withPreview("browser", latest) }
+        ui.onNodeWithText("1 / 3").assertIsDisplayed()
+        ui.runOnIdle { work.value = work.value.copy(ended = System.currentTimeMillis()) }
+        ui.onNodeWithContentDescription("Següent").performClick()
+        ui.onNodeWithText("2 / 3").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Següent").performClick()
+        ui.onNodeWithText("3 / 3").assertIsDisplayed()
+        val art = jpeg(17, 17)
+        ui.runOnIdle { work.value = work.value.withPreview("art", art, asset = "habitació.png") }
+        ui.onNodeWithContentDescription("Següent").performClick()
+        ui.onNodeWithText("4 / 4").assertIsDisplayed()
+        ui.onNodeWithText("habitació.png · Generada en local").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Tanca").performClick()
+        ui.onNodeWithTag("work-summary").assertIsDisplayed()
+    }
 
     @Test fun oneActivityAndOneDisclosureEvenWithMultipleReasoningFragments() {
         val now = System.currentTimeMillis()

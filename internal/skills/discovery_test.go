@@ -351,7 +351,7 @@ func TestReleaseWatchHelp(t *testing.T) {
 }
 
 func TestGameQualityHelp(t *testing.T) {
-	for _, q := range []string{"Com puc provar un joc en vertical i horitzontal?", "Does a playtest check game controls?"} {
+	for _, q := range []string{"Com comprovo el mapa de tocs en una prova tàctil d’Android?", "Com puc provar un joc en vertical i horitzontal?", "Does a playtest check game controls?", "Què comprova Gregal en reprendre la partida?", "Puc veure els dos gestos en una prova tàctil d’Android?", "How does a playtest capture two taps?", "Com es comprova la mida en dp en una prova tàctil?", "En reprendre la partida puc comparar les dues captures?"} {
 		b := ProductBrief(q)
 		if !strings.Contains(b, "gregal-jocs:") || !strings.Contains(b, "PASS") || !strings.Contains(b, "poses") {
 			t.Errorf("missing game checks for %q", q)
@@ -360,10 +360,99 @@ func TestGameQualityHelp(t *testing.T) {
 }
 
 func TestCodePlanHelp(t *testing.T) {
-	for _, q := range []string{"Com funciona el pla tècnic a Codi?", "Does Gregal run an independent review?"} {
+	for _, q := range []string{"Com funciona el pla tècnic a Codi?", "Does Gregal run an independent review?", "Com dono un encàrrec en un fitxer a Gregal?", "Can you work from my project brief?", "Com contrasta els dies de la setmana una revisió independent?", "What if the test runner is missing during the independent review?", "Com funciona el diagnòstic de Kotlin?", "El diagnòstic de Kotlin detecta càlculs que barregen Double i Float?", "Can code quality checks catch a Float and Double mismatch in Kotlin?", "El diagnòstic de Kotlin avisa si deso a cada fotograma?", "Can code quality checks flag a drifting Float clock?", "How does Gregal protect code quality after an ambiguous edit?", "Why did the independent review say no tests ran?"} {
 		b := ProductBrief(q)
-		if !strings.Contains(b, "gregal-qualitat-codi:") || !strings.Contains(b, "tres revisions") {
+		if !strings.Contains(b, "gregal-qualitat-codi:") || !strings.Contains(b, "tres revisions") || !strings.Contains(b, "coerceIn") || !strings.Contains(b, "rellotge Float") {
 			t.Errorf("missing code review guide for %q", q)
 		}
+	}
+}
+
+func TestRepairRecordAndPlanHelp(t *testing.T) {
+	for _, q := range []string{
+		"En un encàrrec d'un sol enviament, la revisió independent prepara un pla tècnic separat?",
+		"Does the independent review of a one-shot task get a technical plan?",
+		"Què passa amb les captures fallides després d'una reparació a la revisió independent?",
+		"Can the independent review see failed attempts and the elapsed time?",
+		"Es conserven les captures anteriors a la reparació a la revisió independent?",
+		"Does the independent review keep rejected screenshots so the fix can be compared?",
+	} {
+		b := ProductBrief(q)
+		if !strings.Contains(b, "gregal-qualitat-codi:") || !strings.Contains(b, "un sol enviament") || !strings.Contains(b, "reparació") {
+			t.Errorf("missing repair record guide for %q", q)
+		}
+	}
+}
+
+func TestVisualProgressGuide(t *testing.T) {
+	for _, question := range []string{"Com puc comparar captures d’un gest després d’instal·lar l’APK a l’emulador?", "Com puc comparar captures al xat de Codi?", "Can Gregal generate local artwork for a web project?", "Com puc fer variants d’imatges en local per al meu joc?", "Puc fer variants d’imatges del mateix personatge per animar-lo?", "Can I make local artwork of the same character in different poses?", "Puc fer una web sense generar imatges?", "Can I make a site without generating images?", "Què és el progrés visual?", "Can I compare screenshots in Gregal?", "Puc comparar captures del web per veure si talla la imatge en mòbil?", "Can I compare screenshots from the emulator after installing my APK?", "Puc fer imatges en local amb fons transparent?", "How do I use transparent local artwork for a character?", "Puc comparar captures per revisar l’espai entre els camps en mòbil?", "Can I compare screenshots to check mobile field spacing?", "Com puc comparar captures per saber quina part de la imatge queda tapada?", "Can I compare screenshots to see which part of the image is covered?", "Puc comparar captures del formulari si els controls queden petits?", "Can I compare screenshots to check small mobile controls?", "Quantes postures puc fer amb imatges en local per a un joc?", "How many poses can I generate with local artwork in a game?", "Com es mesura la inclinació de les imatges en local?", "Does transparent local artwork report the silhouette angle?"} {
+		got := ProductBrief(question)
+		if !strings.Contains(got, "gregal-progres-visual:") || !strings.Contains(got, "local_art") || !strings.Contains(got, "Compara") || !strings.Contains(got, "flex-basis") || !strings.Contains(got, "dos intents addicionals") || !strings.Contains(got, "franja es veu") || !strings.Contains(got, "32 píxels CSS") || !strings.Contains(got, "inclinació") {
+			t.Fatal(question)
+		}
+	}
+}
+
+func TestCheckDeliveryGuide(t *testing.T) {
+	for _, q := range []string{"Cal repetir la verificació si només falta la captura del web?", "Do I need to rerun the check after taking a screenshot?", "Com carrega les eines quan li dic que acabi quan passin les proves?", "Puc demanar que acabi quan passin les proves?", "Can Gregal finish when the tests pass?", "Si li dic que acabi quan passin les proves, es manté el nivell de raonament?", "Can local edits start faster if I ask to stop after verification?", "Com s’emplena un camp de data al navegador?", "Can Gregal test a date field in a form?"} {
+		b := ProductBrief(q)
+		if !strings.Contains(b, "gregal-verificacio-codi:") || !strings.Contains(b, "/verify") || !strings.Contains(b, "primera edició directa") {
+			t.Fatal(q)
+		}
+	}
+}
+
+func TestJSONBodyGuide(t *testing.T) {
+	for _, q := range []string{"Per què surt un avís de segon valor JSON en editar l’endpoint?", "Why did I get a JSON warning about a second JSON value in the request body?"} {
+		b := ProductBrief(q)
+		if !strings.Contains(b, "gregal-cos-json:") || !strings.Contains(b, "http.Request.Body") {
+			t.Fatal(q)
+		}
+	}
+}
+
+func TestGameSceneHelp(t *testing.T) {
+	for _, q := range []string{"Com localitza els punts 2D al dibuix d’un joc?", "How does Gregal locate game landmarks?", "Com puc provar un joc si el rellotge es queda aturat?", "How can I test a game clock at different update rates?", "Com reviso la postura del personatge durant la prova tàctil?", "Can you check the game pose during a playtest?"} {
+		b := ProductBrief(q)
+		if !strings.Contains(b, "gregal-jocs:") || !strings.Contains(b, "coordenades aproximades") || !strings.Contains(b, "contacte de les mans") {
+			t.Error(q)
+		}
+	}
+}
+
+func TestVisualLiveHelp(t *testing.T) {
+	for _, q := range []string{"Puc seguir les imatges quan Gregal treballa?", "Amb les imatges en directe he d’esperar que les acabi totes?", "Puc veure el nom del fitxer a la galeria en directe?", "Can I see PNG filenames in live previews?", "Com activo les captures en directe?", "How do live previews work in Gregal?", "Can I follow the latest image while comparing?", "Com puc fixar una imatge al mosaic?", "Can I pin a preview when comparing?"} {
+		b := ProductBrief(q)
+		if !strings.Contains(b, "gregal-directe-codi:") || !strings.Contains(b, "En directe") || !strings.Contains(b, "L’avís no envia") || !strings.Contains(b, "xinxeta") {
+			t.Error(q)
+		}
+	}
+}
+
+func TestDesignDecisionsGuide(t *testing.T) {
+	for _, q := range []string{"Com delego les decisions de disseny a Codi?", "Who makes design decisions in a prototype?"} {
+		b := ProductBrief(q)
+		if !strings.Contains(b, "gregal-decisions-codi:") || !strings.Contains(b, "decide") {
+			t.Fatal(q)
+		}
+	}
+}
+
+func TestProjectIconGuideDiscovery(t *testing.T) {
+	for _, q := range []string{
+		"D'on surt la icona del projecte a la barra lateral?",
+		"Per què el meu projecte no té icona a la barra lateral?",
+		"Where does the project icon in the sidebar come from?",
+		"Per què no surt el favicon del meu web com a icona?",
+		"Quina icona de l'app d'Android fa servir l'escriptori?",
+		"Can the desktop app show my Android launcher icon?",
+	} {
+		b := ProductBrief(q)
+		if !strings.Contains(b, "gregal-icones-projecte:") || !strings.Contains(b, "favicon") {
+			t.Errorf("missing project icon guide for %q", q)
+		}
+	}
+	if b := ProductBrief("Bon dia!"); strings.Contains(b, "gregal-icones-projecte") {
+		t.Fatal("unrelated prompt")
 	}
 }

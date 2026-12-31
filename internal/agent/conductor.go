@@ -108,7 +108,8 @@ func (c *Conductor) pasModel(ctx context.Context, p Pas, specs []llm.ToolSpec, o
 	stepCtx, cancel := c.Torn.ModelContext(ctx)
 	defer cancel()
 	raonament := &llm.ReasoningCapture{}
-	pctx := llm.WithReasoningCapture(llm.WithThink(stepCtx, ThinkPerPas(r.Think, p)), raonament)
+	stepCtx = c.stepThinking(stepCtx, pp.BaseURL, r.Think, p)
+	pctx := llm.WithReasoningCapture(stepCtx, raonament)
 	pctx = QwenContext(pctx, pp.BaseURL, r, p.Hist, false)
 	pctx = WithReasoningRoom(pctx, c.Cfg, pp, r, p.Hist)
 	messages := PrepareModelMessages(pp.BaseURL, r.Model, p.Hist)
@@ -118,6 +119,22 @@ func (c *Conductor) pasModel(ctx context.Context, p Pas, specs []llm.ToolSpec, o
 		content = CheckModelAnswer(pctx, c.Client, c.Cfg, pp.BaseURL, r.Model, c.Dir, StepEvidence(pctx, p.Hist), content, onText)
 	}
 	return content, raonament, calls, ModelError(stepCtx, err)
+}
+
+// A change of thinking template can invalidate tens of thousands of cached
+// tokens on a local server. On long coding turns use the same default as
+// on decision steps. Resolve the role here once so "auto" cannot undo it.
+func (c *Conductor) stepThinking(ctx context.Context, base, role string, p Pas) context.Context {
+	if role != "" && role != "auto" {
+		return llm.WithThink(ctx, role)
+	}
+	if (c.Torn.o.LocalVisual || c.Torn.o.LocalCode) && p.Ordre == OrdrePasModel && llm.LocalProfileApplies(base) {
+		if p.promptSize >= 24<<10 {
+			return ctx
+		}
+		role = "auto"
+	}
+	return llm.WithAutoThink(ctx, ThinkPerPas(role, p))
 }
 
 // Compacta fa lloc a l'historial (OrdreCompacta) i n'alimenta el motor.
@@ -133,7 +150,15 @@ func (c *Conductor) FesLloc(ctx context.Context, p Pas, sys string, hist []llm.M
 	pp, r := c.Rol()
 	cctx, cancel := context.WithTimeout(WithRole(ctx, r), TimeoutCompactacio)
 	defer cancel()
-	return MakeRoom(cctx, c.Client, c.Cfg.PrimTarget(pp, r), c.Cfg.FallbackTarget(r), sys, hist, p.Budget)
+	target, fallback := c.Cfg.PrimTarget(pp, r), c.Cfg.FallbackTarget(r)
+	// A bare summary reserves its own response limit. Use a larger explicit
+	// window only when it accounts for the exact budget used by this turn.
+	window := p.Budget
+	if r.ContextWindow > 0 && PromptBudget(r.ContextWindow, r.MaxTokens) == p.Budget {
+		window = r.ContextWindow
+	}
+	cctx = localSummaryContext(cctx, target, fallback, window)
+	return MakeRoom(cctx, c.Client, target, fallback, sys, hist, p.Budget)
 }
 
 // Amplia pregunta al model si vol més passos (OrdreAmplia).

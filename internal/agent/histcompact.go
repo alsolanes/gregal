@@ -282,7 +282,7 @@ func tascaDinsResum(c string) (tasca string, ok bool) {
 var guiesInternes = []string{
 	avisAutomatic,
 	GuiaTodosPendents, GuiaEinaText, GuiaVerificacioFallida, DoomGuide, GuiaFracasRepetit, AvisRespondre,
-	GuiaCanviSenseComprovar, GuiaAnunciSenseFer, guideEmptyReply, guideFailedBatches, GuiaEdicioFallida, GuiaLotRepetit, GuiaCicleRepetit,
+	GuiaCanviSenseComprovar, missingCheckGuidance, GuiaAnunciSenseFer, guideEmptyReply, guideFailedBatches, GuiaEdicioFallida, GuiaLotRepetit, GuiaCicleRepetit,
 	PrefixErrorServidor, "La crida al model ha fallat", prefixCridaTallada,
 	"STEP BUDGET:", "AUTONOMOUS CHECKPOINT:", "DEBUG MODE CHECK:",
 	"The user sent this message while you were working:", "A stop hook asked you to keep working",

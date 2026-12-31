@@ -100,11 +100,12 @@ type windToolLoader struct {
 	mu       sync.Mutex
 	deferred map[string]llm.ToolSpec
 	loaded   map[string]bool
-	extra    []llm.ToolSpec // carregades: entren a la llista d'eines del pas següent
+	active   map[string]bool // actual base menu after the current turn’s policy gates
+	extra    []llm.ToolSpec  // carregades: entren a la llista d'eines del pas següent
 }
 
 func newWindToolLoader(deferred map[string]llm.ToolSpec) *windToolLoader {
-	return &windToolLoader{deferred: deferred, loaded: map[string]bool{}}
+	return &windToolLoader{deferred: deferred, loaded: map[string]bool{}, active: windCoreTools}
 }
 
 func definitionOf(t llm.ToolSpec) string {
@@ -131,11 +132,12 @@ func (l *windToolLoader) Load(argsJSON string) string {
 		in.Names = l.byQuery(q)
 	}
 	var out []string
+	definitions := 0
 	for _, n := range in.Names {
 		n = strings.TrimSpace(n)
 		t, ok := l.deferred[n]
 		if !ok {
-			if windCoreTools[n] {
+			if l.active[n] {
 				out = append(out, n+": already available, call it directly.")
 			} else {
 				out = append(out, n+": unknown tool.")
@@ -146,12 +148,16 @@ func (l *windToolLoader) Load(argsJSON string) string {
 			l.extra = append(l.extra, t)
 		}
 		l.loaded[n] = true
+		definitions++
 		out = append(out, definitionOf(t))
 	}
 	if len(out) == 0 {
 		return "Pass names, e.g. {\"names\":[\"browser\"]}."
 	}
-	return strings.Join(out, "\n\n") + "\n\nThe tool(s) are now available: call them directly with these parameters."
+	if definitions == 0 {
+		return strings.Join(out, "\n\n")
+	}
+	return strings.Join(out, "\n\n") + "\n\nOnly the returned definitions were loaded. Call those tools directly with these parameters."
 }
 
 // windPreloadBuild són les eines diferides que gairebé tota feina de construir
@@ -195,10 +201,20 @@ func (l *windToolLoader) Needs(name string) (string, bool) {
 func (l *windToolLoader) With(base []llm.ToolSpec) []llm.ToolSpec {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.active = make(map[string]bool, len(base))
+	for _, spec := range base {
+		l.active[spec.Name] = true
+	}
 	if len(l.extra) == 0 {
 		return base
 	}
-	return append(append([]llm.ToolSpec(nil), base...), l.extra...)
+	out := append([]llm.ToolSpec(nil), base...)
+	for _, spec := range l.extra {
+		if !l.active[spec.Name] {
+			out = append(out, spec)
+		}
+	}
+	return out
 }
 
 // byQuery troba eines diferides pel que fan, no pel nom: el model demana

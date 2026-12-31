@@ -305,3 +305,33 @@ func TestBrowserGateGregalProfile(t *testing.T) {
 		}
 	}
 }
+
+func TestVisualProjectBrowserViewRequiresReviewedLocalSession(t *testing.T) {
+	id := t.Name()
+	b := &Browser{lastURL: "http://localhost:3000/page"}
+	browserMu.Lock()
+	browserSessions[id] = b
+	browserMu.Unlock()
+	t.Cleanup(func() { browserMu.Lock(); delete(browserSessions, id); browserMu.Unlock() })
+	ctx := t.Context()
+	r := BrowserReview{site: browserSiteScope{session: id}, hosts: "127.0.0.1\x00localhost", Decision: "allow"}
+	if ProjectBrowserView(ctx) || !ProjectBrowserView(r.WithContext(ctx)) {
+		t.Fatal("missing destination binding")
+	}
+	for _, bad := range []BrowserReview{
+		{site: browserSiteScope{session: id, chrome: true}, hosts: "localhost", Decision: "allow"},
+		{site: r.site, hosts: "localhost\x00external.test", Decision: "allow"},
+		{site: r.site, hosts: "localhost", Decision: "deny"},
+		{site: r.site},
+		{site: browserSiteScope{session: "other"}, hosts: "localhost", Decision: "allow"},
+	} {
+		if ProjectBrowserView(bad.WithContext(ctx)) {
+			t.Fatal("accepted unscoped profile")
+		}
+	}
+	b.ax = &axState{url: b.lastURL}
+	b.lastURL = "https://external.test"
+	if ProjectBrowserView(r.WithContext(ctx)) {
+		t.Fatal("retained redirected page")
+	}
+}

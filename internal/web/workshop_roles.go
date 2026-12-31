@@ -129,7 +129,7 @@ func classifyCall(name, args string) laneInfo {
 	case "browser":
 		info.Role, info.Kind = roleResearcher, "web"
 		info.Target = firstNonEmpty(hostOf(str("url")), str("action"))
-	case "write", "edit", "patch", "office_edit", "office_create", "pdf_edit", "pdf_create":
+	case "write", "edit", "patch", "local_art", "office_edit", "office_create", "pdf_edit", "pdf_create":
 		info.Role, info.Kind = roleBuilder, "edit"
 		file(str("path"))
 	case "git_commit", "gh_pr_create":

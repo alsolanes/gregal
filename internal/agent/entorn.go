@@ -72,6 +72,14 @@ func cercaEines() []einaTrobada {
 			out = append(out, einaTrobada{Nom: nom, Ruta: ruta, AlPath: true})
 			continue
 		}
+		// Molts entorns Unix només tenen python3. Afegir el seu directori
+		// al PATH no hi crea una ordre python.
+		if nom == "python" {
+			if ruta, err := exec.LookPath("python3"); err == nil {
+				out = append(out, einaTrobada{Nom: "python3", Ruta: ruta, AlPath: true})
+				continue
+			}
+		}
 		// El cas que ens interessa: hi és, però `nom` sol no funciona.
 		for _, cand := range einesConegudes[nom] {
 			if r := resolCandidat(nom, cand); r != "" {
@@ -194,6 +202,12 @@ func FetsEntorn() string {
 // descriuEina és la línia d'una eina. La que importa és la segona: hi és
 // però `nom` sol falla, que és el cas que fa perdre els passos.
 func descriuEina(e einaTrobada) string {
+	if e.Nom == "python3" && e.AlPath {
+		return "- python3: on PATH. The python command was not found. Use python3 for Python 3 checks."
+	}
+	if e.Nom == "python" && !e.AlPath && filepath.Base(e.Ruta) == "python3" {
+		return "- python: not found on PATH. For Python 3 use the executable " + filepath.ToSlash(e.Ruta) + " directly."
+	}
 	if e.AlPath {
 		return "- " + e.Nom + ": on PATH"
 	}

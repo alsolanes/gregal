@@ -1518,7 +1518,7 @@ func (c *Config) Validate() error {
 		// còpia curta, i posar-hi office_edit o bash_background feia
 		// fallar la càrrega d'un config que l'agent executava sense cap
 		// problema.
-		if !tools.EsMCP(name) && !tools.EsNativa(name) {
+		if !permissionTool(name) {
 			return fmt.Errorf("permissions.tools.%s: eina desconeguda", name)
 		}
 		switch d {

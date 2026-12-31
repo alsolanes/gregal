@@ -41,7 +41,7 @@ export function createSummary(session = window.gregalSession || 'default') {
     if (ev === 'tool_call') {
       const name = String(d.name || '').toLowerCase();
       if (name === 'bash') commands.push({ id:d.id, label:directCheck(d.args) });
-      if (['write', 'edit', 'patch', ...DOC_TOOLS].includes(name)) {
+      if (['write', 'edit', 'patch', 'local_art', ...DOC_TOOLS].includes(name)) {
         const args = commandFromArgs(d.args);
         const paths = [args.path, args.file, ...(Array.isArray(args.paths) ? args.paths : [])]
           .filter(p => typeof p === 'string' && p.trim());
@@ -60,7 +60,8 @@ export function createSummary(session = window.gregalSession || 'default') {
       if (pending >= 0) {
         const [entry] = pendingWrites.splice(pending, 1);
         const output = String(d.output || '').trim();
-        const succeeded = entry.name === 'write' ? /^escrit\s/i.test(output)
+        const succeeded = entry.name === 'local_art' ? /^Local artwork saved to /.test(output)
+          : entry.name === 'write' ? /^escrit\s/i.test(output)
           : entry.name === 'edit' ? /^edit aplicat a\s/i.test(output)
             : DOC_TOOLS.includes(entry.name) ? !!output && !/^(error|err:|no s'ha|no es pot)/i.test(output)
               : /^patch aplicat a\s/i.test(output);
@@ -333,12 +334,22 @@ export function durableToAgent(e, onEvent) {
   else if (e.kind === 'done') onEvent('done', { reply: e.text || '' });
   else if (e.kind === 'error') onEvent('error', { message: e.text || 'Error' });
   else if (e.kind === 'verify') onEvent('verify', { verdict: e.text || '' });
+  else if (e.kind === 'visual_checkpoint') {
+    const {visual, visual_kind} = fields(e);
+    if (visual && visual_kind) onEvent(e.kind, {visual, visual_kind});
+  }
   else if (e.kind === 'tool_call' || e.kind === 'tool_result') {
     const data = fields(e);
     const tool = { name:data.name || e.text || T('actk.tool', 'tool'), ...(data.id ? {id:data.id} : {}) };
     if (e.kind === 'tool_call') tool.args = data.args || '';
     else {
       tool.output = data.output || '';
+      if (data.visual && data.visual_kind) {
+        tool.visual = data.visual;
+        tool.visual_kind = data.visual_kind;
+        if (data.visual_kind === 'art' && data.name === 'local_art' && data.visual_asset) tool.visual_asset = data.visual_asset;
+        if (['page','browser','android'].includes(data.visual_kind) && data.visual_second) tool.visual_second = data.visual_second;
+      }
       const code = processExit(data.exit_code);
       if (code !== null) tool.exit_code = code;
     }
@@ -554,8 +565,9 @@ export async function restoreSummary(state, session, current) {
   const question = messages.findLast(m => m.role === 'user');
   if (final?.role !== 'assistant' || !question?.content || !final.content) return;
   const ctrl = new AbortController(), summary = createSummary(session);
-  const kinds = 'run_started,tool_call,tool_result,autonomous_checkpoint,done,run_completed,run_failed,run_cancelled';
+  const kinds = 'run_started,tool_call,tool_result,visual_checkpoint,autonomous_checkpoint,done,run_completed,run_failed,run_cancelled';
   let after = 0, task, reply;
+  const previews = [];
   try {
     while (current()) {
       const page = await requestJSON('/api/v2/events?limit=500&run_id=' + id + '&kinds=' + kinds + '&after=' + after,
@@ -566,10 +578,20 @@ export async function restoreSummary(state, session, current) {
         if (e.kind === 'run_started') task = fields(e).task;
         else if (e.kind === 'done') reply = e.text;
         else if (e.kind === 'run_completed') {
-          if (task === question.content && reply === final.content && current()) return summary.render();
+          if (task === question.content && reply === final.content && current()) {
+            const receipt = summary.render();
+            const anchor = receipt || (typeof document !== 'undefined' && document.querySelector('#main > .msg.a:last-child'));
+            if (anchor) previews.forEach(d => window.gregalVisual?.(anchor, d));
+            return receipt;
+          }
           return;
         } else if (e.kind === 'run_failed' || e.kind === 'run_cancelled') return;
-        else if (['tool_call','tool_result','autonomous_checkpoint'].includes(e.kind)) durableToAgent(e,summary.record);
+        else if (['tool_call','tool_result','visual_checkpoint','autonomous_checkpoint'].includes(e.kind)) {
+          durableToAgent(e, (kind, data) => {
+            summary.record(kind, data);
+            if (data.visual && previews.length < 18) previews.push(data);
+          });
+        }
       }
       // A server-side kinds filter may return zero events but advance next.
       if (!Number.isSafeInteger(page.next) || page.next <= after) return;

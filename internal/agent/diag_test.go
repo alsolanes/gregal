@@ -111,3 +111,63 @@ func BenchmarkDiagnosticaGo(b *testing.B) {
 		Diagnostica(p)
 	}
 }
+
+func TestDiagnosticaKotlinReservedName(t *testing.T) {
+	for _, test := range []struct{ source, word string }{
+		{"data class Needs(\r\n    val fun: Int = 58,\r\n)", "fun"},
+		{"// clock\nprivate var when = 23", "when"},
+		{"package demo\nfun class() {}", "class"},
+		{"// plaça\nval object: String = \"object\"", "object"},
+	} {
+		d := Diagnostica(escriu(t, "state.kt", test.source))
+		if !strings.HasPrefix(d, "[sintaxi] Kotlin line 2") || !strings.Contains(d, test.word) {
+			t.Error(d, test.source)
+		}
+	}
+	for _, s := range []string{
+		"data class Needs(val funScore: Int)",
+		"val `fun`: Int = 0",
+		"val data = \"val fun: Int\"",
+		"val text = \"\"\"\nval when = 1\n\"\"\"",
+		"/* val fun = 3 */\n// val class = 1",
+		"val field = false\nvar layout = 0",
+		"fun interface Action { fun apply() }",
+		"fun `object`() {}",
+		"val funà: Int = 4",
+	} {
+		if d := diagKotlin([]byte(s)); d != "" {
+			t.Error(s, d)
+		}
+	}
+}
+
+func TestKotlinRenamedPropertyUses(t *testing.T) {
+	src := "data class Mood(var joy: Float) {\r\n" +
+		"    fun clamp() { fun = fun.coerceIn(0f, 100f) }\r\n" +
+		"}\r\nval old = Mood(fun = 3f)\r\n" +
+		"val a = old.fun\r\nval b = user?.fun\r\n"
+	got := diagKotlin([]byte(src))
+	for _, expected := range []string{"line 2:", "line 4:", "line 5:", "line 6:", "serialized keys"} {
+		if !strings.Contains(got, expected) {
+			t.Errorf("missing %s in %q", expected, got)
+		}
+	}
+	for _, clean := range []string{
+		"fun clamp() { joy = joy.coerceIn(0f, 100f) }",
+		"val v = prefs.getFloat(\"fun\", 68f)",
+		"val a = f(`fun` = \"fun\")\nval b = user.`fun`",
+		"val data = \"state.fun += 1\" // state.fun+=5",
+		"/* fun = 3\nval b = f(class = 7) */",
+		"val report = \"\"\"\nfun = left.fun\n\"\"\"",
+		"fun interface Launch { fun go() }",
+		"fun String.show() = this == \"fun\"",
+		"val value = 5..10\nval lambda = fun(it:Int):Int = it + 1",
+		"val k = Result::class.java\nif (null == x) return",
+		"val r = value.whenReady()\nfoo.funà = 3",
+		"val label = when(val c = input) { true -> 1; else -> 2 }",
+	} {
+		if d := diagKotlin([]byte(clean)); d != "" {
+			t.Errorf("%s\n%s", clean, d)
+		}
+	}
+}

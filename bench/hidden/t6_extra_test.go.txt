@@ -1,0 +1,76 @@
+package main
+
+import (
+	"encoding/json"
+	"strconv"
+	"sync"
+	"testing"
+)
+
+func TestExtraJSON(t *testing.T) {
+	m := nouMux()
+	for _, s := range []string{"", `{"titol":"X","cos":"Y"}false`, `{"titol":"Z","cos":"Y"} {"titol":"C","cos":"D"}`, `{"titol":2,"cos":"Y"}`, `null`} {
+		if r := crida(m, "POST", "/api/posts", s); r.Code != 400 {
+			t.Errorf("want 400 for invalid shape or tail, got %d", r.Code)
+		}
+	}
+	if r := crida(m, "GET", "/api/posts/3", ""); r.Code != 404 {
+		t.Error("state mutated after malformed JSON")
+	}
+}
+
+func TestExtraID(t *testing.T) {
+	m := nouMux()
+	for _, id := range []int{3, 4, 5} {
+		got := crida(m, "POST", "/api/posts", `{"id":42,"titol":"Índex","cos":"Un botó"}`)
+		var p Post
+		if got.Code != 201 || json.Unmarshal(got.Body.Bytes(), &p) != nil || p.ID != id || p.Titol != "Índex" || p.Cos != "Un botó" {
+			t.Fatalf("id contract")
+		}
+		path := "/api/posts/" + strconv.Itoa(id)
+		if crida(m, "DELETE", path, "").Code != 204 || crida(m, "DELETE", path, "").Code != 404 || crida(m, "GET", path, "").Code != 404 {
+			t.Fatal("delete")
+		}
+	}
+}
+
+func TestExtraMethod(t *testing.T) {
+	m := nouMux()
+	for _, v := range [][2]string{{"PATCH", "/api/posts/1"}, {"POST", "/api/posts/1"}, {"PUT", "/api/posts"}, {"DELETE", "/api/posts"}} {
+		if crida(m, v[0], v[1], "").Code != 405 {
+			t.Errorf("%v", v)
+		}
+	}
+	if crida(m, "GET", "/api/posts/1/details", "").Code != 404 {
+		t.Error("subpath")
+	}
+}
+
+func TestExtraConcurrent(t *testing.T) {
+	m := nouMux()
+	ch := make(chan int, 30)
+	var g sync.WaitGroup
+	for i := 0; i < 30; i++ {
+		g.Add(1)
+		go func() {
+			defer g.Done()
+			r := crida(m, "POST", "/api/posts", `{"titol":"Nou","cos":"A"}`)
+			var p Post
+			if r.Code == 201 && json.Unmarshal(r.Body.Bytes(), &p) == nil {
+				ch <- p.ID
+			}
+		}()
+	}
+	g.Wait()
+	close(ch)
+	seen := map[int]bool{}
+	for n := range ch {
+		if n < 3 || n > 32 {
+			t.Fatal("range")
+		}
+		seen[n] = true
+	}
+	if len(seen) != 30 {
+		t.Fatal("expected 30 new ids")
+	}
+}

@@ -2606,13 +2606,19 @@ async function doAgent(task, resumed) {
         const card = toolCard(d.name,d.args);
         if (card && d.id) card.dataset.callId = d.id;
         pendents.push(card);
+      } else if(ev==='visual_checkpoint'){
+        window.gregalVisual?.(workGroup, d);
       } else if(ev==='tool_result'){
         turnPhase='working'; turnNote=''; pintaTurnBar();
         const failed = d.exit_code != null ? Number(d.exit_code) !== 0 : /^ERROR:/.test(d.output || '');
         activityItem('eina',d.name,gregalT(failed ? 'run.summary.failed' : 'act.toolDone') + stepLine(),failed ? 'bad' : 'ok');
         const card = takeTool(d.id);
         if (d.name === 'todowrite' || d.name === 'todoread') { card?.closest?.('.msg')?.remove(); todoCard(d.output); }
-        else { lastDoneCard = card; toolCardDone(card, d.name, d.output, d.image, d.exit_code); }
+        else {
+          lastDoneCard = card;
+          toolCardDone(card, d.name, d.output, d.image, d.exit_code);
+          window.gregalVisual?.(workGroup, d);
+        }
         if (!pendents.length) setActivity('model', gregalT('act.now.model'));
       } else if(ev==='bet'){
         // Aposta de confiança resolta: xip a la fila de l'eina (app/caps.js).

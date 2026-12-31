@@ -152,6 +152,13 @@ type Execucio struct {
 	Call    llm.ToolCall
 	Sortida string
 	Imatges []string
+	// DeviceInput and DeviceCapture describe observed, successful device
+	// operations. They do not prove a specific visible effect.
+	DeviceInput, DeviceCapture bool
+	DeviceBefore               bool // first attached frame precedes the single device gesture
+	DeviceSample               int  // index of a changed post-input frame, zero if none selected
+	DeviceSplit                int  // nonzero index of first frame following a second gesture
+	DeviceReload               bool // explicit pair immediately before and after a matched app restart
 	// Diff és la vista del canvi (write/edit/patch), ja pintada pel
 	// client. El motor en compta els canvis diferents per valorar el progrés.
 	Diff string
@@ -164,6 +171,13 @@ type OpcionsTorn struct {
 	Mode     string
 	Tasca    string
 	MaxSteps int
+	// LocalCode enables automatic effort for mechanical batches on
+	// self-hosted coding models. It grants no visual or tool permissions.
+	LocalCode bool
+	// LocalVisual reduces reprocessing of screenshots in multimodal projects.
+	LocalVisual bool
+	// GameContinuation preserves the review checks for a short follow-up.
+	GameContinuation bool
 	// Hist és l'historial inicial (conversa + tasca), sense el system.
 	Hist []llm.Message
 	// SysPrompt i Finestra els aporta el client perquè depenen del rol
@@ -244,6 +258,7 @@ type Torn struct {
 	execs       int
 	execsSnap   int
 	evidence    evidenceWindow
+	oldWrites   writeView
 
 	// ratxa compta comprovacions que han fallat SEGUIDES des de l'última
 	// que ha passat: és el detector del bucle «corro el test, el retoco,
@@ -405,8 +420,8 @@ func NouTorn(o OpcionsTorn) *Torn {
 		o.MaxSteps = 40
 	}
 	t := &Torn{o: o, Hist: append([]llm.Message{}, o.Hist...)}
-	task, _, _ := strings.Cut(o.Tasca, "\n\n[")
-	t.visual.game = !o.SenseCaptura && (o.Mode == ModeCode || o.Mode == ModeAutonomous || o.Mode == ModeDebug) && gameRequest.MatchString(task)
+	task := VisualTaskText(o.Tasca)
+	t.visual.game = !o.SenseCaptura && (o.Mode == ModeCode || o.Mode == ModeAutonomous || o.Mode == ModeDebug) && (o.GameContinuation || gameRequest.MatchString(task))
 	t.autoInici = time.Now()
 	if o.Cfg != nil {
 		t.autoNextCheckpoint = o.Cfg.AutonomousConfig().CheckpointEvery
@@ -432,6 +447,9 @@ func (t *Torn) Tasca() string { return t.o.Tasca }
 // Passos i Limit són per a la línia d'estat.
 func (t *Torn) Passos() int { return t.passos }
 func (t *Torn) Limit() int  { return t.o.MaxSteps + t.extres }
+
+// FinalChunk lets drivers reserve review time without increasing the budget.
+func (t *Torn) FinalChunk() bool { return t.ultimTros() }
 
 // Execucions són les eines executades de debò en aquest torn.
 func (t *Torn) Execucions() int { return t.execs }
@@ -486,7 +504,11 @@ func (t *Torn) histAmbSys() []llm.Message {
 	// DeepSeek, llama.cpp) a cada pas, i el model tornava a cridar les eines
 	// per recuperar el que s'havia arxivat. Les emmascara histcompact, per
 	// blocs i amb histèresi, quan l'historial passa el llindar.
-	base := DropSeenToolImages(llm.SanitizeHist(t.Hist))
+	limit := 0
+	if t.o.LocalVisual {
+		limit = 4 // two viewports, before and after
+	}
+	base := t.oldWrites.view(dropSeenToolImages(llm.SanitizeHist(t.Hist), limit))
 	if sys == "" {
 		return append([]llm.Message{}, base...)
 	}
@@ -583,7 +605,7 @@ func (t *Torn) Seguent() Pas {
 	// haver cabut a cada pas i, tot i així, desbordar el context al resum.
 	if t.o.Finestra != nil && len(t.Hist) > KeepRecentOnCompact+1 && t.compactatAlPas != t.passos+1 {
 		window, budget := t.o.Finestra()
-		if h := t.histAmbSys(); budget > 0 && NeedsCompact(t.estima(h), budget) && !t.keepMeasuredHistory(h, window) {
+		if h := t.histAmbSys(); budget > 0 && NeedsCompact(t.estima(h), budget) && !t.keepMeasuredHistory(h, window) && !t.fitWrittenCode(h, budget) {
 			t.compactatAlPas = t.passos + 1
 			return t.pas(Pas{Ordre: OrdreCompacta, Budget: budget, Hist: t.histAmbSys()})
 		}
@@ -1168,7 +1190,17 @@ func (t *Torn) repFinal(content string) []Event {
 	}
 	// Tasca de reparació amb l'última eina en vermell: sense això el
 	// model afirma èxit igualment (mesurat en local).
-	if TascaDeReparacio(t.o.Tasca) && SemblaFracas(t.ultSortida) && t.verifRetries < 2 {
+	repairFailure := TascaDeReparacio(t.o.Tasca) && SemblaFracas(t.ultSortida)
+	if t.ratxa.missingOnly && t.verifRetries == 0 && (repairFailure || t.canviSenseComprovar) {
+		t.verifRetries++
+		t.demanaSeguir(missingCheckGuidance)
+		msg := "A check could not run. Reviewing alternative evidence…"
+		if t.o.Cfg != nil && t.o.Cfg.Lang() == "ca" {
+			msg = "No he pogut executar una comprovació. Reviso les proves alternatives…"
+		}
+		return append(evs, nota(msg))
+	}
+	if repairFailure && !t.ratxa.missingOnly && t.verifRetries < 2 {
 		t.verifRetries++
 		t.demanaSeguir(GuiaVerificacioFallida)
 		return append(evs, notaClau("app.verifReintent"))
@@ -1176,7 +1208,7 @@ func (t *Torn) repFinal(content string) []Event {
 	// Comprovació vermella, fitxers canviats després i «fet» sense tornar a
 	// comprovar: l'última eina és una edició verda i la porta d'abans no
 	// ho veia.
-	if t.canviSenseComprovar && t.verifRetries < 2 {
+	if t.canviSenseComprovar && !t.ratxa.missingOnly && t.verifRetries < 2 {
 		t.verifRetries++
 		t.demanaSeguir(GuiaCanviSenseComprovar)
 		return append(evs, notaClau("app.verifReintent"))
@@ -1436,7 +1468,12 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 	guiaRatxa := false
 	encallat := false
 	for i, r := range res {
-		sortida := r.Sortida
+		sortida := r.Sortida + offlineBuildHint(r)
+		if missingCheckRunner(r.Call, r.Sortida) {
+			sortida += "\n" + missingCheckGuidance
+		} else if r.Call.Function.Name == "bash" && emptyTestRun(r.Sortida) && esComprovacioCrida(r.Call) && !SemblaFracas(r.Sortida) {
+			sortida += "\n[This test invocation executed no cases. Check discovery, the working directory or a named test module before claiming coverage. If no tests apply, report the gap alongside any other evidence.]"
+		}
 		t.visual.observe(r)
 		t.execs++
 		if !hiHaTodo {
@@ -1580,7 +1617,10 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 // que han fallat SEGUIDES des de l'última que ha passat. La comparteixen el
 // motor i el bucle propi de la web perquè el topall contra el «corre el
 // test, retoqueja, corre el test» sigui el mateix a totes les pantalles.
-type RatxaVermella struct{ N int }
+type RatxaVermella struct {
+	N           int
+	missingOnly bool
+}
 
 // Nota registra el resultat d'una eina i diu si toca guiar el model
 // (cada tres vermelles seguides). Les eines que no són comprovacions no hi
@@ -1590,10 +1630,13 @@ func (r *RatxaVermella) Nota(c llm.ToolCall, out string) bool {
 		return false
 	}
 	if strings.HasPrefix(out, "ERROR:") || SemblaFracas(out) {
+		r.missingOnly = (r.N == 0 || r.missingOnly) && missingCheckRunner(c, out)
 		r.N++
 		return r.N%3 == 0
 	}
-	r.N = 0
+	if !emptyTestRun(out) {
+		*r = RatxaVermella{}
+	}
 	return false
 }
 
@@ -1660,6 +1703,9 @@ func (t *Torn) CheckpointNum() int { return t.autoCheckpoint }
 // RepCompactacio alimenta l'historial ja compactat.
 func (t *Torn) RepCompactacio(room RoomResult) []Event {
 	var evs []Event
+	if room.Summarized || room.Trimmed {
+		t.oldWrites = nil
+	}
 	if room.Hist != nil {
 		t.Hist = room.Hist
 	}

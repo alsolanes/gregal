@@ -1,0 +1,26 @@
+package inventari
+
+import "testing"
+
+func TestExtraNeg(t *testing.T) {
+	i := Nou()
+	i.Afegeix("A", 3)
+	for _, n := range []int{0, -1, -24, 4, 5} {
+		if i.Retira("A", n) == nil || i.Unitats("A") != 3 || i.Articles() != 1 {
+			t.Errorf("wrong stock for n=%d", n)
+		}
+	}
+}
+
+func TestExtraMultiple(t *testing.T) {
+	i := Nou()
+	i.Afegeix("A", 2)
+	i.Afegeix("B", 6)
+	if i.Retira("A", 2) != nil || i.Retira("A", 1) == nil || i.Retira("B", 2) != nil || i.Unitats("B") != 4 || i.Articles() != 1 {
+		t.Fatal("state")
+	}
+	i.Afegeix("A", 3)
+	if i.Retira("A", 2) != nil || i.Unitats("A") != 1 || i.Articles() != 2 {
+		t.Fatal("readded")
+	}
+}

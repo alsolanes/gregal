@@ -1195,6 +1195,9 @@ body.view-normal .msg.t .out:not(details[open] .out) { display:none; }
 .ap-list button { display:block; width:100%; padding:5px 8px; border:0; border-radius:var(--r-sm); background:transparent;
   color:var(--text); text-align:left; cursor:pointer; font:var(--t2) var(--mono); white-space:pre; overflow:hidden; text-overflow:ellipsis; }
 .ap-list button:hover { color:var(--ink); background:var(--surface-hi); }
+/* La icona real del projecte al selector de projectes (convs.js). */
+.ap-list .project-ico { display:inline-block; vertical-align:-2px; margin-right:6px; }
+.ap-list .ap-txt { white-space:pre; }
 .ap-buit { padding:10px 8px; color:var(--faint); font-size:var(--t2); }
 #keysModal { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:60; }
 #keysModal.on { display:flex; }
@@ -2165,6 +2168,7 @@ body.sense-inspector #inspector { display:none; }
 <script src="/app/connectors.js"></script>
 <script src="/app/knowledge.js"></script>
 
+<script src="/app/visual-progress.js"></script>
 <script src="/app/main.js"></script>
 <script type="module">
   import '/app/runs.js';

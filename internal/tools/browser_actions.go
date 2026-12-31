@@ -330,10 +330,159 @@ const jsOverflow = `(() => {
       if (out.length >= 8) break;
     }
   }
+  // Measure only. Do not copy words, labels, URLs or form values into
+  // the report. A responsive rule hiding a BR can join two words.
+  let joinedBreaks = 0, examined = 0;
+  for (const br of document.querySelectorAll('h1 br,h2 br,h3 br,h4 br,h5 br,h6 br,label br,button br,p br,summary br')) {
+    if (++examined > 256) break;
+    const parent = br.parentElement;
+    if (parent.isContentEditable || !parent.getClientRects().length || getComputedStyle(br).display !== 'none') continue;
+    if (getComputedStyle(parent).visibility !== 'visible') continue;
+    const left = br.previousSibling, right = br.nextSibling;
+    if (left?.nodeType === 3 && right?.nodeType === 3 &&
+        /\p{L}$/u.test(left.nodeValue) && /^\p{L}/u.test(right.nodeValue)) joinedBreaks++;
+  }
+  // Geometry only. These are the visible boxes of enabled native fields,
+  // not the full touch area of their labels. Ignore inline toggles.
+  const touch = {small:0, min:1000, detached:0};
+  if (w<=700) {
+    let count=0;
+    for(const input of document.querySelectorAll('input,select,textarea,button')){
+      if(++count>64)break;
+      if(input.matches(':disabled,[aria-disabled="true"]') || ['checkbox','radio','range','color','file','image'].includes(input.type))continue;
+      if(input.checkVisibility && !input.checkVisibility({opacityProperty:true,visibilityProperty:true}))continue;
+      const r=input.getBoundingClientRect();
+      if(r.left<0 || r.right>w+1 || r.top<0 || r.bottom>innerHeight+1 || r.width<48 || r.height<8)continue;
+      if(!input.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))continue;
+      if(Math.round(r.height)<32){
+        touch.small++;
+        touch.min=Math.min(touch.min,Math.round(r.height));
+      }
+      if(input.labels?.length!==1)continue;
+      const label=input.labels[0];
+      if(label.contains(input) || label.getClientRects().length!==1)continue;
+      if(label.checkVisibility && !label.checkVisibility({opacityProperty:true,visibilityProperty:true}))continue;
+      const l=label.getBoundingClientRect(), gap=r.top-l.bottom;
+      if(l.top<0 || l.right>w+1 || l.width<24 || l.height<10 || gap<0 || gap>36)continue;
+      if(l.left-r.right>=w*.15 && label.contains(document.elementFromPoint(l.left+l.width/2,l.top+l.height/2)))touch.detached++;
+    }
+  }
+  // A row's column width can become a large field height when the
+  // parent switches direction. Only report repeated space measured
+  // below simple labeled fields in the same narrow group.
+  let fieldGap = 0;
+  if (w <= 700) {
+    const groups = new Map();
+    let seen = 0;
+    for (const input of document.querySelectorAll('input:not([type="hidden"]),select')) {
+      if (++seen > 32) break;
+      const field = input.parentElement, group = field?.parentElement;
+      if (!group || field.childNodes.length > 10 || field.children.length > 2 || field.lastElementChild !== input) continue;
+      if (field.children.length === 2 && field.firstElementChild.tagName !== 'LABEL') continue;
+      if (Array.from(field.childNodes).some(n => n.nodeType === 3 && n.nodeValue.trim())) continue;
+      const r = field.getBoundingClientRect(), box = input.getBoundingClientRect();
+      if (box.width < 80 || box.height < 20 || box.bottom <= 0 || box.top >= innerHeight || r.width < w*.4) continue;
+      const space = Math.floor(r.bottom - box.bottom);
+      if (space < 80 || space < box.height*1.5) continue;
+      const parent = getComputedStyle(group), child = getComputedStyle(field);
+      if (!parent.display.endsWith('flex') || parent.flexDirection !== 'column' || child.visibility !== 'visible') continue;
+      if (!child.flexBasis.endsWith('px') || parseFloat(child.flexBasis) < 96) continue;
+      if (['::before','::after'].some(p => !['none','normal'].includes(getComputedStyle(field,p).content))) continue;
+      if (input.checkVisibility && !input.checkVisibility({opacityProperty:true,visibilityProperty:true})) continue;
+      if (!input.contains(document.elementFromPoint(box.left + box.width/2, box.top + box.height/2))) continue;
+      if (groups.has(group)) fieldGap = Math.max(fieldGap, Math.min(groups.get(group), space));
+      groups.set(group,space);
+    }
+  }
+  // Report only numeric geometry for whole content items. A center hit
+  // reduces false positives from a clipped panel, dialog or sticky overlay.
+  let wholeItems = 0, firstTop = null, tested = 0;
+  for (const e of document.querySelectorAll('main article,main li,main [role="listitem"],[role="main"] article,[role="main"] [role="listitem"]')) {
+    if (++tested > 32) break;
+    if (e.closest('nav,aside,footer,[role="navigation"]') || e.parentElement?.closest('article,li,[role="listitem"]')) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width < 80 || r.height < 32 || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > w+1) continue;
+    if (e.checkVisibility && !e.checkVisibility({opacityProperty:true,visibilityProperty:true})) continue;
+    if (!e.contains(document.elementFromPoint(r.left + r.width/2, r.top + r.height/2))) continue;
+    wholeItems++;
+    firstTop = Math.min(firstTop ?? Infinity, Math.round(r.top));
+  }
+  // A floating panel normally covers the form behind it. Measure the
+  // panel and its own controls while open, without reading any labels.
+  let popup = null, candidates = 0;
+  for (const e of document.querySelectorAll('dialog[open],[role="dialog"],[role="alertdialog"],[popover]')) {
+    if (++candidates > 16) break;
+    const r = e.getBoundingClientRect();
+    if (!r.width || !r.height || r.right <= 0 || r.left >= w || r.bottom <= 0 || r.top >= innerHeight) continue;
+    if (e.checkVisibility && !e.checkVisibility({opacityProperty:true,visibilityProperty:true})) continue;
+    const form = e.closest('form')?.getBoundingClientRect();
+    const inForm = form && form.width > 0;
+    const info = {
+      left: Math.floor(r.left), right: Math.ceil(r.right), width: w,
+      top: Math.floor(r.top), bottom: Math.ceil(r.bottom), height: innerHeight,
+      formOver: inForm ? Math.ceil(Math.max(0,form.left-r.left,r.right-form.right)) : null,
+      whole: 0, sampled: 0
+    };
+    let tried = 0;
+    for (const control of e.querySelectorAll('button,a[href],input,select,textarea,[role="button"],[role="option"]')) {
+      if (++tried > 64) break;
+      const b = control.getBoundingClientRect();
+      if (!b.width || !b.height || control.matches(':disabled,[aria-disabled="true"]')) continue;
+      if (control.checkVisibility && !control.checkVisibility({opacityProperty:true,visibilityProperty:true})) continue;
+      info.sampled++;
+      if (b.left<0 || b.right>w+1 || b.top<0 || b.bottom>innerHeight+1) continue;
+      if (control.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))) info.whole++;
+    }
+    if (info.sampled > 0 && (!popup || info.whole > popup.whole)) popup = info;
+  }
+  // Bounded hit tests, without reading image data, form content or URLs.
+  // This is a framing hint only. Layers with pointer-events:none may be absent.
+  let lowerPanel = false, sampledCovers = 0;
+  const solidLayer = el => {
+    const style=getComputedStyle(el), bg=style.backgroundColor;
+    const alpha=bg.startsWith('rgb(') ? 1 : Number(bg.match(/^rgba\([^)]*,\s*([\d.]+)\)$/)?.[1]);
+    return alpha * Number(style.opacity) >= .8;
+  };
+  const shadedLowerThird = (img, box) => {
+    const left = Math.max(box.left, 0), right = Math.min(box.right, w);
+    const top = Math.max(box.top, 0), bottom = Math.min(box.bottom, innerHeight);
+    if (right-left < w*.5 || bottom-top < innerHeight*.25) return false;
+    let covered = 0;
+    for (const v of [.75,.91]) {
+      for (const u of [.1,.3,.5,.7,.9]) {
+        const layers = document.elementsFromPoint(left+(right-left)*u, top+(bottom-top)*v);
+        const index = layers.indexOf(img);
+        if (index <= 0) continue;
+        for (const el of layers.slice(0, Math.min(index,16))) {
+          if (el.contains(img)) continue;
+          if (solidLayer(el)) {
+            covered++;
+            break;
+          }
+        }
+      }
+    }
+    return covered >= 7;
+  };
+` + jsCoverFraming + `
+  let framing, measuredFrames=0;
+  let coverWidth = 100, coverHeight = 100;
+  for (const img of document.images) {
+    if (!img.naturalWidth || !img.naturalHeight || img.clientWidth < w * .5 || img.clientHeight < innerHeight * .25) continue;
+    const box = img.getBoundingClientRect();
+    if (box.bottom <= 0 || box.top >= innerHeight || box.right <= 0 || box.left >= w) continue;
+    const css = getComputedStyle(img);
+    if (css.objectFit !== 'cover' || css.visibility !== 'visible' || css.opacity === '0') continue;
+    const ratio = img.clientWidth * img.naturalHeight / (img.clientHeight * img.naturalWidth);
+    if (!framing && measuredFrames++<2) framing=sourceFraming(img,box,css);
+    if (ratio < .45 && !lowerPanel && sampledCovers++ < 2) lowerPanel = shadedLowerThird(img, box);
+    coverWidth = Math.min(coverWidth, Math.round(100 * ratio));
+    coverHeight = Math.min(coverHeight, Math.round(100 / ratio));
+  }
   const root = document.scrollingElement || document.documentElement;
   const sw = root.scrollWidth;
   const overflow = out.length || sw > w + 1 ? 'page ' + sw + 'px wide for a ' + w + 'px screen; wider elements: ' + (out.join(', ') || 'none found') : '';
-  return JSON.stringify({overflow, panels, hiddenControls, below: Math.max(0, root.scrollHeight - document.documentElement.clientHeight)});
+  return JSON.stringify({overflow, popup, touch, fieldGap, wholeItems, firstTop, panels, hiddenControls, joinedBreaks, coverWidth, coverHeight, lowerPanel, framing, below: Math.max(0, root.scrollHeight - document.documentElement.clientHeight)});
 })()`
 
 // ScreenshotAtWidth mostra la pàgina com un mòbil (o l'amplada que es
@@ -409,13 +558,39 @@ func (b *Browser) captureViewport(w, h int, mobile bool, top float64) (string, s
 	return img, note + " · the browser is back to its normal size; do not click x/y from this image", nil
 }
 
+type panelMeasurement struct {
+	Left, Right, Width, Top, Bottom, Height, Whole, Sampled int
+	FormOver                                                *int
+}
+
+func (p *panelMeasurement) note() string {
+	if p == nil || p.Width < 1 || p.Height < 1 || p.Left >= p.Right || p.Top >= p.Bottom || p.Sampled < 1 || p.Sampled > 64 || p.Whole < 0 || p.Whole > p.Sampled {
+		return ""
+	}
+	extra := ""
+	if p.FormOver != nil {
+		if *p.FormOver <= 1 {
+			extra = ", within the form width"
+		} else {
+			extra = fmt.Sprintf(", extends up to %d px beyond the form", *p.FormOver)
+		}
+	}
+	return fmt.Sprintf(" · open dialog x=%d..%d y=%d..%d on %d×%d CSS px%s. %d/%d sampled enabled controls fit in the viewport with centers exposed. Covering the page behind it can be intentional. Check access and dismissal", p.Left, p.Right, p.Top, p.Bottom, p.Width, p.Height, extra, p.Whole, p.Sampled)
+}
+
 // layoutNote says what the person would have to scroll to: the image alone
 // ends at the fold and does not show that a board or a button lies below it.
 func layoutNote(metrics string, err error) string {
 	var layout struct {
-		Overflow               string
-		Below                  *int
-		Panels, HiddenControls int
+		Popup                                 *panelMeasurement
+		Framing                               *coverFrame
+		Touch                                 struct{ Small, Min, Detached int }
+		Overflow                              string
+		Below                                 *int
+		WholeItems, FirstTop, FieldGap        int
+		Panels, HiddenControls                int
+		JoinedBreaks, CoverWidth, CoverHeight int
+		LowerPanel                            bool
 	}
 	if err != nil || json.Unmarshal([]byte(metrics), &layout) != nil || layout.Below == nil {
 		return " · layout measurements unavailable"
@@ -424,11 +599,40 @@ func layoutNote(metrics string, err error) string {
 	if layout.Overflow != "" {
 		sides = " · OVERFLOW: " + layout.Overflow
 	}
-	note := sides + fmt.Sprintf(" · %d px of vertical scroll", *layout.Below)
+	note := sides + fmt.Sprintf(" · %d px of vertical scroll", *layout.Below) + layout.Popup.note()
+	if layout.WholeItems > 0 && layout.WholeItems <= 32 && layout.FirstTop >= 0 {
+		note += fmt.Sprintf(" · %d article/list item box(es) inside this viewport with centers exposed, first starts at y=%d CSS px", layout.WholeItems, layout.FirstTop)
+	}
+	if n := layout.Touch.Small; n >= 2 && n <= 64 && layout.Touch.Min >= 8 && layout.Touch.Min < 32 {
+		note += fmt.Sprintf(" · %d visible mobile controls under 32 CSS px tall, smallest %d px. Check tap comfort and spacing", n, layout.Touch.Min)
+	}
+	if n := layout.Touch.Detached; n > 0 && n <= 64 {
+		note += fmt.Sprintf(" · %d label(s) at the right of a preceding line with the associated control far to the left on the next. Check the wrap at this width and keep each pair together", n)
+	}
+	if layout.FieldGap >= 80 && layout.FieldGap <= 8192 {
+		note += fmt.Sprintf(" · at least %d CSS px below each of two controls inside stacked fields. A fixed flex-basis may now set height instead of width. Check spacing and try flex-basis:auto in the column layout", layout.FieldGap)
+	}
 	if layout.Panels > 0 {
 		note += fmt.Sprintf(" · scrollable panels: %d, controls outside panel view: %d", layout.Panels, layout.HiddenControls)
 	}
+	if layout.JoinedBreaks > 0 {
+		note += fmt.Sprintf(" · %d hidden line break(s) joining letters. Check spacing at this width", layout.JoinedBreaks)
+	}
+	note += layout.Framing.note()
+	note += coverNote(layout.CoverWidth, "width") + coverNote(layout.CoverHeight, "height")
+	if layout.LowerPanel && layout.CoverWidth > 0 && layout.CoverWidth < 45 {
+		note += " · foreground backgrounds also overlap most sampled points in the lower third of a tightly cropped image. If the subject is hidden, try an image area with its own height above the controls, then compare at this width"
+	}
 	return note
+}
+
+// A tight crop can be entirely intentional. It calls for checking the
+// subject in the rendered page, never automatic reframing.
+func coverNote(percent int, dimension string) string {
+	if percent < 1 || percent >= 45 {
+		return ""
+	}
+	return fmt.Sprintf(" · a large cover image shows about %d%% of its source %s. Check whether the subject remains visible", percent, dimension)
 }
 
 func viewportSize(width, height float64) (w, h int, mobile bool) {
