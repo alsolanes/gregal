@@ -136,6 +136,32 @@ func TestProjectIconHtmlPrefersLargeIcon(t *testing.T) {
 	}
 }
 
+// No cal que l'index.html sigui en una ruta coneguda: el recorregut del
+// projecte el troba igualment, a qualsevol carpeta fonda.
+func TestProjectIconHtmlNestedGeneric(t *testing.T) {
+	root := t.TempDir()
+	writeIconFile(t, filepath.Join(root, "packages/portal/src/site/index.html"),
+		`<!doctype html><html><head><link rel="icon" href="assets/logo.png"></head><body></body></html>`)
+	writeIconFile(t, filepath.Join(root, "packages/portal/src/site/assets/logo.png"), pngIcon)
+	s := iconTestServer(t, root)
+	got := s.projectIconFor(root)
+	if got.Rel == "" || !strings.HasSuffix(got.Rel, "packages/portal/src/site/assets/logo.png") {
+		t.Fatalf("volia la icona del index.html dins del projecte, he tingut %+v", got)
+	}
+}
+
+// Si no hi ha cap HTML ni manifest, també troba una icona amb nom
+// convencional en una carpeta que no és de les de sempre.
+func TestProjectIconConventionalNestedGeneric(t *testing.T) {
+	root := t.TempDir()
+	writeIconFile(t, filepath.Join(root, "branding/app-icon.png"), pngIcon)
+	s := iconTestServer(t, root)
+	got := s.projectIconFor(root)
+	if got.Rel == "" || got.Rel != "branding/app-icon.png" {
+		t.Fatalf("volia branding/app-icon.png, he tingut %+v", got)
+	}
+}
+
 // El favicon convencional, en una de les carpetes de sempre.
 func TestProjectIconFaviconConventional(t *testing.T) {
 	root := t.TempDir()

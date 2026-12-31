@@ -3,12 +3,14 @@ package web
 import (
 	"encoding/json"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -39,6 +41,11 @@ const (
 	// la resposta de l'escaneig anterior. Els marcadors són els candidats
 	// mateixos, així que afegir una icona nova es veu en el següent toc.
 	iconScanInterval = 30 * time.Second
+	// Cerca genèrica dins del projecte: prou fonda per trobar un index.html
+	// o una icona en un monorepo, amb un sostre d'entrades perquè no es
+	// converteixi en un `find /` en projectes enormes.
+	iconWalkMaxDepth   = 5
+	iconWalkMaxEntries = 6000
 )
 
 // Candidats tancats: res de caminar el projecte sencer per trobar una icona.
@@ -53,7 +60,7 @@ var (
 	htmlCandidates = []string{
 		"index.html", "public/index.html", "static/index.html", "web/index.html",
 		"www/index.html", "dist/index.html", "docs/index.html", "src/index.html",
-		"app/index.html", "site/index.html", "internal/web/index.html",
+		"app/index.html", "site/index.html",
 	}
 	websManifestCandidates = []string{
 		"manifest.webmanifest", "site.webmanifest", "manifest.json",
@@ -270,6 +277,99 @@ func iconAliasParse(value string) (string, string) {
 	return typ, name
 }
 
+// Directoris que no es recorren mai buscant una icona: cauen, són
+// dependències o sortides generades, o poden contenir altres projectes.
+var iconWalkSkipDirs = map[string]bool{
+	".git": true, ".hg": true, ".svn": true, ".gregal": true,
+	"node_modules": true, "vendor": true, "venv": true, ".venv": true,
+	"__pycache__": true, "build": true, "target": true, "dist": true,
+	"out": true, ".gradle": true, ".next": true, ".nuxt": true,
+	"coverage": true, "pods": true, "deriveddata": true, "bin": true, "obj": true,
+}
+
+var (
+	conventionalIconNames = map[string]int{
+		"app-icon.png": 100, "apple-touch-icon.png": 95, "apple-touch-icon-precomposed.png": 94,
+		"favicon.png": 80, "favicon.ico": 78, "favicon.webp": 76, "favicon.jpg": 75, "favicon.jpeg": 75,
+		"icon.png": 70, "icon.ico": 69, "icon.webp": 68, "icon.jpg": 67, "icon.jpeg": 67,
+	}
+	numberedIconRe = regexp.MustCompile(`^(?:icon|app-icon)[-_]?(\d+)\.(png|webp|jpg|jpeg|ico)$`)
+)
+
+func conventionalIconScore(name string) int {
+	if score, ok := conventionalIconNames[name]; ok {
+		return score
+	}
+	if m := numberedIconRe.FindStringSubmatch(name); m != nil {
+		if n, err := strconv.Atoi(m[1]); err == nil && n > 0 {
+			return 50 + min(n, 1024)/16
+		}
+	}
+	return 0
+}
+
+// iconWalk són els candidats trobats recorrent el projecte de manera
+// genèrica, sense una ruta feta a mida per a un projecte concret.
+type iconWalk struct {
+	html      []string
+	manifests []string
+	icons     []string
+}
+
+// walkProjectIconFiles recorre el projecte en amplada (primer el que és
+// més a prop de l'arrel), amb sostre de profunditat i d'entrades, sense
+// seguir enllaços simbòlics ni entrar en directoris generats o de
+// dependències. Tot passa per os.Root: no es pot sortir de l'arrel.
+func walkProjectIconFiles(rroot *os.Root) iconWalk {
+	var out iconWalk
+	type dirItem struct {
+		rel   string
+		depth int
+	}
+	queue := []dirItem{{rel: ".", depth: 0}}
+	seen := 0
+	for len(queue) > 0 && seen < iconWalkMaxEntries {
+		cur := queue[0]
+		queue = queue[1:]
+		entries, err := fs.ReadDir(rroot.FS(), cur.rel)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if seen >= iconWalkMaxEntries {
+				break
+			}
+			seen++
+			name := e.Name()
+			lower := strings.ToLower(name)
+			rel := name
+			if cur.rel != "." {
+				rel = cur.rel + "/" + name
+			}
+			if e.IsDir() {
+				if strings.HasPrefix(name, ".") || iconWalkSkipDirs[lower] || cur.depth >= iconWalkMaxDepth {
+					continue
+				}
+				queue = append(queue, dirItem{rel: rel, depth: cur.depth + 1})
+				continue
+			}
+			if !e.Type().IsRegular() {
+				continue
+			}
+			switch {
+			case lower == "index.html" || lower == "index.htm":
+				out.html = append(out.html, rel)
+			case lower == "manifest.json" || lower == "manifest.webmanifest" ||
+				lower == "site.webmanifest" || strings.HasSuffix(lower, ".webmanifest"):
+				out.manifests = append(out.manifests, rel)
+			case conventionalIconScore(lower) > 0:
+				out.icons = append(out.icons, rel)
+			}
+		}
+	}
+	return out
+}
+
 // androidResourceFile troba el fitxer d'un recurs de res/ per densitat:
 // xxxhdpi primer i la carpeta nua al final. Només rasters: una icona en
 // XML vectorial no es pot renderitzar de manera segura aquí. resDir és
@@ -431,11 +531,20 @@ func webManifestFromRel(rootResolved string, rroot *os.Root, rel string) (projec
 }
 
 // webManifestIcon mira el manifest de la web app (icons[]) i n'agafa el
-// raster més gran.
-func webManifestIcon(rootResolved string, rroot *os.Root) projectIcon {
+// raster més gran, entre les ubicacions conegudes i els trobats recorrent
+// el projecte.
+func webManifestIcon(rootResolved string, rroot *os.Root, discovered []string) projectIcon {
 	best := projectIcon{}
 	bestArea := 0
-	for _, rel := range websManifestCandidates {
+	seen := map[string]bool{}
+	candidates := make([]string, 0, len(websManifestCandidates)+len(discovered))
+	candidates = append(candidates, websManifestCandidates...)
+	candidates = append(candidates, discovered...)
+	for _, rel := range candidates {
+		if seen[rel] {
+			continue
+		}
+		seen[rel] = true
 		if icon, area, ok := webManifestFromRel(rootResolved, rroot, rel); ok && area >= bestArea {
 			best, bestArea = icon, area
 		}
@@ -470,7 +579,7 @@ func htmlLinkSizesArea(s string) int {
 // més bona: la del manifest, l'apple-touch-icon o el <link rel="icon"> de
 // més mida. Els enllaços cap a fora (https, //, data:) i els SVG no compten:
 // res de xarxa, res de vectorial.
-func htmlIconFromRel(rootResolved string, rroot *os.Root, htmlRel string) projectIcon {
+func htmlIconFromRel(rootResolved string, rroot *os.Root, htmlRel string, manifests []string) projectIcon {
 	raw, err := boundedReadRel(rroot, htmlRel, maxHTMLRead)
 	if err != nil {
 		return projectIcon{}
@@ -488,10 +597,13 @@ func htmlIconFromRel(rootResolved string, rroot *os.Root, htmlRel string) projec
 			continue
 		}
 		if strings.Contains(rel, "manifest") {
+			if webm, _, ok := webManifestFromRel(rootResolved, rroot, linked); ok && !webm.Empty() {
+				return webm
+			}
 			if f, kind, ok := iconRelInside(rroot, linked); ok {
 				return iconRelProjecte(rootResolved, f, kind)
 			}
-			if webm := webManifestIcon(rootResolved, rroot); !webm.Empty() {
+			if webm := webManifestIcon(rootResolved, rroot, manifests); !webm.Empty() {
 				return webm
 			}
 			continue
@@ -524,18 +636,28 @@ func htmlIconFromRel(rootResolved string, rroot *os.Root, htmlRel string) projec
 }
 
 // htmlIcon segueix el <link rel="manifest"> o <link rel="icon"> de l'HTML
-// local.
-func htmlIcon(rootResolved string, rroot *os.Root) projectIcon {
-	for _, htmlRel := range htmlCandidates {
-		if icon := htmlIconFromRel(rootResolved, rroot, htmlRel); !icon.Empty() {
-			return icon
+// local, primer a les ubicacions conegudes i després als index.html trobats
+// recorrent el projecte.
+func htmlIcon(rootResolved string, rroot *os.Root, discovered []string) projectIcon {
+	seen := map[string]bool{}
+	for _, list := range [][]string{htmlCandidates, discovered} {
+		for _, htmlRel := range list {
+			if seen[htmlRel] {
+				continue
+			}
+			seen[htmlRel] = true
+			if icon := htmlIconFromRel(rootResolved, rroot, htmlRel, discovered); !icon.Empty() {
+				return icon
+			}
 		}
 	}
 	return projectIcon{}
 }
 
-// conventionalIcon mira les ubicacions de favicon de sempre.
-func conventionalIcon(rootResolved string, rroot *os.Root) projectIcon {
+// conventionalIcon mira les ubicacions de favicon de sempre i, si no hi
+// ha res, les icones amb nom convencional trobades recorrent el projecte
+// (la de més prioritat i menys fonda primer).
+func conventionalIcon(rootResolved string, rroot *os.Root, discovered []string) projectIcon {
 	for _, dir := range faviconDirs {
 		for _, name := range faviconNames {
 			rel := name
@@ -545,6 +667,33 @@ func conventionalIcon(rootResolved string, rroot *os.Root) projectIcon {
 			if f, kind, ok := iconRelInside(rroot, rel); ok {
 				return iconRelProjecte(rootResolved, f, kind)
 			}
+		}
+	}
+	type cand struct {
+		rel   string
+		score int
+		depth int
+	}
+	cands := make([]cand, 0, len(discovered))
+	for _, rel := range discovered {
+		score := conventionalIconScore(strings.ToLower(path.Base(rel)))
+		if score == 0 {
+			continue
+		}
+		cands = append(cands, cand{rel: rel, score: score, depth: strings.Count(rel, "/")})
+	}
+	sort.SliceStable(cands, func(i, j int) bool {
+		if cands[i].score != cands[j].score {
+			return cands[i].score > cands[j].score
+		}
+		if cands[i].depth != cands[j].depth {
+			return cands[i].depth < cands[j].depth
+		}
+		return cands[i].rel < cands[j].rel
+	})
+	for _, c := range cands {
+		if f, kind, ok := iconRelInside(rroot, c.rel); ok {
+			return iconRelProjecte(rootResolved, f, kind)
 		}
 	}
 	return projectIcon{}
@@ -566,13 +715,14 @@ func scanProjectIcon(root string) projectIcon {
 	if ic := androidIcon(rootResolved, rroot); !ic.Empty() {
 		return ic
 	}
-	if ic := webManifestIcon(rootResolved, rroot); !ic.Empty() {
+	found := walkProjectIconFiles(rroot)
+	if ic := webManifestIcon(rootResolved, rroot, found.manifests); !ic.Empty() {
 		return ic
 	}
-	if ic := htmlIcon(rootResolved, rroot); !ic.Empty() {
+	if ic := htmlIcon(rootResolved, rroot, found.html); !ic.Empty() {
 		return ic
 	}
-	return conventionalIcon(rootResolved, rroot)
+	return conventionalIcon(rootResolved, rroot, found.icons)
 }
 
 // iconMarkersSignature estadística dels candidats: si ningú ha canviat
