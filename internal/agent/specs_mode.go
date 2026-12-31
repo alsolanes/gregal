@@ -38,6 +38,15 @@ var einesOffice = map[string]bool{
 	"pdf_read": true, "pdf_edit": true, "pdf_create": true, "notebook": true,
 }
 
+// einesDocumentals són les eines de documents, PDF i notebooks que només
+// s'ensenyen quan la conversa en parla. Els seus esquemes són molt grans
+// (més de 15k caràcters) i gairebé mai no toquen a una tasca de codi normal;
+// amagar-les estalvia prefill i context a cada crida.
+var einesDocumentals = map[string]bool{
+	"office_read": true, "office_create": true, "office_edit": true, "office_render": true, "office_open": true,
+	"pdf_read": true, "pdf_edit": true, "pdf_create": true, "doc": true, "notebook": true,
+}
+
 var officeRe = regexp.MustCompile(`(?i)\.(docx|dotx|docm|pptx|potx|pptm|xlsx|xltx|xlsm|pdf|ipynb)\b|\b(jupyter|notebooks?)\b|\b(pdf|word|excel|powerpoint|presentaci[oó]|diapositiv\w*|full de c[aà]lcul|spreadsheet|slides?|deck|workbook|llibre d'excel)\b`)
 
 // OfficeAlHist diu si algun missatge de l'usuari parla de documents
@@ -61,6 +70,9 @@ func FilterSpecs(specs []llm.ToolSpec, mode string, compact bool, office ...bool
 		if readOnly && einesEscriptura[s.Name] {
 			continue
 		}
+		if !ambOffice && einesDocumentals[s.Name] {
+			continue
+		}
 		if compact && !einesCore[s.Name] && !(ambOffice && einesOffice[s.Name]) {
 			continue
 		}
@@ -75,14 +87,16 @@ func FilterSpecs(specs []llm.ToolSpec, mode string, compact bool, office ...bool
 	return out
 }
 
-// SpecsFor són les eines (natives + delegate + MCP) per a un mode.
+// SpecsFor són les eines (natives + delegate + MCP) per a un mode sense
+// historial: no inclou les eines de documents fins que la conversa en parla.
 func SpecsFor(mode string, compact bool) []llm.ToolSpec {
 	return FilterSpecs(SpecsAll(), mode, compact)
 }
 
-// SpecsForHist és SpecsFor tenint en compte si la conversa va d'Office.
+// SpecsForHist és SpecsFor tenint en compte si la conversa va d'Office,
+// PDF o notebooks; només llavors s'ensenyen les eines documentals.
 func SpecsForHist(mode string, compact bool, hist []llm.Message) []llm.ToolSpec {
-	return FilterSpecs(SpecsAll(), mode, compact, compact && OfficeAlHist(hist))
+	return FilterSpecs(SpecsAll(), mode, compact, OfficeAlHist(hist))
 }
 
 // compactCodeRules substitueix codeRules per a models locals petits: les

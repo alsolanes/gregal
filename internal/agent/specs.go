@@ -91,7 +91,7 @@ func Specs() []llm.ToolSpec {
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"path": str,
 			}, "required": []string{"path"}}},
-		{Name: "screenshot", Description: "Capture something and attach it so you can see it. target page: a web page in a headless browser in one call — path (an .html file or a folder with index.html; it is served over http from its folder) or url (a server on this machine, http://localhost:…); by default it captures at phone width (390) and desktop width (1280), or only at width (optional height, e.g. 844 by 390 for landscape). For asynchronous pages or Android cold starts set wait_ms (up to 5000) before capturing. It also reports horizontal overflow and console errors. Use it to look at a web page you made or changed. target screen (the whole screen), window (the first window whose title contains window: a desktop app, an Electron app, a terminal running a TUI) or android (the emulator or phone through adb; device picks one). To click or type in a page use the browser tool. To start a desktop app and look at it in one call, use bash_background with capture instead.",
+		{Name: "screenshot", Description: "Capture something and attach it so you can see it. target page: a web page in a headless browser (path to an .html file or a folder with index.html, or url on this machine); defaults to 390 and 1280 px widths, or set width/height; wait_ms up to 5000 for async pages; reports horizontal overflow and console errors. target screen, window (title contains window: app/terminal/TUI) or android (emulator/phone via adb; device optional). Use browser to click or type; to start a desktop app and capture it in one call use bash_background with capture.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"target":  map[string]any{"type": "string", "enum": []string{"page", "screen", "window", "android"}},
 				"path":    str,
@@ -114,7 +114,7 @@ func Specs() []llm.ToolSpec {
 				"number": map[string]any{"type": "integer"},
 				"query":  str, "repo": str,
 			}, "required": []string{"action"}}},
-		{Name: "git_commit", Description: "Commit changes in the workspace's git repository (needs the user's approval). By default it commits only the files you changed in this session (shell changes included); pass paths to choose files, or all=true for every change in the workspace. Other files the user has staged are left out. Write a concise message: a summary line, a blank line, then details if useful.",
+		{Name: "git_commit", Description: "Commit changes in the workspace git repository (asks approval). Commits only files changed in this session (shell changes included) unless paths or all=true are given; other staged files are left out. Write a concise message: summary line, blank line, then details if useful.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"message": str,
 				"paths":   map[string]any{"type": "array", "items": str},
@@ -125,27 +125,27 @@ func Specs() []llm.ToolSpec {
 				"title": str, "body": str, "base": str, "branch": str,
 				"draft": map[string]any{"type": "boolean"},
 			}, "required": []string{"title"}}},
-		{Name: "office_read", Description: "Read Word/Excel/PowerPoint files (.docx/.xlsx/.pptx and templates .dotx/.potx/.xltx). docx: paragraphs with styles, lists, tables cell by cell, tracked changes, comments, headers/footers. xlsx: values with formulas (=B2*2 → 20). pptx: text per slide and notes. detail=layout (pptx) lists the layouts and every shape with id, placeholder, position and overflow warnings: use it before filling a template. The old .doc/.xls/.ppt formats are NOT supported.",
+		{Name: "office_read", Description: "Read Word/Excel/PowerPoint files (.docx/.xlsx/.pptx and templates .dotx/.potx/.xltx; old .doc/.xls/.ppt unsupported). docx: styles, lists, tables, tracked changes, comments, headers/footers. xlsx: values with formulas. pptx: text and notes; detail=layout lists layouts, shapes, positions and overflow (use before filling a template).",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"path":   str,
 				"detail": map[string]any{"type": "string", "enum": []string{"text", "layout", "full"}},
 			}, "required": []string{"path"}}},
-		{Name: "office_render", Description: "Check an Office document. Set qa_only=true for fast structure and formula checks without launching Office. Otherwise render the final version to images for visual QA. Pass pages=\"3\" or \"2,5\" to inspect specific pages at full size.",
+		{Name: "office_render", Description: "Check an Office file: qa_only=true for fast structure and formula checks; otherwise render the final version to images for visual QA (pages=\"3\" or \"2,5\" for specific pages).",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"path": str, "pages": str, "qa_only": map[string]any{"type": "boolean"},
 			}, "required": []string{"path"}}},
-		{Name: "office_open", Description: "Open a document with the system's associated program (Word/Excel/PowerPoint). It does not block: it returns immediately. While the document is open it cannot be written with office_edit (file locked): ask the user to close it to keep editing.",
+		{Name: "office_open", Description: "Open a document with the system's app (does not block; ask the user to close it before editing with office_edit).",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"path": str,
 			}, "required": []string{"path"}}},
-		{Name: "bash_background", Description: "Start a long command in the background (server, build, test suite) and return an id. It does not wait: read its output with bash_output and stop it with bash_kill. Use it when a command may take longer than the 2 minutes of plain bash. To LOOK at a desktop app you are building, pass capture with part of its window title: it starts the command, waits for that new window (up to 45 seconds, so build first), attaches a screenshot and then stops the app. That is one call instead of kill + start + sleep + screenshot. settle is how many seconds to let the window draw before the capture (default 1.5); keep: true leaves the app running so you can interact with it.",
+		{Name: "bash_background", Description: "Start a long command in the background and return an id (read with bash_output, stop with bash_kill). Use it for servers, builds or tests that may outlast plain bash. To look at a desktop app, pass capture with part of its window title: waits for the window, attaches a screenshot and stops the app (settle seconds before capture, default 1.5); keep=true leaves it running.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"command": str,
 				"capture": map[string]any{"type": "string", "description": "Part of the window title of a desktop app. Leave it out for servers and commands: their output is always kept for bash_output."},
 				"settle":  map[string]any{"type": "number"},
 				"keep":    map[string]any{"type": "boolean"},
 			}, "required": []string{"command"}}},
-		{Name: "bash_output", Description: "Read the new output of a background process (id from bash_background). Also says whether it has finished and with which exit code. To wait for it, pass wait=seconds (up to 300): it returns as soon as the process finishes, or as soon as a line contains until (e.g. until=\"Listening on\" for a server), instead of sleeping in bash.",
+		{Name: "bash_output", Description: "Read new output of a background process (id from bash_background) and whether it finished and its exit code. wait=seconds (up to 300) blocks until it exits or a line contains until (e.g. until=\"Listening on\").",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"id": str, "lines": map[string]any{"type": "integer"},
 				"wait": map[string]any{"type": "integer"}, "until": str,
@@ -154,10 +154,10 @@ func Specs() []llm.ToolSpec {
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"id": str,
 			}}},
-		{Name: "office_edit", Description: "Edit an existing office file, keeping its formatting (journaled: /rewind undoes it; an edit that would corrupt the file is refused). " +
-			"docx ops: replace (find, replace; regex, ignore_case; also headers/footers/notes), insert (anchor = text of a paragraph, position before|after|start|end, content in markdown: becomes real styles, lists, tables), append (content), delete (anchor, all), comment (anchor, text), fill_vars (vars {{name}}), accept_changes. Add track=true to replace/insert/delete for tracked changes (author). " +
-			"pptx ops: replace, add_slide (spec = one slide JSON or content markdown; layout; to = position), duplicate_slide (slide, to), delete_slide (slide), move_slide (slide, to), fill (slide, shapes {\"title\":\"…\",\"body\":\"- point\",\"body2\":…, or shape name / id=N}), notes (slide, text), fill_vars. " +
-			"xlsx ops: set_cell (sheet, cell, value; \"=…\" is a formula), set_cells (cells {\"B2\":\"10\",\"C2\":\"=B2*2\"}), set_range (cell = top-left, content: one row per line, cells separated by |), format (spec JSON: number_formats, roles input|formula|link|key|total|header, widths, freeze, conditional, charts, merge, comments, hyperlinks), recalc (lists formula errors). Slides are 1-based.",
+		{Name: "office_edit", Description: "Edit an existing Office file keeping its formatting (journaled; invalid edits are refused). Load the matching office-* skill for full operation details. " +
+			"docx: replace (find/replace; regex, ignore_case; also headers/footers/notes), insert (anchor, position before|after|start|end, markdown content), append, delete, comment, fill_vars, accept_changes; track=true for tracked changes. " +
+			"pptx: replace, add_slide (spec or markdown, layout, to), duplicate_slide, delete_slide, move_slide, fill (shapes), notes, fill_vars. " +
+			"xlsx: set_cell, set_cells, set_range (rows separated by |), format (spec), recalc. Slides are 1-based.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"path": str,
 				"op": map[string]any{"type": "string", "enum": []string{"replace", "insert", "append", "delete", "comment", "fill_vars", "accept_changes",
@@ -178,11 +178,9 @@ func Specs() []llm.ToolSpec {
 				"vars":        map[string]any{"type": "object", "additionalProperties": str},
 				"sheet":       str, "cell": str, "value": str,
 			}, "required": []string{"path", "op"}}},
-		{Name: "office_create", Description: "Create a new, professionally formatted office document. Fails if the file exists unless overwrite=true (use it to regenerate your own draft, never to replace a user file). Load the skill office-docx / office-pptx / office-xlsx first for the rules. " +
-			"docx: a new text document (a report, a letter, notes, «a Word») goes to the doc tool instead (a live document; give the Word link it returns); use office_create for a docx only from a .dotx/.docx template or a document the person attached: content in markdown (headings, lists, numbered lists, tables, quotes, code, links, images ![alt](path), [TOC], \\pagebreak) becomes real Word styles; title/subtitle make a cover; template = a .dotx/.docx whose styles, header, footer and page setup are kept ({{name}} markers are filled from vars, {{content}} marks where content goes). " +
-			"pptx: a new presentation goes to the doc tool with kind \"deck\" instead (live slides the person edits with you); use office_create for a pptx only from a .potx/.pptx template or a file the person attached: spec JSON {\"theme\":…,\"slides\":[{\"layout\":\"title|section|content|two_columns|comparison|big_number|image|title_only|blank|closing|hero|quote|steps|cards\",\"title\",\"subtitle\",\"bullets\":[…],\"body\",\"left\",\"right\",\"left_title\",\"right_title\",\"number\",\"caption\",\"image\",\"table\":[[…]],\"chart\":{\"type\":\"column|bar|line|pie|doughnut\",\"categories\":[…],\"series\":[{\"name\",\"values\":[…]}]},\"notes\"}]} or content markdown (one # per slide); template = .potx/.pptx (its layouts are reused; its sample slides are removed unless keep_template_slides). " +
-			"xlsx: a new spreadsheet goes to the doc tool with kind \"sheet\" instead (live cells whose formulas the server calculates); use office_create for an xlsx only from a .xltx/.xlsx template, a file the person attached, or when it needs charts, conditional formats or styles: spec JSON {\"sheets\":[{\"name\",\"rows\":[[…]] (\"=…\" = formula),\"number_formats\":{\"B2:D9\":\"#,##0 €\"},\"roles\":{\"B2:B5\":\"input\"},\"widths\":[24,14,14],\"freeze\":\"B2\",\"table\":true,\"conditional\",\"charts\",\"comments\",\"hyperlinks\":{\"A2\":\"https://example.com/source\"},\"validation\":[{\"range\":\"B2:B5\",\"min\":0,\"max\":5}]}]} or content rows separated by |. Put the link label in rows and its URL in hyperlinks. Omit widths to auto-fit. Creation reports formula QA. " +
-			"theme: leave it empty unless the user asks for a look: empty uses the user's active branding (their colours, fonts and logo) or the default; otherwise default, modern, nature, elegant, mono (optionally \"default:primary=1F4E79,accent=F18F01,font=Arial\").",
+		{Name: "office_create", Description: "Create a formatted docx, pptx or xlsx (fails if it exists unless overwrite=true; use only to regenerate your own draft). Load the matching office-* skill first. " +
+			"A new plain text document goes to doc, not here; use office_create for a docx from a template or attached file, with content in markdown (headings, lists, tables, quotes, code, links, images, [TOC], \\pagebreak). " +
+			"For pptx/xlsx use spec JSON or markdown (one # per slide / rows separated by |); a template (potx/pptx/xltx/xlsx) keeps its layouts and styles. Leave theme empty to use the user's active branding unless asked for a look.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"path": str, "title": str, "subtitle": str, "content": str, "template": str, "theme": str, "author": str,
 				"spec":                 map[string]any{"description": "JSON (object or string)"},
@@ -193,16 +191,13 @@ func Specs() []llm.ToolSpec {
 				"keep_template_slides": map[string]any{"type": "boolean"},
 				"overwrite":            map[string]any{"type": "boolean"},
 			}, "required": []string{"path"}}},
-		{Name: "pdf_read", Description: "Read a PDF. detail=text (default): text page by page; pages without a text layer (scanned) are attached as images automatically when a renderer is available (pdftoppm or Windows 10/11), so read them yourself. detail=info: page count and sizes in points, metadata, form fields with their current values and options, annotations. detail=images: the pages as images (pages=\"2\" or \"1-3\"; up to 4 at full size, more as a numbered grid). pages=\"1,3-5\" limits text and images.",
+		{Name: "pdf_read", Description: "Read a PDF: text page by page (scanned pages come as images when a renderer is available), detail=info (metadata, forms, annotations) or detail=images (up to 4 at full size). pages=\"2\" or \"1-3,5\" limits pages.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"path": str, "pages": str,
 				"detail": map[string]any{"type": "string", "enum": []string{"text", "info", "images"}},
 			}, "required": []string{"path"}}},
-		{Name: "pdf_edit", Description: "Edit PDFs (journaled: /rewind undoes it; the result is validated before it replaces anything). By default the file at path is changed in place; out writes elsewhere (an existing different file needs overwrite=true). pages uses \"1-3,5\", \"2-last\", \"odd\". " +
-			"ops: merge (paths = PDFs in order, out required), split (at=\"3,7\" cuts before those pages, or span=N pages per file; out = folder), extract (pages → out, default <name>_p<pages>.pdf), reorder (pages = the new order, e.g. \"3,1,2\"), delete_pages (pages), rotate (degrees 90/180/270, pages; default all), " +
-			"add_text (text, pages, position tl|tc|tr|l|c|r|bl|bc|br, x/y offset in points, size, color #RRGGBB, opacity, rotation), stamp (same, defaults: big red semi-transparent), watermark (behind the content, grey diagonal), " +
-			"fill_form (fields {name: value}; checkboxes true/false; read the names with pdf_read detail=info), annotate (kind note|highlight|box|link, pages, x, y, w, h in points from the bottom-left, text, url, color, author), set_info (fields {title, author, subject, keywords}). " +
-			"After editing, check the result with pdf_read.",
+		{Name: "pdf_edit", Description: "Edit PDFs (journaled; result validated). Default edits path in place; out writes elsewhere (overwrite=true for an existing different file). pages uses \"1-3,5\", \"2-last\", \"odd\". " +
+			"Ops: merge (paths, out), split (at or span, out=folder), extract, reorder, delete_pages, rotate, add_text, stamp, watermark, fill_form (field names via pdf_read detail=info), annotate, set_info. After editing, check with pdf_read.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"path": str,
 				"op":   map[string]any{"type": "string", "enum": tools.PdfOps},
@@ -220,7 +215,7 @@ func Specs() []llm.ToolSpec {
 				"fields":    map[string]any{"type": "object", "additionalProperties": str},
 				"overwrite": map[string]any{"type": "boolean"},
 			}, "required": []string{"op"}}},
-		{Name: "pdf_create", Description: "Create a new PDF from markdown (journaled; fails if the file exists unless overwrite=true, which is only for regenerating your own draft). content supports # headings, paragraphs with **bold**, *italic* and `code`, bullet and numbered lists (nested with two spaces), > quotes, ``` code blocks, | tables |, --- rules and \\pagebreak. title is printed big on the first page and stored in the metadata; page numbers go in the footer. Standard fonts: Western European text (Catalan, Spanish, French, German…) only; emojis are dropped. For a designed Word document use office_create instead. After creating, check it with pdf_read detail=images.",
+		{Name: "pdf_create", Description: "Create a PDF from markdown (journaled; fails if it exists unless overwrite=true). content supports headings, bold/italic/code, lists, quotes, code blocks, tables, rules and \\\\pagebreak. Western European text only; emojis are dropped. For a designed Word document use office_create; after creating, check with pdf_read detail=images.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"path": str, "title": str, "author": str, "content": str,
 				"page":         map[string]any{"type": "string", "enum": []string{"a4", "letter"}},
@@ -245,7 +240,7 @@ func Specs() []llm.ToolSpec {
 		{Name: "browser", Description: tools.BrowserToolDescription, Parameters: tools.BrowserToolParameters()},
 		{Name: "todoread", Description: "Read the published list of steps (progress checks).",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{}}},
-		{Name: "skill", Description: "Open a skill by name and return its full content. To search even outside the short index, set action search and put keywords in name. Skills are knowledge about gregal itself, your project, or specialist workflows. Check the short index in your prompt and open a skill only when the task materially benefits from it; do not open unrelated skills. Specialist skills disabled in settings are unavailable. Read a relevant skill before acting when it provides a workflow for the task. A skill that lists FILES (references, templates) opens one of them with file set to its path. action save proposes a skill of your own for one-time user approval (name, description: one line saying when to use it, body: the steps that worked, the traps and how to check the result): do it when the person asks to save a procedure or something had to be figured out (a fix that took several attempts, a non-obvious workflow, one the person taught you) so the next time is quick — not after routine work that went as expected, since each save delays the answer — and save again under the same name to correct or complete a skill you saved before. Skills the person wrote cannot be overwritten.",
+		{Name: "skill", Description: "Open a skill by name and return its content (or one file with file). action search finds skills by keyword even outside the short index. Open a skill only when the task materially benefits; do not open unrelated skills. action save proposes a reusable skill for one-time user approval (name, description, body); save again under the same name to correct it, and never overwrite skills written by the person.",
 			Parameters: map[string]any{"type": "object", "properties": map[string]any{
 				"name": str, "file": str,
 				"action":      map[string]any{"type": "string", "enum": []string{"read", "save", "search"}},

@@ -100,6 +100,18 @@ func TestContextWindowDiscovery(t *testing.T) {
 	}
 }
 
+func TestDocumentToolContextDiscovery(t *testing.T) {
+	for _, q := range []string{
+		"Per què no surten les eines d'Office en una tasca de codi?",
+		"Why are Office tools hidden until I mention a document?",
+		"Com puc estalviar context en una tasca normal?",
+	} {
+		if brief := ProductBrief(q); !strings.Contains(brief, "gregal-context:") || !strings.Contains(brief, "només s'ensenyen") {
+			t.Errorf("missing document tool context guidance for %q: %s", q, brief)
+		}
+	}
+}
+
 func TestNewChatWhileWorkingDiscovery(t *testing.T) {
 	for _, q := range []string{
 		"Què passa si premo el botó + mentre Codi treballa?",

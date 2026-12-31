@@ -20,16 +20,10 @@ import (
 
 var notebookSpec = llm.ToolSpec{
 	Name: "notebook",
-	Description: "Create, edit and run a Jupyter notebook (.ipynb) on a live kernel that keeps its variables between calls. Never edit .ipynb files with write, edit or patch. " +
-		"Ops: read (cells with their ids, code and trimmed outputs; figures are attached so you can look at your plots); " +
-		"add (source, cell_type code|markdown|raw, after = id of the previous cell, \"start\" for the top, empty for the end; creates the notebook if it does not exist); " +
-		"replace (id, source; clears that cell's outputs); delete (id); " +
-		"run (ids in order, or all: true; restart: true restarts the kernel first, which is how to check the notebook runs top to bottom); " +
-		"restart (clears every variable); server (URL to attach VS Code to the same kernel). " +
-		"add and replace accept run: true to execute the cell right away. A failing cell stops the cells after it. timeout is seconds per cell (default 120, up to 900): a cell over it is interrupted. " +
-		"One idea per cell, look at every figure before trusting it, and run with all: true and restart: true before stating a result. " +
-		"Figures already get Gregal's house matplotlib style (slide-sized, colour-blind-safe cycle): do not set rcParams, sns.set_theme or plt.style.use, and never hard-code hex colours or tab10: for a fixed colour per group use 'C0', 'C1', 'C2'… in order (the house palette), and grey '#9c9c9c' for context; title each figure with its finding and give axes units. " +
-		"Environment: with a pyproject.toml the kernel uses the project's environment (add a package with `uv add <pkg>` in bash, then op restart); without one it has pandas, numpy, scipy and matplotlib, and a missing package can be installed for this session with `uv pip install --python <sys.executable of the kernel> <pkg>` (say that it will not last).",
+	Description: "Create, edit and run a Jupyter notebook (.ipynb) on a live kernel; never edit .ipynb with write/edit/patch. " +
+		"Ops: read (cells/ids/trimmed outputs; figures attached), add (source, cell_type code|markdown|raw, after id or \"start\"; creates if missing), replace (id, source), delete (id), run (ids or all:true; restart:true restarts first), restart, server (VS Code URL). add/replace accept run:true; a failing cell stops later cells; timeout seconds per cell (default 120, max 900). " +
+		"Use one idea per cell, check every figure, and run all with restart:true before claiming success. Keep the built-in matplotlib house style: do not set rcParams/sns/plt.style or hard-code hex/tab10; use C0, C1… in order and grey #9c9c9c for context; title figures with the finding and label axes/units. " +
+		"With pyproject.toml it uses the project env (uv add <pkg>, then op restart); otherwise pandas/numpy/scipy/matplotlib are present and a missing package can be installed for the session with uv pip install --python <kernel python> <pkg> (say it will not last).",
 	Parameters: map[string]any{"type": "object", "properties": map[string]any{
 		"op":        map[string]any{"type": "string", "enum": []string{"read", "add", "replace", "delete", "run", "restart", "server"}},
 		"path":      map[string]any{"type": "string"},

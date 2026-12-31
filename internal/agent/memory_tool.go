@@ -20,15 +20,9 @@ import (
 
 func memoryToolSpec() llm.ToolSpec {
 	str := map[string]any{"type": "string"}
-	return llm.ToolSpec{Name: "memory", Description: "The persistent notes of this project (.gregal/memory.md), loaded into your prompt every session. Actions: " +
-		"list (optional query); " +
-		"save (type, text: one standalone line under 200 characters; type is preferencia, context, decisio, convencio, ordre, parany or altre); " +
-		"update (id, text, optional type: rewrite a saved record that changed); " +
-		"resolve (id of a pending record, keep = new | old | both); " +
-		"forget (id). " +
-		"Save only durable facts that will matter in future sessions, never secrets or temporary state. " +
-		"When save answers that similar records exist, nothing was saved: if the new note just restates one, do nothing; if it refines one, call update with that id; if it contradicts one, ask the user which is right before changing anything, then update or forget; if it is about something else, call save again with force=true. " +
-		"Pending records in your prompt are contradictions found automatically: ask the user and then call resolve.",
+	return llm.ToolSpec{Name: "memory", Description: "Persistent notes of this project (.gregal/memory.md), loaded into your prompt every session. Actions: " +
+		"list (optional query), save (type: preferencia|context|decisio|convencio|ordre|parany|altre; text one standalone line under 200 chars), update (id, text, optional type), resolve (id of a pending contradiction, keep new|old|both), forget (id). " +
+		"Save only durable facts, never secrets or temporary state. If save reports similar records it saved nothing: restating→do nothing, refining→update that id, contradicting→ask the user then update or forget, otherwise retry save with force=true. Pending records in the prompt are contradictions: ask the user, then resolve.",
 		Parameters: map[string]any{"type": "object", "properties": map[string]any{
 			"action": map[string]any{"type": "string", "enum": []string{"list", "save", "update", "resolve", "forget"}},
 			"id":     str, "text": str, "type": str, "query": str,

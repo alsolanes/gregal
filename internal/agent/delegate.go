@@ -28,9 +28,9 @@ func delegateToolSpec() llm.ToolSpec {
 // un torn de model sencer.
 func delegateIntro(parallel int) string {
 	if parallel == 1 {
-		return "Run 1-4 read-only subagents. On this model server they run ONE AT A TIME, so delegating does not save time: use it only to keep a large investigation out of your own context, never for something you can read in a step or two. Each returns a summary. To IMPLEMENT"
+		return "Run 1-4 read-only subagents ONE AT A TIME on this model server: use only to keep a large investigation out of your context, not for a step or two. Each returns a summary. To IMPLEMENT"
 	}
-	return "Run 1-4 subagents AT THE SAME TIME. By default they only read (read, grep, glob, web_*): when the work splits into independent parts (mapping several areas or modules, reviewing several files, web/docs research next to reading the code), put them all in ONE call: they run in parallel and each returns a summary. To IMPLEMENT in parallel"
+	return "Run 1-4 subagents AT THE SAME TIME. By default they only read (read, grep, glob, web_*): for independent parts (mapping areas, reviewing files, web/docs research next to reading code), put them all in ONE call; they run in parallel and each returns a summary. To IMPLEMENT in parallel"
 }
 
 // delegateSpecsForTurn posa a l'eina delegate el text que toca als subagents
@@ -62,7 +62,7 @@ func delegateToolSpecFor(parallel int) llm.ToolSpec {
 	str := map[string]any{"type": "string"}
 	return llm.ToolSpec{
 		Name:        "delegate",
-		Description: delegateIntro(parallel) + " (code, autonomous and debug modes), give each task `files`: the files that subagent alone may create or edit (never the same file in two tasks); it writes only those, cannot run commands, and you integrate and run the checks afterwards. Make every task self-contained (paths, the shared interface, what to return). Not for a single lookup, a step that needs another's result, or work you are doing yourself. Use the summaries; do not redo the work. Optional `agent` picks a named subagent type (see SUBAGENTS in the system prompt) with its own tools, model, mode, steps and time limit. On a slow local model server a lone generic read-only task is declined (do it yourself) and each subagent has a time limit; a slow one is flagged. Limits: 4 per call, 8 alive per process, 12 files per subagent, task text 2000 characters (6000 with files); the rest wait in a queue.",
+		Description: delegateIntro(parallel) + " (code/autonomous/debug modes), give each task `files`: files it alone may create or edit (never shared); it writes only those and cannot run commands; you integrate and run the checks. Make every task self-contained (paths, shared interface, what to return). Not for a single lookup or a step that needs another result. Optional `agent` picks a named subagent type (see SUBAGENTS). Limits: 4 per call, 8 alive per process, 12 files each, task text 2000 chars (6000 with files); excess waits in a queue.",
 		Parameters: map[string]any{"type": "object", "properties": map[string]any{
 			"tasks": map[string]any{"type": "array", "items": map[string]any{"type": "object",
 				"properties": map[string]any{"prompt": str, "agent": str,

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Menys context fix a cada crida.** Codi només envia al model les eines de documents (Office, PDF, notebook i documents vius) quan la conversa en parla, i les descripcions d'eines i regles del prompt són més curtes. En una tasca de codi normal el prompt fix baixa gairebé a la meitat sense treure la verificació visual ni la seguretat.
+
 ## v2.1.111 - 2026-12-31 - Respostes de Codi més clares i completes
 
 - **Respostes finals més clares.** En acabar una feina, Codi dona el resultat, els canvis rellevants per fitxer o símbol, la verificació feta i els pendents o supòsits; en canvis petits pot ser una sola frase. També inclou detalls estàndard directament relacionats amb la tasca (codis HTTP, capçaleres com `Allow`, validació) sense afegir funcions no demanades.

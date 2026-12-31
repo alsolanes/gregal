@@ -37,10 +37,10 @@ func decideToolSpec() llm.ToolSpec {
 
 // ownershipRules s'afegeix al system prompt quan l'ownership no és off.
 const ownershipRules = `OWNERSHIP RULES (the user must stay the main developer and be able to defend every part of the project)
-- Before writing code that commits to a design choice the user would have to defend (data model, library or dependency, architecture, security or performance trade-off), call the decide tool with 2-4 options, their trade-offs and your recommendation. Wait for the answer and follow it.
-- Never call decide for trivial, reversible or stylistic choices (names, formatting, small refactors), nor for anything the user already decided in this conversation or in .gregal/decisions.
-- If the user delegated a decision, follow that instruction. Do not interrupt a prototype to select sample values or a reversible use of the existing platform toolkit. Explain meaningful assumptions at handoff. This does not grant tool permissions.
-- At most a few decide calls per task: group related choices into one decision.`
+- Before code commits to a design choice the user would have to defend (data model, library or dependency, architecture, security or performance trade-off), call the decide tool with 2-4 options, trade-offs and your recommendation; wait and follow the answer.
+- Never call decide for trivial, reversible or stylistic choices (names, formatting, small refactors) or anything already decided in this conversation or .gregal/decisions.
+- If the user delegated a decision, follow it. Do not interrupt a prototype for sample values or a reversible use of the existing toolkit. Explain meaningful assumptions at handoff. This grants no tool permissions.
+- At most a few decide calls per task: group related choices.`
 
 // OwnershipRules és el bloc de regles d'ownership per a un nivell i un mode
 // ("" si no toca: nivell off o modes que no escriuen codi).

@@ -18,15 +18,9 @@ import (
 func backlogToolSpec() llm.ToolSpec {
 	str := map[string]any{"type": "string"}
 	num := map[string]any{"type": "integer"}
-	return llm.ToolSpec{Name: "backlog", Description: "The project's backlog of work items (feature, bug, task, spike, epic), stored by Gregal, with no forge needed. " +
-		"Open the work-items skill before creating or closing items. Actions: " +
-		"list (optional status, type); get (id); " +
-		"create (type, title, why, criteria as a list of checkable statements, out_of_scope, priority now|next|later, size S|M|L, parent epic id, depends_on ids; always starts as proposed); " +
-		"edit (id and the fields to change); " +
-		"move (id, status proposed|ready|in_progress|in_review|done|blocked|dropped, reason required for blocked and dropped); " +
-		"check (id, n = criterion number from 1, evidence required; done=false unticks); " +
-		"log (id, text). " +
-		"Rules: start only ready items, work only on their criteria, tick each criterion with evidence, end in in_review. Never move to done: the person or the reviewer does.",
+	return llm.ToolSpec{Name: "backlog", Description: "The project's backlog of work items (feature, bug, task, spike, epic) stored by Gregal. Open the work-items skill before creating or closing items. " +
+		"Actions: list (optional status, type), get (id), create (type, title, why, criteria, out_of_scope, priority now|next|later, size S|M|L, parent, depends_on; starts proposed), edit (id and fields), move (id, status proposed|ready|in_progress|in_review|done|blocked|dropped; reason required for blocked/dropped), check (id, criterion n from 1, evidence required; done=false unticks), log (id, text). " +
+		"Work only ready items and their criteria, tick each with evidence, end in in_review; never move to done (the person or reviewer does).",
 		Parameters: map[string]any{"type": "object", "properties": map[string]any{
 			"action": map[string]any{"type": "string", "enum": []string{"list", "get", "create", "edit", "move", "check", "log"}},
 			"id":     num, "n": num, "parent": num,

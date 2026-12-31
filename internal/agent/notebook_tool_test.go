@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"gregal/internal/jupyter"
+	"gregal/internal/llm"
 	"gregal/internal/tools"
 )
 
@@ -39,16 +40,20 @@ func TestNotebookPolicy(t *testing.T) {
 }
 
 func TestNotebookHiddenInReadOnlyModes(t *testing.T) {
-	has := func(mode string) bool {
-		for _, s := range SpecsFor(mode, false) {
+	has := func(mode string, hist []llm.Message) bool {
+		for _, s := range SpecsForHist(mode, false, hist) {
 			if s.Name == "notebook" {
 				return true
 			}
 		}
 		return false
 	}
-	if !has(ModeCode) || has(ModeChat) || has(ModeInspect) {
-		t.Fatal("notebook: shown in code, hidden in read-only modes")
+	code := []llm.Message{{Role: "user", Content: "executa aquest .ipynb"}}
+	if !has(ModeCode, code) || has(ModeChat, code) || has(ModeInspect, code) {
+		t.Fatal("notebook: shown in code with a notebook request, hidden in read-only modes")
+	}
+	if has(ModeCode, []llm.Message{{Role: "user", Content: "refactor the parser"}}) {
+		t.Fatal("notebook: hidden when the conversation is not about notebooks")
 	}
 }
 
