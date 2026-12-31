@@ -22,7 +22,7 @@ func WithBackgroundPriority(ctx context.Context) context.Context {
 }
 
 func queueModel(model string) bool {
-	return model == "mistral-5-nano-local" || model == "qwen4"
+	return model == "qwen4" || strings.HasPrefix(model, "mistral-5-nano-local")
 }
 
 var strixBases sync.Map

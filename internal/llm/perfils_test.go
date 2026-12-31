@@ -24,6 +24,33 @@ func TestProfileFamilies(t *testing.T) {
 	}
 }
 
+func TestMistralNanoProfileAndCompact(t *testing.T) {
+	m := "mistral-5-nano-local"
+	if got := ProfileFor(m).Family; got != "mistral-5-nano" {
+		t.Fatalf("family = %q", got)
+	}
+	r := applyProfile("http://127.0.0.1:8087/v1", chatRequest{Model: m})
+	if r.Temperature != 1 || r.TopP == nil || *r.TopP != 1 || r.MinP == nil || *r.MinP != 0.005 {
+		t.Fatalf("profile = %+v", r)
+	}
+	r = applyProfile("http://127.0.0.1:8087/v1", chatRequest{Model: m, Temperature: 0.2})
+	if r.Temperature != 0.2 {
+		t.Fatalf("role temperature must win: %+v", r)
+	}
+	if !CompactFor("http://127.0.0.1:8087/v1", m, 122880) {
+		t.Fatal("local Mistral Nano must use the compact harness by default")
+	}
+	if CompactFor("http://127.0.0.1:8087/v1", "mistral-5-nano-local-prime", 122880) != true {
+		t.Fatal("prime variant must use the compact harness by default")
+	}
+	if CompactFor("https://api.mistral.ai/v1", m, 122880) {
+		t.Fatal("remote Mistral Nano must not be compact by default")
+	}
+	if ProfileFor("devstral-small-2507").Temperature != 0.15 {
+		t.Fatal("generic Mistral profile changed")
+	}
+}
+
 func TestApplyProfileOnlyLocal(t *testing.T) {
 	r := applyProfile("http://127.0.0.1:8080/v1", chatRequest{Model: "qwen3:8b"})
 	if r.Temperature != 0.6 || r.TopK != 20 || r.TopP == nil || r.PresencePenalty == nil {

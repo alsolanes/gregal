@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Mistral 5 Nano local amb el harness compacte.** Gregal reconeix `mistral-5-nano-local` i li aplica automàticament el perfil compacte (prompt curt i eines bàsiques), tret que el rol digui `prompt: full`; també usa el mostreig de Crucible (temp 1, top_p 1, min_p 0,005) en lloc del 0,15 genèric de Mistral. Al banc local, el perfil compacte va passar 5/5, va estalviar un 73% de tokens de prompt i va reduir molt el temps. El rol `reviewer` del config local passa a `think: low`.
+
 ## v2.1.113 - 2026-12-31 - Permisos més àgils amb regles allow explícites
 
 - **Menys confirmacions en feines habituals.** Una regla `allow` explícita a `permissions.rules` (per exemple `git push origin main`, `git push origin v*` o `gh release upload *`) compta com a consentiment previ i salta la confirmació de risc, també en autonomia total. Els secrets, esborrar el projecte sencer i les denegacions dures continuen bloquejats. El config local ja porta les regles per al flux de release.

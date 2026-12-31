@@ -124,6 +124,18 @@ func TestPermissionAllowRulesDiscovery(t *testing.T) {
 	}
 }
 
+func TestMistralNanoGuideDiscovery(t *testing.T) {
+	for _, q := range []string{
+		"Com millorar Mistral Nano local?",
+		"Per què Mistral Nano fa servir el perfil compacte?",
+		"Which harness works best for Mistral 5 Nano?",
+	} {
+		if brief := ProductBrief(q); !strings.Contains(brief, "gregal-mistral-nano:") || !strings.Contains(brief, "perfil compacte") {
+			t.Errorf("missing Mistral Nano guidance for %q: %s", q, brief)
+		}
+	}
+}
+
 func TestNewChatWhileWorkingDiscovery(t *testing.T) {
 	for _, q := range []string{
 		"Què passa si premo el botó + mentre Codi treballa?",

@@ -60,6 +60,11 @@ var profileRules = []profileRule{
 	{regexp.MustCompile(`glm`), Profile{Family: "glm", Temperature: 0.7, TopP: 0.95, TopK: 40}},
 	{regexp.MustCompile(`devstral`), Profile{Family: "devstral", Temperature: 0.15}},
 	{regexp.MustCompile(`magistral`), Profile{Family: "magistral", Temperature: 0.7, TopP: 0.95}},
+	// Mistral 5 Nano (95B MoE, 6.7B active): use Crucible's model defaults
+	// rather than the generic Mistral/Devstral 0.15 temperature. Its card uses
+	// temperature 1, top_p 1 and min_p 0.005; an explicit role temperature
+	// still wins.
+	{regexp.MustCompile(`mistral[-_. ]?5[-_. ]?nano|nemochonk|nanochonk`), Profile{Family: "mistral-5-nano", Temperature: 1, TopP: 1, MinP: f64(0.005)}},
 	{regexp.MustCompile(`mistral|codestral|ministral`), Profile{Family: "mistral", Temperature: 0.15}},
 	{regexp.MustCompile(`gemma`), Profile{Family: "gemma", Temperature: 1.0, TopP: 0.95, TopK: 64, MinP: f64(0)}},
 	{regexp.MustCompile(`llama`), Profile{Family: "llama", Temperature: 0.6, TopP: 0.9}},
@@ -165,11 +170,23 @@ func IsLocalBase(base string) bool {
 	return false
 }
 
+// esMistralNano reconeix les variants locals de Mistral 5 Nano / NemoChonk.
+func esMistralNano(model string) bool {
+	return regexp.MustCompile(`(?i)mistral[-_. ]?5[-_. ]?nano|nemochonk|nanochonk`).MatchString(model)
+}
+
 // CompactFor diu si convé el mode compacte (prompt curt i menys eines):
 // models locals petits (≤ 14B) o finestres de context petites (< 32k).
+// Mistral 5 Nano també hi entra: tot i ser un MoE de 95B, només activa 6,7B
+// i la seva qualitat depèn molt del harness; un perfil amb poques eines i
+// prompt curt és més estable i molt més ràpid. El rol ho pot forçar amb
+// prompt: full.
 func CompactFor(base, model string, window int) bool {
 	if !IsLocalBase(base) {
 		return false
+	}
+	if esMistralNano(model) {
+		return true
 	}
 	if window > 0 && window < 32768 {
 		return true

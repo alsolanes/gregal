@@ -1,0 +1,13 @@
+---
+name: gregal-mistral-nano
+description: mistral nano|mistral-5-nano|nemochonk|model local|local model|compact|revisador|reviewer|harness
+---
+Mistral 5 Nano local (NemoChonk, 95B MoE amb 6,7B actius) s'executa amb Crucible darrere de `llama-swap` a `http://127.0.0.1:8087/v1`, amb l'id `mistral-5-nano-local`. Si el proveïdor `crucible` apunta a un altre port, comprova que `GET /health` i `GET /v1/models` responguin; `8087` aixeca el model quan cal.
+
+Gregal reconeix aquest model i li aplica automàticament el **perfil compacte** (prompt curt i eines bàsiques: `read`, `write`, `edit`, `patch`, `bash`, `grep`, `glob`, `question`), perquè Nano és molt sensible al harness: poques eines i un prompt estable rendeixen millor. Al banc de 5 tasques, el perfil compacte va passar 5/5, va gastar un 73% menys de tokens de prompt i va ser molt més ràpid en la tasca web (34 s → 6 s). Si una feina necessita `screenshot`, `delegate`, navegador o documents, posa `prompt: full` al rol; el perfil compacte no les ofereix.
+
+El perfil de mostreig local de Mistral Nano és el de Crucible: `temperature: 1`, `top_p: 1`, `min_p: 0.005` (no el 0,15 genèric de Mistral/Devstral). La temperatura explícita del rol mana; el rol `reviewer` del config porta `think: "low"` per revisar en 1–2 s en lloc de gastar el raonament alt per defecte. Per a JSON molt curt també es pot provar `think: "no"`; Mistral Nano accepta `reasoning_effort: low|high|max` i `enable_thinking: false`.
+
+La variant `mistral-5-nano-local-prime` amplia els experts de raonament de 10 a 14 (171/200 contra 167/200 a l'avaluació de Crucible, diferència no significativa, una mica més lenta). És opcional: cal que el servidor l'anuncie o afegir-la a `llama-swap`.
+
+Per aprofitar la caché de Crucible, mantén el prefix estable (system, eines i historial només amb afegits) i evita contexts molt llargs; la sessió reutilitza el prefix i el replay de respostes. Les proves de seguretat i permisos es mantenen igual.
