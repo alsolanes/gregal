@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.111 - 2026-12-31 - Respostes de Codi més clares i completes
+
+- **Respostes finals més clares.** En acabar una feina, Codi dona el resultat, els canvis rellevants per fitxer o símbol, la verificació feta i els pendents o supòsits; en canvis petits pot ser una sola frase. També inclou detalls estàndard directament relacionats amb la tasca (codis HTTP, capçaleres com `Allow`, validació) sense afegir funcions no demanades.
+
 ## v2.1.110 - 2026-12-31 - Navegació de Codi i release més ràpid
 
 - **Navegació de Codi més fàcil.** La píndola del projecte obre un full amb la Portada de Codi, Tots els xats (cerca i canvi de projecte), els xats del projecte —amb la conversa actual sempre inclosa, també mentre la llista carrega— i altres projectes amb la seva icona. Tocar un altre projecte canvia de projecte.
