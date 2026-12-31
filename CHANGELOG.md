@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.113 - 2026-12-31 - Permisos més àgils amb regles allow explícites
+
 - **Menys confirmacions en feines habituals.** Una regla `allow` explícita a `permissions.rules` (per exemple `git push origin main`, `git push origin v*` o `gh release upload *`) compta com a consentiment previ i salta la confirmació de risc, també en autonomia total. Els secrets, esborrar el projecte sencer i les denegacions dures continuen bloquejats. El config local ja porta les regles per al flux de release.
 
 ## v2.1.112 - 2026-12-31 - Menys context fix i eines documentals només quan cal
