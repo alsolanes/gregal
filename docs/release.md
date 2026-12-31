@@ -63,8 +63,8 @@ clearing the `rejected` file to retry. To pause future updates, run
    The required **Gregal checks** job verifies the source audit, release
    metadata and Android Vents build and tests. When a PR changes only Android,
    the changelog and version fields, it skips the server and desktop matrices.
-   Other changes require both matrices. The tag workflow verifies the packages
-   without repeating the PR test suites.
+   Other changes require both matrices. The tag workflow only checks the version,
+   changelog and source audit without repeating the PR test suites.
 3. **Merge, then tag** `main`:
 
    ```
