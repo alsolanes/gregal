@@ -14,7 +14,10 @@
 //       Builds the Android APKs locally (one per ABI plus the universal one)
 //       and attaches them to the v1.9.1 release with the in-app updater's
 //       manifest, gregal-android-version.json (the APKs are not built in
-//       CI: they need this machine's signing key).
+//       CI: they need this machine's signing key). It builds first and, if
+//       the workflow has not created the draft yet, waits for it (up to 20
+//       minutes; GREGAL_DRAFT_WAIT_S changes the limit) so it can precompile
+//       while CI runs.
 //   node scripts/release.cjs apk 1.9.1 --vents
 //       The same for Gregal Vents (-Pgregal.plotsPreview): Gregal-Vents-*.apk
 //       and gregal-vents-version.json, which the Vents app's updater reads.
@@ -99,6 +102,35 @@ function fail(msg) {
   process.exit(1);
 }
 
+function sleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+// Els APK es poden compilar en local al mateix temps que el workflow de CI.
+// Quan el build ja ha acabat, el draft encara pot trigar uns minuts a
+// aparèixer: s'espera fins que hi sigui en lloc de fallar.
+function waitForDraft(tag, repo) {
+  const limitMs = Number(process.env.GREGAL_DRAFT_WAIT_S || 20 * 60) * 1000;
+  const started = Date.now();
+  let lastNotice = 0;
+  for (;;) {
+    try {
+      return JSON.parse(execFileSync('gh', ['release', 'view', tag, '--repo', repo, '--json', 'tagName,isDraft,assets'], {
+        cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+      }));
+    } catch {
+      const elapsed = Date.now() - started;
+      const left = limitMs - elapsed;
+      if (left <= 0) fail(`no s'ha trobat el draft ${tag} després de ${Math.round(elapsed / 1000)} s; el workflow encara corre?`);
+      if (Date.now() - lastNotice >= 60000) {
+        console.log(`esperant el draft ${tag}…`);
+        lastNotice = Date.now();
+      }
+      sleep(Math.min(15000, left));
+    }
+  }
+}
+
 const [cmd, value] = process.argv.slice(2);
 
 if (cmd === 'check') {
@@ -163,7 +195,7 @@ if (cmd === 'check') {
   const manifestFile = path.join(dir, manifestName);
   fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
   const tag = 'v' + value;
-  const draft = JSON.parse(execFileSync('gh', ['release', 'view', tag, '--repo', repo, '--json', 'tagName,isDraft,assets'], { cwd: root, encoding: 'utf8' }));
+  const draft = waitForDraft(tag, repo);
   const pending = lib.pendingAndroidAssets(draft, tag, [...apks, {
     name: manifestName, file: manifestFile, sha256: crypto.createHash('sha256').update(fs.readFileSync(manifestFile)).digest('hex'),
   }]);

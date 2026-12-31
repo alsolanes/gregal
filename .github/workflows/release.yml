@@ -48,6 +48,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: desktop/package-lock.json
+      # Les eines d'electron-builder (NSIS, 7zip, Electron) es baixen cada
+      # vegada; en una release sense cau això són ~50 s. Es guarden entre tags.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.LOCALAPPDATA }}/electron/Cache
+            ${{ env.LOCALAPPDATA }}/electron-builder/Cache
+          key: electron-tools-${{ runner.os }}-${{ hashFiles('desktop/package-lock.json') }}
+          restore-keys: electron-tools-${{ runner.os }}-
       # Quality already tested the merged source. Verify the actual packages here.
       - run: npm ci
         working-directory: desktop

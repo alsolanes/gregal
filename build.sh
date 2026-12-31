@@ -26,12 +26,23 @@ build() {
 	echo "built $out ($VER)"
 }
 
-build linux amd64
-build linux arm64
-build windows amd64
-build windows arm64
-build darwin amd64
-build darwin arm64
+# Les sis compilacions són independents: en paral·lel el build baixa d'uns
+# cinc minuts a molt menys en un runner de quatre nuclis. Cada `build` escriu
+# el seu propi fitxer a dist/, així que no comparteixen res.
+build linux amd64 & p1=$!
+build linux arm64 & p2=$!
+build windows amd64 & p3=$!
+build windows arm64 & p4=$!
+build darwin amd64 & p5=$!
+build darwin arm64 & p6=$!
+status=0
+for p in "$p1" "$p2" "$p3" "$p4" "$p5" "$p6"; do
+	wait "$p" || status=1
+done
+if [ "$status" -ne 0 ]; then
+	echo "error: alguna compilació ha fallat" >&2
+	exit 1
+fi
 (cd dist && sha256sum gregal-* > SHA256SUMS)
 echo "checksums: dist/SHA256SUMS"
 if [ -n "${GREGAL_SIGNING_KEY:-}" ]; then

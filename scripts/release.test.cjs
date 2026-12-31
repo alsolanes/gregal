@@ -95,6 +95,13 @@ test('apk publishes the release build, not debug', () => {
   assert.doesNotMatch(src, /--clobber/);
 });
 
+// Els APK es poden compilar mentre corre el workflow: el comando espera el draft.
+test('apk waits for the draft created by the release workflow', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'release.cjs'), 'utf8');
+  assert.match(src, /function waitForDraft/);
+  assert.match(src, /GREGAL_DRAFT_WAIT_S/);
+});
+
 test('release packaging refuses the signed test app, stale versions and wrong splits', () => {
   const version = lib.ventsVersion(real().android);
   const metadata = {

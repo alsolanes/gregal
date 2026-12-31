@@ -73,11 +73,15 @@ clearing the `rejected` file to retry. To pause future updates, run
    agree, builds the Windows installer, portable app and update metadata of
    Gregal, the CLI/backend for Linux,
    macOS and Windows (amd64 and arm64) with
-   `build.sh`, writes one `SHA256SUMS.txt`, and creates a **draft** release
-   titled and described from the changelog section.
+   `build.sh` (the six Go builds run in parallel), writes one
+   `SHA256SUMS.txt`, and creates a **draft** release titled and described
+   from the changelog section.
 4. **Attach the Android APKs of Gregal Vents** (built locally because they
    are signed with this machine's key, so phones can update over the
-   previous version):
+   previous version). Start this **right after pushing the tag**, without
+   waiting for the workflow to finish: Gradle compiles locally while CI
+   builds the desktop/CLI, and the command waits for the draft if it is not
+   there yet (up to 20 minutes; `GREGAL_DRAFT_WAIT_S` changes the limit):
 
    ```
    node scripts/release.cjs apk 1.9.1 --vents
