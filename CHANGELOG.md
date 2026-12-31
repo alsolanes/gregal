@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.107 - 2026-12-31 - Cerca genèrica d'icones de projecte
+
+- **Cerca genèrica de la icona del projecte.** El detector ja no depèn de rutes concretes: recorre el projecte en amplada (amb profunditat i nombre d’entrades limitats, sense `node_modules`, `build`, `.git` ni worktrees) buscant `index.html`, manifests web i noms d’icona convencionals, i en tria la més adequada. Segueix passant tot per `os.Root` i rebutjant SVG, enllaços que surten del projecte i referències externes.
+
 ## v2.1.106 - 2026-12-31 - Icona de gregal-live
 
 - **Icona del projecte gregal-live.** El detector també mira `internal/web/index.html` i, si hi ha diversos enllaços, tria la icona més gran (`apple-touch-icon` o `sizes`). Així la barra lateral, el selector i l’app Android ensenyen la icona de Gregal en lloc de la carpeta.
