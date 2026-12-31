@@ -229,7 +229,7 @@ func windChatSystemPrompt(s *Server, wind companion.Wind, msg string, previous [
 // windChatSystemBlocks és el mateix system, però separat en blocs amb nom, en
 // l'ordre exacte d'enviament: serveix per mesurar què pesa cada part i on es
 // trenca el prefix reaprofitable (winds_promptstats.go).
-func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous []llm.Message) []promptBlock {
+func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous []llm.Message, compact ...bool) []promptBlock {
 	ws, _ := s.ventWorkspace()
 	// El que el vent aprèn en segon pla (coneixement, memòria, habilitats,
 	// lliçons) queda congelat durant la conversa (winds_notes_snap.go): el
@@ -252,7 +252,7 @@ func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous [
 	// canvia amb l'ús, congelat per conversa. Res d'aquí depèn del missatge
 	// ni de l'hora: la data, l'hora i l'idioma van al final del missatge de
 	// l'usuari (windTurnTag), que és la part que ja canvia a cada torn.
-	return []promptBlock{
+	blocks := []promptBlock{
 		{"base", companion.WindChatCore(wind, s.windUserName())},
 		{"trade", windTradeBrief(wind)},
 		{"docs", windDocsBrief},
@@ -277,6 +277,37 @@ func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous [
 		{"skills", notes["skills"]},
 		{"product", skills.ProductBrief(msg)},
 	}
+	if len(compact) > 0 && compact[0] {
+		// Local compact models (Mistral 5 Nano): omit the large documents
+		// block unless this conversation actually asks for a document. Keep
+		// the rest of the wind contract, identity and tools intact.
+		kept := blocks[:0:0]
+		for _, b := range blocks {
+			if b.Name == "docs" && !windNeedsDocs(msg, previous) {
+				continue
+			}
+			kept = append(kept, b)
+		}
+		blocks = kept
+	}
+	return blocks
+}
+
+// windNeedsDocs diu si el torn o la conversa parlen de documents; en models
+// compactes només llavors s'envia el bloc gran de documents.
+func windNeedsDocs(msg string, previous []llm.Message) bool {
+	msgs := append([]llm.Message(nil), previous...)
+	msgs = append(msgs, llm.Message{Role: "user", Content: msg})
+	if agent.OfficeAlHist(msgs) {
+		return true
+	}
+	low := strings.ToLower(msg)
+	for _, k := range []string{"document", "informe", "report", "word", "excel", "powerpoint", "presentaci", "spreadsheet", "slides", "deck", "notebook", "pdf"} {
+		if strings.Contains(low, k) {
+			return true
+		}
+	}
+	return false
 }
 
 // gregalTeamBrief diu a Gregal, a cada torn, qui té a l'equip i de què en sap:
@@ -637,7 +668,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			res, err = s.runReadOnlyLoopForRole(ctx, "", windTurnSteps, p, role, messages)
 		}
 	} else {
-		blocks := windChatSystemBlocks(s, wind, msg, previous)
+		blocks := windChatSystemBlocks(s, wind, msg, previous, s.cfg.CompactFor(logRole))
 		sysBlocks, convCtx := splitWindContext(blocks)
 		if scope, ok := ctx.Value(interactiveWindKey{}).(windTurnScope); ok {
 			convCtx += scope.fileHint()

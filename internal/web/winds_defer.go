@@ -31,6 +31,15 @@ var windCoreTools = map[string]bool{
 	"remind": true, "memory": true, "send_file": true, "skill": true, "wind": true, "calaix": true, loadToolName: true,
 }
 
+// windCompactCoreTools és el conjunt mínim per a models locals compactes
+// (Mistral 5 Nano): les eines que un vent necessita en un torn normal; la
+// resta queden darrere de load_tool amb una línia cada una.
+var windCompactCoreTools = map[string]bool{
+	"web_search": true, "web_fetch": true, "read": true, "write": true,
+	"edit": true, "patch": true, "glob": true, "grep": true, "bash": true,
+	"question": true, loadToolName: true,
+}
+
 // windDeferTools diu si els vents difereixen les eines (per defecte sí;
 // GREGAL_WIND_ALL_TOOLS=1 les torna a enviar totes, per comparar o desfer-ho).
 func windDeferTools() bool { return os.Getenv("GREGAL_WIND_ALL_TOOLS") != "1" }
@@ -49,9 +58,14 @@ func firstSentence(d string, n int) string {
 }
 
 // deferWindSpecs separa les eines: les de cada dia completes (més load_tool,
-// que descriu la resta en una línia cada una) i les diferides, per nom.
-func deferWindSpecs(all []llm.ToolSpec) (active []llm.ToolSpec, deferred map[string]llm.ToolSpec) {
-	return deferSpecs(all, func(name string) bool { return windCoreTools[name] })
+// que descriu la resta en una línia cada una) i les diferides, per nom. Amb
+// compact=true es queda només amb el nucli mínim per a models locals.
+func deferWindSpecs(all []llm.ToolSpec, compact ...bool) (active []llm.ToolSpec, deferred map[string]llm.ToolSpec) {
+	core := windCoreTools
+	if len(compact) > 0 && compact[0] {
+		core = windCompactCoreTools
+	}
+	return deferSpecs(all, func(name string) bool { return core[name] })
 }
 
 func deferSpecs(all []llm.ToolSpec, core func(string) bool) (active []llm.ToolSpec, deferred map[string]llm.ToolSpec) {

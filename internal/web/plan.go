@@ -179,10 +179,14 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		specs = withWindMemorySpec(specs)
 	}
 	specs = agent.GateSpecs(ctx, s.id, specs)
+	if llm.LocalProfileApplies(p.BaseURL) {
+		specs = localToolMenu(p.BaseURL, specs)
+	}
+	compactWind := s.cfg.CompactFor(role)
 	// Eines diferides (winds_defer.go): les poc usades només amb nom i una línia.
 	var toolLoader *windToolLoader
 	if !planTurn && windDeferTools() {
-		if active, def := deferWindSpecs(specs); def != nil {
+		if active, def := deferWindSpecs(specs, compactWind); def != nil {
 			specs, toolLoader = active, newWindToolLoader(def)
 			if llm.IsLocalBase(p.BaseURL) {
 				toolLoader.Preload("image")
@@ -213,7 +217,7 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 		scope.mode = agent.ModeInspect
 	}
 	ctx = s.withRemindServer(agent.WithTurnMode(ctx, scope.mode))
-	ctx = llm.WithThink(ctx, role.Think)
+	ctx = llm.WithThink(ctx, windThinkFor(role, p))
 	// Recuperar talls vol dir retenir tot el text fins al final: només per als
 	// torns que ningú no mira en directe (cor, avisos, encàrrecs). En un xat
 	// la persona ha de veure la resposta mentre s'escriu; des de 1.57 els

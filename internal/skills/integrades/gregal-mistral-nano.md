@@ -11,3 +11,5 @@ El perfil de mostreig local de Mistral Nano és el de Crucible: `temperature: 1`
 La variant `mistral-5-nano-local-prime` amplia els experts de raonament de 10 a 14 (171/200 contra 167/200 a l'avaluació de Crucible, diferència no significativa, una mica més lenta). És opcional: cal que el servidor l'anuncie o afegir-la a `llama-swap`.
 
 Per aprofitar la caché de Crucible, mantén el prefix estable (system, eines i historial només amb afegits) i evita contexts molt llargs; la sessió reutilitza el prefix i el replay de respostes. Les proves de seguretat i permisos es mantenen igual.
+
+Als Vents, quan el model actiu és Mistral Nano local, el harness compacte també s'activa: eines actives reduïdes (web, lectura, escriptura, bash, pregunta i `load_tool` per a la resta), descripcions d'eines escurçades, el bloc de documents omès fins que la conversa en parla i raonament `low` si el rol no en fixa cap. La identitat, l'ofici, les targetes i les regles dels Vents es mantenen; els altres models no canvien.

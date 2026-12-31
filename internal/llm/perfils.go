@@ -170,8 +170,8 @@ func IsLocalBase(base string) bool {
 	return false
 }
 
-// esMistralNano reconeix les variants locals de Mistral 5 Nano / NemoChonk.
-func esMistralNano(model string) bool {
+// IsMistralNano reconeix les variants locals de Mistral 5 Nano / NemoChonk.
+func IsMistralNano(model string) bool {
 	return regexp.MustCompile(`(?i)mistral[-_. ]?5[-_. ]?nano|nemochonk|nanochonk`).MatchString(model)
 }
 
@@ -185,7 +185,7 @@ func CompactFor(base, model string, window int) bool {
 	if !IsLocalBase(base) {
 		return false
 	}
-	if esMistralNano(model) {
+	if IsMistralNano(model) {
 		return true
 	}
 	if window > 0 && window < 32768 {
