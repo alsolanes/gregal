@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v2.1.108 - 2026-12-31 - Icones de projecte: marea-kotlin i rutes web
+
+- **Icona de projectes Android dins subcarpeta i rutes web amb `?v=…`.** El detector troba el manifest d’una app a `app-android/app/src/main/AndroidManifest.xml` i resol les icones dels manifests i enllaços web amb query string. Els subprojectes dins carpetes com `jocs/` ja no substitueixen la icona del projecte pare: `marea-kotlin` torna a ensenyar la seva icona i no la vella de Flutter.
+
 ## v2.1.107 - 2026-12-31 - Cerca genèrica d'icones de projecte
 
 - **Cerca genèrica de la icona del projecte.** El detector ja no depèn de rutes concretes: recorre el projecte en amplada (amb profunditat i nombre d’entrades limitats, sense `node_modules`, `build`, `.git` ni worktrees) buscant `index.html`, manifests web i noms d’icona convencionals, i en tria la més adequada. Segueix passant tot per `os.Root` i rebutjant SVG, enllaços que surten del projecte i referències externes.
