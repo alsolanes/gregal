@@ -42,7 +42,7 @@ func ScoutWantedIn(cfg *config.Config, mode, task, workspace string) bool {
 	// Una consulta («on es desa X?») o una tasca que ja diu el fitxer no
 	// necessita un explorador: el primer grep del coordinador hi arriba
 	// igual, i el scout costava 45-55 s (71-87% del torn) per endavant.
-	if tascaJaDiuOnMirar(task) {
+	if FocusHint(mode, task, false) != "" || tascaJaDiuOnMirar(task) {
 		return false
 	}
 	return !projectePetit(workspace)

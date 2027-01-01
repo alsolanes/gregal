@@ -2719,8 +2719,14 @@ async function doAgent(task, resumed) {
         turnPhase='working'; turnNote=''; pintaTurnBar(); updateInspector(state);
       } else if(ev==='steps_exhausted'){
         // Una feina tallada a mig fer no pot semblar una feina acabada.
-        sys(gregalT('ui.passos').replace('{n}', d.max));
-        activityItem('agent',gregalT('act.passos'),gregalT('act.passos.sub').replace('{n}', d.max),'warn');
+        const en = document.documentElement.lang === 'en';
+        const stopped = d.reason === 'repeated'
+          ? (en ? 'Repeated actions' : 'Accions repetides')
+          : (en ? 'Turn incomplete' : 'Torn inacabat');
+        const detail = d.reason === 'steps' && d.max ? gregalT('ui.passos').replace('{n}', d.max)
+          : stopped + (d.steps ? ' · ' + d.steps + '/' + d.max + (en ? ' steps' : ' passos') : '');
+        sys(detail);
+        activityItem('agent',stopped,detail,'warn');
       } else if(ev==='autonomous_checkpoint'){
         const checks = Array.isArray(d.checks) ? d.checks : [];
         const failed = checks.some(c => c && Number.isFinite(c.code) && c.code !== 0);

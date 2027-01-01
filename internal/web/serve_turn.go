@@ -358,7 +358,8 @@ func (s *Server) handleAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	started := make(chan struct{})
 	exec := s.turnExecutor(turnOpts{
-		task: strings.TrimSpace(req.Task), imgs: imgs, mode: req.Mode, persistent: req.Persistent,
+		android: r.Header.Get("X-Gregal-Client") == "android",
+		task:    strings.TrimSpace(req.Task), imgs: imgs, mode: req.Mode, persistent: req.Persistent,
 		emit: emit, rawEmit: rawEmit,
 		onStart: func() { close(started) },
 	})
@@ -385,6 +386,7 @@ func (s *Server) handleAgent(w http.ResponseWriter, r *http.Request) {
 // per on han de sortir els events.
 type turnOpts struct {
 	persistent bool
+	android    bool
 	task       string
 	imgs       []string
 	mode       string
@@ -474,6 +476,9 @@ func (s *Server) turnExecutor(o turnOpts) func(ctx context.Context, run runs.Run
 				var cancel context.CancelFunc
 				turnCtx, cancel = withFollow(ctx, s.cfg.AutonomousConfig().MaxMinutes)
 				defer cancel()
+			}
+			if o.android {
+				turnCtx = context.WithValue(turnCtx, androidClientKey{}, true)
 			}
 			_, execErr = s.runTurn(turnCtx, o.task, o.imgs, o.mode, ws, o.emit, o.rawEmit)
 		}()

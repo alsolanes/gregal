@@ -43,6 +43,11 @@ func GuiaVisual(fitxers []string) string {
 		fitxers = append(fitxers[:5:5], "…")
 	}
 	llista, _ := json.Marshal(fitxers)
+	for _, file := range fitxers {
+		if strings.HasSuffix(file, ".kt") && strings.Contains(strings.ReplaceAll(file, "\\", "/"), "android/") {
+			return "Review the changed Android UI in " + string(llista) + ". First check for PNGs produced by the tests just run (e.g. find android/app/build -name '*.png' excluding intermediates) and inspect a relevant fresh render with read_image. Otherwise use an already running authorized test emulator if available. If neither is available or image input fails, report the gap and finish with the checks you ran. Do not retry Gradle just for a screenshot, provision devices or scan the host."
+		}
+	}
 	return "You changed files that people see (" + string(llista) + ") and have not looked at the result since. Before finishing, look at it: " +
 		"for a web page, one call does it: screenshot with target page and path (the .html file) or url (a dev server you started with bash_background); " +
 		"for a desktop window, a terminal running a TUI or the Android emulator, screenshot with that target (bash_background with capture starts an app and captures it). " +

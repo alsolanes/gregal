@@ -114,6 +114,7 @@ class GregalApi(val base: String, val token: String, private val replyLanguage: 
         if (replyLanguage == "ca" || replyLanguage == "en")
             b.header("X-Gregal-Language", replyLanguage)
         // Cada dispositiu, la seva conversa.
+        b.header("X-Gregal-Client", "android")
         if (sessioApp.isNotBlank()) b.header("X-Gregal-Session", sessioApp)
         if (rb != null) b.header("Content-Type", rb.contentType().toString())
         return b.method(method, rb).build()

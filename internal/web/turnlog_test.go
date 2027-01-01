@@ -146,3 +146,20 @@ func TestTurnLogParkedTurnIsWaitingNotError(t *testing.T) {
 		t.Fatalf("a stop wins over parked: %+v", recs[4])
 	}
 }
+
+func TestTurnLogPartial(t *testing.T) {
+	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
+	tl := startTurnLog("agent", "autonomous", config.Role{})
+	ev := map[string]any{"max": 150, "steps": 58, "tools": 119, "reason": "repeated"}
+	tl.emitter(func(string, any) {})("steps_exhausted", ev)
+	tl.finish(nil, false, false, nil)
+	r := readTurnLog(t)[0]
+	if r.Outcome != "partial" || r.Reason != "repeated" {
+		t.Fatal(r)
+	}
+	raw := interactiveEventPayload("steps_exhausted", ev)
+	var got map[string]any
+	if json.Unmarshal(raw, &got) != nil || got["reason"] != "repeated" || got["max"] != float64(150) || got["steps"] != float64(58) || got["tools"] != float64(119) {
+		t.Fatal(string(raw))
+	}
+}

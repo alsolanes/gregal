@@ -177,6 +177,13 @@ func (t *turnLog) progressed() {
 func (t *turnLog) emitter(emit func(string, any)) func(string, any) {
 	return func(kind string, payload any) {
 		switch kind {
+		case "steps_exhausted":
+			if ev, ok := payload.(map[string]any); ok {
+				t.mu.Lock()
+				t.rec.Outcome = "partial"
+				t.rec.Reason, _ = ev["reason"].(string)
+				t.mu.Unlock()
+			}
 		case "token":
 			t.token()
 		case "progress":
@@ -343,7 +350,7 @@ func (t *turnLog) finish(err error, stopped, partial bool, tt *tempsTorn) {
 		rec.Error = workshopText(redactError(err), 200)
 	case rec.Outcome == "background" || rec.Outcome == "discarded":
 		// El traspàs i l'esborrat del fil no són resultats parcials.
-	case partial:
+	case partial || rec.Outcome == "partial":
 		rec.Outcome = "partial"
 	default:
 		rec.Outcome = "ok"
