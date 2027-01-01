@@ -24,18 +24,7 @@ var standingRule = regexp.MustCompile(`\b(mai|sempre|never|always|must not|do no
 var profileLead = regexp.MustCompile(`^(em dic|digues-me|el meu nom|prefereixo|parla'm|respon-me|me llamo|mi nombre|prefiero|my name|call me|i prefer|answer me)\b`)
 var followupLead = regexp.MustCompile(`^(i |y |and |what about |how about |aixo|that |quan |on |quan\?|on\?|when\?|where\?)`)
 
-// Read the authenticated account's structured records before display truncation.
-// Suppress both sides of unresolved conflicts. Topic notes are separate and
-// must pass currentBrain's expiry checks even on cache hits.
-func (s *Server) chatProfile(id string) []chatFact {
-	doc := config.LoadMemoryDoc(s.personalMemoryPath())
-	pending := map[string]bool{}
-	for _, r := range doc.Records {
-		if !r.Stale && r.Conflict != "" {
-			pending[r.Conflict] = true
-		}
-	}
-	var facts []chatFact
+func profileCollector(facts *[]chatFact) func(string, string, string, bool) {
 	seen := map[string]bool{}
 	prefRoom := 640
 	add := func(source, text, kind string, core bool) {
@@ -51,8 +40,24 @@ func (s *Server) chatProfile(id string) []chatFact {
 			core = true
 			prefRoom -= len(text)
 		}
-		facts = append(facts, chatFact{source, text, core})
+		*facts = append(*facts, chatFact{source, text, core})
 	}
+	return add
+}
+
+// Read the authenticated account's structured records before display truncation.
+// Suppress both sides of unresolved conflicts. Topic notes are separate and
+// must pass currentBrain's expiry checks even on cache hits.
+func (s *Server) chatProfile(id string) []chatFact {
+	doc := config.LoadMemoryDoc(s.personalMemoryPath())
+	pending := map[string]bool{}
+	for _, r := range doc.Records {
+		if !r.Stale && r.Conflict != "" {
+			pending[r.Conflict] = true
+		}
+	}
+	var facts []chatFact
+	add := profileCollector(&facts)
 	for _, line := range doc.Preamble {
 		add("user", line, "", true)
 	}
@@ -90,12 +95,7 @@ func (s *Server) chatRecall(id, msg string, prev []llm.Message) (string, string)
 	return companion.WindUserMemory(strings.Join(core, "\n")), rankChatFacts(candidates, msg, prev)
 }
 
-// Prefer rare matches (project IDs, names) over shared template vocabulary.
-// Keep whole notes, with newer entries first on ties.
-func rankChatFacts(facts []chatFact, msg string, prev []llm.Message) string {
-	if len(facts) == 0 {
-		return ""
-	}
+func recallQueryWeights(msg string, prev []llm.Message) map[string]int {
 	weights := map[string]int{}
 	query := func(text string, weight int) {
 		for _, t := range knowledge.QueryTerms(text) {
@@ -119,6 +119,16 @@ func rankChatFacts(facts []chatFact, msg string, prev []llm.Message) string {
 			}
 		}
 	}
+	return weights
+}
+
+// Prefer rare matches (project IDs, names) over shared template vocabulary.
+// Keep whole notes, with newer entries first on ties.
+func rankChatFacts(facts []chatFact, msg string, prev []llm.Message) string {
+	if len(facts) == 0 {
+		return ""
+	}
+	weights := recallQueryWeights(msg, prev)
 	if len(weights) == 0 {
 		return ""
 	}

@@ -108,17 +108,22 @@ func chatReference(messages []llm.Message, reference, recall string) []llm.Messa
 	return messages
 }
 
+func needsChatCards(msg string, prev []llm.Message) bool {
+	cards := chatCardRequest.MatchString(msg)
+	for i := len(prev) - 1; i >= 0 && i >= len(prev)-4 && !cards; i-- {
+		cards = prev[i].Role == "user" && !chatTextOnly.MatchString(prev[i].Content) && chatCardRequest.MatchString(prev[i].Content) ||
+			prev[i].Role == "assistant" && strings.Contains(prev[i].Content, "```gregal-")
+	}
+	return cards && !chatTextOnly.MatchString(msg)
+}
+
 // Keep stable instructions in front. Account-specific context, safety
 // rules, history, stored facts and user-authored instructions stay intact.
 func windChatBlocks(blocks []promptBlock, msg string, prev []llm.Message) ([]promptBlock, windChatMenu) {
 	// HY can use different cache pools for different reasoning settings.
 	// Keep automatic effort stable on follow-ups, which may depend on history.
 	menu := windChatMenu{simple: len(prev) == 0 && simpleChat(msg)}
-	cards := chatCardRequest.MatchString(msg)
-	for i := len(prev) - 1; i >= 0 && i >= len(prev)-4 && !cards; i-- {
-		cards = prev[i].Role == "user" && !chatTextOnly.MatchString(prev[i].Content) && chatCardRequest.MatchString(prev[i].Content) ||
-			prev[i].Role == "assistant" && strings.Contains(prev[i].Content, "```gregal-")
-	}
+	cards := needsChatCards(msg, prev)
 	var extra []string
 	var docs promptBlock
 	out := make([]promptBlock, 0, len(blocks))
@@ -129,7 +134,7 @@ func windChatBlocks(blocks []promptBlock, msg string, prev []llm.Message) ([]pro
 			continue
 		case "base":
 			b.Text = strings.TrimSuffix(b.Text, companion.CardsGuide) + chatLayout + chatRecallRule
-			if cards && !chatTextOnly.MatchString(msg) {
+			if cards {
 				extra = append(extra, strings.TrimSpace(companion.CardsGuide))
 			}
 		case "docs":

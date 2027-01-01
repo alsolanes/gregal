@@ -15,7 +15,7 @@ import (
 	"gregal/internal/llm"
 )
 
-func TestChatSelectiveRecall(t *testing.T) {
+func selectiveRecallFixture(t *testing.T) (*Server, companion.Wind) {
 	t.Setenv("GREGAL_DATA_DIR", t.TempDir())
 	s, _ := companionTestServer(t)
 	t.Setenv("GREGAL_MEMORY", filepath.Join(t.TempDir(), "memory.md"))
@@ -43,32 +43,10 @@ func TestChatSelectiveRecall(t *testing.T) {
 	if err := os.WriteFile(path, marks, 0600); err != nil {
 		t.Fatal(err)
 	}
-	prev := []llm.Message{{Role: "user", Content: "Hola"}, {Role: "assistant", Content: "Hola!"}}
-	get := func(q string) (string, windChatMenu) {
-		b, m := windChatBlocks(windSystemBlocks(s, w, q, prev, true, true), q, prev)
-		return joinPromptBlocks(b), m
-	}
-	base, empty := get("Calcula 7 × 12")
-	if empty.recall != "" || strings.Contains(base, "M001") || !strings.Contains(base, "Ona") || !strings.Contains(base, "ous") || !strings.Contains(base, "comparteixis") {
-		t.Fatal("unrelated facts or missing standing rule")
-	}
-	same, m := get("Tramuntana")
-	if same != base || strings.Count(m.recall, "Coral") != 1 || !strings.Contains(m.recall, "L032") || strings.Contains(m.recall, "caducat") || strings.Count(m.recall, "Tramuntana") != 2 {
-		t.Fatal(m.recall)
-	}
-	_, other := get("Què diu el projecte M219?")
-	if !strings.Contains(other.recall, "M219") || strings.Contains(other.recall, "M218") {
-		t.Fatal(other.recall)
-	}
-	_, next := s.chatRecall(w.ID, "I a quina hora?", []llm.Message{{Role: "user", Content: "Taller de ceramica"}})
-	if !strings.Contains(next, "F72D") {
-		t.Fatal(next)
-	}
-	prompt := windTurnMessagesCtx("system", "", prev, "Tramuntana", time.Now(), 0)
-	sent := chatReference(prompt, "", m.recall)
-	if !strings.Contains(sent[len(sent)-1].Content, "Coral") || strings.Contains(prompt[len(prompt)-1].Content, "Coral") {
-		t.Fatal("outgoing recall missing or persistent")
-	}
+	return s, w
+}
+
+func checkProfileAccess(t *testing.T, s *Server, w companion.Wind, m windChatMenu) {
 	m.windID = w.ID
 	ctx := context.WithValue(t.Context(), windChatMenuKey{}, m)
 	args := `{"name":"saved-profile"}`
@@ -82,6 +60,43 @@ func TestChatSelectiveRecall(t *testing.T) {
 	if err != nil || !strings.Contains(out, "F72D") || !strings.Contains(out, "M219") || strings.Contains(out, "groc") || strings.Contains(out, "verd") || strings.Contains(out, "gris") {
 		t.Fatal("profile scope", err)
 	}
+
+}
+
+func checkFollowupRecall(t *testing.T, s *Server, w companion.Wind, get func(string) (string, windChatMenu)) {
+	_, other := get("Què diu el projecte M219?")
+	if !strings.Contains(other.recall, "M219") || strings.Contains(other.recall, "M218") {
+		t.Fatal(other.recall)
+	}
+	_, next := s.chatRecall(w.ID, "I a quina hora?", []llm.Message{{Role: "user", Content: "Taller de ceramica"}})
+	if !strings.Contains(next, "F72D") {
+		t.Fatal(next)
+	}
+
+}
+
+func TestChatSelectiveRecall(t *testing.T) {
+	s, w := selectiveRecallFixture(t)
+	prev := []llm.Message{{Role: "user", Content: "Hola"}, {Role: "assistant", Content: "Hola!"}}
+	get := func(q string) (string, windChatMenu) {
+		b, m := windChatBlocks(windSystemBlocks(s, w, q, prev, true, true), q, prev)
+		return joinPromptBlocks(b), m
+	}
+	base, empty := get("Calcula 7 × 12")
+	if empty.recall != "" || strings.Contains(base, "M001") || !strings.Contains(base, "Ona") || !strings.Contains(base, "ous") || !strings.Contains(base, "comparteixis") {
+		t.Fatal("unrelated facts or missing standing rule")
+	}
+	same, m := get("Tramuntana")
+	if same != base || strings.Count(m.recall, "Coral") != 1 || !strings.Contains(m.recall, "L032") || strings.Contains(m.recall, "caducat") || strings.Count(m.recall, "Tramuntana") != 2 {
+		t.Fatal(m.recall)
+	}
+	checkFollowupRecall(t, s, w, get)
+	prompt := windTurnMessagesCtx("system", "", prev, "Tramuntana", time.Now(), 0)
+	sent := chatReference(prompt, "", m.recall)
+	if !strings.Contains(sent[len(sent)-1].Content, "Coral") || strings.Contains(prompt[len(prompt)-1].Content, "Coral") {
+		t.Fatal("outgoing recall missing or persistent")
+	}
+	checkProfileAccess(t, s, w, m)
 	if err := companion.ReplaceWindMemory(s.windStateDir(), w.ID, "- Tramuntana nou"); err != nil {
 		t.Fatal(err)
 	}

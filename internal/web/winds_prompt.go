@@ -95,14 +95,14 @@ func windChatTurns(previous []llm.Message, room int) []llm.Message {
 	return windPromptHistory(previous, room, false)
 }
 
-func windPromptHistory(previous []llm.Message, room int, keepDecisions bool) []llm.Message {
-	room = min(max(room, windTurnsMinChars), windTurnsMaxChars)
-	type cand struct {
-		index int
-		m     llm.Message
-		text  string
-	}
-	var all []cand
+type historyCandidate struct {
+	index int
+	m     llm.Message
+	text  string
+}
+
+func historyCandidates(previous []llm.Message) []historyCandidate {
+	var all []historyCandidate
 	var work string
 	for i, m := range previous {
 		if m.Role == "assistant" {
@@ -115,8 +115,14 @@ func windPromptHistory(previous []llm.Message, room int, keepDecisions bool) []l
 		if m.Role == "user" {
 			text, work = work+text, ""
 		}
-		all = append(all, cand{i, m, text})
+		all = append(all, historyCandidate{i, m, text})
 	}
+	return all
+}
+
+func windPromptHistory(previous []llm.Message, room int, keepDecisions bool) []llm.Message {
+	room = min(max(room, windTurnsMinChars), windTurnsMaxChars)
+	all := historyCandidates(previous)
 	// Inici natural: els més recents que caben (com a mínim l'últim).
 	start, total := len(all), 0
 	for start > 0 {

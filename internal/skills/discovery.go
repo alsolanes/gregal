@@ -39,9 +39,7 @@ func ChatProductBrief(msg string) string { return productBrief(msg, true) }
 
 const ProductHelpRule = "GREGAL PRODUCT HELP. Distinguish built-in services from chat winds. Use these facts for questions about Gregal. Verify account state separately. Search skill(action=search,name=keywords) before denying a feature. Do not send private questions to the web."
 
-func productBrief(msg string, compact bool) string {
-	q := " " + words(msg) + " "
-	hasName := strings.Contains(q, " gregal ")
+func matchingProductGuides(q string, compact, hasName bool) ([]Skill, map[string]int) {
 	var matches []Skill
 	score := map[string]int{}
 	for _, s := range ProductGuides() {
@@ -63,6 +61,13 @@ func productBrief(msg string, compact bool) string {
 	if compact {
 		sort.SliceStable(matches, func(i, j int) bool { return score[matches[i].Nom] > score[matches[j].Nom] })
 	}
+	return matches, score
+}
+
+func productBrief(msg string, compact bool) string {
+	q := " " + words(msg) + " "
+	hasName := strings.Contains(q, " gregal ")
+	matches, score := matchingProductGuides(q, compact, hasName)
 	if len(matches) == 0 && !hasName {
 		return ""
 	}
