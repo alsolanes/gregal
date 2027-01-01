@@ -268,6 +268,8 @@ type Torn struct {
 	// caçar.
 	ratxa RatxaVermella
 
+	focus      discovery
+	stopReason string
 	doom       DoomTracker
 	doomStalls int
 	// blocStalls: passos seguits en què tot el que proposa el model queda
@@ -421,6 +423,7 @@ func NouTorn(o OpcionsTorn) *Torn {
 	}
 	t := &Torn{o: o, Hist: append([]llm.Message{}, o.Hist...)}
 	task := VisualTaskText(o.Tasca)
+	t.focus.enabled = (o.Mode == ModeCode || o.Mode == ModeAutonomous) && (changeUI.MatchString(task) || FocusHint(o.Mode, o.Tasca, false) != "")
 	t.visual.game = !o.SenseCaptura && (o.Mode == ModeCode || o.Mode == ModeAutonomous || o.Mode == ModeDebug) && (o.GameContinuation || gameRequest.MatchString(task))
 	t.autoInici = time.Now()
 	if o.Cfg != nil {
@@ -763,6 +766,9 @@ func (t *Torn) pas(p Pas) Pas {
 // finalPrompt tria la síntesi (FinalPromptPer).
 func (t *Torn) finalPrompt() string {
 	p := synthesisEvidence(t.Hist) + FinalPromptPer(t.passos, t.ampliacions, t.ratxa)
+	if t.esgotat {
+		p += "\nPartial turn (" + t.StopReason() + "). Give a short handoff with completed work, exact file:symbol locations, the remaining change and next verification. Do not claim completion."
+	}
 	if gap := t.visual.gap(); gap != "" {
 		p += "\n" + gap + "Only claim the checks actually completed."
 	}
@@ -983,6 +989,7 @@ func (t *Torn) repPas(content, reasoning string, capture *llm.ReasoningCapture, 
 func (t *Torn) repError(err error) []Event {
 	var budgetError *autonomousTimeLimitError
 	if t.o.Mode == ModeAutonomous && errors.As(err, &budgetError) {
+		t.stopReason = "time"
 		t.sintesiDemanada, t.esgotat = true, true
 		t.perExecutar, t.pendents, t.teActual = nil, nil, false
 		return []Event{avisClau("app.autonomAturat", budgetError.Error())}
@@ -1167,6 +1174,7 @@ func (t *Torn) repFinal(content string) []Event {
 		// crida és el preàmbul («Let me edit it.»), no la resposta: abans
 		// sortia com a final d'un torn acabat bé. Síntesi honesta del que
 		// hi ha fet, i el torn queda com a no acabat.
+		t.stopReason = "invalid_tool"
 		t.sintesiDemanada, t.esgotat = true, true
 		return append(evs, nota(AvisEinaText))
 	}
@@ -1266,6 +1274,7 @@ func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 	}
 	t.browserReviews = nil
 	plans := PlanCalls(t.o.Pol, t.o.Mode, &t.doom, calls)
+	t.focus.filter(t.Hist, calls, plans)
 	nomesRepetides := true
 	var noves []llm.ToolCall
 	for i, c := range calls {
@@ -1378,6 +1387,10 @@ func (t *Torn) repCrides(calls []llm.ToolCall) []Event {
 	t.doomStalls++
 	if t.doomStalls >= 2 || t.blocStalls >= maxBlocStalls {
 		t.sintesiDemanada = true
+		t.stopReason = "repeated"
+		if !nomesRepetides {
+			t.stopReason = "blocked"
+		}
 		t.esgotat = true
 		evs = append(evs, avisClau("app.senseAccionsNoves"))
 	}
@@ -1571,6 +1584,7 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 	// Guies ignorades (nou edicions fallides seguides, o el mateix lot sis
 	// passos): prou. Síntesi honesta del que hi ha, i que decideixi la persona.
 	if encallat && !t.sintesiDemanada {
+		t.stopReason = "stalled"
 		t.sintesiDemanada, t.esgotat = true, true
 		t.descartaPendents()
 		evs = append(evs, avisClau("app.senseAccionsNoves"))
@@ -1584,6 +1598,7 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 		// checkpoints propis, la ratxa continua sent només guia.
 		if !t.autonom() && t.ratxa.N >= 9 {
 			t.sintesiDemanada = true
+			t.stopReason = "failed_checks"
 			t.esgotat = true
 			t.descartaPendents()
 			evs = append(evs, avisClau("app.ratxaVermella", t.ratxa.N))
@@ -1595,6 +1610,9 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 	}
 	// Lot complet (cap crida esperant aprovació): els avisos ja poden anar a
 	// l'historial. Si en queden, esperen a Seguent.
+	if guide := t.focus.observe(res); guide != "" {
+		t.guies = append(t.guies, guide)
+	}
 	if t.loteComplet() {
 		t.buidaGuies()
 	}
@@ -1603,6 +1621,7 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 	// web en feia síntesi pel seu compte i els altres no.
 	if motiu := t.topall(); motiu != "" {
 		t.sintesiDemanada = true
+		t.stopReason = budgetStop(motiu)
 		t.esgotat = true
 		t.descartaPendents()
 		return append(evs, avisClau("app.autonomAturat", motiu))

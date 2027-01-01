@@ -787,8 +787,7 @@ being redone, either cut by `/api/steer` with `interrupt` or retried because
 its stream closed before the end; a client must drop the `token` text it has
 shown for the current step, the redone call sends it again) · `fallback` (the
 secondary model responded) · `escalate` · `budget` · `gated` (strict review
-required) · `steps_exhausted` (the `agent.max_steps` limit was reached; the
-following response is a summary, not completed work) · `progress` (turn
+required) · `steps_exhausted` (`{max, steps, tools, reason}`, an incomplete turn followed by a summary. `max` is the configured ceiling, `steps` counts model steps and `tools` counts executions. Reasons include `repeated`, `blocked`, `stalled`, `invalid_tool`, `failed_checks`, `time`, `cost`, `tool_limit` and `steps`. Older servers may only send `max`) · `progress` (turn
 liveness, see below) · `lane` (a step attributed to a room role; same
 fields as an activity `lanes` entry plus `text`; sent when the step starts and
 again when it ends with `result`/`done`/`duration_ms`) · `handoff` (the turn

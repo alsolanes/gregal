@@ -863,6 +863,16 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                                         onRetro = if (m.work.runId > 0) ({ vm.openRetro(m.work.runId) }) else null,
                                         onRetry = if (!m.work.running && m.work.failed) ({ vm.retryLastMainTurn() }) else null,
                                     )
+                                    m.kind == "partial" -> Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                                        Text(m.text, color = Muted)
+                                        if (!busy && !sending && pendingImgs.isEmpty() && canResumeTurn(msgs, index)) {
+                                            val en = lang == "en"
+                                            TextButton(onClick = {
+                                                vm.send(if (en) "Resume from the previous summary. Verify the current state and finish the pending work."
+                                                    else "Continua des del resum anterior. Comprova l’estat actual i acaba la feina pendent.", forceAgent = true)
+                                            }) { Text(if (en) "Resume from summary" else "Continua des del resum", color = Sea) }
+                                        }
+                                    }
                                     m.kind == "doc" && m.doc != null -> DocCard(m.doc, lang) { vm.openDoc(m.doc) }
                                     m.kind == "activity" -> {
                                         // Avisos sense torn (cua, comparació…): una targeta per tram.

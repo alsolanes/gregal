@@ -175,6 +175,10 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 	respondreAl := 0
 	var scoutResults chan string
 	var scoutBrief string
+	android, _ := runCtx.Value(androidClientKey{}).(bool)
+	if hint := agent.FocusHint(mode, task, android); hint != "" && len(convo) > 0 && convo[len(convo)-1].Role == "user" {
+		convo[len(convo)-1].Content += "\n\n[" + hint + "]"
+	}
 	scout := agent.ScoutWantedIn(&delegateCfg, mode, task, workspace)
 	if scout {
 		if !s.scoutEnParallel(&delegateCfg, mode) {
@@ -425,6 +429,9 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 
 	briefRequest := task
 	avisatEsgotat := false
+	emitPartial := func() {
+		emit("steps_exhausted", map[string]any{"max": torn.Limit(), "steps": torn.Passos(), "tools": torn.Execucions(), "reason": torn.StopReason()})
+	}
 	// La traça viva és la que llegeix /btw mentre el torn corre.
 	defer s.clearLiveTrace()
 	// Els missatges escrits mentre el torn treballa (steer.go) arriben per
@@ -746,7 +753,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			// haurà OrdreSintesi). L'avís va abans, com a la síntesi.
 			if torn.Acabat() && torn.Esgotat() && !avisatEsgotat {
 				avisatEsgotat = true
-				emit("steps_exhausted", map[string]any{"max": maxSteps})
+				emitPartial()
 			}
 			pinta(evs)
 
@@ -755,7 +762,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 			// arribat a fer, no la feina acabada.
 			if torn.Esgotat() && !avisatEsgotat {
 				avisatEsgotat = true
-				emit("steps_exhausted", map[string]any{"max": maxSteps})
+				emitPartial()
 			}
 			progres.faseNova(faseRevisio, nil)
 			pas.Hist = quality.summary(runCtx, pas.Hist, reader)
@@ -889,3 +896,5 @@ func toolResultImage(name string, imgs []string) string {
 	}
 	return img
 }
+
+type androidClientKey struct{}

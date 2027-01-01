@@ -240,7 +240,11 @@ internal fun GregalViewModel.onEvent(kind: String, o: JSONObject, text: String =
         }
         "compact" -> step(StepKind.Info, appText("app.chat.compacted"))
         "budget" -> step(StepKind.Warn, f("message").ifEmpty { text })
-        "steps_exhausted" -> push(ChatMsg("assistant", appText("app.chat.stepsExhausted", o.optInt("max")), "error"))
+        "steps_exhausted" -> {
+            val info = if (o.has("max") || text.isBlank()) o else runCatching { JSONObject(text) }.getOrDefault(o)
+            push(ChatMsg("assistant", partialTurnText(lang, info.optString("reason"), info.optInt("steps"),
+                info.optInt("max"), info.optInt("tools", -1)), "partial"))
+        }
         "tool_text" -> step(StepKind.Info, f("message").ifBlank { appText("app.chat.toolTextFallback") })
         "escalate", "gated" -> step(StepKind.Info, oneLine(f("message").ifBlank { f("reason") }.ifBlank { text }, 140))
         "autonomous_checkpoint" -> {

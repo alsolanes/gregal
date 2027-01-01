@@ -663,3 +663,11 @@ func TestAndroidThinkingBulbGuide(t *testing.T) {
 		}
 	}
 }
+
+func TestPartialTurnGuide(t *testing.T) {
+	for _, q := range []string{"Per què surt torn inacabat?", "How do I resume from summary?"} {
+		if !strings.Contains(ProductBrief(q), "gregal-reprendre:") {
+			t.Error(q)
+		}
+	}
+}

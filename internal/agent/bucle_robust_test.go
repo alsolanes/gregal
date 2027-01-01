@@ -201,7 +201,9 @@ func TestCridaEscritaTresCopsNoAcabaBe(t *testing.T) {
 // (read, grep) amb les mateixes sortides pas rere pas: el detector d'una
 // sola crida no ho veia perquè dins del lot cada crida és diferent.
 func TestLotRepetitEsGuiaIAcabaAturantSe(t *testing.T) {
-	tn := tornRobust(t, "fix the bug")
+	// En una investigació sense edició es conserva el detector per resultats.
+	// TestFocusLoopStops cobreix el tall anticipat de les tasques d’edició.
+	tn := tornRobust(t, "investigate the bug")
 	passos := 0
 	for i := 0; i < 12 && !tn.Esgotat(); i++ {
 		lot(t, tn, []llm.ToolCall{

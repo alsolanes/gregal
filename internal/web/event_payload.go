@@ -18,6 +18,7 @@ var payloadFields = map[string][]string{
 	"question_timeout":      {"call_id"},
 	"approve_resolved":      {"key", "call_id", "approved"},
 	"question_resolved":     {"key", "call_id", "approved"},
+	"steps_exhausted":       {"max", "steps", "tools", "reason"},
 	"tool_call":             {"id", "name", "args"},
 	"tool_result":           {"id", "name", "output", "exit_code", "visual", "visual_kind", "visual_second", "visual_asset"},
 	"visual_checkpoint":     {"visual", "visual_kind"},

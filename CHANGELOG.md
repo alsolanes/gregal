@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.119 - 2027-01-01 - Torns de Codi més àgils i represa des del resum
+
+- A Codi, Gregal prioritza el client des d’on demanes un canvi si no indiques la plataforma i evita repetir lectures que ja té al context.
+- Si un torn queda a mitges, Android mostra el motiu, els passos i les crides d’eina. Pots continuar des del resum sense començar de zero.
+- El servidor registra els torns interromputs per repeticions com a parcials i aprofita les imatges generades per les proves d’Android.
+
 ## v2.1.118 - 2027-01-01 - Gregal per a Android amb motor local opcional
 
 - A Android, Gregal manté les dades i el motor de Gregal Vents quan actualitzes des de l’app. Les instal·lacions noves poden connectar-se al servidor i descarregar el motor més endavant.

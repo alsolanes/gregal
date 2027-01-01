@@ -93,6 +93,7 @@ func TestPayloadsDurablesSegonsElContracte(t *testing.T) {
 		{"`approve_resolved` / `question_resolved` events carry `", []string{"approve_resolved", "question_resolved"}},
 		{"durable kind `bet` with payload `", []string{"bet"}},
 		{"`autonomous_checkpoint` with a structured durable `payload`: `", []string{"autonomous_checkpoint"}},
+		{"`steps_exhausted` (`", []string{"steps_exhausted"}},
 		{"`doc_changed` (`", []string{"doc_changed"}},
 	}
 	for _, c := range casos {
