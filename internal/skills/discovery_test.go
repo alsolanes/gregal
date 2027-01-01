@@ -480,6 +480,18 @@ func TestSessionDurationAndOwnerPreviewDiscovery(t *testing.T) {
 	}
 }
 
+func TestChatMenuHelp(t *testing.T) {
+	brief := ChatProductBrief("Com funcionen les eines sota demanda de Gregal?")
+	if !strings.Contains(brief, "load_tool") || len(brief) > 3200 {
+		t.Errorf("chat guidance: %d bytes", len(brief))
+	}
+	for _, q := range []string{"Com funcionen les eines sota demanda?", "What goes into the chat prompt?"} {
+		if !strings.Contains(ProductBrief(q), "load_tool") {
+			t.Error(q)
+		}
+	}
+}
+
 func TestNewsWatchHelp(t *testing.T) {
 	for _, q := range []string{"Per què rebo notícies antigues?", "Why am I getting old news?"} {
 		if !strings.Contains(ProductBrief(q), "gregal-novetats:") {

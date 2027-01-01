@@ -171,6 +171,7 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 
 	s, p, role := m.server, m.provider, m.role
 	ctx, budget := m.draftContext(ctx, history, final)
+	ctx = directChatThink(ctx, role.Model, !final && m.times.passos == 0)
 	ctx = agent.WithReasoningRoom(ctx, s.cfg, p, role, history)
 	messages, sheet := windMetricEvidence(agent.PrepareModelMessages(p.BaseURL, role.Model, history))
 	primary, fallback := s.cfg.PrimTarget(p, role), s.cfg.FallbackTarget(role)

@@ -30,16 +30,30 @@ func ProductGuides() []Skill {
 }
 
 // Only the bundled, trusted text may be inserted into the system message.
-func ProductBrief(msg string) string {
+func ProductBrief(msg string) string { return productBrief(msg, false) }
+
+// ChatProductBrief advertises matching guides by name on ambiguous matches.
+// Include the most specific matching guide when it fits. The entire
+// guide remains available via the skill tool, never a partial excerpt.
+func ChatProductBrief(msg string) string { return productBrief(msg, true) }
+
+func productBrief(msg string, compact bool) string {
 	q := " " + words(msg) + " "
 	var matches []Skill
+	score := map[string]int{}
 	for _, s := range ProductGuides() {
 		for _, a := range strings.Split(s.Descripcio, "|") {
-			if strings.Contains(q, " "+words(a)+" ") {
-				matches = append(matches, s)
-				break
+			phrase := words(a)
+			if phrase != "" && strings.Contains(q, " "+phrase+" ") {
+				score[s.Nom] = max(score[s.Nom], len(phrase))
 			}
 		}
+		if score[s.Nom] > 0 {
+			matches = append(matches, s)
+		}
+	}
+	if compact {
+		sort.SliceStable(matches, func(i, j int) bool { return score[matches[i].Nom] > score[matches[j].Nom] })
 	}
 	if len(matches) == 0 && !strings.Contains(q, " gregal ") {
 		return ""
@@ -50,7 +64,11 @@ func ProductBrief(msg string) string {
 		if i == 3 {
 			break
 		}
-		fmt.Fprintf(&b, "%s: %s\n", s.Nom, s.Cos)
+		if compact && (i > 0 || len(s.Cos) > 2600 || !strings.Contains(q, " gregal ")) {
+			fmt.Fprintf(&b, "Open skill(name=%q) if relevant.\n", s.Nom)
+		} else {
+			fmt.Fprintf(&b, "%s: %s\n", s.Nom, s.Cos)
+		}
 	}
 	return b.String()
 }
