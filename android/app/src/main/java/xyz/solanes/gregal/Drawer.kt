@@ -83,13 +83,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/**
- * L'únic calaix de l'app, curt: només el que no és a la barra de baix
- * (Avui, les converses i els vents hi són; abans el calaix ho repetia, amb
- * catorze files més). La carpeta de treball a dalt, perquè sempre se sàpiga
- * on treballen; una conversa nova; programar en una carpeta; les eines; i al
- * peu Configuració i tu.
- */
+/** La conversa i els accessos diaris primer. L’espai de treball queda a sota i el compte al peu. */
 @Composable
 fun GregalDrawerContent(
     vm: GregalViewModel,
@@ -142,10 +136,6 @@ fun GregalDrawerContent(
                 NewConversationButton(lang) { close(); if (code) vm.newCodeChat(clearDraft = true) { } else vm.openTab(NavDest.Home) }
                 val admin by vm.isAdmin.collectAsState()
                 if (code) {
-                // El mode persistent (feina llarga al servidor, per rondes, fins que està feta): abans
-                // només era al menú «+» del compositor. Al dispositiu no hi ha servidor que el faci córrer.
-                if (!local) PersistentCard(lang) { close(); vm.openPersistent("") }
-                Spacer(Modifier.height(6.dp))
                     // Programar: converses, projectes i GitHub. L'agenda i els vents són a l'altre mode.
                     DrawerRow(if (en) "Conversations" else "Converses", screen == Screen.Sessions, { nav(Screen.Sessions) }, Icons.Rounded.Forum)
                     DrawerRow(navLabel(lang, NavDest.Projects), screen == Screen.Carpeta, { nav(Screen.Carpeta) }, Icons.Rounded.Folder)
@@ -184,7 +174,7 @@ fun GregalDrawerContent(
                     ProjectPill(project.ifEmpty { tr(lang, "app.nav.project") }, branch)
                 }
                 Spacer(Modifier.height(12.dp))
-                if (!code && !local) PersistentCard(lang) { close(); vm.openPersistent("") }
+                if (!local) PersistentCard(lang) { close(); vm.openPersistent("") }
                 // Un respir abans del peu: l'última fila no queda enganxada a la ratlla.
                 Spacer(Modifier.height(8.dp))
             }
