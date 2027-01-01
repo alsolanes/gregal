@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
@@ -113,19 +112,19 @@ internal fun CodiComposer(
     var fullscreen by remember { mutableStateOf(false) }
     LaunchedEffect(input.isEmpty()) { if (input.isEmpty()) multiline = false }
 
-    val shape = RoundedCornerShape(if (multiline) 24.dp else 26.dp)
+    val shape = GregalChat.composerShape(multiline)
     val border by animateColorAsState(
-        if (focused) pal.sea.copy(alpha = .58f) else pal.lineHi,
+        if (focused) pal.sea.copy(alpha = .58f) else pal.ink.copy(alpha = .12f),
         label = "codi-composer-border",
     )
     val elevation by animateDpAsState(
-        if (focused) 8.dp else if (pal.glass || pal.dark) 0.dp else 2.dp,
+        if (focused) 3.dp else 0.dp,
         label = "codi-composer-elevation",
     )
 
     Surface(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-            .animateContentSize().shadow(elevation, shape).testTag("codi-composer"),
+        modifier = modifier.fillMaxWidth().padding(horizontal = GregalChat.composerInset, vertical = 8.dp)
+            .then(if (windMotionEnabled()) Modifier.animateContentSize() else Modifier).shadow(elevation, shape).testTag("codi-composer"),
         shape = shape,
         color = if (pal.glass) pal.surface else pal.solidSurface,
         border = BorderStroke(if (focused) 1.5.dp else 1.dp, border),
@@ -201,7 +200,7 @@ internal fun CodiComposer(
                         onClick = { onShowPlus(true) },
                         modifier = Modifier.size(48.dp).testTag("composer-plus"),
                     ) {
-                        Icon(Icons.Rounded.Add, tr(lang, "app.mode.more"), tint = pal.ink,
+                        Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_plus), tr(lang, "app.mode.more"), tint = pal.ink,
                             modifier = Modifier.size(23.dp))
                     }
                     ComposerPlusMenu(

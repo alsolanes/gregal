@@ -54,11 +54,10 @@ internal fun ModeSwitcher(lang: String, current: AppArea, ventsDot: Boolean, onS
     val select by rememberUpdatedState(onSelect)
     var selected by remember(current) { mutableStateOf(current) }
     val slider = remember(current) { Animatable(if (current == AppArea.Code) 1f else 0f) }
-    val track = SuperficieAlta
-    val thumb = if (LocalPal.current.dark) Ink.copy(alpha = .14f) else Superficie
+    val track = Ink.copy(alpha = .045f)
+    val thumb = SuperficieOpaca
     val ventsTint = if (LocalPal.current.dark) Color(0xFF63D8C8) else StudioTeal
     val codeTint = if (LocalPal.current.dark) Color(0xFFB4B3FF) else Color(0xFF5146B7)
-    val outline = Ink.copy(alpha = if (LocalPal.current.dark) .09f else .07f)
     fun choose(area: AppArea) {
         if (!motion || selected == current && area == current) {
             select(area)
@@ -75,17 +74,15 @@ internal fun ModeSwitcher(lang: String, current: AppArea, ventsDot: Boolean, onS
         }
     }
     Row(
-        modifier.selectableGroup().clip(RoundedCornerShape(50)).background(track).padding(3.dp).drawBehind {
+        modifier.selectableGroup().clip(GregalShape.large).background(track).padding(3.dp).drawBehind {
             val gap = 2.dp.toPx()
             val width = ((size.width - gap) / 2f).coerceAtLeast(0f)
             val fraction = if (layoutDirection == LayoutDirection.Ltr) slider.value else 1f - slider.value
             val x = fraction * (width + gap)
-            val radius = CornerRadius(size.height / 2f)
+            val radius = CornerRadius(13.dp.toPx())
             val rect = Size(width, size.height)
             val accent = if (selected == AppArea.Vents) ventsTint else codeTint
-            drawRoundRect(androidx.compose.ui.graphics.lerp(thumb, accent, .13f), Offset(x, 0f), rect, radius)
-            drawRoundRect(outline, Offset(x, 0f), rect, radius,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+            drawRoundRect(androidx.compose.ui.graphics.lerp(thumb, accent, .10f), Offset(x, 0f), rect, radius)
         },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -99,7 +96,7 @@ internal fun ModeSwitcher(lang: String, current: AppArea, ventsDot: Boolean, onS
 private fun ModeChoice(lang: String, area: AppArea, selected: Boolean, dot: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val label = tr(lang, if (area == AppArea.Vents) "app.mode.vents" else "app.mode.code")
     Row(
-        modifier.clip(CircleShape).selectable(selected, role = Role.Tab, onClick = onClick)
+        modifier.clip(RoundedCornerShape(13.dp)).selectable(selected, role = Role.Tab, onClick = onClick)
             .heightIn(min = 48.dp).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),

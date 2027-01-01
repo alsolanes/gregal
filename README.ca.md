@@ -40,7 +40,7 @@ Tria el fitxer que et correspon a la [darrera versió estable](https://github.co
 | Plataforma | Fitxer |
 | --- | --- |
 | Windows x64 | `Gregal-Setup-<versió>-x64.exe` amb actualitzacions automàtiques o `Gregal-Portable-<versió>-x64.exe` |
-| Android | `Gregal-Vents-<versió>.apk` inclou tots dos modes. Hi ha versions més petites per a arm64-v8a i x86_64. |
+| Android | `Gregal-<versió>.apk` per a instal·lacions noves. Descarrega el motor local des de Gregal quan et calgui. Si ja tens Vents, actualitza des de l’app o amb `Gregal-Vents-<versió>.apk` per conservar el motor. |
 | Linux, macOS i Windows | Tria el binari del terminal per al teu sistema i arquitectura (amd64 o arm64). |
 
 L’instal·lador de Windows encara no està signat. Comprova les sumes de verificació de la versió. Les d’Android són a `gregal-vents-version.json`.

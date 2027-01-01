@@ -111,7 +111,7 @@ class ComposerLookTest {
         }
         show(DarkPal) {
             VentsComposer("ca", TextFieldValue(""), {}, "Parla amb Gregal…", canSend = false,
-                modeSelector = { PersistentModePill(vm, "wind:gregal:1", "ca", Modifier.fillMaxWidth()) },
+                modeSelector = { PersistentModePill(vm, "wind:gregal:1", "ca") },
                 modelLabel = "HY 4.1 Flash", modelPicked = true, onModel = {},
                 thinkOptions = listOf("default", "medium", "high"), think = "medium", onThink = {},
                 onAttachDoc = {}, onVoiceTalk = {}) {}
@@ -120,6 +120,7 @@ class ComposerLookTest {
         val mode = ui.onNodeWithTag("persistent-mode").assertIsDisplayed().getBoundsInRoot()
         val model = ui.onNodeWithTag("vents-model-chip").assertIsDisplayed().getBoundsInRoot()
         val bulb = ui.onNodeWithTag("vents-thinking-chip").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(mode.right - mode.left == 48.dp && mode.bottom - mode.top == 48.dp)
         assertTrue(mode.right <= model.left && model.right <= bulb.left && bulb.right <= 360.dp)
         assertTrue(mode.top == model.top && model.top == bulb.top)
         save("bombeta-mitjana")

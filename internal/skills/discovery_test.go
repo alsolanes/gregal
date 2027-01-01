@@ -240,9 +240,17 @@ func TestPersistentWindDiscovery(t *testing.T) {
 	}
 }
 
+func TestAndroidEngineGuide(t *testing.T) {
+	for _, q := range []string{"Com instal·lo el motor local a Android?", "How do I install the Android local engine?"} {
+		if !strings.Contains(ProductBrief(q), "gregal-android-motor:") {
+			t.Error(q)
+		}
+	}
+}
+
 func TestAndroidModeMenu(t *testing.T) {
 	for _, q := range []string{"Com canvio el mode normal a Android?", "How do I change normal mode?"} {
-		if !strings.Contains(ProductBrief(q), "Obrir-lo no canvia el mode") {
+		if brief := ProductBrief(q); !strings.Contains(brief, "Obrir-lo no canvia el mode") || !strings.Contains(brief, "bombolla de diàleg") {
 			t.Error(q)
 		}
 	}

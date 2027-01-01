@@ -58,7 +58,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -178,7 +177,7 @@ fun GregalDrawerContent(
                 // Un respir abans del peu: l'última fila no queda enganxada a la ratlla.
                 Spacer(Modifier.height(8.dp))
             }
-            HorizontalDivider(Modifier.padding(vertical = 6.dp, horizontal = 8.dp), color = Line)
+            Spacer(Modifier.height(12.dp))
             // Tu i la configuració, en una sola fila: abans eren dues (Configuració i el teu nom).
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { UserAvatarRow(vm, lang) { nav(Screen.Prefs); vm.openPreferences(PrefsPage.General) } }
@@ -208,23 +207,25 @@ internal fun drawerRecentSessions(sessions: List<SessionInfo>, project: String, 
 @Composable
 private fun DrawerSection(label: String) {
     Text(
-        label, fontSize = GregalSize.caption, fontWeight = FontWeight.SemiBold, color = Muted,
+        label, fontSize = GregalSize.caption, letterSpacing = .4.sp, fontWeight = FontWeight.SemiBold, color = Muted,
         modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 4.dp),
     )
 }
 
 @Composable
 private fun DrawerRow(label: String, selected: Boolean, onClick: () -> Unit, icon: ImageVector, muted: Boolean = false, badge: Int = 0) =
-    DrawerRow(label, selected, onClick, muted, badge) { Icon(icon, null, modifier = Modifier.size(22.dp)) }
+    DrawerRow(label, selected, onClick, muted, badge) { Icon(icon, null, modifier = Modifier.size(20.dp)) }
 
 /** Files tàctils de 48 dp, amb selecció suau i sense indicador duplicat. */
 @Composable
 private fun DrawerRow(label: String, selected: Boolean, onClick: () -> Unit, muted: Boolean = false, badge: Int = 0,
                       trailing: (@Composable () -> Unit)? = null, icon: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = GregalShape.large
+    val target = if (selected) SeaSoft(.14f) else Color.Transparent
+    val fill = if (windMotionEnabled()) androidx.compose.animation.animateColorAsState(target, label = "navigation").value else target
     Row(
         Modifier.fillMaxWidth().clip(shape)
-            .background(if (selected) SeaSoft(0.11f) else Color.Transparent)
+            .background(fill)
             .clickable(onClick = onClick)
             .semantics { this.selected = selected }
             .heightIn(min = 48.dp).padding(horizontal = 14.dp),

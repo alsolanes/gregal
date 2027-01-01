@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -21,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -68,7 +65,6 @@ class CodiComposerLookTest {
         pending: List<String> = emptyList(),
         st: ServerState = state(),
         model: String = "DeepSeek V4.1 Flash",
-        modeLabel: String = "Normal",
         onThink: (String) -> Unit = {},
         onSend: () -> Unit = {},
     ) {
@@ -82,10 +78,7 @@ class CodiComposerLookTest {
                             hint = "Explica què vols fer…",
                             st = st, model = model, pendingImgs = pending, onRemoveImage = {},
                             busy = busy, sending = sending, voiceAvailable = voice,
-                            modePill = {
-                                ComposerSelector(modeLabel, modeLabel, Icons.Rounded.ChatBubbleOutline,
-                                    Modifier.fillMaxWidth().testTag("persistent-mode")) {}
-                            },
+                            modePill = { NormalModeButton("Normal") {} },
                             modelMenu = {}, showModelMenu = false, onShowModelMenu = {},
                             showPlus = false, onShowPlus = {},
                             onOpenPermissions = {}, onPickMode = {}, onThink = onThink,

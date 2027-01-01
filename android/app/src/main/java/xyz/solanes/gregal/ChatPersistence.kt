@@ -3,9 +3,7 @@ package xyz.solanes.gregal
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -16,6 +14,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -157,7 +156,7 @@ internal fun ComposerSelector(
     active: Boolean = false, enabled: Boolean = true, onClick: () -> Unit,
 ) {
     val tint = if (active) Sea else Muted
-    Row(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(18.dp))
+    Row(modifier.heightIn(min = GregalChat.composerControl).clip(RoundedCornerShape(18.dp))
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = description }
         .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
@@ -166,7 +165,7 @@ internal fun ComposerSelector(
         Text(label, color = if (enabled) Ink else Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
             maxLines = 2, lineHeight = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        if (enabled) Icon(Icons.Rounded.ExpandMore, null, tint = tint, modifier = Modifier.size(16.dp))
+        if (enabled) Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_chevron_down), null, tint = tint, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -176,24 +175,25 @@ internal fun ComposerSelectors(
     picked: Boolean, onModel: (() -> Unit)?,
     thinking: (@Composable () -> Unit)? = null, menu: @Composable () -> Unit = {},
 ) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp)
-        .background(Ink.copy(alpha = .045f), RoundedCornerShape(18.dp)),
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        if (mode != null) {
-            Box(Modifier.weight(.41f)) { mode() }
-            if (onModel != null || thinking != null) Box(Modifier.width(1.dp).height(20.dp).background(Ink.copy(alpha = .14f)))
-        }
+        if (mode != null) Box(Modifier.widthIn(max = 144.dp)) { mode() }
         if (onModel != null) {
-            Box(Modifier.weight(.59f)) {
+            Box(Modifier.weight(1f)) {
                 ComposerSelector(composerModelLabel(model).ifBlank { "Auto" }, description,
                     if (thinking == null) Icons.Rounded.Memory else null, Modifier.fillMaxWidth().testTag(tag), active = picked, onClick = onModel)
                 menu()
             }
         }
-        if (thinking != null) {
-            if (onModel != null) Box(Modifier.width(1.dp).height(20.dp).background(Ink.copy(alpha = .14f)))
-            thinking()
-        }
+        thinking?.invoke()
+    }
+}
+
+@Composable
+internal fun NormalModeButton(description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = modifier.size(GregalChat.composerControl).testTag("persistent-mode")) {
+        Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_message_circle), description, tint = Ink, modifier = Modifier.size(GregalChat.composerIcon))
     }
 }
 
@@ -220,8 +220,12 @@ internal fun PersistentModePill(vm: GregalViewModel, key: String, lang: String, 
         ComposerMode.SENDING -> label
     }
     var open by remember(id) { mutableStateOf(false) }
-    ComposerSelector(label, describe, current.icon, modifier.testTag("persistent-mode"),
-        active = current != ComposerMode.NORMAL, enabled = !mode.sending) { open = true }
+    if (current == ComposerMode.NORMAL) {
+        NormalModeButton(describe, modifier) { open = true }
+    } else {
+        ComposerSelector(label, describe, current.icon, modifier.testTag("persistent-mode"),
+            active = true, enabled = !mode.sending) { open = true }
+    }
     GregalMenu(open, { open = false }) {
         Text(if (lang == "en") "Chat mode" else "Mode de xat", color = Ink, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
@@ -237,10 +241,10 @@ internal fun PersistentModePill(vm: GregalViewModel, key: String, lang: String, 
             }, modifier = Modifier.testTag("choose-" + item.name), icon = item.icon,
                 checked = current == item, help = if (lang == "en") en else ca)
         }
-        option(ComposerMode.NORMAL, "/normal", "Respon en aquest fil.", "Reply in this thread.")
+        option(ComposerMode.NORMAL, "/normal", "Respon al fil sense revisió extra.", "Reply here without an extra review.")
         if (privateComposer(key)) option(ComposerMode.PERSISTENT, "/persistent",
-            "Continua al fil i revisa la resposta.", "Stay in this thread and review the answer.")
-        option(ComposerMode.GOAL, "/goal", "Crea una tasca independent a Feina.", "Start a separate task in Work.")
+            "Revisa la resposta al fil si queda temps.", "Review the reply here if time allows.")
+        option(ComposerMode.GOAL, "/goal", "Crea una tasca a Feina sense historial ni adjunts.", "Start a task in Work without history or attachments.")
     }
 }
 

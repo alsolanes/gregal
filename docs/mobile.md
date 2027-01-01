@@ -90,14 +90,10 @@ server is found changes.
   the system resolver (Private DNS, VPN). Without one it builds with
   `CGO_ENABLED=0`, and `internal/cli/dns_android.go` sends DNS to the servers in
   `GREGAL_DNS`, or 1.1.1.1 and 8.8.8.8.
-- ABIs: `arm64-v8a` (phones) and `x86_64` (emulators). AGP ABI splits
-  build one APK per ABI, so a phone downloads only its own backend:
-  `Gregal-Vents-<versió>-arm64-v8a.apk` is about 27 MB and `Gregal-Vents-<versió>-x86_64.apk`
-  about 28 MB. `Gregal-Vents-<versió>.apk` carries both (about 42 MB). All
-  share the `versionCode` and the signing key, so they install over each
-  other.
-- `-Pgregal.skipBackend` builds a remote-only APK. The app then hides
-  "This device".
+- The full APKs include the backend for ARM64, x86_64 or both. Use
+  `-Pgregal.plotsPreview -Pgregal.client` to build the same application
+  without the engine, even after a full build. The developer shortcut
+  `-Pgregal.skipBackend` may reuse existing outputs.
 
 ### Process and storage (`LocalServer.kt`)
 
@@ -252,17 +248,19 @@ on each server, so they are listed and resumed per server.
 
 ### Updates
 
-The backend is inside the APK, so the in-app updater (manifest, download,
-SHA-256 check, installer) updates the app and the backend together, and the
-two never drift. `node scripts/release.cjs apk X.Y.Z --vents` builds
-Gregal Vents with `assembleRelease`, which also needs Go and preferably an
-NDK on the release machine, and attaches the per-ABI APKs, the universal
-one and the manifest `gregal-vents-version.json` (since v1.136.0 only
-Vents is released; see `docs/release.md`). The manifest's `apks` object has
-one entry per ABI (`downloadUrl`, `sha256`, `sizeBytes`), and the app takes
-the first of `Build.SUPPORTED_ABIS` listed there. If none matches, or the
-manifest has no `apks`, it uses the top-level fields, which point to the
-universal APK. CI installs Go in the Android job.
+Gregal keeps the Vents application ID, signing certificate and data directory.
+New installs can use the small client. The connection screen and settings
+offer the local engine. Gregal reads the installed release tag's manifest,
+verifies the matching engine's ABI, version, size and digest, then requests
+installation of the signed split through PackageInstaller. Reopen Gregal to
+choose “This device”. Model setup is separate.
+
+The foreground OTA check uses the latest release. Existing Vents versions
+and devices with an engine receive a complete APK so the engine and client
+stay in sync. Devices without one use the manifest's `client` entry. Gregal
+prepares updates on unmetered connections and asks Android to install on
+request. Metered connections allow manual downloads. See `docs/release.md`.
+
 
 ## 3. Verified
 

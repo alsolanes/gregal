@@ -650,10 +650,11 @@ internal fun AppVersionBlock(vm: GregalViewModel, idioma: String) {
                     Icon(Icons.Rounded.SystemUpdate, null, tint = Lila, modifier = Modifier.size(24.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(if (pkg.endsWith(".vents")) "Gregal Vents" else "Gregal Android", color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold)
+                    Text("Gregal", color = Ink, fontSize = GregalSize.large, fontWeight = FontWeight.SemiBold)
                     Text("${vm.versionNameInstalada()} · vc${vm.versionCodeInstalada()}", color = Muted, fontSize = GregalSize.small)
                 }
             }
+            if (hasUpdates) EngineOption(vm, idioma)
             if (updateMsg.isNotBlank()) {
                 Spacer(Modifier.height(12.dp))
                 Text(updateMsg, color = Tinta, fontSize = GregalSize.small, lineHeight = 19.sp, modifier = Modifier.fillMaxWidth())

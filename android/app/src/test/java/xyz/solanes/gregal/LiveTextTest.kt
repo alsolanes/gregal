@@ -6,6 +6,41 @@ import org.junit.Test
 /** El text en directe i els blocs estables: el que fa que el xat no es
  *  repinti sencer a cada tros que arriba del servidor. */
 class LiveTextTest {
+    @Test fun cachedLinesMatchFreshParsingAtEveryCut() {
+        val parser = LiveBlocksMemo()
+        for (src in listOf(
+            "Hola **Ona**\n\n- primer\n- segon\n\n# Títol\nText",
+            "Canvi\n\n1. A\n2. B\n[lloc](https://example.org)",
+            "Taula\n| Dia | Valor |\n|---|---|\n| dl | 3 |",
+            "Exemple\n```kotlin\nval a = 1\n```\nFi", "\n\n👋\n\nAdeu"
+        )) {
+            for (end in 0..src.length) {
+                val cut = src.take(end)
+                assertEquals(cut, richBlocksLive(cut), parser.parse(cut))
+            }
+        }
+        assertEquals(richBlocksLive("A\nC"), parser.parse("A\nC"))
+        assertEquals(richBlocksLive("B\nC"), parser.parse("B\nC"))
+    }
+
+    @Test fun historyChangesOnlyWhenATailIsFinalizedOrEdited() {
+        val sent = GregalViewModel.PetMsg("user", "Pregunta")
+        val partial = GregalViewModel.PetMsg("pet", "A", streaming = true)
+        val more = partial.copy(text = "ABC")
+        val first = historyBeforeLiveTail(listOf(sent, partial))
+        assertEquals(first, historyBeforeLiveTail(listOf(sent, more)))
+        assertNotEquals(first, historyBeforeLiveTail(listOf(sent.copy(text = "Edit"), more)))
+        assertEquals(2, historyBeforeLiveTail(listOf(sent, more.copy(streaming = false))).size)
+        assertTrue(historyBeforeLiveTail(emptyList()).isEmpty())
+    }
+
+    @Test fun manyLinesKeepParagraphsAndInlineStyles() {
+        val lines = List(2000) { "Line $it" }
+        val chunks = lines.flatMap { listOf(Seg.Text(it), Seg.Text("\n")) } +
+            listOf(Seg.Text("\n"), Seg.Bold("Final"))
+        assertEquals(listOf(listOf(Seg.Text(lines.joinToString("\n"))), listOf(Seg.Bold("Final"))), mdParagraphs(chunks))
+    }
+
     @Test fun liveTableNeverFlashesRawPipesOrIncompleteFigures() {
         val first = "| Canal | Taxa |\n|---|---:|\n| Web | 8,00 % |"
         val table = first + "\n| Fires | 0,00 % |"

@@ -250,6 +250,7 @@ fun PairingScreen(vm: GregalViewModel, prefs: Prefs, intro: Boolean = true) {
                 style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                 color = Ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(20.dp))
+            if (!localOk) EngineOption(vm, lang)
             if (localOk) {
                 PairTabs(listOf(false to tr(lang, "app.server.thisDevice"),
                     true to if (en) "My server" else "Servidor propi"), remot) { remot = it }
@@ -696,7 +697,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     st = st, model = model, pendingImgs = pendingImgs,
                     onRemoveImage = { vm.removeImage(it) },
                     busy = busy, sending = sending, voiceAvailable = voiceOk,
-                    modePill = if (vm.conn.value.local) null else ({ PersistentModePill(vm, persistentKey, lang, Modifier.fillMaxWidth()) }),
+                    modePill = if (vm.conn.value.local) null else ({ PersistentModePill(vm, persistentKey, lang) }),
                     modelMenu = { onClose -> ModelMenu(vm, st, showModelMenu, onClose) },
                     showPlus = showPlus,
                     onShowPlus = { showPlus = it },

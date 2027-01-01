@@ -2,7 +2,7 @@ package xyz.solanes.gregal
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Image
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -94,13 +93,12 @@ internal fun WindWorkCard(lang: String, accent: Color, shot: OrdinadorLive?, doc
     }.padding(horizontal = 12.dp, vertical = 4.dp).clip(shape).background(Superficie)
         .border(1.dp, Line, shape).testTag("wind-work-card")) {
         if (s != null) {
-            val bmp = remember(s.image) { s.image?.let { runCatching { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() } }
             val title = if (isLocalPreview(s.url)) {
                 if (lang == "en") "Checking the preview" else "Comprovant la vista prèvia"
             } else tr(lang, "vents.work.on", workStripSite(s.url))
             WorkRow(title, s.title, tr(lang, "vents.work.watch"), accent, onComputer) {
                 Box(Modifier.size(width = 64.dp, height = 42.dp).clip(RoundedCornerShape(9.dp)).background(SuperficieAlta).border(1.dp, Line, RoundedCornerShape(9.dp))) {
-                    if (bmp != null) Image(bmp, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+                    if (s.image != null) AsyncImage(model = s.image, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
                 }
             }
         }

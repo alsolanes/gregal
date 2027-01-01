@@ -35,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AllInclusive
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.AltRoute
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -52,10 +51,8 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Image
@@ -734,12 +731,12 @@ internal fun VentsComposer(
         val bulb = thinkOptions.isNotEmpty() && onThink != null
         val quickVoice = onVoiceTalk != null && !busy && field.text.isBlank() && !editing && !focused &&
             androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 340
-        val frame = RoundedCornerShape(if (editing) 24.dp else 28.dp)
+        val frame = GregalChat.composerShape(editing)
         Column(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
+            Modifier.fillMaxWidth().padding(start = GregalChat.composerInset, end = GregalChat.composerInset, top = 6.dp, bottom = 8.dp)
                 .clip(frame).chatGlass(frost)
-                .background((if (LocalPal.current.dark) Color(0xFF202C2E) else SuperficieOpaca).copy(alpha = if (LocalPal.current.dark) .89f else .96f))
-                .border(1.dp, if (focused) ringColor.copy(alpha = .65f) else Ink.copy(alpha = .15f), frame)
+                .background(SuperficieOpaca.copy(alpha = .96f))
+                .border(1.dp, if (focused) ringColor.copy(alpha = .58f) else Ink.copy(alpha = .12f), frame)
                 .padding(start = if (hasTools) 4.dp else 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                 .onGloballyPositioned { bar.centre = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }
                 .testTag("vents-composer-bar"),
@@ -781,7 +778,7 @@ internal fun VentsComposer(
                                 modifier = Modifier.size(48.dp).clip(CircleShape),
                             ) {
                                 Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.Add, tr(lang, "app.mode.more"), tint = Ink, modifier = Modifier.size(22.dp))
+                                    Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_plus), tr(lang, "app.mode.more"), tint = Ink, modifier = Modifier.size(22.dp))
                                 }
                             }
                             GregalMenu(expanded = showPlus, onDismissRequest = { showPlus = false }) {
@@ -838,7 +835,7 @@ internal fun VentsComposer(
                     }
                     if (quickVoice && onVoiceTalk != null) {
                         if (dictate != null) IconButton(onClick = dictate, modifier = Modifier.size(44.dp)) {
-                            Icon(Icons.Rounded.Mic, voiceCopy(lang, "dictate"), tint = Muted, modifier = Modifier.size(22.dp))
+                            Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_mic), voiceCopy(lang, "dictate"), tint = Muted, modifier = Modifier.size(22.dp))
                         }
                         IconButton(onClick = onVoiceTalk, modifier = Modifier.size(GregalChat.send)
                             .clip(CircleShape).background(sendSurface).testTag("voice-talk")) {
@@ -872,7 +869,7 @@ internal fun VentsComposer(
                                     }
                                     1 -> if (dictate != null) IconButton(onClick = dictate,
                                         modifier = Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape).background(Ink.copy(alpha = .07f))) {
-                                        Icon(Icons.Rounded.Mic, voiceCopy(lang, "dictate"), tint = Ink, modifier = Modifier.size(21.dp))
+                                        Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_mic), voiceCopy(lang, "dictate"), tint = Ink, modifier = Modifier.size(21.dp))
                                     }
                                     else -> IconButton(onClick = ::submit, enabled = canSend,
                                         modifier = Modifier.testTag("vents-send").minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape)
@@ -921,7 +918,7 @@ internal fun GregalFloatingHeader(lang: String,
                     .heightIn(min = 48.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(androidx.compose.ui.res.painterResource(R.drawable.brisa_gregal), "Gregal",
                         tint = Ink, modifier = Modifier.width(62.dp).height(22.dp))
-                    Icon(Icons.Rounded.ExpandMore, null, tint = Muted, modifier = Modifier.size(18.dp))
+                    Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_chevron_down), null, tint = Muted, modifier = Modifier.size(18.dp))
                 }
             }
             if (onCode != null) Spacer(Modifier.width(48.dp))

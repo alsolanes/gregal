@@ -198,6 +198,8 @@ class OtaTest {
 
     @Test
     fun ventsSActualitzaDesDeGitHubIlaNormalNo() {
+        assertEquals("", androidOtaUrl("xyz.solanes.gregal.vents.lite"))
+        assertEquals("", androidOtaUrl("xyz.solanes.gregal.lite"))
         val vents = androidOtaUrl("xyz.solanes.gregal.vents")
         assertTrue(vents.startsWith("https://github.com/alsolanes/gregal/releases/latest/download/"))
         assertEquals(ANDROID_OTA_URL, androidOtaUrl("xyz.solanes.gregal"))

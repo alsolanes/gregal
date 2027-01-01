@@ -139,3 +139,15 @@ test('uploads fill only missing files in the matching draft', () => {
   assert.throws(() => lib.pendingAndroidAssets({ ...draft, isDraft: false }, tag, assets));
   assert.throws(() => lib.pendingAndroidAssets(draft, tag, [{ name: 'mobile.apk', sha256: 'cc' }]));
 });
+
+test('Gregal OTA retains old full downloads and adds optional native splits', () => {
+  const pkg = (name, abi) => ({ name, abi, sizeBytes: 123, sha256: 'a'.repeat(64) });
+  const apks = lib.ANDROID_APKS.map(({ abi }) => pkg('full-' + abi, abi));
+  const engines = apks.slice(1).map(a => pkg('engine-' + a.abi, a.abi));
+  const opts = { apks, versionCode: 424, versionName: '2.1.118-vents', baseUrl: 'https://example.org/' };
+  const manifest = lib.androidManifest({ ...opts, engines, client: pkg('client') });
+  assert.deepEqual(manifest.apks, lib.androidManifest(opts).apks);
+  assert.equal(manifest.client.downloadUrl, opts.baseUrl + 'client');
+  for (const e of engines) assert.equal(manifest.engines[e.abi].downloadUrl, opts.baseUrl + e.name);
+  assert.throws(() => lib.androidManifest({ ...opts, engines: engines.slice(1), client: pkg('client') }));
+});

@@ -47,7 +47,10 @@ const val ANDROID_OTA_URL_VENTS = "https://github.com/alsolanes/gregal/releases/
 
 /** El manifest OTA de l'app instal·lada; buit = sense actualitzacions. */
 fun androidOtaUrl(packageName: String): String =
-    if (packageName.endsWith(".vents")) ANDROID_OTA_URL_VENTS else ANDROID_OTA_URL
+    when {
+        packageName.endsWith(".vents") -> ANDROID_OTA_URL_VENTS
+        else -> ANDROID_OTA_URL
+    }
 const val UPDATE_CHANNEL_ID = "gregal_updates"
 const val UPDATE_NOTIF_ID = 4100
 const val UPDATE_NOTIF_CHECK_ID = 4101
@@ -207,14 +210,14 @@ fun fetchTextAbsolut(url: String, timeoutMs: Int = 10_000): String {
 }
 
 /** Caché del manifest: `{json}\n<epoch_ms>` — sense JSON a mitges. */
-fun llegeixCache(cacheDir: File, nowMs: Long, abis: List<String> = emptyList()): UpdateInfo? = try {
+fun llegeixCache(cacheDir: File, nowMs: Long, abis: List<String> = emptyList(), client: Boolean = false): UpdateInfo? = try {
     val f = File(cacheDir, CACHE_FILE)
     if (!f.exists()) null
     else if (nowMs - f.lastModified() > CACHE_MAX_AGE_MS) null
     else {
         val cos = f.readText()
         val tall = cos.lastIndexOf('\n')
-        if (tall <= 0) null else parseUpdateText(cos.substring(0, tall), abis)
+        if (tall <= 0) null else parseGregalUpdate(cos.substring(0, tall), abis, client)
     }
 } catch (_: Exception) { null }
 
@@ -236,14 +239,30 @@ fun baixaApk(
     manifestUrl: String,
     expectedSha256: String?,
     expectedSize: Long?,
+    engine: Boolean = false,
     onProgress: (Int) -> Unit,
 ): File? {
     if (!isTrustedDownloadUrl(manifestUrl, url)) return null
     if (expectedSize != null && (expectedSize <= 0 || expectedSize > MAX_APK_BYTES)) return null
     if (expectedSha256 != null && !expectedSha256.matches(Regex("[0-9a-fA-F]{64}"))) return null
-    val desti = File(context.cacheDir, "gregal-update.apk")
-    val part = File(context.cacheDir, "gregal-update.apk.part")
+    val desti = File(context.cacheDir, if (engine) "gregal-engine.apk" else "gregal-update.apk")
+    val part = File(desti.path + ".part")
     try {
+        if (expectedSha256 != null && desti.isFile && desti.length() == expectedSize) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            desti.inputStream().use { input ->
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    digest.update(buffer, 0, n)
+                }
+            }
+            if (digest.digest().joinToString("") { "%02x".format(it) }.equals(expectedSha256, true)) {
+                onProgress(100)
+                return desti
+            }
+        }
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15_000
         c.readTimeout = 60_000
@@ -275,7 +294,6 @@ fun baixaApk(
         if (part.length() >= MAX_APK_BYTES || part.length() <= 0) { part.delete(); return null }
         desti.delete()
         if (!part.renameTo(desti)) { part.delete(); return null }
-        desti.setReadable(true, false)
         onProgress(100)
         return desti
     } catch (_: Exception) {

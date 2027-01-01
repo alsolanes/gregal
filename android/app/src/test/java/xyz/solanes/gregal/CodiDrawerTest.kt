@@ -173,7 +173,12 @@ class CodiDrawerTest {
         val vm = vm()
         ui.setContent { MaterialTheme { PersistentModePill(vm, "code:new", "ca") } }
         fun mode() = vm.persistentChats.value.values.singleOrNull()
+        ui.onNodeWithText("Normal").assertDoesNotExist()
         ui.onNodeWithTag("persistent-mode").performClick()
+        ui.onNodeWithText("Normal").assertIsDisplayed()
+        ui.onNodeWithText("Respon al fil sense revisió extra.").assertIsDisplayed()
+        ui.onNodeWithText("Revisa la resposta al fil si queda temps.").assertIsDisplayed()
+        ui.onNodeWithText("Crea una tasca a Feina sense historial ni adjunts.").assertIsDisplayed()
         ui.runOnIdle { assertTrue(vm.persistentChats.value.isEmpty()) }
         ui.onNodeWithTag("choose-PERSISTENT").performClick()
         ui.runOnIdle { assertTrue(mode()?.inline == true) }
