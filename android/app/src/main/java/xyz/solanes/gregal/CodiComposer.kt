@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -86,7 +87,7 @@ internal fun CodiComposer(
     busy: Boolean,
     sending: Boolean,
     voiceAvailable: Boolean,
-    modePill: @Composable (chevron: Boolean) -> Unit,
+    modePill: (@Composable () -> Unit)?,
     modelMenu: @Composable (onClose: () -> Unit) -> Unit,
     showPlus: Boolean,
     onShowPlus: (Boolean) -> Unit,
@@ -226,7 +227,6 @@ internal fun CodiComposer(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(if (tier == 0) 6.dp else 4.dp),
                     ) {
-                        modePill(tier == 0)
                         CappedFontScale(1.3f) {
                             // Un sol mode, com els agents actuals: «Planifica primer» i
                             // el cadenat dels permisos (que inclou «Només lectura»).
@@ -254,23 +254,6 @@ internal fun CodiComposer(
                                 )
                             }
                         }
-                        val label = when (tier) {
-                            0 -> shortModelLabel(model, maxOf(96f, width))
-                            else -> modelFamily(model).ifBlank { shortModelLabel(model, 96f) }
-                        }
-                        Box {
-                            if (label.isBlank()) IconButton(
-                                onClick = { onShowModelMenu(true) },
-                                modifier = Modifier.testTag("model-pill").size(40.dp),
-                            ) {
-                                Icon(Icons.Rounded.Memory, tr(lang, if (lang == "en") "Choose model, $model" else "Tria el model, $model"),
-                                    tint = pal.muted, modifier = Modifier.size(20.dp))
-                            } else CodiPill(
-                                label, { onShowModelMenu(true) }, Modifier.testTag("model-pill"),
-                                describe = model, compact = true, chevron = tier == 0,
-                            )
-                            if (showModelMenu) modelMenu { onShowModelMenu(false) }
-                        }
                     }
                 }
                 ContextRing(st.usedTokens, st.contextWindow, lang)
@@ -280,6 +263,11 @@ internal fun CodiComposer(
                     onSend = onSend, onInterrupt = onInterrupt, onStop = onStop, onVoice = onVoice,
                 )
             }
+            ComposerSelectors(modePill, model, if (lang == "en") "Choose model, $model" else "Tria el model, $model",
+                "model-pill", true, { onShowModelMenu(true) }) {
+                if (showModelMenu) modelMenu { onShowModelMenu(false) }
+            }
+            Spacer(Modifier.height(6.dp))
         }
     }
     if (fullscreen) {

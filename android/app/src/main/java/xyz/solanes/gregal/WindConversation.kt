@@ -682,7 +682,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         val persistent = persistentAction(field.text, mode?.enabled == true)
         val mayRedirect = persistent == null && isBusy && canSend && !starting && redirect == null &&
             resolveMention(field.text, winds)?.let { it.id != wind.id } != true
-        PersistentHint(vm, persistentKey, lang)
+        PersistentHint(vm, persistentKey, lang, taskOnly = true)
         attachments.Status(lang)
         if (starting) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(24.dp), color = Sea)
@@ -701,6 +701,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             }),
             busy = busy.contains(wind.id), accent = accent, st = st,
             tempesta = tempestaOn, onTempesta = { vm.toggleTempesta() },
+            modeSelector = if (vm.conn.value.local) null else ({ PersistentModePill(vm, persistentKey, lang, Modifier.fillMaxWidth()) }),
             frost = frost, modelLabel = modelDisplayName(meta, modelRef).ifBlank { "Auto" },
             thinkOptions = levels, think = level.takeIf { it in levels } ?: "default",
             onThink = { thinking.set(it); level = it },

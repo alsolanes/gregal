@@ -1,8 +1,8 @@
 ---
 name: gregal-persistent
-description: persistent | /objectiu | /goal | icones del mode | mode selector icons | quin mode està actiu | which mode is active
+description: persistent | /objectiu | /goal | icones del mode | mode selector icons | quin mode està actiu | which mode is active|mode normal|normal mode
 ---
-A Codi desplega la icona del mode i tria Normal, Persistent o Objectiu. Als fils privats de Vents amb servidor toca la icona del peu del compositor per passar per Normal → Persistent → Objectiu → Normal; la icona canvia i el nom del mode actiu surt al tooltip (web) o al nom accessible (Android). També pots escriure /persistent per continuar al mateix fil amb historial, model, eines, skills i permisos habituals. Persistent comprova la resposta abans d’acabar si queda temps. No dona permisos nous. Canvia el mode sense redirigir el torn en curs. /normal torna al mode habitual sense cancel·lar feines.
+A Android amb servidor, toca «Normal» o el nom del mode actiu al peu del xat. Tria Normal, Persistent o Objectiu al menú. Obrir-lo no canvia el mode. Als grups només hi ha Normal i Objectiu. A Codi i als xats directes de Vents, toca el nom del model del costat per canviar-lo sense obrir el teclat. Al web, la icona del mode mostra el nom al tooltip. També pots escriure /persistent per continuar al mateix fil amb historial, model, eines, skills i permisos habituals. Persistent comprova la resposta abans d’acabar si queda temps. No dona permisos nous. Canvia el mode sense redirigir el torn en curs. /normal torna al mode habitual sense cancel·lar feines.
 
 Per treballar en segon pla, tria Objectiu amb el selector o escriu /objectiu o /goal tot sol. Cada missatge següent inicia una feina independent amb revisió per rondes, sense historial ni adjunts, de fins a 6.000 caràcters. A Codi treballa al projecte i a Vents redacta. Per veure les feines, obre Feina → Persistent a Android o toca l’indicador Persistent al web. Després d’un reinici, una redacció d’Objectiu sense límit de cost es pot reprendre una sola vegada en reconnectar si queden temps i rondes. Les feines amb eines requereixen represa manual.
 

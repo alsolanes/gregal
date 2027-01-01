@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -79,8 +81,9 @@ class CodiComposerLookTest {
                             hint = "Explica què vols fer…",
                             st = st, model = model, pendingImgs = pending, onRemoveImage = {},
                             busy = busy, sending = sending, voiceAvailable = voice,
-                            modePill = { chevron ->
-                                CodiPill(modeLabel, {}, Modifier.testTag("persistent-mode"), compact = true, chevron = chevron)
+                            modePill = {
+                                ComposerSelector(modeLabel, modeLabel, Icons.Rounded.ChatBubbleOutline,
+                                    Modifier.fillMaxWidth().testTag("persistent-mode")) {}
                             },
                             modelMenu = {}, showModelMenu = false, onShowModelMenu = {},
                             showPlus = false, onShowPlus = {},

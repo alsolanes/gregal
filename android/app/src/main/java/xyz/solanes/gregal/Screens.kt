@@ -687,6 +687,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     Text(tr(lang, "app.steer.hint"), color = Faint, fontSize = GregalSize.label,
                         modifier = Modifier.padding(start = 26.dp, bottom = 2.dp))
                 }
+                PersistentHint(vm, persistentKey, lang, taskOnly = true)
                 CodiComposer(
                     lang = lang, input = input, onInput = { setInput(it) },
                     hint = if (opening && st.project.isNotBlank()) {
@@ -695,7 +696,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     st = st, model = model, pendingImgs = pendingImgs,
                     onRemoveImage = { vm.removeImage(it) },
                     busy = busy, sending = sending, voiceAvailable = voiceOk,
-                    modePill = { chevron -> PersistentModePill(vm, persistentKey, lang, chevron = chevron) },
+                    modePill = if (vm.conn.value.local) null else ({ PersistentModePill(vm, persistentKey, lang, Modifier.fillMaxWidth()) }),
                     modelMenu = { onClose -> ModelMenu(vm, st, showModelMenu, onClose) },
                     showPlus = showPlus,
                     onShowPlus = { showPlus = it },

@@ -160,7 +160,7 @@ class VentsChatModelTest {
         assertTrue(parseInline("[docs](https://example.com/docs)").filterIsInstance<Seg.Link>().single().label == "docs")
     }
 
-    @Test fun `the model chip only appears while editing and opens the picker`() {
+    @Test fun `the model is always visible and opens the picker`() {
         var opened = 0
         val picked = androidx.compose.runtime.mutableStateOf(false)
         show {
@@ -168,9 +168,9 @@ class VentsChatModelTest {
             VentsComposer("ca", field, { field = it }, "Parla amb Xaloc…", canSend = field.text.isNotBlank(),
                 modelLabel = "Fake Pro", modelPicked = picked.value, onModel = { opened++ }) {}
         }
-        ui.onNodeWithTag("vents-model-chip").assertDoesNotExist()
+        ui.onNodeWithTag("vents-model-chip").assertExists()
         ui.onNodeWithTag("vents-composer-field").performClick()
-        ui.onNodeWithText("Auto").assertExists()
+        ui.onNodeWithText("Fake Pro").assertExists()
         picked.value = true
         ui.waitForIdle()
         ui.onNodeWithTag("vents-model-chip").performClick()
@@ -200,10 +200,10 @@ class VentsChatModelTest {
         ui.onNodeWithTag("vents-send").performClick()
         ui.waitForIdle()
         assertEquals("Comprova la web", sent)
-        ui.onNodeWithTag("vents-model-chip").assertDoesNotExist()
+        ui.onNodeWithTag("vents-model-chip").assertExists()
     }
 
-    @Test fun dismissingKeyboardHidesPickedModelWithoutLosingDraft() {
+    @Test fun dismissingKeyboardKeepsPickedModelAndDraft() {
         var keyboardOpen by mutableStateOf(false)
         show {
             CompositionLocalProvider(LocalKeyboardOpen provides keyboardOpen) {
@@ -213,14 +213,14 @@ class VentsChatModelTest {
         }
         val editor = ui.onNodeWithTag("vents-composer-field")
         val chip = ui.onNodeWithTag("vents-model-chip")
-        chip.assertDoesNotExist()
+        chip.assertExists()
         editor.performSemanticsAction(SemanticsActions.RequestFocus)
         keyboardOpen = true
         ui.waitForIdle()
         chip.assertExists()
         keyboardOpen = false
         ui.waitForIdle()
-        chip.assertDoesNotExist()
+        chip.assertExists()
         ui.onNodeWithText("Esborrany").assertExists()
         editor.performSemanticsAction(SemanticsActions.RequestFocus)
         ui.onNodeWithText("Fake Pro").assertExists()

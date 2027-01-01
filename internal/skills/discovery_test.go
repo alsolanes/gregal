@@ -232,6 +232,14 @@ func TestPersistentWindDiscovery(t *testing.T) {
 	}
 }
 
+func TestAndroidModeMenu(t *testing.T) {
+	for _, q := range []string{"Com canvio el mode normal a Android?", "How do I change normal mode?"} {
+		if !strings.Contains(ProductBrief(q), "Obrir-lo no canvia el mode") {
+			t.Error(q)
+		}
+	}
+}
+
 func TestModeIconDiscovery(t *testing.T) {
 	for _, q := range []string{"Quina icona em diu quin mode està actiu als Vents?", "Which mode is active in the composer icons?"} {
 		b := ProductBrief(q)
