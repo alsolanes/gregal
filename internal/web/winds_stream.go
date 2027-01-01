@@ -240,22 +240,27 @@ func windSystemBlocks(s *Server, wind companion.Wind, msg string, previous []llm
 	if light {
 		product = skills.ChatProductBrief
 	}
-	// El que el vent aprèn en segon pla (coneixement, memòria, habilitats,
-	// lliçons) queda congelat durant la conversa (winds_notes_snap.go): el
-	// que aprèn d'aquest fil ja és al fil, i canviar el system a cada torn
-	// obligava a tornar a processar l'historial sencer.
-	// La memòria de la persona, la feina en curs i el calaix també: abans
-	// anaven dins del primer bloc o al mig, i el prefix reaprofitable es
-	// trencava a cada torn (mesurat: només un 10% de la primera crida de cada
-	// torn sortia de la memòria cau del proveïdor).
-	notes := s.frozenWindNotes(wind.ID, windConversationKey(previous, msg), map[string]string{
-		"about":  companion.WindUserMemory(s.personalMemory()),
+	// Freeze workspace hints, never a turn's search results. Keep full
+	// snapshots separate so changing modes cannot restore omitted notes.
+	fresh := map[string]string{
 		"work":   companion.WindWorkContext(s.projectName(), s.windGoalTitles(), s.lastSessionDigest()),
 		"drawer": s.windCalaixBrief(wind),
-		"brain":  s.windKnowledgeBrief(wind.ID),
-		"memory": s.windMemorySystem(wind.ID),
 		"skills": s.windSkillIndex(wind.ID, !light),
-	})
+	}
+	var about, recall string
+	conv := windConversationKey(previous, msg)
+	if light {
+		conv += "/chat"
+		about, recall = s.chatRecall(wind.ID, msg, previous)
+	} else {
+		fresh["about"] = companion.WindUserMemory(s.personalMemory())
+		fresh["brain"] = s.windKnowledgeBrief(wind.ID)
+		fresh["memory"] = s.windMemorySystem(wind.ID)
+	}
+	notes := s.frozenWindNotes(wind.ID, conv, fresh)
+	if !light {
+		about = notes["about"]
+	}
 	// Primer el que no canvia (instruccions), després el que canvia poc
 	// (connexions, poders, fitxes, equip, regles, carpeta) i al final el que
 	// canvia amb l’ús, congelat per conversa. Al xat, les guies específiques
@@ -279,12 +284,15 @@ func windSystemBlocks(s *Server, wind companion.Wind, msg string, previous []llm
 		{"rules", s.windRulesBrief()},
 		{"projects", windProjectesBrief(ws)},
 		{"work", notes["work"]},
-		{"about", notes["about"]},
+		{"about", about},
 		{"drawer", notes["drawer"]},
 		{"brain", notes["brain"]},
 		{"memory", notes["memory"]},
 		{"skills", notes["skills"]},
 		{"product", product(msg)},
+	}
+	if recall != "" {
+		blocks = append(blocks, promptBlock{"recall", recall})
 	}
 	if compact {
 		// Compact models and ordinary chats omit the large documents
@@ -686,6 +694,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		if light {
 			var menu windChatMenu
 			blocks, menu = windChatBlocks(blocks, msg, previous)
+			menu.windID = wind.ID
 			ctx = context.WithValue(ctx, windChatMenuKey{}, menu)
 		}
 		sysBlocks, convCtx := splitWindContext(blocks)
@@ -698,7 +707,8 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		}
 		recordPromptStats(wind.ID, sysBlocks)
 		brief := windBriefFromSystem(joinPromptBlocks(blocks), previous, msg)
-		prompt := windTurnMessagesCtx(system, convCtx, previous, msg, turnStart, windHistoryRoom(s.cfg, logRole))
+		turns := windPromptHistory(previous, windHistoryRoom(s.cfg, logRole), light)
+		prompt := withWindContext(windMessagesWithHistory(system, turns, previous, msg, turnStart), convCtx)
 		setTurnLanguage(ctx, &prompt[len(prompt)-1], msg)
 		if task {
 			if n := len(prompt); n > 0 && prompt[n-1].Role == "user" {

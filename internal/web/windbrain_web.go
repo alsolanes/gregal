@@ -85,7 +85,22 @@ func (s *Server) windKnowledgeBrief(windID string) string {
 // windKnowledgeTool respon la crida que obre aquestes notes.
 func (s *Server) windKnowledgeTool(ctx context.Context, name, args string) (string, bool) {
 	var a struct{ Name, Action string }
-	if name != "skill" || json.Unmarshal([]byte(args), &a) != nil || (strings.EqualFold(a.Action, "save") || strings.EqualFold(a.Action, "search")) || a.Name != windKnowledgeSkill {
+	if name != "skill" || json.Unmarshal([]byte(args), &a) != nil || (strings.EqualFold(a.Action, "save") || strings.EqualFold(a.Action, "search")) {
+		return "", false
+	}
+	if a.Name == "saved-profile" && (a.Action == "" || strings.EqualFold(a.Action, "read")) {
+		menu, ok := ctx.Value(windChatMenuKey{}).(windChatMenu)
+		if !ok || menu.windID == "" || menu.windID != s.windOfTurn(ctx) {
+			return "", false
+		}
+		var out strings.Builder
+		out.WriteString("Saved background, oldest first within each source:\n")
+		for _, fact := range s.chatProfile(menu.windID) {
+			out.WriteString(fact.source + ": " + fact.text + "\n")
+		}
+		return out.String(), true
+	}
+	if a.Name != windKnowledgeSkill {
 		return "", false
 	}
 	brain := s.currentBrain(s.windOfTurn(ctx))

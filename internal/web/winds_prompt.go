@@ -92,14 +92,19 @@ func windHistoryRoom(cfg *config.Config, r config.Role) int {
 //     retalla de cop windTurnsCutStep missatges i es queda quiet fins que hi
 //     torna a passar (windTurnsStart).
 func windChatTurns(previous []llm.Message, room int) []llm.Message {
+	return windPromptHistory(previous, room, false)
+}
+
+func windPromptHistory(previous []llm.Message, room int, keepDecisions bool) []llm.Message {
 	room = min(max(room, windTurnsMinChars), windTurnsMaxChars)
 	type cand struct {
-		m    llm.Message
-		text string
+		index int
+		m     llm.Message
+		text  string
 	}
 	var all []cand
 	var work string
-	for _, m := range previous {
+	for i, m := range previous {
 		if m.Role == "assistant" {
 			work += windWorkNote(m.Work)
 		}
@@ -110,7 +115,7 @@ func windChatTurns(previous []llm.Message, room int) []llm.Message {
 		if m.Role == "user" {
 			text, work = work+text, ""
 		}
-		all = append(all, cand{m, text})
+		all = append(all, cand{i, m, text})
 	}
 	// Inici natural: els més recents que caben (com a mínim l'últim).
 	start, total := len(all), 0
@@ -137,6 +142,11 @@ func windChatTurns(previous []llm.Message, room int) []llm.Message {
 	}
 	if len(out) > 0 && out[0].Role == "assistant" {
 		out = append([]llm.Message{{Role: "user", Content: "(earlier conversation)"}}, out...)
+	}
+	if keepDecisions && start > 0 {
+		if decisions := earlierDecisions(previous[:all[start].index]); decisions != "" {
+			out[0].Content = decisions + out[0].Content
+		}
 	}
 	return out
 }
@@ -292,10 +302,13 @@ func windTurnMessages(system string, previous []llm.Message, msg string) []llm.M
 // windTurnMessagesAt és windTurnMessages amb l'hora del torn: la mateixa amb
 // què es desa el missatge (Ts), perquè al torn següent torni idèntic.
 func windTurnMessagesAt(system string, previous []llm.Message, msg string, now time.Time, room int) []llm.Message {
+	return windMessagesWithHistory(system, windChatTurns(previous, room), previous, msg, now)
+}
+
+func windMessagesWithHistory(system string, turns, previous []llm.Message, msg string, now time.Time) []llm.Message {
 	msgs := []llm.Message{{Role: "system", Content: system}}
 	msg += windTurnTag(now, msg)
 	msg = windWorkSinceUser(previous) + msg
-	turns := windChatTurns(previous, room)
 	if n := len(turns); n > 0 && turns[n-1].Role == "user" {
 		turns[n-1].Content += "\n\n" + msg
 		return append(msgs, turns...)

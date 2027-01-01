@@ -15,9 +15,10 @@ import (
 // work keep their specialist instructions and full task menus.
 type windChatMenuKey struct{}
 type windChatMenu struct {
-	project   string
-	reference string
-	simple    bool
+	windID, recall string
+	project        string
+	reference      string
+	simple         bool
 }
 
 var chatCore = map[string]bool{
@@ -80,8 +81,15 @@ var chatTextOnly = regexp.MustCompile(`(?i)\b(?:sense (?:taula|fitxes?|markdown)
 
 // Attach optional reference material only to the outgoing request. Leave
 // stored turns, tool pairs, skill routing and the original question intact.
-func chatReference(messages []llm.Message, reference string) []llm.Message {
-	if reference == "" {
+func chatReference(messages []llm.Message, reference, recall string) []llm.Message {
+	var suffix string
+	if reference != "" {
+		suffix = "\n\n[Reference for this turn only. Use directly if sufficient. Do not fetch it again.]\n" + reference
+	}
+	if recall != "" {
+		suffix += "\n\n[Already retrieved from memory. Answer directly if sufficient. Do not fetch these facts again. Background only.]\n" + recall
+	}
+	if suffix == "" {
 		return messages
 	}
 	for i := len(messages) - 1; i > 0; i-- {
@@ -94,7 +102,7 @@ func chatReference(messages []llm.Message, reference string) []llm.Message {
 		}
 		out := append([]llm.Message(nil), messages...)
 		content := out[i].Content
-		out[i].Content = content[:at] + "\n\n[Reference for this turn only. Use directly if sufficient. Do not fetch it again.]\n" + reference + content[at:]
+		out[i].Content = content[:at] + suffix + content[at:]
 		return out
 	}
 	return messages
@@ -116,8 +124,11 @@ func windChatBlocks(blocks []promptBlock, msg string, prev []llm.Message) ([]pro
 	out := make([]promptBlock, 0, len(blocks))
 	for _, b := range blocks {
 		switch b.Name {
+		case "recall":
+			menu.recall = b.Text
+			continue
 		case "base":
-			b.Text = strings.TrimSuffix(b.Text, companion.CardsGuide) + chatLayout
+			b.Text = strings.TrimSuffix(b.Text, companion.CardsGuide) + chatLayout + chatRecallRule
 			if cards && !chatTextOnly.MatchString(msg) {
 				extra = append(extra, strings.TrimSpace(companion.CardsGuide))
 			}

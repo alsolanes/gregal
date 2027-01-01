@@ -6,6 +6,14 @@ import (
 	"testing"
 )
 
+func TestChatRecallGuide(t *testing.T) {
+	for _, q := range []string{"Com funciona la memòria selectiva?", "How does selective memory work?"} {
+		if !strings.Contains(ProductBrief(q), "gregal-memoria-selectiva:") {
+			t.Error(q)
+		}
+	}
+}
+
 func TestChatAvatarGuide(t *testing.T) {
 	for _, q := range []string{"Per què l’avatar del xat sembla quiet?", "Why is the chat avatar still?", "On és el selector de model?"} {
 		if !strings.Contains(ProductBrief(q), "gregal-equip:") {

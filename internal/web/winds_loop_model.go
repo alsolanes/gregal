@@ -184,7 +184,7 @@ func (m *windLoopModel) request(ctx context.Context, history []llm.Message, fina
 	var calls []llm.ToolCall
 	var err error
 	if menu, ok := ctx.Value(windChatMenuKey{}).(windChatMenu); ok {
-		messages = chatReference(messages, menu.reference)
+		messages = chatReference(messages, menu.reference, menu.recall)
 	}
 	messages = applyReplyLanguage(ctx, messages)
 	var onToken func(string)

@@ -150,7 +150,7 @@ func TestChatPrefixAcrossLanguagesAndReferences(t *testing.T) {
 		prompt := windTurnMessagesCtx(joinPromptBlocks(sys), notes, saved, tc.q, at, 0)
 		last := &prompt[len(prompt)-1]
 		setTurnLanguage(ctx, last, tc.q)
-		sent := applyReplyLanguage(ctx, chatReference(prompt, menu.reference))
+		sent := applyReplyLanguage(ctx, chatReference(prompt, menu.reference, menu.recall))
 		if !messagesPrefix(prev, sent) || sent[0].Content != prompt[0].Content {
 			t.Fatalf("prefix changed at turn %d", i)
 		}
