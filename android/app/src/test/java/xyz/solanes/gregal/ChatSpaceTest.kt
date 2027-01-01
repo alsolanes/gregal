@@ -76,7 +76,7 @@ class ChatSpaceTest {
 
     // --- Codi: sense la pastilla d'autonomia total ---
 
-    @Test fun `a Codi l'autonomia total no fa pastilla sobre el camp, la diu la del permis`() {
+    @Test fun `a Codi el permís autònom es mostra amb una icona i conserva la descripció`() {
         val vm = vm()
         vm.put("_msgs", conversa)
         val st = ServerState(mode = "act", access = "full", autoReview = true)
@@ -84,9 +84,9 @@ class ChatSpaceTest {
         show { ChatScreen(vm) {} }
         ui.onNodeWithText(tr("ca", "app.perm.full")).assertDoesNotExist()
         ui.onNodeWithText(tr("ca", "prefs.reviewer")).assertDoesNotExist()
-        // El compositor té sempre les dues files: el permís hi és, curt, en una pastilla.
+        // El permís té una icona a la fila de controls, sense cap etiqueta visible.
         ui.onNodeWithTag("chat-composer-controls").assertExists()
-        ui.onNodeWithText(tr("ca", "app.perm.short.full"), useUnmergedTree = true).assertExists()
+        ui.onNodeWithText(tr("ca", "app.perm.short.full"), useUnmergedTree = true).assertDoesNotExist()
         // I sencer (amb el revisor) per a qui no hi veu, a un toc del diàleg.
         ui.onNodeWithContentDescription(permButtonLabel("ca", st)).assertExists()
         assertTrue(permButtonLabel("ca", st).contains(tr("ca", "app.perm.full")))

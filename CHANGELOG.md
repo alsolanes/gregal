@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.120 - 2027-01-01 - Xat més compacte i millores de Codi per a projectes diversos
+
+- A Android, els controls del xat comparteixen una sola fila. Toca la icona del mode o dels permisos per obrir el selector.
+- A Codi, la petició i les dependències del projecte determinen l’abast del canvi. Si tornes a intentar una tasca al mateix xat, Gregal recupera l’objectiu i comprova què queda pendent.
+- El motor escurça les cerques llargues, conserva els diagnòstics durant la reducció anticipada del context i demana comandes més curtes si el model esgota un límit de sortida alt.
+
 ## v2.1.119 - 2027-01-01 - Torns de Codi més àgils i represa des del resum
 
 - A Codi, Gregal prioritza el client des d’on demanes un canvi si no indiques la plataforma i evita repetir lectures que ja té al context.

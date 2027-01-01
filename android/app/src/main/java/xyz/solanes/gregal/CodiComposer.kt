@@ -4,9 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,15 +17,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -51,7 +50,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -69,9 +67,8 @@ import androidx.compose.ui.window.DialogProperties
  *
  * El camp creix amb el text (fins a vuit línies) i la targeta s'encongeix o
  * s'estira suaument quan hi ha adjunts o diverses línies. Els controls van
- * en una fila pròpia, amb les pastilles en un carril horitzontal perquè en un
- * mòbil estret cap no quedi tallada fora de la pantalla; el «+» i el botó
- * d'enviar/aturar sempre queden fixos als extrems.
+ * en una fila sota el text. El nom del model s’adapta a l’espai lliure
+ * entre les icones de l’esquerra i la bombeta i el botó d’enviar.
  */
 @Composable
 internal fun CodiComposer(
@@ -168,6 +165,16 @@ internal fun CodiComposer(
                         }
                     },
                 )
+                ContextRing(st.usedTokens, st.contextWindow, lang, Modifier.align(Alignment.CenterVertically))
+                if (uiModeOf(st.mode) == "plan") {
+                    IconButton(onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onPickMode(planFirstTarget(st.mode))
+                    }, enabled = !sending, modifier = Modifier.size(44.dp).testTag("plan-first")) {
+                        Icon(Icons.Rounded.Checklist, tr(lang, "app.mode.planFirst") + " · " + tr(lang, "app.mode.planFirstHelp"),
+                            tint = pal.sea, modifier = Modifier.size(20.dp))
+                    }
+                }
                 if (input.length > 36 || '\n' in input) {
                     IconButton(
                         onClick = { fullscreen = true },
@@ -215,63 +222,35 @@ internal fun CodiComposer(
                         onMode = onPickMode,
                     )
                 }
-                Spacer(Modifier.width(2.dp))
-                BoxWithConstraints(Modifier.weight(1f)) {
-                    val width = maxWidth.value / LocalDensity.current.fontScale
-                    // Tres densitats segons l'espai: amb xivat, sense xivat i
-                    // el permís només amb el cadenat. Així cap pastilla no queda
-                    // tallada a mig text en un mòbil estret.
-                    val tier = when { width >= 365f -> 0; width >= 238f -> 1; width >= 205f -> 2; else -> 3 }
-                    Row(
-                        Modifier.fillMaxWidth().testTag("composer-tools"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(if (tier == 0) 6.dp else 4.dp),
-                    ) {
-                        CappedFontScale(1.3f) {
-                            // Un sol mode, com els agents actuals: «Planifica primer» i
-                            // el cadenat dels permisos (que inclou «Només lectura»).
-                            val readOnly = uiModeOf(st.mode) == "chat"
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                val permText = when (tier) {
-                                    0, 1 -> permPillLabel(lang, st.mode, st.access)
-                                    2 -> permTinyLabel(lang, st.mode, st.access)
-                                    else -> ""
-                                }
-                                CodiPill(
-                                    permText, onOpenPermissions,
-                                    Modifier.testTag("perm-button"),
-                                    icon = if (st.access == "full" && !readOnly) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-                                    tint = if (readOnly) pal.sea else if (st.access == "full" || st.autoReview) pal.sand else pal.muted,
-                                    enabled = !sending, describe = permButtonLabel(lang, st),
-                                    chevron = tier == 0, iconOnly = tier == 3,
-                                )
-                                if (!readOnly && uiModeOf(st.mode) == "plan") PlanFirstToggle(
-                                    on = true, enabled = !sending, lang = lang,
-                                    onToggle = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onPickMode(planFirstTarget(st.mode))
-                                    },
-                                )
-                            }
-                        }
-                    }
+                val readOnly = uiModeOf(st.mode) == "chat"
+                val full = !readOnly && st.access == "full"
+                IconButton(onClick = onOpenPermissions, enabled = !sending,
+                    modifier = Modifier.size(48.dp).testTag("perm-button")) {
+                    Icon(when {
+                        readOnly -> Icons.Rounded.Visibility
+                        full -> Icons.Rounded.LockOpen
+                        st.access == "edits" -> Icons.Rounded.Edit
+                        else -> Icons.Rounded.Lock
+                    }, permButtonLabel(lang, st), modifier = Modifier.size(20.dp),
+                        tint = when {
+                            readOnly -> pal.sea
+                            full || st.autoReview -> pal.sand
+                            else -> pal.muted
+                        })
                 }
-                ContextRing(st.usedTokens, st.contextWindow, lang)
-                Spacer(Modifier.width(2.dp))
+                ComposerSelectors(modePill, model, if (lang == "en") "Choose model, $model" else "Tria el model, $model",
+                    "model-pill", true, { onShowModelMenu(true) },
+                    thinking = if (st.thinkOptions.isEmpty()) null else ({
+                        ThinkingButton(lang, st.think.ifEmpty { "default" }, st.thinkOptions, pal.sea, onThink)
+                    }),
+                ) {
+                    if (showModelMenu) modelMenu { onShowModelMenu(false) }
+                }
                 SendStopButton(
                     busy = busy, canSend = input.isNotBlank(), voice = voiceAvailable, lang = lang,
                     onSend = onSend, onInterrupt = onInterrupt, onStop = onStop, onVoice = onVoice,
                 )
             }
-            ComposerSelectors(modePill, model, if (lang == "en") "Choose model, $model" else "Tria el model, $model",
-                "model-pill", true, { onShowModelMenu(true) },
-                thinking = if (st.thinkOptions.isEmpty()) null else ({
-                    ThinkingButton(lang, st.think.ifEmpty { "default" }, st.thinkOptions, pal.sea, onThink)
-                }),
-            ) {
-                if (showModelMenu) modelMenu { onShowModelMenu(false) }
-            }
-            Spacer(Modifier.height(6.dp))
         }
     }
     if (fullscreen) {

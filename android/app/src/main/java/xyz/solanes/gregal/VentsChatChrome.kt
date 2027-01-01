@@ -729,9 +729,11 @@ internal fun VentsComposer(
             onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length)))
         }
         val bulb = thinkOptions.isNotEmpty() && onThink != null
+        val selectors = modeSelector != null || onModel != null || bulb
+        val stacked = editing || selectors
         val quickVoice = onVoiceTalk != null && !busy && field.text.isBlank() && !editing && !focused &&
             androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 340
-        val frame = GregalChat.composerShape(editing)
+        val frame = GregalChat.composerShape(stacked)
         Column(
             Modifier.fillMaxWidth().padding(start = GregalChat.composerInset, end = GregalChat.composerInset, top = 6.dp, bottom = 8.dp)
                 .clip(frame).chatGlass(frost)
@@ -743,12 +745,13 @@ internal fun VentsComposer(
         ) {
             Box(Modifier.fillMaxWidth()) {
                 // Mantén el mateix camp quan canvia el focus i deixa les accions sota l'esborrany.
+                val canExpand = editing && tallScreen && field.text.isNotBlank() && (multiline || expandedDraft)
                 val left = if (hasTools) 52.dp else 0.dp
                 Box(Modifier.fillMaxWidth()
-                        .padding(start = if (editing && hasTools) 12.dp else left,
-                            end = if (editing) 12.dp else (if (quickVoice) 100.dp else 52.dp), top = if (editing) 8.dp else 0.dp,
-                            bottom = if (editing) 48.dp else 0.dp)
-                        .heightIn(min = if (editing) 34.dp else 48.dp), contentAlignment = Alignment.CenterStart) {
+                        .padding(start = if (stacked && hasTools) 12.dp else left,
+                            end = if (canExpand) 48.dp else if (stacked) 12.dp else (if (quickVoice) 100.dp else 52.dp), top = if (stacked) 8.dp else 0.dp,
+                            bottom = if (stacked) 48.dp else 0.dp)
+                        .heightIn(min = if (stacked) 34.dp else 48.dp), contentAlignment = Alignment.CenterStart) {
                     // La pista va dins del camp (decorationBox): així el camp i la pista són un sol node.
                     BasicTextField(
                         value = field, onValueChange = { onChange(ImageRefs.guard(field, it)) },
@@ -769,8 +772,18 @@ internal fun VentsComposer(
                         },
                     )
                 }
-                Row(Modifier.fillMaxWidth().align(Alignment.BottomCenter),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (canExpand) {
+                    IconButton(onClick = { expandedDraft = !expandedDraft },
+                        modifier = Modifier.align(Alignment.TopEnd).size(40.dp).testTag("vents-draft-expand")) {
+                        val description = if (lang == "en") {
+                            if (expandedDraft) "Collapse editor" else "Expand editor"
+                        } else if (expandedDraft) "Redueix el camp de text" else "Amplia el camp de text"
+                        Icon(if (expandedDraft) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull,
+                            description, tint = Muted, modifier = Modifier.size(18.dp))
+                    }
+                }
+                Row(Modifier.fillMaxWidth().align(Alignment.BottomCenter).testTag("vents-composer-controls"),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (selectors) 0.dp else 4.dp)) {
                     if (hasTools) {
                         Box {
                             IconButton(
@@ -803,43 +816,34 @@ internal fun VentsComposer(
                             }
                         }
                     }
+                    if (selectors) {
+                        ComposerSelectors(modeSelector, modelLabel,
+                            tr(lang, if (modelPicked) "app.vents.chatModelPicked" else "app.vents.chatModelDefault", modelLabel),
+                            "vents-model-chip", modelPicked, onModel,
+                            thinking = if (thinkOptions.isEmpty() || onThink == null) null else ({
+                                ThinkingButton(lang, think, thinkOptions, windNameColor(ringColor, Ink), onThink, onEditThinking)
+                            }),
+                        )
+                    }
                     if (redirect != null) {
-                        BoxWithConstraints(Modifier.weight(1f).height(48.dp), contentAlignment = Alignment.CenterStart) {
-                            val label = if (lang == "en") "Redirect now" else "Redirigeix ara"
-                            val width = maxWidth.value / androidx.compose.ui.platform.LocalDensity.current.fontScale
-                            val tint = windNameColor(ringColor, Ink)
-                            TextButton(onClick = {
-                                redirect()
-                                keyboard?.hide()
-                                focusManager.clearFocus()
-                            }, colors = ButtonDefaults.textButtonColors(contentColor = tint,
-                                containerColor = androidx.compose.ui.graphics.lerp(SuperficieAlta, ringColor, .10f)),
-                                contentPadding = PaddingValues(horizontal = 10.dp),
-                                modifier = Modifier.heightIn(min = 40.dp).testTag("wind-redirect")
-                                    .semantics { contentDescription = label }) {
-                                if (width < 108) Icon(Icons.Rounded.AltRoute, null, modifier = Modifier.size(20.dp))
-                                else Text(if (width > 128) label else if (lang == "en") "Redirect" else "Redirigeix",
-                                    fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    } else Spacer(Modifier.weight(1f))
-                    if (editing && tallScreen && field.text.isNotBlank() && (multiline || expandedDraft)) {
-                        IconButton(onClick = { expandedDraft = !expandedDraft },
-                            modifier = Modifier.size(48.dp).testTag("vents-draft-expand")) {
-                            val description = if (lang == "en") {
-                                if (expandedDraft) "Collapse editor" else "Expand editor"
-                            } else if (expandedDraft) "Redueix el camp de text" else "Amplia el camp de text"
-                            Icon(if (expandedDraft) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull,
-                                description, tint = Muted, modifier = Modifier.size(18.dp))
+                        val label = if (lang == "en") "Redirect now" else "Redirigeix ara"
+                        IconButton(onClick = {
+                            redirect()
+                            keyboard?.hide()
+                            focusManager.clearFocus()
+                        }, modifier = Modifier.size(48.dp).testTag("wind-redirect")) {
+                            Icon(Icons.Rounded.AltRoute, label, tint = windNameColor(ringColor, Ink), modifier = Modifier.size(21.dp))
                         }
                     }
+                    if (!selectors) Spacer(Modifier.weight(1f))
                     if (quickVoice && onVoiceTalk != null) {
                         if (dictate != null) IconButton(onClick = dictate, modifier = Modifier.size(44.dp)) {
                             Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_mic), voiceCopy(lang, "dictate"), tint = Muted, modifier = Modifier.size(22.dp))
                         }
-                        IconButton(onClick = onVoiceTalk, modifier = Modifier.size(GregalChat.send)
-                            .clip(CircleShape).background(sendSurface).testTag("voice-talk")) {
-                            Icon(Icons.Rounded.GraphicEq, voiceTalkCopy(lang, "talk"), tint = sendInk, modifier = Modifier.size(23.dp))
+                        IconButton(onClick = onVoiceTalk, modifier = Modifier.size(48.dp).testTag("voice-talk")) {
+                            Box(Modifier.size(36.dp).clip(CircleShape).background(sendSurface), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.GraphicEq, voiceTalkCopy(lang, "talk"), tint = sendInk, modifier = Modifier.size(21.dp))
+                            }
                         }
                     } else {
                         // Mentre el vent treballa: amb text, enviar (el missatge entra
@@ -883,15 +887,6 @@ internal fun VentsComposer(
                         }
                     }
                 }
-            }
-            if (modeSelector != null || onModel != null || bulb) {
-                ComposerSelectors(modeSelector, modelLabel,
-                    tr(lang, if (modelPicked) "app.vents.chatModelPicked" else "app.vents.chatModelDefault", modelLabel),
-                    "vents-model-chip", modelPicked, onModel,
-                    thinking = if (thinkOptions.isEmpty() || onThink == null) null else ({
-                        ThinkingButton(lang, think, thinkOptions, windNameColor(ringColor, Ink), onThink, onEditThinking)
-                    }),
-                )
             }
         }
     }

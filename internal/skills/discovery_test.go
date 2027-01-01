@@ -671,3 +671,11 @@ func TestPartialTurnGuide(t *testing.T) {
 		}
 	}
 }
+
+func TestComposerModeIcons(t *testing.T) {
+	for _, q := range []string{"On són les icones del mode al xat?", "Where are the mode selector icons?"} {
+		if got := ProductBrief(q); !strings.Contains(got, "gregal-persistent:") || !strings.Contains(got, "una fila") {
+			t.Error(q)
+		}
+	}
+}
