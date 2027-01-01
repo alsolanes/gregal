@@ -150,6 +150,10 @@ func pruneAmbHisteresi(hist []llm.Message, fits, baix func([]llm.Message) bool) 
 }
 
 func pruneToolOutputs(hist []llm.Message, keepRecent int) ([]llm.Message, int) {
+	return pruneToolOutputsIf(hist, keepRecent, func(llm.Message) bool { return true })
+}
+
+func pruneToolOutputsIf(hist []llm.Message, keepRecent int, eligible func(llm.Message) bool) ([]llm.Message, int) {
 	out := append([]llm.Message(nil), hist...)
 	crides := map[string]llm.ToolCall{}
 	for _, m := range out {
@@ -164,7 +168,7 @@ func pruneToolOutputs(hist []llm.Message, keepRecent int) ([]llm.Message, int) {
 			continue
 		}
 		recents++
-		if recents <= keepRecent {
+		if recents <= keepRecent || !eligible(out[i]) {
 			continue
 		}
 		tocat := false

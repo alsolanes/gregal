@@ -175,10 +175,6 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 	respondreAl := 0
 	var scoutResults chan string
 	var scoutBrief string
-	android, _ := runCtx.Value(androidClientKey{}).(bool)
-	if hint := agent.FocusHint(mode, task, android); hint != "" && len(convo) > 0 && convo[len(convo)-1].Role == "user" {
-		convo[len(convo)-1].Content += "\n\n[" + hint + "]"
-	}
 	scout := agent.ScoutWantedIn(&delegateCfg, mode, task, workspace)
 	if scout {
 		if !s.scoutEnParallel(&delegateCfg, mode) {
@@ -896,5 +892,3 @@ func toolResultImage(name string, imgs []string) string {
 	}
 	return img
 }
-
-type androidClientKey struct{}

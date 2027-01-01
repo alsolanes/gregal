@@ -481,3 +481,14 @@ func TestPasQueRaonaTeEspaiPerPensar(t *testing.T) {
 		t.Fatalf("el rebuig s'ha de recordar: max_tokens = %d", got)
 	}
 }
+
+func TestLargeShellRetryDoesNotDouble(t *testing.T) {
+	prompt, budget := reintent(&LengthError{}, "bash", 16384, 0)
+	if budget != 16384 || !strings.Contains(prompt, "one short command") {
+		t.Fatal(prompt, budget)
+	}
+	_, budget = reintent(&LengthError{}, "write", 4096, 0)
+	if budget != 8192 {
+		t.Fatal("file retry", budget)
+	}
+}

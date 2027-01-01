@@ -63,7 +63,7 @@ func (t *Torn) Interjeccio(text string) bool {
 	}
 	// La instrucció nova pot demanar que es repeteixi una comprovació.
 	t.doom = DoomTracker{}
-	t.focus = discovery{enabled: t.focus.enabled}
+	t.focus = discovery{enabled: t.focus.enabled, allowRepeat: !scoutImplementar.MatchString(text)}
 	t.guies = append(t.guies, GuiaInterjeccio(text))
 	return true
 }

@@ -6,19 +6,20 @@ import (
 	"testing"
 )
 
-func TestFocusIntent(t *testing.T) {
-	task := "Agafa la última versió i fes que al codi hi hagi un + al costat del nom de projecte per crear una nova sessió"
-	if !strings.Contains(FocusHint(ModeAutonomous, task, true), "Android") || strings.Contains(FocusHint(ModeCode, task, false), "Android") {
-		t.Fatal("client")
+func TestFocusProjectScope(t *testing.T) {
+	for _, task := range []string{"C++ parser crash", "Canvia totes les icones del web i el mòbil", "Migrate the storage layer", "Investigate duplicate invoices without editing", "Falla el backend"} {
+		for _, mode := range []string{ModeCode, ModeAutonomous, ModeDebug} {
+			tn := NouTorn(OpcionsTorn{Mode: mode, Tasca: task, SysPrompt: func() string { return "base" }})
+			h := tn.o.SysPrompt()
+			if !strings.Contains(h, "dependencies") || strings.Contains(h, "Android") || strings.Contains(h, "edit now") {
+				t.Fatal(mode, task, h)
+			}
+		}
 	}
-	if FocusHint(ModeCode, "Mou el botó", true) == "" {
-		t.Fatal("accented control")
-	}
-	if FocusHint(ModeInspect, task, true) != "" || FocusHint(ModeCode, "On és el botó?", true) != "" {
-		t.Fatal("inspection")
-	}
-	if !strings.Contains(FocusHint(ModeCode, "Continua des del resum anterior.", true), "handoff") {
-		t.Fatal("resume")
+	for _, mode := range []string{ModeChat, ModeInspect, ModePlan} {
+		if NouTorn(OpcionsTorn{Mode: mode}).focus.enabled {
+			t.Fatal(mode)
+		}
 	}
 }
 func TestFocusReuse(t *testing.T) {
@@ -71,5 +72,105 @@ func TestFocusAndroidVisualEvidence(t *testing.T) {
 	guide := GuiaVisual([]string{"android/app/src/main/View.kt"})
 	if !strings.Contains(guide, "read_image") || !strings.Contains(guide, "report the gap") || !strings.Contains(GuiaVisual([]string{"index.html"}), "target page") {
 		t.Fatal(guide)
+	}
+}
+
+func TestFocusRetryRouting(t *testing.T) {
+	const task = "Resolve the queue worker crash and preserve retries"
+	const retry = "Torna a intentar-ho"
+	h := []llm.Message{{Role: "user", Content: task + "\n\n" + MarcaContext + "context"}, {Role: "tool", Content: "edit web"}, {Role: "assistant", Content: "updated"}, {Role: "user", Content: "Try again!"}, {Role: "user", Content: retry}}
+	got := CodeObjective(ModeAutonomous, retry, h)
+	tn := NouTorn(OpcionsTorn{Mode: ModeAutonomous, Tasca: retry, Hist: h, SysPrompt: func() string { return "base" }})
+	hint := tn.Hist[len(h)-1].Content
+	if h[len(h)-1].Content != retry || strings.Contains(tn.o.SysPrompt(), task) {
+		t.Fatal("request leaked")
+	}
+	if got != task || !strings.Contains(hint, task) || !strings.Contains(hint, "prerequisites") {
+		t.Fatal(got, hint)
+	}
+	h[len(h)-1].Content = hint
+	if CodeObjective(ModeCode, retry, h) != task {
+		t.Fatal("hint polluted task")
+	}
+	for _, s := range []string{"Continua però no editis", "Retry with web only", "Continua\n\n[no editis]"} {
+		if CodeObjective(ModeCode, s, h) != s {
+			t.Fatal(s)
+		}
+	}
+	if CodeObjective(ModeInspect, retry, h) != retry || CodeObjective(ModeCode, retry, h[1:]) != retry {
+		t.Fatal("invented objective")
+	}
+
+}
+func TestFocusShell(t *testing.T) {
+	cmd := func(s string) llm.ToolCall { return cridaProva("s", "bash", `{"command":"`+s+`"}`) }
+	key := func(s string) string { return inspection(cmd(s)) }
+	if key("cat  a") != key("cat a") || key("cat a") == "" || key("grep 'a  b' f") == key("grep 'a b' f") {
+		t.Fatal("space")
+	}
+	for _, s := range []string{"rg --pre foo bar", "sed -i s/a/b/ f", "cat a > b", "grep foo f | tail"} {
+		if key(s) != "" {
+			t.Fatal(s)
+		}
+	}
+	d := discovery{enabled: true}
+	for i := 0; i < 14; i++ {
+		r := Execucio{Call: cridaProva("r", "read", `{"path":"file"}`), Sortida: strings.Repeat("x", i+1)}
+		if g := d.observe([]Execucio{r}); g != "" {
+			t.Fatal("interrupted productive reads", g)
+		}
+	}
+	r := Execucio{Call: cmd("cd lib && sed -n 1,80p file"), Sortida: "same evidence"}
+	for i := 0; i < 4; i++ {
+		g := d.observe([]Execucio{r})
+		if (g != "") != (i == 3) {
+			t.Fatal(i, g)
+		}
+	}
+	d.observe([]Execucio{{Diff: "x"}})
+	if d.reads != 0 || len(d.last) != 0 {
+		t.Fatal("edit did not reset discovery")
+	}
+}
+func TestFocusBudget(t *testing.T) {
+	d := discovery{enabled: true}
+	s := strings.Repeat("à", 50000)
+	h := []llm.Message{{Role: "user", Content: "original"}, {Role: "tool", Name: "read", ToolCallID: "old", Content: s}}
+	for i := 0; i < KeepRecentToolOutputs; i++ {
+		h = append(h, llm.Message{Role: "tool", Content: s})
+	}
+	got := d.lighten(h)
+	if len(got) != len(h) || got[0].Content != "original" || !jaPodada(got[1].Content) || got[1].ToolCallID != "old" || got[2].Content != s || h[1].Content != s {
+		t.Fatal("mask")
+	}
+	if &d.lighten(got)[0] != &got[0] {
+		t.Fatal("prefix churn")
+	}
+	r := Execucio{Call: cridaProva("g", "grep", `{"pattern":"a"}`), Sortida: s + "end"}
+	if out := d.output(r); !strings.Contains(out, "omitted") || !strings.HasSuffix(out, "end") {
+		t.Fatal("search")
+	}
+	d.observe([]Execucio{r})
+	if len(d.seen) != 0 {
+		t.Fatal("partial result reused")
+	}
+	r.Call.Function.Name = "read"
+	if d.output(r) != r.Sortida {
+		t.Fatal("explicit read")
+	}
+}
+
+func TestEarlyPruningPreservesDiagnostics(t *testing.T) {
+	d := discovery{enabled: true}
+	s := strings.Repeat("output", 20000)
+	q := cridaProva("q", "bash", `{"command":"rg thing"}`)
+	build := cridaProva("b", "bash", `{"command":"make test"}`)
+	h := []llm.Message{{Role: "assistant", ToolCalls: []llm.ToolCall{q, build}}, ToolMsg(q, s), ToolMsg(build, s), {Role: "tool", Name: "grep", Content: "ERROR:" + s}, {Role: "tool", Name: "read", Content: s, Images: []string{"img"}}}
+	for i := 0; i < KeepRecentToolOutputs; i++ {
+		h = append(h, llm.Message{Role: "tool", Content: "ok"})
+	}
+	got := d.lighten(h)
+	if !jaPodada(got[1].Content) || got[2].Content != s || got[3].Content != h[3].Content || len(got[4].Images) == 0 {
+		t.Fatal("lost build or error evidence")
 	}
 }
