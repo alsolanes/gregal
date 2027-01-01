@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.116 - 2027-01-01 - Xats Android més fluids i Vents Mistral més ràpid
+
 - **Teclat i capçalera als xats d'Android.** Arrossegar un fil amaga el teclat i el focus. A Codi i als xats directes i de grup dels Vents, el text passa per sota la capçalera translúcida amb difuminat en lloc de tallar-se abans d'arribar-hi.
 - **Vents més ràpids amb Mistral Nano local.** Els torns amb Mistral Nano local deixen de raonar per defecte (`think: no`), perquè a Crucible `low` gastava pràcticament el mateix que el mode per defecte, i l'historial compacte es limita a uns 16.000 caràcters recents.
 
