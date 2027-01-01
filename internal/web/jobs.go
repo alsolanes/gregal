@@ -264,7 +264,7 @@ func (s *Server) executeJob(ctx context.Context, job jobs.Job, queued runs.Run) 
 	// memòria del projecte si n'hi ha.
 	brief := jobSystem
 	if job.Wind != "" {
-		brief = windRoutineSystem
+		brief = windRoutineSystem + " " + windNewsRule + windClockTag(start)
 	}
 	brief += "\n\nTask:\n" + job.Prompt
 	if info := agent.ContextProjecte(s.cwd); info != "" {
@@ -614,7 +614,7 @@ func (s *Server) windRoutineVisibleID(id string) bool {
 }
 
 func (s *Server) windRoutineText(job jobs.Job, out string) string {
-	if jobOutputSilent(out) {
+	if jobOutputSilent(out) || (strings.Contains(strings.ToLower(job.Prompt), "(res)") && windNoNews.MatchString(out)) {
 		return ""
 	}
 	out = conciseNotice(out)

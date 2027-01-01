@@ -84,6 +84,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
@@ -159,7 +160,7 @@ internal fun VentsChatHeader(
         IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr(lang, "app.vents.back"), tint = Ink)
         }
-        Column(Modifier.align(Alignment.Center).padding(horizontal = if (onTasks != null) 96.dp else 48.dp)
+        Column(Modifier.align(Alignment.Center).padding(horizontal = 48.dp)
             .clip(GregalShape.card).clickable(onClick = onProfile, role = Role.Button)
             .padding(horizontal = 4.dp).testTag("chat-header-pill"),
             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -183,13 +184,7 @@ internal fun VentsChatHeader(
             }
         }
         Row(Modifier.align(Alignment.CenterEnd)) {
-            if (onTasks != null) {
-                IconButton(onClick = onTasks, modifier = Modifier.testTag("chat-activity")) {
-                    Icon(Icons.Rounded.History, if (lang == "en") "Activity and long tasks" else "Activitat i tasques llargues",
-                        tint = Ink, modifier = Modifier.size(22.dp))
-                }
-            }
-            if (onCode != null || onWiki != null || onSessions != null || onTransfer != null || onComputer != null || onWallpaper != null || onAutonomy != null || onPerm != null) {
+            if (onTasks != null || onCode != null || onWiki != null || onSessions != null || onTransfer != null || onComputer != null || onWallpaper != null || onAutonomy != null || onPerm != null) {
                 var more by remember { mutableStateOf(false) }
                 Box {
                     IconButton(onClick = { more = true }, modifier = Modifier.testTag("chat-more")) {
@@ -198,7 +193,7 @@ internal fun VentsChatHeader(
                     ChatActionsMenu(lang, more, { more = false }, onProfile, title, accent, style,
                         onSessions = onSessions, onWiki = onWiki, onComputer = onComputer, onWallpaper = onWallpaper,
                         autonomous = autonomous, onAutonomy = onAutonomy, access = access, onPerm = onPerm,
-                        onTransfer = onTransfer, onCode = onCode, onPersistent = onPersistent, onMaintenance = onMaintenance)
+                        onTasks = onTasks, onTransfer = onTransfer, onCode = onCode, onPersistent = onPersistent, onMaintenance = onMaintenance)
                 }
             }
         }
@@ -226,7 +221,10 @@ internal fun ChatActionsMenu(
     onTransfer: (() -> Unit)? = null,
     onCode: (() -> Unit)? = null,
     onMaintenance: (() -> Unit)? = null,
+    onTasks: (() -> Unit)? = null,
 ) = GregalMenu(expanded, onDismiss) {
+    if (onTasks != null) GregalMenuItem(if (lang == "en") "Activity and long tasks" else "Activitat i tasques llargues",
+        { onDismiss(); onTasks() }, icon = Icons.Rounded.History)
     if (onCode != null) ModeSwitcher(lang, AppArea.Vents, ventsDot = false, onSelect = { area ->
         onDismiss()
         if (area == AppArea.Code) onCode()
@@ -710,6 +708,12 @@ internal fun VentsComposer(
         if (workCount > 0 && onWork != null) WorkStrip(lang, workCount, onWork)
         ImageRefStrip(field.text, { t -> onChange(TextFieldValue(t, androidx.compose.ui.text.TextRange(t.length))) })
         // El mode encès, a la vista i es treu d'un toc: al «+» no es veuria.
+        fun submit() {
+            if (!canSend) return
+            onSend()
+            keyboard?.hide()
+            focusManager.clearFocus()
+        }
         val redirect = onRedirect?.takeIf { busy && canSend && field.text.isNotBlank() }
         val showModel = focused && redirect == null && onModel != null
         val editing = !ImageRefs.visibleEmpty(field.text) || showModel || redirect != null
@@ -757,7 +761,7 @@ internal fun VentsComposer(
                     textStyle = GregalType.chatBody.copy(color = Ink),
                     cursorBrush = SolidColor(ringColor),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = true, keyboardType = KeyboardType.Text),
-                    modifier = Modifier.fillMaxWidth().testTag("vents-composer-field")
+                    modifier = Modifier.fillMaxWidth().testTag("vents-composer-field").promptShortcut(canSend, ::submit)
                         .then(if (editorFocus != null) Modifier.focusRequester(editorFocus) else Modifier)
                         .onFocusChanged { focused = it.isFocused },
                     decorationBox = { inner ->
@@ -889,11 +893,7 @@ internal fun VentsComposer(
                                     modifier = Modifier.minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape).background(Ink.copy(alpha = .07f))) {
                                     Icon(Icons.Rounded.Mic, voiceCopy(lang, "dictate"), tint = Ink, modifier = Modifier.size(21.dp))
                                 }
-                                else -> IconButton(onClick = {
-                                    onSend()
-                                    keyboard?.hide()
-                                    focusManager.clearFocus()
-                                }, enabled = canSend,
+                                else -> IconButton(onClick = ::submit, enabled = canSend,
                                     modifier = Modifier.testTag("vents-send").minimumInteractiveComponentSize().size(GregalChat.send).clip(CircleShape)
                                         .background(if (canSend) sendSurface else Ink.copy(alpha = .12f))) {
                                     // La fletxa de la maqueta i de la portada, no un avió de paper girat.
@@ -959,4 +959,10 @@ internal fun Modifier.floatingPill(shape: androidx.compose.ui.graphics.Shape = C
     val pal = LocalPal.current
     val edge = focus ?: pal.ink.copy(alpha = if (pal.dark) .16f else .12f)
     return clip(shape).background(pal.solidSurface).border(1.dp, edge, shape)
+}
+
+internal fun Modifier.promptShortcut(enabled: Boolean, send: () -> Unit) = onPreviewKeyEvent { e ->
+    if (!e.isCtrlPressed || e.key != Key.Enter && e.key != Key.NumPadEnter) return@onPreviewKeyEvent false
+    if (enabled && e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) send()
+    true
 }

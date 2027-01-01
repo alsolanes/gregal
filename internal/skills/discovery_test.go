@@ -480,6 +480,14 @@ func TestSessionDurationAndOwnerPreviewDiscovery(t *testing.T) {
 	}
 }
 
+func TestNewsWatchHelp(t *testing.T) {
+	for _, q := range []string{"Per què rebo notícies antigues?", "Why am I getting old news?"} {
+		if !strings.Contains(ProductBrief(q), "gregal-novetats:") {
+			t.Error(q)
+		}
+	}
+}
+
 func TestReleaseWatchHelp(t *testing.T) {
 	for _, q := range []string{"Per què rebo avisos de versions que ja tinc?", "Do GitHub releases show my installed version?"} {
 		b := ProductBrief(q)

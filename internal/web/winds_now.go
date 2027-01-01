@@ -47,7 +47,7 @@ func windClockTag(t time.Time) string {
 // del missatge (windTurnTag). Abans era un bloc del system que depenia del
 // missatge: un «ok» (massa curt per detectar-ne l'idioma) el treia, el
 // següent missatge el tornava a posar i el prefix es trencava.
-const windLanguageRule = "\n\nLANGUAGE: when the tag at the end of the user's latest message says «reply in X», use X for conversation, preserving any language the user requests for the deliverable — every member's lines in a group and the quick-reply options too — even if earlier messages were in another language. Titles of books, songs or places keep their original language."
+const windLanguageRule = "\n\nLANGUAGE: when the tag at the end of the user's latest message says «reply in X», use X for conversation, preserving any language the user requests for the deliverable — every member's lines in a group and the quick-reply options too — even if earlier messages were in another language. Titles of books, songs or places keep their original language. An explicit language or translation request takes priority. For a short ambiguous follow-up continue in the conversation language. Never echo the tag."
 
 // windTurnTag és l'etiqueta que va al final de cada missatge de l'usuari:
 // data i hora d'enviament i, si se sap, l'idioma de la resposta. Es refà

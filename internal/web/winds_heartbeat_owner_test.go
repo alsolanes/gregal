@@ -142,7 +142,9 @@ func seedDueLegacyHeart(t *testing.T, s *Server, windID string) *int {
 	old := windHeartbeatLoop
 	windHeartbeatLoop = func(_ *Server, _ context.Context, _ string) (exploracio, error) {
 		calls++
-		return exploracio{text: "Ha nevat al Montseny.\nNEXT: " + time.Now().Add(6*time.Hour).UTC().Format(time.RFC3339)}, nil
+		res := datedWatchResult("Ha nevat al Montseny.", time.Now().Format(time.DateOnly))
+		res.text += "\nNEXT: " + time.Now().Add(6*time.Hour).UTC().Format(time.RFC3339)
+		return res, nil
 	}
 	t.Cleanup(func() { waitBackground(); windHeartbeatLoop = old })
 	return &calls

@@ -342,7 +342,7 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
                 value, { n -> tfv = ImageRefs.guard(value, n); onText(tfv.text) }, visualTransformation = ImageRefs.hide, textStyle = TextStyle(fontFamily = Cala, color = Ink, fontSize = GregalSize.body, lineHeight = 21.sp),
                 cursorBrush = SolidColor(Sea), maxLines = 5,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
-                modifier = Modifier.fillMaxWidth().testTag("ask-input")
+                modifier = Modifier.fillMaxWidth().testTag("ask-input").promptShortcut(can, onSend)
                     .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
                     .onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) },
                 decorationBox = { inner ->

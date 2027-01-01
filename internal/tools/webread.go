@@ -133,8 +133,7 @@ func metadades(root *html.Node) (title, byline, published, canonical string) {
 						byline = content
 					}
 				case prop == "article:published_time" || name == "date" || name == "pubdate" || name == "publishdate" ||
-					name == "dc.date" || name == "dc.date.issued" || name == "article:published_time" || name == "parsely-pub-date" ||
-					prop == "og:updated_time" || name == "last-modified":
+					name == "dc.date" || name == "dc.date.issued" || name == "article:published_time" || name == "parsely-pub-date":
 					if published == "" {
 						published = retallaData(content)
 					}
@@ -144,7 +143,8 @@ func metadades(root *html.Node) (title, byline, published, canonical string) {
 					canonical = strings.TrimSpace(attr(n, "href"))
 				}
 			case atom.Time:
-				if published == "" {
+				// A generic timestamp may be the last edit, an event or a comment.
+				if published == "" && (strings.EqualFold(attr(n, "itemprop"), "datePublished") || strings.Contains(" "+attr(n, "class")+" ", " dt-published ")) {
 					if dt := strings.TrimSpace(attr(n, "datetime")); dt != "" {
 						published = retallaData(dt)
 					}
