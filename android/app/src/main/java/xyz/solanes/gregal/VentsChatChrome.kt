@@ -310,17 +310,13 @@ internal fun BoxScope.WindChatDock(
 internal val ChatMint = Color(0xFF9AE8CE)
 internal val ChatPetrol = Color(0xFF04191C)
 
-internal fun Modifier.chatEdges(header: androidx.compose.ui.unit.Dp, footer: androidx.compose.ui.unit.Dp): Modifier =
+internal fun Modifier.chatEdges(footer: androidx.compose.ui.unit.Dp): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
-        val top = header.toPx()
+        // El fil passa per sota la capçalera: només es difumina a sota del camp.
         val bottom = footer.toPx()
-        val feather = minOf(16.dp.toPx(), ((size.height - top - bottom) / 4).coerceAtLeast(0f))
-        val end = top + feather
-        drawRect(Brush.verticalGradient(0f to Color.Transparent, .64f to Color.Transparent,
-            .80f to Color.Black.copy(alpha = .10f), 1f to Color.Black, endY = end),
-            size = Size(size.width, end), blendMode = BlendMode.DstIn)
         if (bottom > 0) {
+            val feather = minOf(16.dp.toPx(), ((size.height - bottom) / 4).coerceAtLeast(0f))
             val start = size.height - bottom - feather
             drawRect(Brush.verticalGradient(0f to Color.Black, .35f to Color.Black.copy(alpha = .25f),
                 .68f to Color.Black.copy(alpha = .07f), 1f to Color.Transparent, startY = start, endY = size.height),

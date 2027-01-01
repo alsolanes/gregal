@@ -311,9 +311,17 @@ internal class ChatFollowState(private val list: LazyListState, private val open
 internal fun rememberChatFollow(list: LazyListState, key: Any, lastSent: Any?, busyAtOpen: Boolean = false): ChatFollowState {
     val follow = remember(list, key) { ChatFollowState(list, busyAtOpen) }
     val motion = windMotionEnabled()
-    LaunchedEffect(list, follow) {
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(list, follow, keyboard, focus) {
         list.interactionSource.interactions.collect {
-            if (it is androidx.compose.foundation.interaction.DragInteraction.Start) { follow.releaseReading(); follow.dragged = true; follow.stick = false }
+            if (it is androidx.compose.foundation.interaction.DragInteraction.Start) {
+                // En arrossegar el fil per llegir, el teclat i el cursor marxen:
+                // el gest és per mirar amunt, no per continuar escrivint.
+                keyboard?.hide()
+                focus.clearFocus()
+                follow.releaseReading(); follow.dragged = true; follow.stick = false
+            }
         }
     }
     LaunchedEffect(follow, lastSent) {

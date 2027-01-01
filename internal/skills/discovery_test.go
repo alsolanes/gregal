@@ -124,6 +124,26 @@ func TestPermissionAllowRulesDiscovery(t *testing.T) {
 	}
 }
 
+func TestAndroidChatKeyboardDiscovery(t *testing.T) {
+	for _, q := range []string{
+		"Com puc amagar el teclat quan faig scroll a Android?",
+		"How do I hide the keyboard when scrolling a chat?",
+		"Quan arrossego el fil el teclat no es tanca",
+		"Com puc fer que el text passi per sota la barra superior?",
+		"How do I let chat text scroll under the top bar?",
+	} {
+		b := ProductBrief(q)
+		if !strings.Contains(b, "gregal-xat-android:") || !strings.Contains(b, "arrossegues el fil") {
+			t.Errorf("missing Android chat guidance for %q: %s", q, b)
+		}
+		if strings.Contains(q, "sota") || strings.Contains(q, "under") {
+			if !strings.Contains(b, "passar el text per sota") {
+				t.Errorf("missing top bar guidance for %q: %s", q, b)
+			}
+		}
+	}
+}
+
 func TestMistralNanoGuideDiscovery(t *testing.T) {
 	for _, q := range []string{
 		"Com millorar Mistral Nano local?",

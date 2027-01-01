@@ -470,11 +470,11 @@ internal fun permButtonLabel(lang: String, st: ServerState): String =
 internal fun codeChatTitle(lang: String, project: String): String =
     project.trim().trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').ifBlank { navLabel(lang, NavDest.Code) }
 
-/** Els marges de la llista del xat: fora (s'atura a les barres) o, amb vidre
- *  esmerilat, dins (passa per sota de les barres i s'hi veu desenfocada). */
+/** Els marges de la llista del xat: el fil passa sempre per sota la capçalera
+ *  (que el difumina) i, amb vidre esmerilat, també per sota del camp. */
 internal fun chatListPadding(bars: PaddingValues, frosted: Boolean): Pair<PaddingValues, PaddingValues> =
-    if (frosted) PaddingValues(0.dp) to PaddingValues(top = bars.calculateTopPadding(), bottom = bars.calculateBottomPadding())
-    else bars to PaddingValues(0.dp)
+    PaddingValues(bottom = if (frosted) 0.dp else bars.calculateBottomPadding()) to
+        PaddingValues(top = bars.calculateTopPadding(), bottom = if (frosted) bars.calculateBottomPadding() else 0.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -745,17 +745,19 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
             }
     }
     val scope = rememberCoroutineScope()
-    val frost = rememberFrost()
+    val glassFrost = rememberFrost()
+    val alwaysFrost = rememberFrost(enabled = true)
+    val chatFrost = glassFrost ?: alwaysFrost
 
     Scaffold(
         // El full pla de la resta de l'app (com els Vents): sense el vel de dalt
         // ni el degradat del fons, que feien de Codi una altra app. Amb Vidre,
         // transparent perquè el fons esmerilat hi passi.
-        containerColor = if (frost != null) Color.Transparent else Pagina,
+        containerColor = if (glassFrost != null) Color.Transparent else Pagina,
         topBar = {
             // Una capçalera baixa (CodiFrame.kt): Enrere, el projecte i la branca.
             CappedFontScale(1.3f) {
-                if (opening) CodiHomeBar(lang, onMenu, { vm.switchArea(AppArea.Vents) }, { vm.go(Screen.Sessions) }, Modifier.frostGlass(frost))
+                if (opening) CodiHomeBar(lang, onMenu, { vm.switchArea(AppArea.Vents) }, { vm.go(Screen.Sessions) }, Modifier.frostGlass(glassFrost))
                 else CodiTopBar(
                     codeChatTitle(lang, st.project), st.branch, lang,
                     onMenu = onMenu,
@@ -764,7 +766,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     onRewind = { vm._showRewind.value = true },
                     onGithub = if (!conn.local && admin) ({ vm.obreGithub() }) else null,
                     projectOpen = showProjectSheet,
-                    modifier = Modifier.frostGlass(frost),
+                    modifier = Modifier.chatBarGlass(chatFrost, Pagina),
                 )
             }
         },
@@ -777,7 +779,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 // Mentre falta el proveïdor no hi ha res a enviar, i amb el
                 // teclat obert el composer tapava «Desa i comença».
                 // A la tauleta, el composer té la mateixa amplada de lectura que el xat.
-                if (!(msgs.isEmpty() && needsProvider)) Box(Modifier.frostGlass(frost).testTag("chat-composer-area")) {
+                if (!(msgs.isEmpty() && needsProvider)) Box(Modifier.frostGlass(glassFrost).testTag("chat-composer-area")) {
                     composerArea(
                         Modifier.navigationBarsPadding().imePadding().fillMaxWidth()
                             .wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = ChatMaxWidth),
@@ -828,8 +830,8 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                 onFolder = { vm.go(Screen.Carpeta) }, bars = pad, icons = projectIcons,
             )
         } else {
-            val (outer, inner) = chatListPadding(pad, frosted = frost != null)
-            Box(Modifier.fillMaxSize().padding(outer).frostSource(frost)) {
+            val (outer, inner) = chatListPadding(pad, frosted = glassFrost != null)
+            Box(Modifier.fillMaxSize().padding(outer).frostSource(chatFrost)) {
                 val allRows = remember(msgs, lang) { chatRows(msgs, lang) }
                 val start = rememberChatStart(listState, allRows.size)
                 val rows = allRows.subList(start, allRows.size)

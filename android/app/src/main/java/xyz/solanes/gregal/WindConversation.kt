@@ -261,6 +261,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         wasBusy = isBusy
     }
     val wash = if (LocalPal.current.dark && !LocalPal.current.dots) ChatPetrol else windWash(accent, Pagina)
+    val frost = rememberFrost(enabled = true)
     // A direct turn can also appear in the server's task list before its
     // first token. Only one owner renders progress and handles Stop.
     val here = EncarrecLogic.here(encarrecs, thread)
@@ -297,7 +298,6 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         var headerPx by remember { mutableIntStateOf(0) }
         CompositionLocalProvider(LocalChatLook provides look, LocalChatOnWallpaper provides (wallId != "none" && (wallId != "photo" || wallPhoto != null))) {
         val header = with(androidx.compose.ui.platform.LocalDensity.current) { maxOf(ChatHeaderInset, headerPx.toDp()) }
-        val frost = rememberFrost(enabled = true)
         var footerPx by remember { mutableIntStateOf(0) }
         val footer = with(androidx.compose.ui.platform.LocalDensity.current) { footerPx.toDp() }
         // La capçalera diu qui és; «què està fent» es diu al final del fil.
@@ -331,7 +331,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         }
         val keyboardUp = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
         LazyColumn(
-            Modifier.fillMaxSize().keepChatEnd(follow, footerPx).chatEdges(header, footer).frostSource(frost),
+            Modifier.fillMaxSize().keepChatEnd(follow, footerPx).chatEdges(footer).frostSource(frost),
             state = listState,
             // El vent viu a la capçalera: el fil arriba fins al camp sense cap franja reservada a sota.
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = header + 16.dp, bottom = footer + 16.dp),
@@ -752,7 +752,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             autonomous = auto,
             onAutonomy = { if (auto) vm.setWindAutonomous(wind.id, false) else askAuto = true },
             access = st.access, onPerm = { showPerm = true },
-            modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { headerPx = it.height })
+            modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { headerPx = it.height }.chatBarGlass(frost, wash))
         // Mentre la cara de la portada hi vola, la del xat l'espera amagada al forat i després baixa al seu lloc.
         if (present) QuietWhileScrolling(listState) {
             WindPresence(perch, mood = turnMood, accent = accent, style = wind.faceStyle,
@@ -993,10 +993,11 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     // El debat de la colla (discussió i progrés) es plega: cada tirada és una
     // línia que s'obre amb un toc. Clau: l'índex del primer missatge de la tirada.
     val pendingNotice by MessageFocus.request.collectAsState()
-    Box(Modifier.fillMaxSize().background(if (LocalPal.current.dark && !LocalPal.current.dots) ChatPetrol else Pagina)) {
+    val wash = if (LocalPal.current.dark && !LocalPal.current.dots) ChatPetrol else Pagina
+    val frost = rememberFrost(enabled = true)
+    Box(Modifier.fillMaxSize().background(wash)) {
         var headerPx by remember { mutableIntStateOf(0) }
         val header = with(androidx.compose.ui.platform.LocalDensity.current) { maxOf(ChatHeaderInset, headerPx.toDp()) }
-        val frost = rememberFrost(enabled = true)
         var footerPx by remember { mutableIntStateOf(0) }
         val footer = with(androidx.compose.ui.platform.LocalDensity.current) { footerPx.toDp() }
         val crewSteps by vm.crewStep.collectAsState()
@@ -1005,7 +1006,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
         val scope = rememberCoroutineScope()
         Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier.fillMaxSize().keepChatEnd(follow, footerPx).chatEdges(header, footer).frostSource(frost),
+            Modifier.fillMaxSize().keepChatEnd(follow, footerPx).chatEdges(footer).frostSource(frost),
             state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = header + 16.dp, bottom = footer + 16.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -1178,7 +1179,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
             onWiki = onWiki,
             onTransfer = if (vm.canTransferToServer()) ({ askTransfer = true }) else null,
             access = st.access, onPerm = { showPerm = true },
-            modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { headerPx = it.height })
+            modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { headerPx = it.height }.chatBarGlass(frost, wash))
     }
     if (groupProfile) GroupProfileDialog(vm, lang, rot, winds) { groupProfile = false }
     speakerProfile?.let { WindProfileDialog(vm, lang, it) { speakerProfile = null } }

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Teclat i capçalera als xats d'Android.** Arrossegar un fil amaga el teclat i el focus. A Codi i als xats directes i de grup dels Vents, el text passa per sota la capçalera translúcida amb difuminat en lloc de tallar-se abans d'arribar-hi.
+- **Vents més ràpids amb Mistral Nano local.** Els torns amb Mistral Nano local deixen de raonar per defecte (`think: no`), perquè a Crucible `low` gastava pràcticament el mateix que el mode per defecte, i l'historial compacte es limita a uns 16.000 caràcters recents.
+
 ## v2.1.115 - 2026-12-31 - Vents amb Mistral Nano local: harness compacte
 
 - **Vents amb Mistral Nano local.** Quan un vent fa servir Mistral Nano local, també rep el harness compacte: menys eines actives (la resta darrere de `load_tool`), descripcions escurçades, el bloc de documents només quan cal i raonament `low` per defecte si el rol no en fixa cap. La identitat, l’ofici, les targetes i les regles dels vents es mantenen.

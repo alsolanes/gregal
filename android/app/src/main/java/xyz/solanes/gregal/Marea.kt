@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -311,6 +312,29 @@ internal fun Modifier.chatGlass(frost: Frost?): Modifier {
             translate(shift.x, shift.y) { drawLayer(frost.layer) }
         }
         drawLayer(frost.blurred)
+    }
+}
+
+/** Top bars let the conversation pass underneath: blur it when available and
+ *  lay a translucent tint on top, so the scrolling text remains visible. */
+@Composable
+internal fun Modifier.chatBarGlass(frost: Frost?, tint: Color): Modifier {
+    val pal = LocalPal.current
+    val base = if (tint.alpha >= 1f) tint else tint.compositeOver(pal.deepTop)
+    if (frost == null) {
+        return background(base.copy(alpha = if (pal.dark) .88f else .90f))
+    }
+    val scrim = if (pal.dark) .70f else .76f
+    var at by remember { mutableStateOf(Offset.Zero) }
+    return onGloballyPositioned { at = it.positionInRoot() }.drawBehind {
+        drawRect(base)
+        if (frost.layer.size.width == 0) return@drawBehind
+        val shift = frost.origin - at
+        val radius = 24.dp.toPx()
+        frost.blurred.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
+        frost.blurred.record(frost.layer.size) { drawLayer(frost.layer) }
+        clipRect { translate(shift.x, shift.y) { drawLayer(frost.blurred) } }
+        drawRect(base.copy(alpha = scrim))
     }
 }
 

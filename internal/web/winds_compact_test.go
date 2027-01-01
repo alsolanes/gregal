@@ -52,11 +52,27 @@ func TestWindCompactDeferralsKeepCore(t *testing.T) {
 	}
 }
 
-func TestWindThinkForMistralNanoLow(t *testing.T) {
+func TestWindCompactHistoryRoom(t *testing.T) {
+	cfg := &config.Config{Providers: map[string]config.Provider{"crucible": {BaseURL: "http://127.0.0.1:8087/v1"}}}
+	role := config.Role{Provider: "crucible", Model: "mistral-5-nano-local", ContextWindow: 122880}
+	if got := windHistoryRoom(cfg, role); got != 16000 {
+		t.Fatalf("compact Vents history room: %d, want 16000", got)
+	}
+	role.Prompt = "full"
+	if got := windHistoryRoom(cfg, role); got <= 16000 {
+		t.Fatalf("prompt full must keep the larger window: %d", got)
+	}
+}
+
+func TestWindThinkForMistralNanoNoThink(t *testing.T) {
 	local := config.Provider{BaseURL: "http://127.0.0.1:8087/v1"}
 	role := config.Role{Model: "mistral-5-nano-local"}
-	if got := windThinkFor(role, local); got != "low" {
-		t.Fatalf("Mistral Nano local without think: %q, want low", got)
+	if got := windThinkFor(role, local); got != "no" {
+		t.Fatalf("Mistral Nano local without think: %q, want no", got)
+	}
+	role.Think = "auto"
+	if got := windThinkFor(role, local); got != "no" {
+		t.Fatalf("Mistral Nano local in auto: %q, want no", got)
 	}
 	role.Think = "high"
 	if got := windThinkFor(role, local); got != "high" {
@@ -68,6 +84,6 @@ func TestWindThinkForMistralNanoLow(t *testing.T) {
 	}
 	role = config.Role{Model: "qwen4"}
 	if got := windThinkFor(role, local); got != "" {
-		t.Fatalf("other local models must not get Mistral's low default: %q", got)
+		t.Fatalf("other local models must not get Mistral's no-think default: %q", got)
 	}
 }

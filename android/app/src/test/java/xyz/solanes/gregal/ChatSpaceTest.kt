@@ -1,6 +1,7 @@
 package xyz.solanes.gregal
 
 import android.app.Application
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
@@ -9,12 +10,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -125,6 +128,25 @@ class ChatSpaceTest {
         vm.put("_msgs", conversa)
         show(keyboard = false) { ChatScreen(vm) {} }
         ui.onNodeWithTag("bottom-bar").assertDoesNotExist()
+    }
+
+    @Test fun `el fil de Codi passa per sota la barra superior`() {
+        val vm = vm()
+        vm.put("_msgs", conversa)
+        show { ChatScreen(vm) {} }
+        val list = ui.onNodeWithTag("chat-list").getUnclippedBoundsInRoot()
+        val bar = ui.onNodeWithTag("chat-top-bar").getUnclippedBoundsInRoot()
+        assertTrue("la llista comença sota la barra: list=$list bar=$bar", list.top < bar.bottom)
+        assertEquals(0f, list.top.value, .5f)
+    }
+
+    @Test fun `els xats sempre passen per sota la capcalera`() {
+        val bars = PaddingValues(top = 56.dp, bottom = 80.dp)
+        val (outer, inner) = chatListPadding(bars, frosted = false)
+        assertEquals(0f, outer.calculateTopPadding().value, .01f)
+        assertEquals(56f, inner.calculateTopPadding().value, .01f)
+        assertEquals(80f, outer.calculateBottomPadding().value, .01f)
+        assertEquals(0f, inner.calculateBottomPadding().value, .01f)
     }
 
     @Test fun `escrivint als Vents la barra de baix se'n va`() {

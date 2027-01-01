@@ -64,10 +64,18 @@ func podaHistorialVent(history []llm.Message) []llm.Message {
 	return out
 }
 
-// windHistoryRoom és quanta conversa hi cap, en caràcters: una vuitena part de
-// la finestra del model. Abans era fixa i, en un xat llarg, el vent oblidava
-// el que s'havia dit feia una dotzena de missatges encara que hi cabés tot.
-func windHistoryRoom(cfg *config.Config, r config.Role) int { return agent.Window(cfg, r) / 2 }
+// windHistoryRoom és quanta conversa hi cap, en caràcters: una meitat de la
+// finestra del model. Amb el perfil compacte (models locals com Mistral Nano)
+// es queda en una conversa recent curta: el prefill pesa molt i el model
+// treballa millor amb menys context. Abans era fixa i, en un xat llarg, el
+// vent oblidava el que s'havia dit feia una dotzena de missatges encara que hi
+// cabés tot.
+func windHistoryRoom(cfg *config.Config, r config.Role) int {
+	if cfg.CompactFor(r) {
+		return 16000
+	}
+	return agent.Window(cfg, r) / 2
+}
 
 // windChatTurns converteix l'historial desat en torns reals: només usuari i
 // assistent amb text, els més recents dins del pressupost, cada missatge
