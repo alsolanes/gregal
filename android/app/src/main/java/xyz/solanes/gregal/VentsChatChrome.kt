@@ -733,7 +733,7 @@ internal fun VentsComposer(
         }
         val bulb = thinkOptions.isNotEmpty() && onThink != null
         val quickVoice = onVoiceTalk != null && !busy && field.text.isBlank() && !editing && !focused &&
-            androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= (if (bulb) 388 else 340)
+            androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 340
         val frame = RoundedCornerShape(if (editing) 24.dp else 28.dp)
         Column(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
@@ -749,7 +749,7 @@ internal fun VentsComposer(
                 val left = if (hasTools) 52.dp else 0.dp
                 Box(Modifier.fillMaxWidth()
                         .padding(start = if (editing && hasTools) 12.dp else left,
-                            end = if (editing) 12.dp else (if (quickVoice) 100.dp else 52.dp) + (if (bulb) 52.dp else 0.dp), top = if (editing) 8.dp else 0.dp,
+                            end = if (editing) 12.dp else (if (quickVoice) 100.dp else 52.dp), top = if (editing) 8.dp else 0.dp,
                             bottom = if (editing) 48.dp else 0.dp)
                         .heightIn(min = if (editing) 34.dp else 48.dp), contentAlignment = Alignment.CenterStart) {
                     // La pista va dins del camp (decorationBox): així el camp i la pista són un sol node.
@@ -826,9 +826,6 @@ internal fun VentsComposer(
                             }
                         }
                     } else Spacer(Modifier.weight(1f))
-                    if (thinkOptions.isNotEmpty() && onThink != null) {
-                        ThinkingButton(lang, think, thinkOptions, windNameColor(ringColor, Ink), onThink, onEditThinking)
-                    }
                     if (editing && tallScreen && field.text.isNotBlank() && (multiline || expandedDraft)) {
                         IconButton(onClick = { expandedDraft = !expandedDraft },
                             modifier = Modifier.size(48.dp).testTag("vents-draft-expand")) {
@@ -890,10 +887,14 @@ internal fun VentsComposer(
                     }
                 }
             }
-            if (modeSelector != null || onModel != null) {
+            if (modeSelector != null || onModel != null || bulb) {
                 ComposerSelectors(modeSelector, modelLabel,
                     tr(lang, if (modelPicked) "app.vents.chatModelPicked" else "app.vents.chatModelDefault", modelLabel),
-                    "vents-model-chip", modelPicked, onModel)
+                    "vents-model-chip", modelPicked, onModel,
+                    thinking = if (thinkOptions.isEmpty() || onThink == null) null else ({
+                        ThinkingButton(lang, think, thinkOptions, windNameColor(ringColor, Ink), onThink, onEditThinking)
+                    }),
+                )
             }
         }
     }

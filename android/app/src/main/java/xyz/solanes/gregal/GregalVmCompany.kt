@@ -110,15 +110,30 @@ fun GregalViewModel.deleteFlow(name: String) {
 /** Nivell de raonament (think): el servidor el desa per usuari. */
 fun GregalViewModel.setThink(level: String) {
     val cur = _state.value
+    val c = _conn.value
+    val epoch = companionEpoch
+    val revision = ++thinkRevision
+    fun current() = isCompanionOrigin(c, epoch) && revision == thinkRevision &&
+        _state.value.let { it.provider == cur.provider && it.model == cur.model }
+    // Show each tap immediately, but never let a slow earlier save undo a later one.
     _state.value = cur.copy(think = if (level == "default") "" else level)
     viewModelScope.launch {
-        try {
-            withContext(Dispatchers.IO) { _conn.value.api().post("/api/think", JSONObject().put("level", level)) }
-            _state.value = withContext(Dispatchers.IO) { _conn.value.api().getState() }
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            _state.value = cur
-            notify(requestMessage(e))
+        selectionLock.withLock {
+            if (!current()) return@withLock
+            try {
+                withContext(Dispatchers.IO) { c.api().post("/api/think", JSONObject().put("level", level)) }
+                if (!current()) return@withLock
+                val confirmed = withContext(Dispatchers.IO) { c.api().getState() }
+                if (current()) _state.value = confirmed
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (current()) {
+                    _state.update { it.copy(think = cur.think) }
+                    notify(requestMessage(e))
+                    refresh()
+                }
+            }
         }
     }
 }

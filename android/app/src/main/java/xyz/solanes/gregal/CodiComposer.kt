@@ -95,6 +95,7 @@ internal fun CodiComposer(
     onShowModelMenu: (Boolean) -> Unit,
     onOpenPermissions: () -> Unit,
     onPickMode: (String) -> Unit,
+    onThink: (String) -> Unit,
     onAttachImage: () -> Unit,
     onAttachDoc: () -> Unit,
     onCompare: () -> Unit,
@@ -264,7 +265,11 @@ internal fun CodiComposer(
                 )
             }
             ComposerSelectors(modePill, model, if (lang == "en") "Choose model, $model" else "Tria el model, $model",
-                "model-pill", true, { onShowModelMenu(true) }) {
+                "model-pill", true, { onShowModelMenu(true) },
+                thinking = if (st.thinkOptions.isEmpty()) null else ({
+                    ThinkingButton(lang, st.think.ifEmpty { "default" }, st.thinkOptions, pal.sea, onThink)
+                }),
+            ) {
                 if (showModelMenu) modelMenu { onShowModelMenu(false) }
             }
             Spacer(Modifier.height(6.dp))

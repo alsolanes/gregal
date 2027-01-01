@@ -153,7 +153,7 @@ private fun ChatPersistence.composerMode() = when {
 
 @Composable
 internal fun ComposerSelector(
-    label: String, description: String, icon: ImageVector, modifier: Modifier,
+    label: String, description: String, icon: ImageVector?, modifier: Modifier,
     active: Boolean = false, enabled: Boolean = true, onClick: () -> Unit,
 ) {
     val tint = if (active) Sea else Muted
@@ -162,7 +162,7 @@ internal fun ComposerSelector(
         .semantics { contentDescription = description }
         .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
+        if (icon != null) Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
         Text(label, color = if (enabled) Ink else Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
             maxLines = 2, lineHeight = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -173,21 +173,26 @@ internal fun ComposerSelector(
 @Composable
 internal fun ComposerSelectors(
     mode: (@Composable () -> Unit)?, model: String, description: String, tag: String,
-    picked: Boolean, onModel: (() -> Unit)?, menu: @Composable () -> Unit = {},
+    picked: Boolean, onModel: (() -> Unit)?,
+    thinking: (@Composable () -> Unit)? = null, menu: @Composable () -> Unit = {},
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp)
         .background(Ink.copy(alpha = .045f), RoundedCornerShape(18.dp)),
         verticalAlignment = Alignment.CenterVertically) {
         if (mode != null) {
             Box(Modifier.weight(.41f)) { mode() }
-            if (onModel != null) Box(Modifier.width(1.dp).height(20.dp).background(Ink.copy(alpha = .14f)))
+            if (onModel != null || thinking != null) Box(Modifier.width(1.dp).height(20.dp).background(Ink.copy(alpha = .14f)))
         }
         if (onModel != null) {
             Box(Modifier.weight(.59f)) {
                 ComposerSelector(composerModelLabel(model).ifBlank { "Auto" }, description,
-                    Icons.Rounded.Memory, Modifier.fillMaxWidth().testTag(tag), active = picked, onClick = onModel)
+                    if (thinking == null) Icons.Rounded.Memory else null, Modifier.fillMaxWidth().testTag(tag), active = picked, onClick = onModel)
                 menu()
             }
+        }
+        if (thinking != null) {
+            if (onModel != null) Box(Modifier.width(1.dp).height(20.dp).background(Ink.copy(alpha = .14f)))
+            thinking()
         }
     }
 }

@@ -1097,6 +1097,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal var providerRead = 0L
     internal var modelRead = 0L
     internal var selectionLock = kotlinx.coroutines.sync.Mutex()
+    internal var thinkRevision = 0L
 
     /** Text que el model escriu ara (fora de _msgs: no copia la llista a cada token). */
     internal val _live = MutableStateFlow("")

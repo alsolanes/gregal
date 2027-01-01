@@ -104,8 +104,30 @@ class ComposerLookTest {
         save("a-fons-clar")
     }
 
+    @Test fun bulbSharesTheSelectorRowInDarkChat() {
+        val vm = GregalViewModel(app).also {
+            it.attachPrefs(Prefs(app))
+            it.setConn(Conn("127.0.0.1", "9", "", local = false))
+        }
+        show(DarkPal) {
+            VentsComposer("ca", TextFieldValue(""), {}, "Parla amb Gregal…", canSend = false,
+                modeSelector = { PersistentModePill(vm, "wind:gregal:1", "ca", Modifier.fillMaxWidth()) },
+                modelLabel = "HY 4.1 Flash", modelPicked = true, onModel = {},
+                thinkOptions = listOf("default", "medium", "high"), think = "medium", onThink = {},
+                onAttachDoc = {}, onVoiceTalk = {}) {}
+        }
+        ui.mainClock.advanceTimeBy(400)
+        val mode = ui.onNodeWithTag("persistent-mode").assertIsDisplayed().getBoundsInRoot()
+        val model = ui.onNodeWithTag("vents-model-chip").assertIsDisplayed().getBoundsInRoot()
+        val bulb = ui.onNodeWithTag("vents-thinking-chip").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(mode.right <= model.left && model.right <= bulb.left && bulb.right <= 360.dp)
+        assertTrue(mode.top == model.top && model.top == bulb.top)
+        save("bombeta-mitjana")
+    }
+
     @Test fun elsControlsNoSurtenDeLaPantalla() {
         WithTools(DarkPal, "hola")
+        ui.onNodeWithTag("vents-thinking-chip").assertDoesNotExist()
         val send = ui.onNodeWithContentDescription(tr("ca", "app.vents.send")).assertIsDisplayed().getBoundsInRoot()
         assertTrue("envia massa petit", send.right - send.left >= 40.dp && send.bottom - send.top >= 40.dp)
         assertTrue("envia surt de la pantalla", send.right <= 360.dp)

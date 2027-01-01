@@ -135,6 +135,9 @@ class VentsChatModelTest {
                 thinkOptions = meta.windThinking.getValue("p/a"), think = level, onThink = { level = it }) {}
         }
         val button = ui.onNodeWithTag("vents-thinking-chip")
+        val model = ui.onNodeWithTag("vents-model-chip").fetchSemanticsNode().boundsInRoot
+        val bulb = button.fetchSemanticsNode().boundsInRoot
+        assertTrue(model.right <= bulb.left && model.top == bulb.top)
         val feedback = ui.onNodeWithTag("vents-thinking-feedback")
         feedback.assertDoesNotExist()
         for (next in listOf("auto", "high", "default")) {

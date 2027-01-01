@@ -69,6 +69,7 @@ class CodiComposerLookTest {
         st: ServerState = state(),
         model: String = "DeepSeek V4.1 Flash",
         modeLabel: String = "Normal",
+        onThink: (String) -> Unit = {},
         onSend: () -> Unit = {},
     ) {
         CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
@@ -87,7 +88,7 @@ class CodiComposerLookTest {
                             },
                             modelMenu = {}, showModelMenu = false, onShowModelMenu = {},
                             showPlus = false, onShowPlus = {},
-                            onOpenPermissions = {}, onPickMode = {},
+                            onOpenPermissions = {}, onPickMode = {}, onThink = onThink,
                             onAttachImage = {}, onAttachDoc = {}, onCompare = {},
                             onSend = onSend, onInterrupt = {}, onStop = {}, onVoice = {},
                         )
@@ -104,6 +105,27 @@ class CodiComposerLookTest {
         ui.runOnUiThread { view.draw(android.graphics.Canvas(bmp)) }
         File("build/codi-composer/$name.png").also { it.parentFile?.mkdirs() }.outputStream()
             .use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun bulbFollowsModelAndCyclesOnNarrowScreen() {
+        var level by mutableStateOf("")
+        ui.setContent {
+            Composer(LightPal, "", st = state().copy(think = level, thinkOptions = listOf("default", "low", "high")),
+                onThink = { level = it })
+        }
+        val model = ui.onNodeWithTag("model-pill").assertIsDisplayed().getBoundsInRoot()
+        val bulb = ui.onNodeWithTag("vents-thinking-chip").assertIsDisplayed()
+        val bounds = bulb.getBoundsInRoot()
+        assertTrue(model.right <= bounds.left && model.top == bounds.top && bounds.right <= 360.dp)
+        assertTrue(bounds.right - bounds.left >= 48.dp && bounds.bottom - bounds.top >= 48.dp)
+        bulb.performClick()
+        ui.runOnIdle { assertEquals("low", level) }
+        bulb.performClick()
+        ui.runOnIdle { assertEquals("high", level) }
+        ui.mainClock.advanceTimeBy(1500)
+        save("bombeta-alta")
+        bulb.performClick()
+        ui.runOnIdle { assertEquals("default", level) }
     }
 
     @Test fun buitEnClar() {

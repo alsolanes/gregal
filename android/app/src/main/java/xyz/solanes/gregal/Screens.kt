@@ -704,6 +704,7 @@ fun ChatScreen(vm: GregalViewModel, onMenu: () -> Unit) {
                     onShowModelMenu = { showModelMenu = it },
                     onOpenPermissions = { showPerm = true },
                     onPickMode = { vm.setMode(it) },
+                    onThink = { vm.setThink(it) },
                     onAttachImage = { pickImgs.launch("image/*") },
                     onAttachDoc = { pickDocs.launch("*/*") },
                     onCompare = { vm.parallel(consumeInput()) },

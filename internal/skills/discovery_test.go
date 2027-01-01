@@ -639,3 +639,11 @@ func TestChatProductBriefKeepsGenericRequestsClean(t *testing.T) {
 		}
 	}
 }
+
+func TestAndroidThinkingBulbGuide(t *testing.T) {
+	for _, q := range []string{"On és la bombeta del nivell de thinking?", "Where is the thinking bulb on Android?"} {
+		if got := ProductBrief(q); !strings.Contains(got, "gregal-bombeta:") || !strings.Contains(got, "a la dreta del model") {
+			t.Error(q)
+		}
+	}
+}
