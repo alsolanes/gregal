@@ -258,7 +258,7 @@ func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous [
 		{"docs", windDocsBrief},
 		{"code", s.projectBrief(ws, msg)},
 		{"style", windEstilBrief},
-		{"external", windExternalBrief},
+		{"external", windExternalBrief + " " + windNewsRule + " " + windNewsCheck},
 		{"remind", windRemindBrief(wind.ID)},
 		{"followup", windFollowupBrief(wind)},
 		{"now", windNowBrief()},

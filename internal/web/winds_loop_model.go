@@ -77,6 +77,8 @@ func (m *windLoopModel) step(ctx context.Context, history []llm.Message) (string
 // Evidence applies to one proposed answer. Retries reuse it because no
 // new tool results can arrive until we return control to the agent loop.
 type windEvidence struct {
+	news                          bool
+	sources                       []llm.Message
 	inbox, noAction, pendingTests bool
 }
 
@@ -88,15 +90,21 @@ func (m *windLoopModel) evidence(ctx context.Context, history []llm.Message) win
 		noAction:     m.work && !windActionEvidence(h),
 		pendingTests: m.work && outstandingWindTests(agent.ToolOutcomes(h)),
 	}
+	if !m.work {
+		e.sources, e.news = windNewsTurn(h)
+	}
 	return e
 }
 
 func (e windEvidence) hold() bool {
-	return e.inbox || e.noAction || e.pendingTests
+	return e.news || e.inbox || e.noAction || e.pendingTests
 }
 
 func (e windEvidence) check(server *Server, text string) (note, fallback string) {
 	switch {
+	case e.news && !currentNewsVerified(e.sources, text, madridTime(time.Now())):
+		note = windNewsCheck
+		fallback = server.tr("No he pogut verificar cap novetat d’avui o d’ahir amb les fonts disponibles.", "I couldn’t verify any news from today or yesterday with the available sources.")
 	case e.inbox && inboxInvented(text):
 		note = inboxCheckNote
 		fallback = server.tr("No he pogut comprovar el correu o el calendari.", "I could not check the inbox or calendar.")

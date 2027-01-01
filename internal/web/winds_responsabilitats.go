@@ -896,7 +896,7 @@ func (s *Server) executeResponsibility(ctx context.Context, job jobs.Job, queued
 		return finish("error", friendlyRunError(runErr.Error()), "")
 	}
 	out, proposal := respSplitProposal(windStripNext(strings.TrimSpace(res.text)))
-	out, _ = cleanSilence(windUpdateText(out))
+	out, _ = cleanSilence(windChangeText(out))
 	out, proposal = r.groundReleaseOutput(out, proposal, pending)
 	act := respAct{At: respStamp(now), Sources: labels, Changes: excerpts, RunID: queued.ID, Proposal: proposal}
 	var msgText string
@@ -1024,6 +1024,7 @@ func (s *Server) respPrepBrief(w companion.Wind, r *responsabilitat, pending []r
 		b.WriteString(respFence(c.Excerpt))
 		b.WriteString("\n<<<END SOURCE DATA>>>")
 	}
+	b.WriteString("\nNow: " + time.Now().In(s.loadConnections().zone()).Format(time.RFC3339) + ". " + windNewsRule + " A changed page alone is not a change to the objective. For news alerts without a verified new development reply (res).")
 	b.WriteString("\n\nDecide whether this matters for the objective. If it does not, reply with exactly: (res)")
 	for _, src := range r.Sources {
 		if respReleaseRepo(src.key()) != "" {
@@ -1055,6 +1056,20 @@ func (s *Server) respHeartGate(r *responsabilitat, now time.Time) bool {
 	return r.Spent.Preps < r.Budget.PrepsPerDay
 }
 
+func (r *responsabilitat) reportedArticle(out string) bool {
+	url := strings.TrimRight(windNewsURL.FindString(out), ").,;:")
+	day := windEventDay(out)
+	if url == "" || day == "" {
+		return false
+	}
+	for _, prev := range r.Log {
+		if prev.Kind == "prepared" && windEventDay(prev.Result) == day && strings.TrimRight(windNewsURL.FindString(prev.Result), ").,;:") == url {
+			return true
+		}
+	}
+	return false
+}
+
 // respHeartAfter apunta el resultat d'un pas del cor i diu si el missatge
 // s'ha de publicar (no és repetit) i si ha de callar (atenció esgotada).
 func (s *Server) respHeartAfter(r *responsabilitat, out string, runID int64, now time.Time) (publish, hold bool, resultID string) {
@@ -1073,7 +1088,7 @@ func (s *Server) respHeartAfter(r *responsabilitat, out string, runID int64, now
 		cur.Spent.Preps++
 		switch {
 		case silent:
-		case cur.recentOutput(act.OutHash):
+		case cur.recentOutput(act.OutHash) || cur.reportedArticle(out):
 			act.Kind = "deduplicated"
 		default:
 			act.Kind = "prepared"

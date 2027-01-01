@@ -83,13 +83,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/**
- * L'únic calaix de l'app, curt: només el que no és a la barra de baix
- * (Avui, les converses i els vents hi són; abans el calaix ho repetia, amb
- * catorze files més). La carpeta de treball a dalt, perquè sempre se sàpiga
- * on treballen; una conversa nova; programar en una carpeta; les eines; i al
- * peu Configuració i tu.
- */
+/** La conversa i els accessos diaris primer. L’espai de treball queda a sota i el compte al peu. */
 @Composable
 fun GregalDrawerContent(
     vm: GregalViewModel,
@@ -135,20 +129,11 @@ fun GregalDrawerContent(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(12.dp))
-                // On llegeixen, escriuen i executen ordres (els vents i Codi): sempre a la vista.
-                Box(Modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(50)).clickable { nav(Screen.Carpeta) }.testTag("drawer-folder")) {
-                    ProjectPill(project.ifEmpty { tr(lang, "app.nav.project") }, branch)
-                }
-                Spacer(Modifier.height(12.dp))
                 val code = currentArea(screen, stack) == AppArea.Code
                 val home = screen == Screen.Company || screen == Screen.Ventet
                 val en = lang == "en"
                 // Una acció principal, clara: abans era una fila més entre setze.
                 NewConversationButton(lang) { close(); if (code) vm.newCodeChat(clearDraft = true) { } else vm.openTab(NavDest.Home) }
-                // El mode persistent (feina llarga al servidor, per rondes, fins que està feta): abans
-                // només era al menú «+» del compositor. Al dispositiu no hi ha servidor que el faci córrer.
-                if (!local) PersistentCard(lang) { close(); vm.openPersistent("") }
-                Spacer(Modifier.height(6.dp))
                 val admin by vm.isAdmin.collectAsState()
                 if (code) {
                     // Programar: converses, projectes i GitHub. L'agenda i els vents són a l'altre mode.
@@ -158,7 +143,7 @@ fun GregalDrawerContent(
                     if (!local && admin) DrawerRow(tr(lang, "app.nav.github"), false, { close(); vm.obreGithub() }, Icons.Rounded.Code)
                 } else {
                     // El que es fa servir cada dia, i prou. La resta, sota «Més», plegat.
-                    for (dest in listOf(NavDest.Chats, NavDest.Today, NavDest.Projects, NavDest.Work)) {
+                    for (dest in listOf(NavDest.Chats, NavDest.Today, NavDest.Work, NavDest.Projects)) {
                         DrawerRow(navLabel(lang, dest), when (dest) {
                             NavDest.Work -> screen == Screen.Feina
                             NavDest.Projects -> screen == Screen.Webs
@@ -167,7 +152,7 @@ fun GregalDrawerContent(
                             { close(); vm.openTab(dest) }, navIcon(dest),
                             badge = if (dest == NavDest.Work) feinaBadge(vm.windAsks.collectAsState().value.size, tasks) else 0)
                     }
-                    DrawerSection(if (en) "Tools" else "Eines")
+                    Spacer(Modifier.height(8.dp))
                     val running = tasks.orEmpty().count { it.running }
                     DrawerRow(tr(lang, "nav.automations"), screen in setOf(Screen.Automatitzacions, Screen.Jobs, Screen.Flows), { nav(Screen.Automatitzacions) }, Icons.Rounded.Alarm, badge = running)
                     DrawerRow(tr(lang, "saved.title"), screen == Screen.Desat, { nav(Screen.Desat) }, Icons.Rounded.Bookmark)
@@ -184,6 +169,12 @@ fun GregalDrawerContent(
                         if (!local) DrawerRow(if (en) "Send me a file" else "Enviar-me un fitxer", false, { close(); vm.openMaleta() }, Icons.Rounded.Upload)
                     }
                 }
+                DrawerSection(if (en) "Workspace" else "Espai de treball")
+                Box(Modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(50)).clickable { nav(Screen.Carpeta) }.testTag("drawer-folder")) {
+                    ProjectPill(project.ifEmpty { tr(lang, "app.nav.project") }, branch)
+                }
+                Spacer(Modifier.height(12.dp))
+                if (!local) PersistentCard(lang) { close(); vm.openPersistent("") }
                 // Un respir abans del peu: l'última fila no queda enganxada a la ratlla.
                 Spacer(Modifier.height(8.dp))
             }

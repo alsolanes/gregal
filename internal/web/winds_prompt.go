@@ -163,7 +163,8 @@ func windTurnText(m llm.Message) string {
 		text = "[" + m.SpeakerName + ", another wind the user invited into this chat, said:] " + text
 	}
 	if r := []rune(text); len(r) > windTurnMaxChars {
-		text = string(r[:windTurnMaxChars]) + " […]"
+		head := windTurnMaxChars * 2 / 3
+		text = string(r[:head]) + " […]" + string(r[len(r)-(windTurnMaxChars-head):])
 	}
 	if m.Role == "user" && m.Kind == "" && m.Ts > 0 {
 		text += windTurnTag(time.Unix(m.Ts, 0), strings.TrimSpace(m.Content))

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"gregal/internal/jobs"
 	"gregal/internal/runs"
@@ -35,14 +36,16 @@ func TestWindUpdateDelivery(t *testing.T) {
 	s := remindTestServer(t)
 	w, _ := s.winds.ByID("xaloc")
 	job := jobs.Job{ID: WindJobID(w.ID), Name: "Trens", Wind: w.ID}
-	stubHeartbeat(t, "Res de nou.\nNEXT: 2030-01-02T10:00:00Z", "Res: el tren surt a les 18 h.\nMoll 2.\nNEXT: 2030-01-02T10:00:00Z")
+	stubHeartbeat(t, "Res de nou.\nNEXT: 2030-01-02T10:00:00Z")
 	run, err := s.executeWindHeartbeat(context.Background(), job, runs.Run{}, w)
 	if err != nil || run.Output != "" || len(loadNovetats(s)) != 0 {
 		t.Fatalf("unexpected notification for a quiet watch: %+v %v", run, err)
 	}
+	res := datedWatchResult("Res: el tren surt a les 18 h.\nMoll 2.", time.Now().Format(time.DateOnly))
+	windHeartbeatLoop = func(*Server, context.Context, string) (exploracio, error) { return res, nil }
 	run, err = s.executeWindHeartbeat(context.Background(), job, runs.Run{}, w)
 	ns := loadNovetats(s)
-	if err != nil || run.Output != "Xaloc: El tren surt a les 18 h.\nMoll 2." || len(ns) != 1 || ns[0].Text != "El tren surt a les 18 h." {
+	if err != nil || run.Output != "Xaloc: "+strings.Replace(res.text, "Res: el", "El", 1) || len(ns) != 1 || ns[0].Text != "El tren surt a les 18 h." {
 		t.Fatalf("run %+v, notices %+v, error %v", run, ns, err)
 	}
 	if got := s.windRoutineText(job, "Res de nou."); !strings.HasPrefix(got, "Trens · ") {

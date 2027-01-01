@@ -37,6 +37,21 @@ const paginaArticle = `<!doctype html><html><head>
 <footer>© 2026 El Blog · <a href="/legal">Avís legal</a></footer>
 </body></html>`
 
+func TestArticlePublicationNotLastEdit(t *testing.T) {
+	base, _ := url.Parse("https://example.org/article")
+	const edits = `<meta property="og:updated_time" content="2027-01-01"><meta name="last-modified" content="2027-01-01">`
+	for extra, want := range map[string]string{
+		`<time datetime="2027-01-01">Edited</time>`:                             "",
+		`<meta property="article:published_time" content="2023-01-01">`:         "2023-01-01",
+		`<time itemprop="datePublished" datetime="2023-01-01">Published</time>`: "2023-01-01",
+	} {
+		html := strings.Replace(paginaArticle, `<meta property="article:published_time" content="2026-09-01T10:00:00Z">`, edits+extra, 1)
+		if got := ReadableHTML(html, base).Published; got != want {
+			t.Errorf("%s: got %q want %q", extra, got, want)
+		}
+	}
+}
+
 func TestReadableArticle(t *testing.T) {
 	base, _ := url.Parse("https://exemple.cat/blog/gregal")
 	doc := ReadableHTML(paginaArticle, base)

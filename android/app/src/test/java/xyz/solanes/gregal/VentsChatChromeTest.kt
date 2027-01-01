@@ -163,14 +163,18 @@ class VentsChatChromeTest {
 
     @Test fun switchToCodeDirectlyFromAnActiveChat() {
         var switches = 0
+        var activity = 0
         ui.setContent {
             CompositionLocalProvider(LocalPal provides LightPal, LocalWindMotion provides false) {
                 MaterialTheme(colorScheme = LightPal.scheme()) {
                     VentsChatHeader("ca", "Gregal", "", Color(0xFFEFA68F), WindStyle(), WindMood.THINKING,
-                        onBack = {}, onProfile = {}, onCode = { switches++ })
+                        onBack = {}, onProfile = {}, onCode = { switches++ }, onTasks = { activity++ })
                 }
             }
         }
+        ui.onNodeWithTag("chat-more").performClick()
+        ui.onNodeWithText("Activitat i tasques llargues").performClick()
+        ui.runOnIdle { assertEquals(1, activity) }
         ui.onNodeWithTag("chat-more").performClick()
         ui.onNodeWithText("Vents").assertIsSelected().performClick()
         ui.runOnIdle { assertEquals(0, switches) }

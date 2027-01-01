@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.117 - 2027-01-01 - Vents amb notícies verificades i un xat més clar
+
+- Els vents contrasten la data de la font i la del fet per als avisos de notícies. Eviten repetir articles, descarten resums antics i retiren els esdeveniments passats d’Avui.
+- El xat conserva el final dels missatges llargs i respecta millor les correccions, l’idioma i el format demanat.
+- Android Vents simplifica el menú lateral, l’inici i els controls del xat.
+
 ## v2.1.116 - 2027-01-01 - Xats Android més fluids i Vents Mistral més ràpid
 
 - **Teclat i capçalera als xats d'Android.** Arrossegar un fil amaga el teclat i el focus. A Codi i als xats directes i de grup dels Vents, el text passa per sota la capçalera translúcida amb difuminat en lloc de tallar-se abans d'arribar-hi.

@@ -151,8 +151,8 @@ internal fun VentsStartPage(
                     .padding(vertical = 8.dp).testTag("start-home"),
             ) {
                 val side = Modifier.padding(horizontal = 20.dp)
-                if (usual.isNotEmpty()) WindOrbit(lang, usual, selected, news, bounce, working, waiting,
-                    { onSelect?.invoke(it) }, onWind, onSelect != null, height = if (waiting.isNotEmpty() || active > 0 || hasNotice) 126.dp else 178.dp)
+                if (usual.isNotEmpty()) WindPickerRow(lang, usual, selected, news, bounce, working, waiting,
+                    { onSelect?.invoke(it) }, onWind, onSelect != null)
                 Column(side.fillMaxWidth().padding(vertical = if (hasNotice) 4.dp else 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(hello, color = Ink, style = GregalType.hero.copy(fontSize = GregalSize.display, lineHeight = 34.sp),
@@ -194,7 +194,7 @@ internal fun VentsStartPage(
                     Spacer(Modifier.height(10.dp))
                     StartActions(lang, text, remote, prefill)
                 }
-                if (!known && onAllWinds != null && winds.size > usual.size) {
+                if (onAllWinds != null && winds.size > usual.size) {
                     Spacer(Modifier.height(18.dp))
                     Box(side) {
                         StartSection(startCopy(lang, "team"),

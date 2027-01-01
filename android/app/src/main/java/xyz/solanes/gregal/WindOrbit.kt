@@ -77,62 +77,44 @@ internal fun WindFlow(tint: Color, modifier: Modifier, busy: Boolean = false) {
 }
 
 @Composable
-internal fun WindOrbit(
+internal fun WindPickerRow(
     lang: String, winds: List<Wind>, selected: Wind?, news: Map<String, Int>, bounce: WindArrival?,
     working: Set<String>, waiting: Set<String>, pick: (Wind) -> Unit, open: (Wind, Rect) -> Unit, selectFirst: Boolean,
-    height: androidx.compose.ui.unit.Dp = 266.dp,
 ) {
-    val motion = windMotionEnabled()
-    val active = selected != null && selected.id in working && selected.id !in waiting
-    BoxWithConstraints(Modifier.fillMaxWidth().height(height).testTag("start-faces"), contentAlignment = Alignment.Center) {
-        val cell = minOf(116.dp, (maxWidth - 12.dp) / winds.size.coerceAtLeast(1))
-        WindFlow(if (selected == null) Sea else Color(selected.argb), Modifier.fillMaxSize(), busy = active)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            winds.forEach { w -> key(w.id) {
-                val center = w.id == selected?.id
-                val focus = animateFloatAsState(if (center) 1f else 0f,
-                    if (motion) tween(270, easing = FastOutSlowInEasing) else snap(), label = "wind focus")
-                val faceSize = (cell.value.toInt() - 18).coerceIn(34, if (height < 150.dp) 60 else 78)
-                var face by remember { mutableStateOf(Rect.Zero) }
-                val waits = w.id in waiting
-                val busy = w.id in working && !waits
-                val state = if (waits) tr(lang, "winds.state.waiting") else if (busy) tr(lang, "winds.state.working") else ""
-                Column(Modifier.width(cell).clip(GregalShape.large)
-                    .clickable(role = Role.Button, onClickLabel = if (center || !selectFirst) {
-                        if (lang == "en") "Open chat" else "Obre el xat"
-                    } else if (lang == "en") "Select" else "Tria") {
-                        if (center || !selectFirst) open(w, face) else pick(w)
-                    }.semantics {
-                        this.selected = center
-                        stateDescription = state
-                        contentDescription = listOf(w.name, w.role).filter { it.isNotBlank() }.joinToString(" · ")
-                    }.testTag("start-wind-" + w.id), horizontalAlignment = Alignment.CenterHorizontally) {
-                    NewsBounce(bounce?.takeIf { it.wind == w.id }) {
-                        Box(Modifier.onGloballyPositioned { face = it.boundsInRoot() }) {
-                            Box(Modifier.graphicsLayer {
-                                scaleX = .74f + .26f * focus.value
-                                scaleY = scaleX
-                                translationY = (1f - focus.value) * 7.dp.toPx()
-                            }) {
-                                CompositionLocalProvider(LocalWindMotion provides (motion && (busy || center))) {
-                                    WindHalo(Color(w.argb), w.faceStyle, size = faceSize,
-                                        mood = if (waits) WindMood.WAITING else if (busy) WindMood.THINKING else WindMood.IDLE,
-                                        online = false, showKit = false)
-                                }
-                            }
-                            NewsBadge(news[w.id] ?: 0, Modifier.align(Alignment.TopEnd).testTag("start-wind-badge-" + w.id))
-                            if (busy) Box(Modifier.align(Alignment.BottomEnd).size(12.dp).border(2.dp, Superficie, CircleShape)
-                                .background(Color(w.argb), CircleShape).testTag("start-wind-busy-" + w.id))
-                        }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+        .padding(horizontal = 16.dp, vertical = 8.dp).testTag("start-faces"),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+        winds.forEach { w -> key(w.id) {
+            val center = w.id == selected?.id
+            var face by remember { mutableStateOf(Rect.Zero) }
+            val busy = w.id in working && w.id !in waiting
+            val waits = w.id in waiting
+            val state = if (waits) tr(lang, "winds.state.waiting") else if (busy) tr(lang, "winds.state.working") else ""
+            Column(Modifier.width(68.dp).clip(GregalShape.large)
+                .background(if (center) SeaSoft(.10f) else Color.Transparent)
+                .clickable(role = Role.Button, onClickLabel = if (center || !selectFirst) {
+                    if (lang == "en") "Open chat" else "Obre el xat"
+                } else if (lang == "en") "Select" else "Tria") {
+                    if (center || !selectFirst) open(w, face) else pick(w)
+                }.semantics {
+                    this.selected = center
+                    stateDescription = state
+                    contentDescription = listOf(w.name, w.role).filter { it.isNotBlank() }.joinToString(" · ")
+                }.padding(vertical = 7.dp).testTag("start-wind-" + w.id), horizontalAlignment = Alignment.CenterHorizontally) {
+                NewsBounce(bounce?.takeIf { it.wind == w.id }) {
+                    Box(Modifier.onGloballyPositioned { face = it.boundsInRoot() }) {
+                        WindHalo(Color(w.argb), w.faceStyle, size = 38,
+                            mood = if (waits) WindMood.WAITING else if (busy) WindMood.THINKING else WindMood.IDLE,
+                            online = false, showKit = false)
+                        NewsBadge(news[w.id] ?: 0, Modifier.align(Alignment.TopEnd).testTag("start-wind-badge-" + w.id))
+                        if (busy) Box(Modifier.align(Alignment.BottomEnd).size(12.dp).border(2.dp, Superficie, CircleShape)
+                            .background(Color(w.argb), CircleShape).testTag("start-wind-busy-" + w.id))
                     }
-                    Text(w.name, style = GregalType.caption, color = if (center) Ink else Muted,
-                        fontWeight = if (center) androidx.compose.ui.text.font.FontWeight.SemiBold else null,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.background(if (center) Sea.copy(alpha = .11f) else Color.Transparent, CircleShape)
-                            .padding(horizontal = 9.dp, vertical = 4.dp))
                 }
-            } }
-        }
+                Text(w.name, style = GregalType.caption, color = if (center) Ink else Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 3.dp).padding(top = 4.dp))
+            }
+        } }
     }
 }
 
