@@ -259,7 +259,7 @@ func windSystemBlocks(s *Server, wind companion.Wind, msg string, previous []llm
 	// Primer el que no canvia (instruccions), després el que canvia poc
 	// (connexions, poders, fitxes, equip, regles, carpeta) i al final el que
 	// canvia amb l’ús, congelat per conversa. Al xat, les guies específiques
-	// van al final del sistema. La data i l’idioma van al missatge de
+	// de format i producte van amb el torn. La data i l’idioma van al missatge de
 	// l'usuari (windTurnTag), que és la part que ja canvia a cada torn.
 	blocks := []promptBlock{
 		{"base", companion.WindChatCore(wind, s.windUserName())},
@@ -595,16 +595,17 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	emit("activity", windActivity{Phase: "preparing"})
 	tornTexte := &tornText{}
 	turnStart := time.Now()
+	lang, _ := ctx.Value(replyLanguageKey{}).(string)
+	turnUser := llm.Message{Role: "user", Content: msg, Ts: turnStart.Unix(), ReplyLanguage: lang}
 	// Fins que es desa, el teu missatge el veu qui llegeixi el fil a mig torn (winds_inflight.go).
 	var progress *windInflight
 	userSaved := false
 	if !req.Continue || len(previous) == 0 {
 		var end func()
-		userMsg := llm.Message{Role: "user", Content: msg, Ts: turnStart.Unix()}
-		progress, end = trackWindTurn(historyKey(s, "wind", hist.name), userMsg, steerKey)
+		progress, end = trackWindTurn(historyKey(s, "wind", hist.name), turnUser, steerKey)
 		defer end()
 		// El missatge va al disc ara, no quan el model acabi (startWindTurn).
-		read, userSaved = s.startWindTurn(wind, hist, read, base, userMsg)
+		read, userSaved = s.startWindTurn(wind, hist, read, base, turnUser)
 		spot.committed = userSaved
 	}
 	// El que faci al navegador torna al fil amb la resposta (captures).
@@ -691,7 +692,10 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		if scope, ok := ctx.Value(interactiveWindKey{}).(windTurnScope); ok {
 			convCtx += scope.fileHint()
 		}
-		system := joinPromptBlocks(sysBlocks) + replyRule(ctx)
+		system := joinPromptBlocks(sysBlocks)
+		if !light {
+			system += replyRule(ctx)
+		}
 		recordPromptStats(wind.ID, sysBlocks)
 		brief := windBriefFromSystem(joinPromptBlocks(blocks), previous, msg)
 		prompt := windTurnMessagesCtx(system, convCtx, previous, msg, turnStart, windHistoryRoom(s.cfg, logRole))
@@ -804,7 +808,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		msgID := newMessageID()
 		history := append([]llm.Message(nil), base...)
 		if !isContinue {
-			history = append(history, llm.Message{Role: "user", Content: msg, Ts: turnStart.Unix()})
+			history = append(history, turnUser)
 		}
 		for _, n := range tornTexte.narracions(reply) {
 			history = append(history, llm.Message{Role: "assistant", Kind: windProgressKind, Content: n, Ts: time.Now().Unix()})
@@ -929,7 +933,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	}
 	history := append([]llm.Message(nil), base...)
 	if !isContinue {
-		history = append(history, llm.Message{Role: "user", Content: msg, Ts: turnStart.Unix()})
+		history = append(history, turnUser)
 	}
 	// El que el vent ha escrit abans de les eines també és conversa: si només
 	// es desa la resposta final, en recarregar el fil desapareix.

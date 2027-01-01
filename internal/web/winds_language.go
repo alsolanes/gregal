@@ -108,6 +108,19 @@ func applyReplyLanguage(ctx context.Context, msgs []llm.Message) []llm.Message {
 	if rule == "" || len(msgs) == 0 {
 		return msgs
 	}
+	// Compact direct chat already has the stable language instruction and
+	// the resolved tag. Keep the system prefix independent of the language.
+	if _, light := ctx.Value(windChatMenuKey{}).(windChatMenu); light && strings.Contains(msgs[0].Content, windLanguageRule) {
+		lang, _ := ctx.Value(replyLanguageKey{}).(string)
+		for i := len(msgs) - 1; i > 0; i-- {
+			if msgs[i].Role == "user" {
+				if strings.Contains(msgs[i].Content, " · reply in "+lang+"]") {
+					return msgs
+				}
+				break
+			}
+		}
+	}
 	out := append([]llm.Message(nil), msgs...)
 	if out[0].Role == "system" {
 		if !strings.Contains(out[0].Content, rule) {

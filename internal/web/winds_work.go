@@ -223,6 +223,11 @@ func windWorkNote(w *llm.MessageWork) string {
 	for _, edits := range []bool{true, false} {
 		for i := len(w.Steps) - 1; i >= 0; i-- {
 			st := w.Steps[i]
+			// Loading schemas changes no files and grants no permissions.
+			// The actual calls below are the useful evidence for later turns.
+			if st.Tool == loadToolName && !st.Failed {
+				continue
+			}
 			if encarrecEdits[st.Tool] != edits {
 				continue
 			}

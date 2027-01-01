@@ -37,13 +37,21 @@ func ProductBrief(msg string) string { return productBrief(msg, false) }
 // guide remains available via the skill tool, never a partial excerpt.
 func ChatProductBrief(msg string) string { return productBrief(msg, true) }
 
+const ProductHelpRule = "GREGAL PRODUCT HELP. Distinguish built-in services from chat winds. Use these facts for questions about Gregal. Verify account state separately. Search skill(action=search,name=keywords) before denying a feature. Do not send private questions to the web."
+
 func productBrief(msg string, compact bool) string {
 	q := " " + words(msg) + " "
+	hasName := strings.Contains(q, " gregal ")
 	var matches []Skill
 	score := map[string]int{}
 	for _, s := range ProductGuides() {
 		for _, a := range strings.Split(s.Descripcio, "|") {
 			phrase := words(a)
+			// Single triggers like "respon" and "correcció" frequently occur
+			// in unrelated requests. Keep specific phrases and explicit help.
+			if compact && (phrase == "respon" || !hasName && !strings.Contains(phrase, " ")) {
+				continue
+			}
 			if phrase != "" && strings.Contains(q, " "+phrase+" ") {
 				score[s.Nom] = max(score[s.Nom], len(phrase))
 			}
@@ -55,16 +63,21 @@ func productBrief(msg string, compact bool) string {
 	if compact {
 		sort.SliceStable(matches, func(i, j int) bool { return score[matches[i].Nom] > score[matches[j].Nom] })
 	}
-	if len(matches) == 0 && !strings.Contains(q, " gregal ") {
+	if len(matches) == 0 && !hasName {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("\n\nGREGAL PRODUCT HELP. Distinguish built-in services from chat winds. Use these facts for questions about Gregal. Verify account state separately. Search skill(action=search,name=keywords) before denying a feature. Do not send private questions to the web.\n")
+	if !compact {
+		b.WriteString("\n\n" + ProductHelpRule + "\n")
+	}
 	for i, s := range matches {
 		if i == 3 {
 			break
 		}
-		if compact && (i > 0 || len(s.Cos) > 2600 || !strings.Contains(q, " gregal ")) {
+		if compact && i > 0 && score[s.Nom] < score[matches[0].Nom] {
+			break
+		}
+		if compact && (i > 0 || len(s.Cos) > 2600 || !hasName) {
 			fmt.Fprintf(&b, "Open skill(name=%q) if relevant.\n", s.Nom)
 		} else {
 			fmt.Fprintf(&b, "%s: %s\n", s.Nom, s.Cos)

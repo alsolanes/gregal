@@ -3,18 +3,21 @@ package web
 import (
 	"context"
 	"regexp"
+	"sort"
 	"strings"
 
 	"gregal/internal/companion"
 	"gregal/internal/llm"
+	"gregal/internal/skills"
 )
 
 // Only direct conversation uses this menu. Builds, reviews and scheduled
 // work keep their specialist instructions and full task menus.
 type windChatMenuKey struct{}
 type windChatMenu struct {
-	project string
-	simple  bool
+	project   string
+	reference string
+	simple    bool
 }
 
 var chatCore = map[string]bool{
@@ -22,7 +25,17 @@ var chatCore = map[string]bool{
 }
 
 func chatToolSpecs(all []llm.ToolSpec) ([]llm.ToolSpec, map[string]llm.ToolSpec) {
-	return splitToolMenu(all, func(n string) bool { return chatCore[n] }, true)
+	active, deferred := splitToolMenu(all, func(n string) bool { return chatCore[n] }, true)
+	// Tool order is part of the cache key. Keep load_tool last and never
+	// reorder the registry shared with other roles.
+	n := len(active)
+	if deferred == nil {
+		active = append([]llm.ToolSpec(nil), active...)
+	} else {
+		n--
+	}
+	sort.SliceStable(active[:n], func(i, j int) bool { return active[i].Name < active[j].Name })
+	return active, deferred
 }
 
 // The definition and guidance are returned before an unadvertised tool
@@ -39,7 +52,7 @@ func (l *windToolLoader) definition(t llm.ToolSpec) string {
 	return def
 }
 
-const chatLayout = "\nLead with the result. Plain text for short answers. For longer answers use short headings, numbered steps for procedures, a small table for matching attributes, or a fenced block for code. Use only what helps. Never repeat a table as prose. Respect exact output constraints. Prefer short, idiomatic sentences in the requested language. Check spelling, verb forms and agreement. Avoid literal translations and invented terms. Check dates, names and quantities before sending a draft. State a recommendation once, then give the deciding condition. In Catalan use standard first-person conditionals ending in -ia (e.g. recomanaria). When comparing costs, include ties."
+const chatLayout = "\nPlain text for short answers. For longer answers use short headings, numbered steps for procedures, a small table for matching attributes, or a fenced block for code. Use only what helps. Never repeat a table as prose. Prefer short, idiomatic sentences in the requested language. Check spelling, verb forms and agreement. Avoid literal translations and invented terms. Check dates, names and quantities before sending a draft. State a recommendation once, then give the deciding condition. In Catalan use standard first-person conditionals ending in -ia (e.g. recomanaria). When comparing costs, include ties."
 
 var chatCardRequest = regexp.MustCompile(`(?i)(^|[^\pL])(recept\pL*|recipe\pL*|cuin\pL*|ingredients?|itinerar\pL*|planifica\pL*|pla|plan|ruta|route|horaris?|trens?|trains?|compar(?:a|ar|ació|acions|e|ison|isons|ativa|atives)|alternatives?|fitxa|fitxes|cards?|targeta|targetes|gr[àa]fic\pL*|chart\pL*|checklist|opcions|options)([^\pL]|$)`)
 
@@ -61,28 +74,67 @@ func directChatThink(ctx context.Context, model string, first bool) context.Cont
 	return ctx
 }
 
+// A short, explicitly constrained answer needs no card schemas, even
+// after a turn that did use one.
+var chatTextOnly = regexp.MustCompile(`(?i)\b(?:sense (?:taula|fitxes?|markdown)|no (?:table|markdown)|plain text only|només (?:amb )?(?:el |la |un )?(?:nombre|xifra|text|total|json)|(?:one|two|una|dues) (?:sentences?|frases?|línia|line))\b`)
+
+// Attach optional reference material only to the outgoing request. Leave
+// stored turns, tool pairs, skill routing and the original question intact.
+func chatReference(messages []llm.Message, reference string) []llm.Message {
+	if reference == "" {
+		return messages
+	}
+	for i := len(messages) - 1; i > 0; i-- {
+		if messages[i].Role != "user" {
+			continue
+		}
+		at := strings.LastIndex(messages[i].Content, "\n\n[time now: ")
+		if at < 0 {
+			return messages
+		}
+		out := append([]llm.Message(nil), messages...)
+		content := out[i].Content
+		out[i].Content = content[:at] + "\n\n[Reference for this turn only. Use directly if sufficient. Do not fetch it again.]\n" + reference + content[at:]
+		return out
+	}
+	return messages
+}
+
 // Keep stable instructions in front. Account-specific context, safety
 // rules, history, stored facts and user-authored instructions stay intact.
 func windChatBlocks(blocks []promptBlock, msg string, prev []llm.Message) ([]promptBlock, windChatMenu) {
-	menu := windChatMenu{simple: simpleChat(msg)}
+	// HY can use different cache pools for different reasoning settings.
+	// Keep automatic effort stable on follow-ups, which may depend on history.
+	menu := windChatMenu{simple: len(prev) == 0 && simpleChat(msg)}
 	cards := chatCardRequest.MatchString(msg)
 	for i := len(prev) - 1; i >= 0 && i >= len(prev)-4 && !cards; i-- {
-		cards = prev[i].Role == "user" && chatCardRequest.MatchString(prev[i].Content) || strings.Contains(prev[i].Content, "```gregal-")
+		cards = prev[i].Role == "user" && !chatTextOnly.MatchString(prev[i].Content) && chatCardRequest.MatchString(prev[i].Content) ||
+			prev[i].Role == "assistant" && strings.Contains(prev[i].Content, "```gregal-")
 	}
-	var extra []promptBlock
+	var extra []string
+	var docs promptBlock
 	out := make([]promptBlock, 0, len(blocks))
 	for _, b := range blocks {
 		switch b.Name {
 		case "base":
 			b.Text = strings.TrimSuffix(b.Text, companion.CardsGuide) + chatLayout
-			if cards {
-				extra = append(extra, promptBlock{"formats", companion.CardsGuide})
+			if cards && !chatTextOnly.MatchString(msg) {
+				extra = append(extra, strings.TrimSpace(companion.CardsGuide))
 			}
-		case "docs", "product":
-			if b.Text != "" {
-				extra = append(extra, b)
-			}
+		case "docs":
+			docs = b
 			continue
+		case "about":
+			if b.Text == companion.WindUserMemory("") {
+				continue
+			}
+		case "product":
+			if b.Text != "" {
+				extra = append(extra, strings.TrimSpace(b.Text))
+			}
+			b.Text = "\n\n" + skills.ProductHelpRule
+		case "language":
+			b.Text += " Keep the same language after tool results. Label foreign examples clearly."
 		case "code":
 			menu.project = b.Text
 			b.Text = windProjectScope + " Use load_tool before changing files. Respect the project's rules and verify changes. No commit, install, publication or sharing without permission."
@@ -92,5 +144,10 @@ func windChatBlocks(blocks []promptBlock, msg string, prev []llm.Message) ([]pro
 		}
 		out = append(out, b)
 	}
-	return append(out, extra...), menu
+	// Document checks stay privileged, after the invariant system blocks.
+	if docs.Text != "" {
+		out = append(out, docs)
+	}
+	menu.reference = strings.Join(extra, "\n\n")
+	return out, menu
 }

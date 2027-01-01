@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"gregal/internal/agent"
 	"gregal/internal/companion"
@@ -69,7 +70,7 @@ func TestWindChatMenuContext(t *testing.T) {
 		if !strings.Contains(menu.project, windProjectScope) {
 			t.Fatal("lost project guidance")
 		}
-		return joinPromptBlocks(blocks)
+		return joinPromptBlocks(blocks) + menu.reference
 	}
 	base := build("Hola", nil)
 	if strings.Contains(base, "DOCUMENTS:") || strings.Contains(base, "BUILDING websites") || strings.Contains(base, "gregal-recipe") {
@@ -103,6 +104,12 @@ func TestWindChatMenuContext(t *testing.T) {
 }
 
 func TestWindAdaptiveEffort(t *testing.T) {
+	const short = "Resumeix en una línia el cost desglossat."
+	_, fresh := windChatBlocks(nil, short, nil)
+	_, follow := windChatBlocks(nil, short, []llm.Message{{Role: "user", Content: "7 entrades a 12 €"}})
+	if !fresh.simple || follow.simple {
+		t.Fatal("automatic effort should not drop on a follow-up")
+	}
 	for _, q := range []string{"Bon dia!", "Calcula 7 × 12. Respon només amb el nombre, sense eines.", "Passa a majúscules: Gregal"} {
 		if !simpleChat(q) {
 			t.Error(q)
@@ -120,5 +127,56 @@ func TestWindAdaptiveEffort(t *testing.T) {
 	explicit := llm.WithThink(ctx, "high")
 	if directChatThink(explicit, "hy4-flash", true) != explicit || directChatThink(ctx, "other", true) != ctx || directChatThink(ctx, "hy4-flash", false) != ctx {
 		t.Error("explicit choice, other model or tool follow-up overridden")
+	}
+}
+
+func TestChatPrefixAcrossLanguagesAndReferences(t *testing.T) {
+	s := goalTestServer(t)
+	w := companion.Wind{ID: "vent", Name: "Vent"}
+	start := time.Unix(1800000000, 0)
+	var saved, prev []llm.Message
+	for i, tc := range []struct{ q, lang, ref string }{
+		{"OK", "Catalan", ""},
+		{"Compara els preus en dues frases sense taula", "Catalan", ""},
+		{"Respon només amb el nombre", "Catalan", ""},
+		{"Reply in English. What is the Gregal chat prompt?", "English", "gregal-context:"},
+		{"A recipe for two", "English", "gregal-recipe"},
+	} {
+		blocks, menu := windChatBlocks(windSystemBlocks(s, w, tc.q, saved, true, true), tc.q, saved)
+		sys, notes := splitWindContext(blocks)
+		at := start.Add(time.Duration(i) * time.Minute)
+		ctx := context.WithValue(t.Context(), windChatMenuKey{}, menu)
+		ctx = context.WithValue(ctx, replyLanguageKey{}, tc.lang)
+		prompt := windTurnMessagesCtx(joinPromptBlocks(sys), notes, saved, tc.q, at, 0)
+		last := &prompt[len(prompt)-1]
+		setTurnLanguage(ctx, last, tc.q)
+		sent := applyReplyLanguage(ctx, chatReference(prompt, menu.reference))
+		if !messagesPrefix(prev, sent) || sent[0].Content != prompt[0].Content {
+			t.Fatalf("prefix changed at turn %d", i)
+		}
+		tail := sent[len(sent)-1].Content
+		if !strings.HasSuffix(tail, "reply in "+tc.lang+"]") {
+			t.Fatal(tail)
+		}
+		if tc.ref == "" && menu.reference != "" || tc.ref != "" && (strings.Count(tail, tc.ref) != 1 || strings.Contains(last.Content, tc.ref)) {
+			t.Fatalf("turn %d: unexpected reference", i)
+		}
+		// Reference material is intentionally transient. Only the canonical
+		// question and answer belong to the next turn.
+		prev = prompt
+		saved = append(saved, llm.Message{Role: "user", Content: tc.q, Ts: at.Unix(), ReplyLanguage: tc.lang}, llm.Message{Role: "assistant", Content: "42"})
+	}
+}
+
+func TestChatStableToolOrderAndWork(t *testing.T) {
+	all := []llm.ToolSpec{specNamed("web_search", 1), specNamed("read", 1), specNamed("grep", 1)}
+	a, _ := chatToolSpecs(all)
+	b, _ := chatToolSpecs([]llm.ToolSpec{all[2], all[1], all[0]})
+	if !reflect.DeepEqual(a, b) || all[0].Name != "web_search" {
+		t.Fatal("unstable tool order or mutated registry")
+	}
+	note := windWorkNote(&llm.MessageWork{Steps: []llm.WorkStep{{Tool: loadToolName, Args: "schema only"}, {Tool: "grep", Args: "pattern"}, {Tool: loadToolName, Failed: true}}})
+	if strings.Contains(note, "schema only") || !strings.Contains(note, "failed") || !strings.Contains(note, "grep pattern") {
+		t.Fatal(note)
 	}
 }

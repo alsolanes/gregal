@@ -625,3 +625,17 @@ func TestProjectIconGuideDiscovery(t *testing.T) {
 		t.Fatal("unrelated prompt")
 	}
 }
+
+func TestChatProductBriefKeepsGenericRequestsClean(t *testing.T) {
+	for _, q := range []string{"Respon només amb el preu de les entrades", "Correcció, ara són set."} {
+		if got := ChatProductBrief(q); got != "" {
+			t.Fatal(got)
+		}
+	}
+	for _, q := range []string{"Com funciona el cache hit de Gregal?", "Explain cache hit in Gregal."} {
+		got := ChatProductBrief(q)
+		if !strings.Contains(got, "reutilitzar el prefix") || strings.Contains(got, "gregal-codi") {
+			t.Fatal(got)
+		}
+	}
+}

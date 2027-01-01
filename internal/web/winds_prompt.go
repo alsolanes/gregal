@@ -167,7 +167,13 @@ func windTurnText(m llm.Message) string {
 		text = string(r[:head]) + " […]" + string(r[len(r)-(windTurnMaxChars-head):])
 	}
 	if m.Role == "user" && m.Kind == "" && m.Ts > 0 {
-		text += windTurnTag(time.Unix(m.Ts, 0), strings.TrimSpace(m.Content))
+		at := time.Unix(m.Ts, 0)
+		switch m.ReplyLanguage {
+		case "English", "Catalan", "Spanish":
+			text += strings.TrimSuffix(windClockTag(at), "]") + " · reply in " + m.ReplyLanguage + "]"
+		default:
+			text += windTurnTag(at, strings.TrimSpace(m.Content))
+		}
 	}
 	return text
 }
