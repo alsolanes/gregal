@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"regexp"
 	"strings"
@@ -8,34 +9,92 @@ import (
 	"gregal/internal/llm"
 )
 
-var changeUI = regexp.MustCompile(`(?i)\b(fes|posa|afegeix|mou|canvia|arregla|implementa|crea|move|add|fix|change|create|make|implement|haz|pon|cambia|añade)\b`)
-var uiElement = regexp.MustCompile(`(?i)(\b(button|icon|screen|toolbar|sidebar|barra|pantalla|icona|icono|botón)\b|botó|al costat|next to|al lado|[+])`)
+func codeWork(mode string) bool {
+	return mode == ModeCode || mode == ModeAutonomous || mode == ModeDebug
+}
 
-// FocusHint applies only to a short UI edit or an explicit handoff.
-// The requesting client is a tie breaker, never a workspace permission.
-func FocusHint(mode, task string, android bool) string {
-	if mode != ModeCode && mode != ModeAutonomous {
-		return ""
+func retryOnly(s string) bool {
+	switch strings.Trim(strings.ToLower(strings.TrimSpace(SenseMapa(s))), ".!… ") {
+	case "torna a intentar-ho", "torna-ho a intentar", "torna a provar-ho", "torna-ho a provar", "continua", "segueix", "retry", "try again", "continue", "inténtalo de nuevo", "vuelve a intentarlo", "continúa",
+		"continua des del resum anterior", "resume from the previous summary",
+		"continua des del resum anterior. comprova l’estat actual i acaba la feina pendent",
+		"resume from the previous summary. verify the current state and finish the pending work":
+		return true
 	}
-	task, _, _ = strings.Cut(task, "\n\n[")
-	task = strings.TrimSpace(task)
-	if strings.HasPrefix(task, "Continua des del resum anterior") || strings.HasPrefix(task, "Resume from the previous summary") {
-		return "Use the previous handoff. Check the named location against current files, then continue the pending work without repeating discovery."
+	return false
+}
+
+// CodeObjective is for routing and hints only. Never replay a previous action
+// or use its permissions. A new user constraint ends the retry chain.
+func CodeObjective(mode, task string, hist []llm.Message) string {
+	if !codeWork(mode) || !retryOnly(task) {
+		return task
 	}
-	if len(task) > 360 || !changeUI.MatchString(task) || !uiElement.MatchString(task) {
-		return ""
+	for i := len(hist) - 1; i >= 0; i-- {
+		if hist[i].Role != "user" {
+			continue
+		}
+		s := strings.TrimSpace(SenseMapa(hist[i].Content))
+		if strings.HasPrefix(s, task+"\n\n["+resumeLead) {
+			continue
+		}
+		if s != "" && !retryOnly(s) {
+			return s
+		}
 	}
-	hint := "Stay in the requested client. First match the literal feature name (including localized names) in filenames and symbols. Read its component and test together. Confirm the parent view and data match the request before editing. If several views match, prefer the existing control on the main screen over adding another in a sheet or menu unless requested. Stay in that feature. Once located, edit now. Preserve accessibility. Check new imports and verify the changed code and tests. If a check lacks SDK or dependencies, check the configured paths once, run available checks and report the gap. Do not search the host or retry unchanged builds."
-	if android {
-		hint = "This request comes from Android. If the target is unspecified and this repo includes Android, start there. " + hint
+	return task
+}
+
+const resumeLead = "Resume the last concrete user request above. "
+
+// Keep reusable guidance in the stable prefix. A prior user request
+// belongs in the user turn only, never in the system prompt.
+const projectGuide = "Follow repository conventions. Scope work by the request and actual dependencies. Preserve unrelated work. Check definitions, callers and tests together. Reproduce bugs locally where feasible. After changes, review the diff and batch relevant tests. Cover affected consumers and required checks. Report verification gaps."
+
+func (t *Torn) startFocus() {
+	if !codeWork(t.o.Mode) {
+		return
 	}
-	return hint
+	t.focus.enabled = true
+	// Read-only investigations may intentionally poll for changes. Preserve
+	// the result-based cycle detector unless the user requested edits.
+	objective := CodeObjective(t.o.Mode, t.o.Tasca, t.Hist)
+	t.focus.allowRepeat = !scoutImplementar.MatchString(VisualTaskText(objective))
+	if prompt := t.o.SysPrompt; prompt != nil {
+		t.o.SysPrompt = func() string { return strings.TrimSpace(prompt() + "\n\n" + projectGuide) }
+	}
+	n := len(t.Hist)
+	if n == 0 || t.Hist[n-1].Role != "user" || !retryOnly(t.o.Tasca) {
+		return
+	}
+	lead := resumeLead + "Respect later constraints. Recheck prerequisites and current progress. Ask if the task is missing."
+	if objective != t.o.Tasca && len(objective) <= 360 {
+		q, _ := json.Marshal(objective)
+		lead += " Original request: " + string(q) + "."
+	}
+	t.Hist[n-1].Content += "\n\n[" + lead + "]"
 }
 
 type discovery struct {
-	enabled bool
-	reads   int
-	seen    map[string]string
+	allowRepeat bool
+	enabled     bool
+	reads       int
+	stale       int
+	last        map[[32]byte]bool
+	seen        map[string]string
+}
+
+var shellSpace = regexp.MustCompile(`[ \t]+`)
+var simpleRead = regexp.MustCompile(`^(grep|rg|cat|head|tail)[ \t]+`)
+var scanCommand = regexp.MustCompile(`(^|[;&|]\s*)(grep|rg|cat|head|tail|ls|find|sed|wc|git (log|status|show|diff|grep|ls-files))\s`)
+
+// Compound commands count for guidance only. Never suppress their execution.
+func scanning(c llm.ToolCall) bool {
+	if c.Function.Name != "bash" {
+		return false
+	}
+	var a struct{ Command string }
+	return json.Unmarshal([]byte(c.Function.Arguments), &a) == nil && scanCommand.MatchString(strings.TrimSpace(a.Command))
 }
 
 func inspection(c llm.ToolCall) string {
@@ -47,9 +106,14 @@ func inspection(c llm.ToolCall) string {
 	case "read", "grep", "glob":
 	case "bash":
 		cmd, _ := args["command"].(string)
-		if (!strings.HasPrefix(cmd, "grep ") && !strings.HasPrefix(cmd, "rg ")) || strings.ContainsAny(cmd, ";&|\n\r<>$`") {
+		cmd = strings.Trim(cmd, " \t")
+		if !simpleRead.MatchString(cmd) || strings.ContainsAny(cmd, ";&|\n\r<>$`\\") || strings.Contains(cmd, "--pre") {
 			return ""
 		}
+		if !strings.ContainsAny(cmd, "'\"") {
+			cmd = shellSpace.ReplaceAllString(cmd, " ")
+		}
+		args["command"] = cmd
 	default:
 		return ""
 	}
@@ -61,25 +125,15 @@ func (d *discovery) observe(res []Execucio) string {
 	if !d.enabled {
 		return ""
 	}
-	for _, r := range res {
-		key := inspection(r.Call)
-		if key == "" {
-			d.seen = nil
-			d.reads = 0
-			return ""
-		}
-		if r.Call.ID == "" || strings.HasPrefix(r.Sortida, "ERROR:") {
-			continue
-		}
-		if d.seen == nil {
-			d.seen = make(map[string]string)
-		}
-		d.seen[key] = r.Call.ID
-		d.reads++
-	}
-	if d.reads >= 6 {
+	d.recordBatch(res)
+	if d.stale >= 3 {
+		d.stale = 0
 		d.reads = 0
-		return "Stop broad discovery. Use the paths and symbols already found. If ready, edit now and verify. Otherwise identify the exact missing fact and make one targeted check."
+		return "Repeated searches have not advanced the task. Recheck the requested outcome. Use existing evidence, try a different hypothesis or explain the specific blocker."
+	}
+	if d.reads >= 10 {
+		d.reads = 0
+		return "Use the evidence gathered. Identify the next unresolved requirement and target only the checks needed for it."
 	}
 	return ""
 }
@@ -87,7 +141,7 @@ func (d *discovery) observe(res []Execucio) string {
 // Do not suppress a call if compaction removed its result or the batch
 // could change the workspace. Keep approval and policy decisions intact.
 func (d *discovery) filter(hist []llm.Message, calls []llm.ToolCall, plans []CallPlan) {
-	if len(d.seen) == 0 {
+	if d.allowRepeat || len(d.seen) == 0 {
 		return
 	}
 	for _, c := range calls {
@@ -103,7 +157,7 @@ func (d *discovery) filter(hist []llm.Message, calls []llm.ToolCall, plans []Cal
 		}
 		for j := len(hist) - 1; j >= 0 && j >= len(hist)-32; j-- {
 			if hist[j].Role == "tool" && hist[j].ToolCallID == id && hist[j].Content != "" && !jaPodada(hist[j].Content) {
-				plans[i] = CallPlan{Fixed: "REPEATED TOOL CALL: use the result already in context. Edit the located code or narrow the query to a missing detail.", Reason: "repetida"}
+				plans[i] = CallPlan{Fixed: "REPEATED TOOL CALL: use the result already in context. Narrow the query if a detail is missing.", Reason: "repetida"}
 				break
 			}
 		}
@@ -132,4 +186,133 @@ func budgetStop(msg string) string {
 		return "tool_limit"
 	}
 	return "cost"
+}
+
+// Mask in batches to keep the cached prefix stable between reclamations.
+// Only completed tool batches are eligible. No summarizer call is needed.
+func (d *discovery) lighten(hist []llm.Message) []llm.Message {
+	if !d.enabled {
+		return hist
+	}
+	limit, keep := 96<<10, KeepRecentToolOutputs
+	var searches map[string]bool
+	eligible := func(m llm.Message) bool { return discoveryOutput(m, searches[m.ToolCallID]) }
+	for i := len(hist) - 1; i >= 0; i-- {
+		m := hist[i]
+		if m.Role != "tool" {
+			continue
+		}
+		keep--
+		if keep >= 0 || len(m.Content) <= MaskMinChars || jaPodada(m.Content) {
+			continue
+		}
+		if m.Name == "bash" && searches == nil {
+			searches = shellSearches(hist)
+		}
+		if !eligible(m) {
+			continue
+		}
+		limit -= len(m.Content)
+		if limit <= 0 {
+			out, _ := pruneToolOutputsIf(hist, KeepRecentToolOutputs, eligible)
+			return out
+		}
+	}
+	return hist
+}
+
+func shellSearches(hist []llm.Message) map[string]bool {
+	out := make(map[string]bool)
+	for _, m := range hist {
+		for _, c := range m.ToolCalls {
+			if c.Function.Name == "bash" && bashSearch(c) && inspection(c) != "" {
+				out[c.ID] = true
+			}
+		}
+	}
+	return out
+}
+
+func discoveryOutput(m llm.Message, search bool) bool {
+	return (search || m.Name == "grep" || m.Name == "glob" || m.Name == "read") && len(m.Images) == 0 && !strings.HasPrefix(m.Content, "ERROR:") && !strings.Contains(m.Content, capExtern)
+}
+
+// Bound noisy searches at insertion time. Preserve explicit file reads,
+// build diagnostics, external data markers and the original UI events.
+func (d *discovery) output(r Execucio) string {
+	s := r.Sortida
+	if !d.enabled || len(s) < 8192 || strings.HasPrefix(s, "ERROR:") || strings.Contains(s, capExtern) {
+		return s
+	}
+	switch r.Call.Function.Name {
+	case "grep", "glob":
+	case "bash":
+		if key := inspection(r.Call); key == "" || !bashSearch(r.Call) {
+			return s
+		}
+	default:
+		return s
+	}
+	rs := []rune(s)
+	if len(rs) <= 8192 {
+		return s
+	}
+	return string(rs[:6144]) + "\n[Middle omitted. Narrow the search or read a specific range.]\n" + string(rs[len(rs)-2048:])
+}
+
+func bashSearch(c llm.ToolCall) bool {
+	var a struct{ Command string }
+	if json.Unmarshal([]byte(c.Function.Arguments), &a) != nil {
+		return false
+	}
+	fields := strings.Fields(a.Command)
+	return len(fields) > 0 && (fields[0] == "grep" || fields[0] == "rg")
+}
+
+// Only count repeated evidence or failures as stalls. Distinct file reads
+// remain useful even in long, multi-package investigations.
+func (d *discovery) track(r Execucio) {
+	if d.last == nil {
+		d.last = make(map[[32]byte]bool)
+	}
+	sum := sha256.Sum256([]byte(r.Sortida))
+	if d.last[sum] || strings.HasPrefix(r.Sortida, "ERROR:") {
+		d.stale++
+	} else {
+		d.stale = 0
+	}
+	d.last[sum] = true
+	if r.Call.Function.Name == "read" && d.stale == 0 {
+		d.reads = 0
+	} else {
+		d.reads++
+	}
+}
+
+func (d *discovery) recordBatch(res []Execucio) {
+	dirty := false
+	// Parallel reads in one step are a single attempt, even if several
+	// files happen to contain identical data.
+	previous := d.stale
+	for _, r := range res {
+		key := inspection(r.Call)
+		if key == "" {
+			dirty = true
+			d.seen = nil
+			if !scanning(r.Call) || r.Diff != "" {
+				d.last = nil
+				d.reads, d.stale = 0, 0
+				continue
+			}
+		}
+		d.track(r)
+		d.stale = min(d.stale, previous+1)
+		if dirty || r.Call.ID == "" || strings.HasPrefix(r.Sortida, "ERROR:") || len(r.Sortida) > 8192 {
+			continue
+		}
+		if d.seen == nil {
+			d.seen = make(map[string]string)
+		}
+		d.seen[key] = r.Call.ID
+	}
 }

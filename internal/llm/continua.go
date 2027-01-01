@@ -373,6 +373,11 @@ func cridaTrencada(le *LengthError) string {
 // continuar el text tal qual, o, si s'ha perdut una crida (o tot ha estat
 // pensament), tornar-la a demanar per parts amb el doble de pressupost.
 func reintent(le *LengthError, trencada string, budget int, durada time.Duration) (string, int) {
+	// A shell command already filling a large generation is better split
+	// than retried with twice the budget. Never execute the partial call.
+	if trencada == "bash" && budget >= 8192 && !le.raonatSobretot() {
+		return "The shell call exceeded the output limit. Nothing from this reply ran. Issue one short command for the next missing fact. Avoid enumerating data inline. Split larger work into separate steps.", budget
+	}
 	prompt := promptContinua
 	switch {
 	case trencada != "":

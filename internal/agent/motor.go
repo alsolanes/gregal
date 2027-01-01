@@ -423,7 +423,7 @@ func NouTorn(o OpcionsTorn) *Torn {
 	}
 	t := &Torn{o: o, Hist: append([]llm.Message{}, o.Hist...)}
 	task := VisualTaskText(o.Tasca)
-	t.focus.enabled = (o.Mode == ModeCode || o.Mode == ModeAutonomous) && (changeUI.MatchString(task) || FocusHint(o.Mode, o.Tasca, false) != "")
+	t.startFocus()
 	t.visual.game = !o.SenseCaptura && (o.Mode == ModeCode || o.Mode == ModeAutonomous || o.Mode == ModeDebug) && (o.GameContinuation || gameRequest.MatchString(task))
 	t.autoInici = time.Now()
 	if o.Cfg != nil {
@@ -576,6 +576,7 @@ func (t *Torn) Seguent() Pas {
 	// A partir d'aquí totes les crides del lot tenen resultat: ja es poden
 	// afegir els avisos i el checkpoint (tots dos són missatges d'usuari).
 	t.buidaGuies()
+	t.Hist = t.focus.lighten(t.Hist)
 	if t.checkpointPendent {
 		t.checkpointPendent = false
 		return t.pas(Pas{Ordre: OrdreCheckpoint})
@@ -1481,7 +1482,7 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 	guiaRatxa := false
 	encallat := false
 	for i, r := range res {
-		sortida := r.Sortida + offlineBuildHint(r)
+		sortida := t.focus.output(r) + offlineBuildHint(r)
 		if missingCheckRunner(r.Call, r.Sortida) {
 			sortida += "\n" + missingCheckGuidance
 		} else if r.Call.Function.Name == "bash" && emptyTestRun(r.Sortida) && esComprovacioCrida(r.Call) && !SemblaFracas(r.Sortida) {
