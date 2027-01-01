@@ -219,13 +219,21 @@ function pendingAndroidAssets(release, tag, assets) {
 // apps from before the splits read; "apks" has one entry per ABI and the
 // app picks the first of Build.SUPPORTED_ABIS listed there.
 // apks: [{ abi, name, sha256, sizeBytes }], baseUrl ends with "/".
-function androidManifest({ versionName, versionCode, changelog, baseUrl, apks }) {
+function androidManifest({ versionName, versionCode, changelog, baseUrl, apks, client, engines }) {
   const entry = a => ({ downloadUrl: baseUrl + a.name, sha256: a.sha256, sizeBytes: a.sizeBytes });
   const universal = apks.find(a => !a.abi);
   if (!universal) throw new Error('the universal APK is missing');
   const perAbi = {};
   for (const a of apks) if (a.abi) perAbi[a.abi] = entry(a);
-  return { versionCode, versionName, changelog: changelog || '', ...entry(universal), apks: perAbi };
+  const result = { versionCode, versionName, changelog: changelog || '', ...entry(universal), apks: perAbi };
+  if (client || engines) {
+    if (!client || !engines || !ANDROID_APKS.every(({ abi }) => !abi || engines.some(a => a.abi === abi))) {
+      throw Error('Missing client or engine');
+    }
+    result.client = entry(client);
+    result.engines = Object.fromEntries(engines.map(a => [a.abi, entry(a)]));
+  }
+  return result;
 }
 
 module.exports = { ANDROID_APKS, androidApkFrom, androidApkName, ventsVersion, ventsApkName, androidManifest, checkApkBuild, pendingAndroidAssets, FILES, SEMVER, mainVersion, packageVersion, lockVersions, androidVersion, changelogSection, changelogTitle, checkConsistency, bump, releaseNotes };

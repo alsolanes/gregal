@@ -285,6 +285,11 @@ object GregalShape {
 
 /** Mides fixes del fil: controls circulars i amples màxims de bombolla. */
 object GregalChat {
+    val composerInset = 12.dp
+    val composerControl = 48.dp
+    val composerIcon = 21.dp
+    fun composerShape(expanded: Boolean) = RoundedCornerShape(if (expanded) 22.dp else 26.dp)
+
     /** Botons circulars de la capçalera (menú, ordinador): target tàctil sencer. */
     val control = 44.dp
     /** L'avatar centrat de la capçalera. */
@@ -629,3 +634,10 @@ fun GregalDialog(
     CompositionLocalProvider(LocalPal provides LocalPal.current.solid(), content = content)
 }
 
+
+/** Related actions share a silhouette, including in right-to-left layouts. */
+internal fun gregalGroupShape(index: Int, count: Int): androidx.compose.foundation.shape.RoundedCornerShape {
+    val top = if (index == 0) 20.dp else 5.dp
+    val bottom = if (index == count - 1) 20.dp else 5.dp
+    return androidx.compose.foundation.shape.RoundedCornerShape(top, top, bottom, bottom)
+}

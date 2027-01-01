@@ -63,6 +63,10 @@ func (s *Server) windLessonCount(id string, header skills.Skill) int {
 // Gregal apuntava sol abans de la 2.1.51 es conserven al perfil, però ja no
 // s'anuncien al model.
 func (s *Server) windSkillsSystem(windID string) string {
+	return s.windSkillIndex(windID, true)
+}
+
+func (s *Server) windSkillIndex(windID string, includeGuides bool) string {
 	dir := s.windSkillsDir(windID)
 	own := skills.HeadersIn(dir)
 	d, err := s.procedureShelf(windID)
@@ -90,7 +94,10 @@ func (s *Server) windSkillsSystem(windID string) string {
 	for _, sk := range own {
 		priority[sk.Nom] = true
 	}
-	idx := skills.WindIndex(windAndPersonalSkills(append(skills.ProductGuides(), own...), agent.DirsSkillsWith(s.userSkillsDirs(), "")), priority)
+	if includeGuides {
+		own = append(skills.ProductGuides(), own...)
+	}
+	idx := skills.WindIndex(windAndPersonalSkills(own, agent.DirsSkillsWith(s.userSkillsDirs(), "")), priority)
 	if idx == "" {
 		return ""
 	}

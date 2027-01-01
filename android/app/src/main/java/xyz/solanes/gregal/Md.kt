@@ -629,11 +629,23 @@ private val blankLineRe = Regex("\\n[ \\t]*\\n\\s*")
  */
 fun mdParagraphs(segs: List<Seg>): List<List<Seg>> {
     // El text arriba a trossos (una línia, un salt): junts, una línia en blanc no queda partida entre dos.
+    // Append each line once. Rebuilding the whole prefix per newline was
+    // quadratic on long streamed replies.
     val merged = mutableListOf<Seg>()
-    for (seg in segs) {
-        val prev = merged.lastOrNull()
-        if (seg is Seg.Text && prev is Seg.Text) merged[merged.lastIndex] = Seg.Text(prev.t + seg.t) else merged += seg
+    val run = StringBuilder()
+    fun flushText() {
+        if (run.isNotEmpty()) {
+            merged += Seg.Text(run.toString())
+            run.clear()
+        }
     }
+    for (seg in segs) {
+        if (seg is Seg.Text) run.append(seg.t) else {
+            flushText()
+            merged += seg
+        }
+    }
+    flushText()
     val out = mutableListOf(mutableListOf<Seg>())
     for (seg in merged) {
         if (seg !is Seg.Text) { out.last() += seg; continue }

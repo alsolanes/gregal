@@ -51,6 +51,8 @@ type Message struct {
 	// història durable del company, no del cable cap al provider: a
 	// marshalMessage amb sanitize es treu igual que els parlants.
 	Ts int64 `json:"ts,omitempty"`
+	// Resolved at send time, so replaying a short turn keeps its language tag.
+	ReplyLanguage string `json:"replyLanguage,omitempty"`
 	// ID és l'identificador estable del missatge dins la seva conversa: el
 	// fan servir les novetats, les notificacions i els enllaços per apuntar
 	// al missatge exacte en lloc de copiar-ne el text. Buit als missatges
@@ -188,6 +190,7 @@ func messageFields(m Message, sanitize bool) wireMessage {
 	if sanitize {
 		w.SpeakerID, w.SpeakerName = "", ""
 		w.Ts = 0
+		w.ReplyLanguage = ""
 		w.ID = ""
 		w.RelatedRunID = 0
 		w.ResultRefs = nil
@@ -222,19 +225,21 @@ func marshalMessage(m Message, sanitize bool) ([]byte, error) {
 		})
 	}
 	type imgWire struct {
-		Role       string     `json:"role"`
-		Content    any        `json:"content"`
-		ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
-		ToolCallID string     `json:"tool_call_id,omitempty"`
-		Ts         int64      `json:"ts,omitempty"`
-		ID         string     `json:"id,omitempty"`
+		Role          string     `json:"role"`
+		Content       any        `json:"content"`
+		ToolCalls     []ToolCall `json:"tool_calls,omitempty"`
+		ToolCallID    string     `json:"tool_call_id,omitempty"`
+		Ts            int64      `json:"ts,omitempty"`
+		ReplyLanguage string     `json:"replyLanguage,omitempty"`
+		ID            string     `json:"id,omitempty"`
 	}
 	iw := imgWire{
 		Role: m.Role, Content: parts,
-		ToolCalls: m.ToolCalls, ToolCallID: m.ToolCallID, Ts: m.Ts, ID: m.ID,
+		ToolCalls: m.ToolCalls, ToolCallID: m.ToolCallID, Ts: m.Ts, ID: m.ID, ReplyLanguage: m.ReplyLanguage,
 	}
 	if sanitize {
 		iw.Ts = 0
+		iw.ReplyLanguage = ""
 		iw.ID = ""
 	}
 	if sanitize {

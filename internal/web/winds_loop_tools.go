@@ -200,7 +200,8 @@ func (s *Server) runWindWorkspaceTool(ctx context.Context, cwd, name, args strin
 		return notes, nil, nil
 	}
 	if id := s.windOfTurn(ctx); id != "" && name == "memory" {
-		out, err := s.windMemoryTool(id, args)
+		menu, _ := ctx.Value(windChatMenuKey{}).(windChatMenu)
+		out, err := s.windMemoryTool(id, args, menu.windID == id)
 		return out, nil, err
 	}
 	dirs := append([]string{}, agent.SkillsDirsOf(ctx)...)

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.118 - 2027-01-01 - Gregal per a Android amb motor local opcional
+
+- A Android, Gregal manté les dades i el motor de Gregal Vents quan actualitzes des de l’app. Les instal·lacions noves poden connectar-se al servidor i descarregar el motor més endavant.
+- El motor local torna a arrencar encara que una aturada sobtada hagi deixat buit el fitxer de bloqueig.
+- Gregal prepara les actualitzacions en xarxes sense límit de dades. Android demana confirmació per instal·lar-les.
+
 ## v2.1.117 - 2027-01-01 - Vents amb notícies verificades i un xat més clar
 
 - Els vents contrasten la data de la font i la del fet per als avisos de notícies. Eviten repetir articles, descarten resums antics i retiren els esdeveniments passats d’Avui.

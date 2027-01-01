@@ -76,7 +76,7 @@ func TestWindLegacyMemoryMarkersHiddenWithoutTouchingChatOrFiles(t *testing.T) {
 
 func TestWindMemoryMarkerCannotReplaceAValidNote(t *testing.T) {
 	s, w := memoryWind(t, "- Nota real.\n")
-	if _, err := s.windMemoryTool(w.ID, `{"note":"None","replaces":["Nota real."]}`); err == nil {
+	if _, err := s.windMemoryTool(w.ID, `{"note":"None","replaces":["Nota real."]}`, false); err == nil {
 		t.Error("empty replacement accepted")
 	}
 	if got := companion.LoadWindMemory(s.windStateDir(), w.ID); got != "- Nota real.\n" {

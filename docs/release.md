@@ -114,26 +114,22 @@ clearing the `rejected` file to retry. To pause future updates, run
    `~/.local/bin/wine` and its prefix at `~/.local/share/gregal/wineprefix`.
 
    The APK details:
-   Vents (the `-Pgregal.plotsPreview` build) has its own version line, the
-   first branch of the `if` in `build.gradle.kts`; bump its `versionCode`
-   and `versionName` by hand in the release PR whenever `android/` changed.
-   Since v1.136.0 only Vents is published. The plain Gregal Android app
-   (`release.cjs apk` without `--vents`, `Gregal-Android-*.apk`,
-   `gregal-android-version.json`) is no longer built for releases;
-   `bump --android` is no longer needed either.
+   The published Android app uses `-Pgregal.plotsPreview` and keeps the
+   Gregal Vents package ID. The release bump synchronises the version name
+   and increments the Android version code. The classic app is archived.
 
-   The APKs include the Go backend for the "This device" mode, so this
-   machine needs Go and, preferably, an Android NDK in the SDK (with an
-   NDK the backend uses the system DNS resolver). See `docs/mobile.md`.
-   Gradle builds one APK per ABI plus a universal one, and stages all three
-   with `gregal-vents-version.json`, the in-app updater's manifest, which the
-   Vents app reads from the latest published release. Its top-level
-   `downloadUrl`, `sha256` and `sizeBytes` describe the universal APK (older
-   apps read only those), and `apks` has one entry per ABI; the app downloads
-   the first of its `Build.SUPPORTED_ABIS` listed there. All APKs share the
-   `versionCode` and signing key, so any of them installs over any other. The
-   build checks Gradle's release metadata against the production package,
-   version and all three outputs.
+   Build the full APKs with Go and the Android NDK. To stage a local Android
+   build without uploading, run `./gradlew -Pgregal.plotsPreview :app:assembleRelease`
+   in `android/`, then `node scripts/release.cjs stage-vents X.Y.Z` at the root.
+   Staging verifies the full APKs, builds the small client, signs the engine
+   splits and writes `gregal-vents-version.json`. Keep all six APKs on the tag.
+
+   - Offer `Gregal-X.Y.Z.apk` for new installs. Its manifest entry is `client`.
+   - Keep the three full APKs for upgrades with a local engine. Legacy clients
+     read the universal fields or `apks` by ABI.
+   - The `engines` entries are signed splits for installation by Gregal.
+     They cannot be installed on their own. Keep the release tag available
+     so older clients can download their matching engine.
 
    That key must stay the same forever: Android refuses to install an update
    signed with a different key (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`), so an

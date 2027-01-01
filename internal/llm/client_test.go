@@ -179,3 +179,21 @@ func TestMessageWorkIsSavedButNeverSentToTheProvider(t *testing.T) {
 		t.Fatalf("no es llegeix de tornada: %+v %v", back.Work, err)
 	}
 }
+
+func TestReplyLanguageOnlyPersistsLocally(t *testing.T) {
+	for _, images := range [][]string{nil, {"https://example.org/photo.png"}} {
+		msg := Message{Role: "user", Content: "OK", ReplyLanguage: "Catalan", Images: images}
+		stored, err := json.Marshal(msg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var loaded Message
+		if err := json.Unmarshal(stored, &loaded); err != nil || loaded.ReplyLanguage != "Catalan" {
+			t.Fatal(string(stored), err)
+		}
+		wire, err := marshalMessage(loaded, true)
+		if err != nil || strings.Contains(string(wire), "replyLanguage") {
+			t.Fatal(string(wire), err)
+		}
+	}
+}

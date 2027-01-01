@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -35,12 +34,12 @@ import androidx.compose.ui.unit.sp
 /** L'acció principal del calaix: una conversa nova, com un botó i no com una fila més. */
 @Composable
 internal fun NewConversationButton(lang: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).clip(GregalShape.large).background(Sea)
+    Row(Modifier.fillMaxWidth().clip(GregalShape.large).background(SeaSoft(.105f))
         .clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 16.dp).testTag("drawer-new"),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.Add, null, tint = OnSea, modifier = Modifier.size(20.dp))
+        Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_plus), null, tint = Sea, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
-        Text(tr(lang, "app.drawer.new"), color = OnSea, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
+        Text(tr(lang, "app.drawer.new"), color = Ink, fontSize = GregalSize.body, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -60,7 +59,7 @@ internal fun PersistentCard(lang: String, onClick: () -> Unit) {
 @Composable
 internal fun DrawerMoreToggle(lang: String, open: Boolean, onToggle: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(GregalShape.large)
-        .clickable(role = Role.Button, onClick = onToggle).heightIn(min = 44.dp).padding(horizontal = 14.dp).testTag("drawer-more"),
+        .clickable(role = Role.Button, onClick = onToggle).heightIn(min = 48.dp).padding(horizontal = 14.dp).testTag("drawer-more"),
         verticalAlignment = Alignment.CenterVertically) {
         Text(tr(lang, "app.drawer.more"), color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = Muted, modifier = Modifier.size(20.dp))

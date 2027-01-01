@@ -1,10 +1,16 @@
 package xyz.solanes.gregal
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.NavigateNext
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
@@ -14,7 +20,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -130,7 +135,7 @@ internal fun GregalViewModel.chatPersistence(
 
 /** El mode de treball del fil, amb una icona per estat i el nom al contentDescription. */
 private enum class ComposerMode(val icon: ImageVector, val ca: String, val en: String) {
-    NORMAL(Icons.AutoMirrored.Rounded.NavigateNext, "Normal", "Normal"),
+    NORMAL(Icons.Rounded.ChatBubbleOutline, "Normal", "Normal"),
     PERSISTENT(Icons.Rounded.Refresh, "Persistent", "Persistent"),
     GOAL(Icons.Rounded.Flag, "Objectiu", "Goal"),
     SENDING(Icons.Rounded.Refresh, "Enviant…", "Sending…");
@@ -145,16 +150,55 @@ private fun ChatPersistence.composerMode() = when {
     else -> ComposerMode.NORMAL
 }
 
-private fun ChatPersistence.nextModeCommand(privateThread: Boolean) = when {
-    enabled -> "/normal"
-    inline || !privateThread -> "/goal"
-    else -> "/persistent"
+@Composable
+internal fun ComposerSelector(
+    label: String, description: String, icon: ImageVector?, modifier: Modifier,
+    active: Boolean = false, enabled: Boolean = true, onClick: () -> Unit,
+) {
+    val tint = if (active) Sea else Muted
+    Row(modifier.heightIn(min = GregalChat.composerControl).clip(RoundedCornerShape(18.dp))
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        .semantics { contentDescription = description }
+        .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
+        if (icon != null) Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
+        Text(label, color = if (enabled) Ink else Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+            maxLines = 2, lineHeight = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        if (enabled) Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_chevron_down), null, tint = tint, modifier = Modifier.size(16.dp))
+    }
 }
 
-/** El selector Normal / Persistent / Objectiu, dins del compositor de Codi. */
 @Composable
-internal fun PersistentModePill(vm: GregalViewModel, key: String, lang: String, modifier: Modifier = Modifier,
-                                chevron: Boolean = true) {
+internal fun ComposerSelectors(
+    mode: (@Composable () -> Unit)?, model: String, description: String, tag: String,
+    picked: Boolean, onModel: (() -> Unit)?,
+    thinking: (@Composable () -> Unit)? = null, menu: @Composable () -> Unit = {},
+) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (mode != null) Box(Modifier.widthIn(max = 144.dp)) { mode() }
+        if (onModel != null) {
+            Box(Modifier.weight(1f)) {
+                ComposerSelector(composerModelLabel(model).ifBlank { "Auto" }, description,
+                    if (thinking == null) Icons.Rounded.Memory else null, Modifier.fillMaxWidth().testTag(tag), active = picked, onClick = onModel)
+                menu()
+            }
+        }
+        thinking?.invoke()
+    }
+}
+
+@Composable
+internal fun NormalModeButton(description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = modifier.size(GregalChat.composerControl).testTag("persistent-mode")) {
+        Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_message_circle), description, tint = Ink, modifier = Modifier.size(GregalChat.composerIcon))
+    }
+}
+
+@Composable
+internal fun PersistentModePill(vm: GregalViewModel, key: String, lang: String, modifier: Modifier = Modifier) {
     if (vm.conn.value.local) return
     val modes by vm.persistentChats.collectAsState()
     val id = vm.companionEpoch.toString() + ":" + key
@@ -175,56 +219,42 @@ internal fun PersistentModePill(vm: GregalViewModel, key: String, lang: String, 
         ComposerMode.GOAL -> if (lang == "en") "Goal · Independent task in Work" else "Objectiu · Feina independent a Feina"
         ComposerMode.SENDING -> label
     }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        CodiPill(label, onClick = {
-            val command = mode.nextModeCommand(privateComposer(key))
-            vm.persistentChats.update { it + (id to mode.selectMode(command)) }
-        }, modifier = Modifier.testTag("persistent-mode"), enabled = !mode.sending, compact = true, describe = describe,
-            icon = current.icon, chevron = chevron)
-        if (mode.task.isNotEmpty()) TextButton(onClick = { vm.openPersistent("", mode.task) },
-            contentPadding = PaddingValues(horizontal = 6.dp)) {
-            Text(if (lang == "en") "View task" else "Veure la feina", fontSize = GregalSize.label)
+    var open by remember(id) { mutableStateOf(false) }
+    if (current == ComposerMode.NORMAL) {
+        NormalModeButton(describe, modifier) { open = true }
+    } else {
+        ComposerSelector(label, describe, current.icon, modifier.testTag("persistent-mode"),
+            active = true, enabled = !mode.sending) { open = true }
+    }
+    GregalMenu(open, { open = false }) {
+        Text(if (lang == "en") "Chat mode" else "Mode de xat", color = Ink, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+        @Composable
+        fun option(item: ComposerMode, command: String, ca: String, en: String) {
+            GregalMenuItem(item.label(lang), {
+                open = false
+                vm.persistentChats.update { all ->
+                    val latest = all[id] ?: ChatPersistence()
+                    if (latest.sending || latest.composerMode() == item) all
+                    else all + (id to latest.selectMode(command))
+                }
+            }, modifier = Modifier.testTag("choose-" + item.name), icon = item.icon,
+                checked = current == item, help = if (lang == "en") en else ca)
         }
+        option(ComposerMode.NORMAL, "/normal", "Respon al fil sense revisió extra.", "Reply here without an extra review.")
+        if (privateComposer(key)) option(ComposerMode.PERSISTENT, "/persistent",
+            "Revisa la resposta al fil si queda temps.", "Review the reply here if time allows.")
+        option(ComposerMode.GOAL, "/goal", "Crea una tasca a Feina sense historial ni adjunts.", "Start a task in Work without history or attachments.")
     }
 }
 
-/** Icona del mode als xats dels vents: l'estat actiu es veu al color i el nom al contentDescription. */
 @Composable
-internal fun PersistentHint(vm: GregalViewModel, key: String, lang: String) {
-    val modes by vm.persistentChats.collectAsState()
-    val id = vm.companionEpoch.toString() + ":" + key
+internal fun PersistentHint(vm: GregalViewModel, key: String, lang: String, taskOnly: Boolean = false) {
     if (vm.conn.value.local) return
-    val mode = modes[id] ?: ChatPersistence()
-    DisposableEffect(vm, id) {
-        onDispose {
-            vm.persistentChats.update { all ->
-                val latest = all[id]
-                if (latest?.sending == true) all + (id to latest.copy(revision = latest.revision + 1)) else all
-            }
-        }
-    }
-    val current = mode.composerMode()
-    val label = current.label(lang)
-    val describe = when (current) {
-        ComposerMode.NORMAL -> if (lang == "en") "Normal · Work in this thread" else "Normal · Treballa en aquest fil"
-        ComposerMode.PERSISTENT -> if (lang == "en") "Persistent · Continue in this thread" else "Persistent · Continua al fil"
-        ComposerMode.GOAL -> if (lang == "en") "Goal · Independent task in Work" else "Objectiu · Feina independent a Feina"
-        ComposerMode.SENDING -> label
-    }
-    val active = current != ComposerMode.NORMAL
+    val modes by vm.persistentChats.collectAsState()
+    val mode = modes[vm.companionEpoch.toString() + ":" + key] ?: ChatPersistence()
     Row(verticalAlignment = Alignment.CenterVertically) {
-        val tint = if (active) Sea else Muted
-        IconButton(
-            onClick = {
-                val command = mode.nextModeCommand(privateComposer(key))
-                vm.persistentChats.update { it + (id to mode.selectMode(command)) }
-            },
-            enabled = !mode.sending,
-            modifier = Modifier.size(34.dp).testTag("persistent-mode")
-                .semantics { contentDescription = describe },
-        ) {
-            Icon(current.icon, null, tint = tint, modifier = Modifier.size(18.dp))
-        }
+        if (!taskOnly) PersistentModePill(vm, key, lang)
         if (mode.task.isNotEmpty()) TextButton(onClick = { vm.openPersistent("", mode.task) },
             contentPadding = PaddingValues(horizontal = 6.dp)) {
             Text(if (lang == "en") "View task" else "Veure la feina", fontSize = GregalSize.caption)

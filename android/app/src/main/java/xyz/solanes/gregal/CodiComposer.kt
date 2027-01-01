@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
@@ -86,7 +86,7 @@ internal fun CodiComposer(
     busy: Boolean,
     sending: Boolean,
     voiceAvailable: Boolean,
-    modePill: @Composable (chevron: Boolean) -> Unit,
+    modePill: (@Composable () -> Unit)?,
     modelMenu: @Composable (onClose: () -> Unit) -> Unit,
     showPlus: Boolean,
     onShowPlus: (Boolean) -> Unit,
@@ -94,6 +94,7 @@ internal fun CodiComposer(
     onShowModelMenu: (Boolean) -> Unit,
     onOpenPermissions: () -> Unit,
     onPickMode: (String) -> Unit,
+    onThink: (String) -> Unit,
     onAttachImage: () -> Unit,
     onAttachDoc: () -> Unit,
     onCompare: () -> Unit,
@@ -111,19 +112,19 @@ internal fun CodiComposer(
     var fullscreen by remember { mutableStateOf(false) }
     LaunchedEffect(input.isEmpty()) { if (input.isEmpty()) multiline = false }
 
-    val shape = RoundedCornerShape(if (multiline) 24.dp else 26.dp)
+    val shape = GregalChat.composerShape(multiline)
     val border by animateColorAsState(
-        if (focused) pal.sea.copy(alpha = .58f) else pal.lineHi,
+        if (focused) pal.sea.copy(alpha = .58f) else pal.ink.copy(alpha = .12f),
         label = "codi-composer-border",
     )
     val elevation by animateDpAsState(
-        if (focused) 8.dp else if (pal.glass || pal.dark) 0.dp else 2.dp,
+        if (focused) 3.dp else 0.dp,
         label = "codi-composer-elevation",
     )
 
     Surface(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-            .animateContentSize().shadow(elevation, shape).testTag("codi-composer"),
+        modifier = modifier.fillMaxWidth().padding(horizontal = GregalChat.composerInset, vertical = 8.dp)
+            .then(if (windMotionEnabled()) Modifier.animateContentSize() else Modifier).shadow(elevation, shape).testTag("codi-composer"),
         shape = shape,
         color = if (pal.glass) pal.surface else pal.solidSurface,
         border = BorderStroke(if (focused) 1.5.dp else 1.dp, border),
@@ -199,7 +200,7 @@ internal fun CodiComposer(
                         onClick = { onShowPlus(true) },
                         modifier = Modifier.size(48.dp).testTag("composer-plus"),
                     ) {
-                        Icon(Icons.Rounded.Add, tr(lang, "app.mode.more"), tint = pal.ink,
+                        Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_plus), tr(lang, "app.mode.more"), tint = pal.ink,
                             modifier = Modifier.size(23.dp))
                     }
                     ComposerPlusMenu(
@@ -226,7 +227,6 @@ internal fun CodiComposer(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(if (tier == 0) 6.dp else 4.dp),
                     ) {
-                        modePill(tier == 0)
                         CappedFontScale(1.3f) {
                             // Un sol mode, com els agents actuals: «Planifica primer» i
                             // el cadenat dels permisos (que inclou «Només lectura»).
@@ -254,23 +254,6 @@ internal fun CodiComposer(
                                 )
                             }
                         }
-                        val label = when (tier) {
-                            0 -> shortModelLabel(model, maxOf(96f, width))
-                            else -> modelFamily(model).ifBlank { shortModelLabel(model, 96f) }
-                        }
-                        Box {
-                            if (label.isBlank()) IconButton(
-                                onClick = { onShowModelMenu(true) },
-                                modifier = Modifier.testTag("model-pill").size(40.dp),
-                            ) {
-                                Icon(Icons.Rounded.Memory, tr(lang, if (lang == "en") "Choose model, $model" else "Tria el model, $model"),
-                                    tint = pal.muted, modifier = Modifier.size(20.dp))
-                            } else CodiPill(
-                                label, { onShowModelMenu(true) }, Modifier.testTag("model-pill"),
-                                describe = model, compact = true, chevron = tier == 0,
-                            )
-                            if (showModelMenu) modelMenu { onShowModelMenu(false) }
-                        }
                     }
                 }
                 ContextRing(st.usedTokens, st.contextWindow, lang)
@@ -280,6 +263,15 @@ internal fun CodiComposer(
                     onSend = onSend, onInterrupt = onInterrupt, onStop = onStop, onVoice = onVoice,
                 )
             }
+            ComposerSelectors(modePill, model, if (lang == "en") "Choose model, $model" else "Tria el model, $model",
+                "model-pill", true, { onShowModelMenu(true) },
+                thinking = if (st.thinkOptions.isEmpty()) null else ({
+                    ThinkingButton(lang, st.think.ifEmpty { "default" }, st.thinkOptions, pal.sea, onThink)
+                }),
+            ) {
+                if (showModelMenu) modelMenu { onShowModelMenu(false) }
+            }
+            Spacer(Modifier.height(6.dp))
         }
     }
     if (fullscreen) {

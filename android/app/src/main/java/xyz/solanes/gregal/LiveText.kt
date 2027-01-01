@@ -8,6 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 
 /**
  * El text que es veu mentre un vent escriu: persegueix [target] fotograma a
@@ -31,6 +33,12 @@ internal fun rememberLiveText(target: String, enabled: Boolean, settle: Boolean 
         var exact = shown.toFloat()
         var last = 0L
         while (true) {
+            // Suspend completely during tool calls and gaps in the stream.
+            if (exact >= latest.length) {
+                val caughtUp = latest.length
+                snapshotFlow { latest.length }.first { it != caughtUp }
+                last = 0L
+            }
             withFrameNanos { now ->
                 val t = latest
                 if (exact > t.length) exact = t.length.toFloat()
@@ -53,6 +61,7 @@ internal fun rememberLiveText(target: String, enabled: Boolean, settle: Boolean 
  * codi no es toquen (allà «**» és codi). Pura: testejable.
  */
 internal fun liveHideOpenBold(text: String): String {
+    if ("**" !in text) return text
     var inFence = false
     var open = -1
     var i = 0
@@ -125,7 +134,28 @@ internal fun paragraphBlocks(blocks: List<Rich>): List<Rich> {
  * Compose: s'escriu mentre es compon i, si ho fos, cada tros faria recompondre
  * la bombolla dues vegades.
  */
-private class LiveBlocksMemo { var prev: List<Rich> = emptyList() }
+internal class LiveBlocksMemo {
+    var prev: List<Rich> = emptyList()
+    private var prefix = ""
+    private var segments: List<Seg> = emptyList()
+
+    // Inline markup, lists and headings are parsed per line. Reuse completed
+    // lines, then group the result as a whole so adjacent list items still join.
+    // Fences, cards and tables need lookahead across lines.
+    fun parse(src: String): List<Rich> {
+        val end = src.lastIndexOf('\n') + 1
+        if (end == 0 || "```" in src || '|' in src) {
+            prefix = ""
+            segments = emptyList()
+            return richBlocksLive(src)
+        }
+        if (end != prefix.length || !src.startsWith(prefix)) {
+            prefix = src.substring(0, end)
+            segments = splitMd(prefix)
+        }
+        return groupRich(segments + splitMd(src.substring(end), streaming = true))
+    }
+}
 
 /**
  * [stableBlocks] amb memòria entre recomposicions, sense partir els paràgrafs:
@@ -137,7 +167,7 @@ internal fun rememberLiveBlocks(src: String, streaming: Boolean): List<Rich> {
     val memo = remember { LiveBlocksMemo() }
     return remember(src, streaming) {
         if (!streaming) richBlocks(src)
-        else stableBlocks(memo.prev, richBlocksLive(src)).also { memo.prev = it }
+        else stableBlocks(memo.prev, memo.parse(src)).also { memo.prev = it }
     }
 }
 
@@ -152,6 +182,6 @@ internal fun rememberLiveParagraphs(src: String, streaming: Boolean): List<Rich>
     val memo = remember { LiveBlocksMemo() }
     return remember(src, streaming) {
         if (!streaming) paragraphBlocks(richBlocks(src))
-        else liveBlocks(memo.prev, src).also { memo.prev = it }
+        else stableBlocks(memo.prev, paragraphBlocks(memo.parse(src))).also { memo.prev = it }
     }
 }

@@ -169,15 +169,24 @@ class CodiDrawerTest {
         }
     }
 
-    @Test fun theComposerModePillCyclesNormalPersistentGoal() {
+    @Test fun theComposerModePillOffersExplicitChoices() {
         val vm = vm()
         ui.setContent { MaterialTheme { PersistentModePill(vm, "code:new", "ca") } }
         fun mode() = vm.persistentChats.value.values.singleOrNull()
+        ui.onNodeWithText("Normal").assertDoesNotExist()
         ui.onNodeWithTag("persistent-mode").performClick()
+        ui.onNodeWithText("Normal").assertIsDisplayed()
+        ui.onNodeWithText("Respon al fil sense revisió extra.").assertIsDisplayed()
+        ui.onNodeWithText("Revisa la resposta al fil si queda temps.").assertIsDisplayed()
+        ui.onNodeWithText("Crea una tasca a Feina sense historial ni adjunts.").assertIsDisplayed()
+        ui.runOnIdle { assertTrue(vm.persistentChats.value.isEmpty()) }
+        ui.onNodeWithTag("choose-PERSISTENT").performClick()
         ui.runOnIdle { assertTrue(mode()?.inline == true) }
         ui.onNodeWithTag("persistent-mode").performClick()
+        ui.onNodeWithTag("choose-GOAL").performClick()
         ui.runOnIdle { assertTrue(mode()?.enabled == true && mode()?.inline == false) }
         ui.onNodeWithTag("persistent-mode").performClick()
+        ui.onNodeWithTag("choose-NORMAL").performClick()
         ui.runOnIdle { assertTrue(mode()?.enabled == false && mode()?.inline == false) }
     }
 
@@ -186,10 +195,14 @@ class CodiDrawerTest {
         val key = "wind:ada:1"
         ui.setContent { MaterialTheme { PersistentHint(vm, key, "ca") } }
         ui.onNodeWithContentDescription("Normal · Treballa en aquest fil").performClick()
+        ui.runOnIdle { assertTrue(vm.persistentChats.value.isEmpty()) }
+        ui.onNodeWithTag("choose-PERSISTENT").performClick()
         ui.runOnIdle { assertTrue(vm.inlineMode(key)) }
         ui.onNodeWithContentDescription("Persistent · Continua al fil").performClick()
+        ui.onNodeWithTag("choose-GOAL").performClick()
         ui.runOnIdle { assertTrue(vm.persistentChats.value.values.single().enabled) }
         ui.onNodeWithContentDescription("Objectiu · Feina independent a Feina").performClick()
+        ui.onNodeWithTag("choose-NORMAL").performClick()
         ui.runOnIdle { assertTrue(vm.persistentChats.value.values.single().let { !it.enabled && !it.inline }) }
     }
 

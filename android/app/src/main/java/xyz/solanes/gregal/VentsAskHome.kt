@@ -17,12 +17,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -266,20 +263,19 @@ private fun OpeningIntro(lang: String, name: String, assistant: String, showBelo
         if (showBelow) below()
         Spacer(Modifier.height(GregalChat.gapBetween))
         // En text pla, no en bombolles d'assistent: una salutació no és un missatge que t'hagin enviat.
-        Text(hello, color = Ink, style = GregalType.title, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(hello, color = Ink, style = GregalType.hero, modifier = Modifier.padding(horizontal = 4.dp))
         Text(threadCopy(lang, "intro").format(assistant), color = Muted, style = GregalType.body, modifier = Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(GregalChat.gapBetween))
-        // Suggeriments a l'esquerra, com a xips de contorn fi amb una icona:
-        // a la dreta i amb forma de bafarada semblaven missatges teus ja enviats.
+        // Align the prompts as one list with a single trailing action.
         Column(Modifier.fillMaxWidth().testTag("opening-suggestions"), horizontalAlignment = Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            openingSuggestions(lang).forEach { q ->
-                Surface(onClick = { onPick(q) }, shape = RoundedCornerShape(50), color = Color.Transparent,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, LineHi)) {
-                    Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.AutoAwesome, null, tint = Sea, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(q, color = Tinta, fontSize = GregalSize.body, maxLines = 2)
+            verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            val prompts = remember(lang) { openingSuggestions(lang) }
+            prompts.forEachIndexed { index, q ->
+                Surface(onClick = { onPick(q) }, shape = gregalGroupShape(index, prompts.size), color = Ink.copy(alpha = .045f)) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(q, color = Tinta, fontSize = GregalSize.body, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(12.dp))
+                        Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_arrow_up_right), null, tint = Sea, modifier = Modifier.size(19.dp))
                     }
                 }
             }
@@ -325,7 +321,7 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
                 Box(
                     Modifier.size(44.dp).clip(CircleShape).clickable { menu = true }.semantics { contentDescription = askCopy(lang, "attach") }.testTag("ask-attach"),
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.Add, null, tint = Muted, modifier = Modifier.size(24.dp)) }
+                ) { Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_plus), null, tint = Muted, modifier = Modifier.size(24.dp)) }
                 // Les mateixes files que el «+» del xat (Menus.kt).
                 GregalMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (onPhoto != null) GregalMenuItem(askCopy(lang, "photo"), { menu = false; onPhoto() },
@@ -367,7 +363,7 @@ internal fun AskComposer(lang: String, text: String, onText: (String) -> Unit, b
         ) {
             when {
                 busy -> TypingDots(Muted)
-                mic -> Icon(Icons.Rounded.Mic, null, tint = Ink, modifier = Modifier.size(20.dp))
+                mic -> Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_mic), null, tint = Ink, modifier = Modifier.size(20.dp))
                 else -> Icon(Icons.Rounded.ArrowUpward, null, tint = if (can) SendFg else Muted, modifier = Modifier.size(20.dp))
             }
         }

@@ -174,6 +174,37 @@ function androidGradle(vents) {
   };
 }
 
+function stageModules(dir, version, apks) {
+  const g = androidGradle(true);
+  execFileSync(g.gradle, [':app:assembleRelease', '-Pgregal.plotsPreview', '-Pgregal.client', ...androidKeystoreArgs()],
+    { cwd: g.android, stdio: 'inherit', shell: process.platform === 'win32' });
+  const built = path.join(g.android, 'app/build/outputs/apk/release');
+  const meta = JSON.parse(fs.readFileSync(path.join(built, 'output-metadata.json'), 'utf8'));
+  const name = 'Gregal-' + version.name.replace(/-vents$/, '') + '.apk';
+  const item = meta.elements[0];
+  if (meta.applicationId !== 'xyz.solanes.gregal.vents' || meta.variantName !== 'release' ||
+      meta.elements.length !== 1 || item.outputFile !== name || item.versionCode !== version.code ||
+      item.versionName !== version.name) fail('Unexpected Gregal client metadata');
+  const verify = (name, abi) => {
+    const file = path.join(dir, name);
+    if (apkCertSha256(file) !== EXPECTED_CERT_SHA256) fail('Invalid certificate for ' + name);
+    return { name, abi, file, sha256: sha256File(file), sizeBytes: fs.statSync(file).size };
+  };
+  const dest = path.join(dir, name);
+  fs.copyFileSync(path.join(built, name), dest);
+  if (execFileSync('jar', ['tf', dest], { encoding: 'utf8' }).includes('/libgregal.so')) fail('Engine in client');
+  const client = verify(name);
+  const keystore = androidKeystoreArgs()[0]?.slice('-Pgregal.keystore='.length) ||
+    path.join(os.homedir(), '.android', 'debug.keystore');
+  const engines = apks.filter(a => a.abi).map(({ file, abi }) => {
+    const name = 'Gregal-engine-' + abi + '.apk';
+    require('./android-engine.cjs')({ input: file, output: path.join(dir, name), abi, version,
+      tools: path.dirname(apksignerPath()), keystore });
+    return verify(name, abi);
+  });
+  return { client, engines };
+}
+
 function stageAndroid(value, vents) {
   const a = (vents ? lib.ventsVersion : lib.androidVersion)(read(lib.FILES.android));
   if (!a.name || !a.code) fail('could not read the ' + (vents ? 'Vents ' : '') + 'Android version from ' + lib.FILES.android);
@@ -199,7 +230,10 @@ function stageAndroid(value, vents) {
   });
   const repo = execFileSync('gh', ['repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner'], { cwd: root, encoding: 'utf8' }).trim();
   const sec = lib.changelogSection(read(lib.FILES.changelog), value);
+  if (vents && a.name !== value + '-vents') fail('Engine tag must match Android version');
+  const modules = vents ? stageModules(dir, a, apks) : {};
   const manifest = lib.androidManifest({
+    ...modules,
     versionName: a.name, versionCode: a.code,
     changelog: sec ? lib.changelogTitle(sec.heading) : '',
     baseUrl: `https://github.com/${repo}/releases/download/v${value}/`,
@@ -209,7 +243,7 @@ function stageAndroid(value, vents) {
   const manifestFile = path.join(dir, manifestName);
   fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
   return { dir, a, apks, manifestName, manifestFile,
-    files: [...apks, { name: manifestName, file: manifestFile, sha256: sha256File(manifestFile) }] };
+    files: [...apks, ...(vents ? [modules.client, ...modules.engines] : []), { name: manifestName, file: manifestFile, sha256: sha256File(manifestFile) }] };
 }
 
 async function buildCliLocal(value) {
@@ -331,6 +365,9 @@ if (cmd === 'check') {
   const sec = lib.changelogSection(read(lib.FILES.changelog), value || '');
   const t = sec ? lib.changelogTitle(sec.heading) : '';
   process.stdout.write('Gregal v' + value + (t ? ' — ' + t : '') + '\n');
+} else if (cmd === 'stage-vents') {
+  if (!lib.SEMVER.test(value)) fail('Invalid release version');
+  console.log(stageAndroid(value, true).dir);
 } else if (cmd === 'apk') {
   if (!lib.SEMVER.test(value || '')) fail('usage: release.cjs apk X.Y.Z');
   const vents = process.argv.includes('--vents');

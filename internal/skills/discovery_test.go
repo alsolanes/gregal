@@ -6,6 +6,14 @@ import (
 	"testing"
 )
 
+func TestChatRecallGuide(t *testing.T) {
+	for _, q := range []string{"Com funciona la memòria selectiva?", "How does selective memory work?"} {
+		if !strings.Contains(ProductBrief(q), "gregal-memoria-selectiva:") {
+			t.Error(q)
+		}
+	}
+}
+
 func TestChatAvatarGuide(t *testing.T) {
 	for _, q := range []string{"Per què l’avatar del xat sembla quiet?", "Why is the chat avatar still?", "On és el selector de model?"} {
 		if !strings.Contains(ProductBrief(q), "gregal-equip:") {
@@ -227,6 +235,22 @@ func TestPersistentWindDiscovery(t *testing.T) {
 	for _, q := range []string{"Amb /persistent també farà servir les skills de l’Ada?", "Can my wind read a skill in persistent mode?", "On toco per obrir la feina persistent des del xat?", "Can I pick a different wind for a persistent task?"} {
 		b := ProductBrief(q)
 		if !strings.Contains(b, "gregal-persistent:") || !strings.Contains(b, "toca l’indicador Persistent") || !strings.Contains(b, "dues skills") || !strings.Contains(b, "no té eines") {
+			t.Error(q)
+		}
+	}
+}
+
+func TestAndroidEngineGuide(t *testing.T) {
+	for _, q := range []string{"Com instal·lo el motor local a Android?", "How do I install the Android local engine?"} {
+		if !strings.Contains(ProductBrief(q), "gregal-android-motor:") {
+			t.Error(q)
+		}
+	}
+}
+
+func TestAndroidModeMenu(t *testing.T) {
+	for _, q := range []string{"Com canvio el mode normal a Android?", "How do I change normal mode?"} {
+		if brief := ProductBrief(q); !strings.Contains(brief, "Obrir-lo no canvia el mode") || !strings.Contains(brief, "bombolla de diàleg") {
 			t.Error(q)
 		}
 	}
@@ -480,6 +504,18 @@ func TestSessionDurationAndOwnerPreviewDiscovery(t *testing.T) {
 	}
 }
 
+func TestChatMenuHelp(t *testing.T) {
+	brief := ChatProductBrief("Com funcionen les eines sota demanda de Gregal?")
+	if !strings.Contains(brief, "load_tool") || len(brief) > 3200 {
+		t.Errorf("chat guidance: %d bytes", len(brief))
+	}
+	for _, q := range []string{"Com funcionen les eines sota demanda?", "What goes into the chat prompt?"} {
+		if !strings.Contains(ProductBrief(q), "load_tool") {
+			t.Error(q)
+		}
+	}
+}
+
 func TestNewsWatchHelp(t *testing.T) {
 	for _, q := range []string{"Per què rebo notícies antigues?", "Why am I getting old news?"} {
 		if !strings.Contains(ProductBrief(q), "gregal-novetats:") {
@@ -603,5 +639,27 @@ func TestProjectIconGuideDiscovery(t *testing.T) {
 	}
 	if b := ProductBrief("Bon dia!"); strings.Contains(b, "gregal-icones-projecte") {
 		t.Fatal("unrelated prompt")
+	}
+}
+
+func TestChatProductBriefKeepsGenericRequestsClean(t *testing.T) {
+	for _, q := range []string{"Respon només amb el preu de les entrades", "Correcció, ara són set."} {
+		if got := ChatProductBrief(q); got != "" {
+			t.Fatal(got)
+		}
+	}
+	for _, q := range []string{"Com funciona el cache hit de Gregal?", "Explain cache hit in Gregal."} {
+		got := ChatProductBrief(q)
+		if !strings.Contains(got, "reutilitzar el prefix") || strings.Contains(got, "gregal-codi") {
+			t.Fatal(got)
+		}
+	}
+}
+
+func TestAndroidThinkingBulbGuide(t *testing.T) {
+	for _, q := range []string{"On és la bombeta del nivell de thinking?", "Where is the thinking bulb on Android?"} {
+		if got := ProductBrief(q); !strings.Contains(got, "gregal-bombeta:") || !strings.Contains(got, "a la dreta del model") {
+			t.Error(q)
+		}
 	}
 }

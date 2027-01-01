@@ -20,3 +20,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Gregal"
 include(":app")
+if (providers.gradleProperty("gregal.perf").isPresent) include(":benchmark")

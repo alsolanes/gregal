@@ -186,8 +186,17 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	// Eines diferides (winds_defer.go): les poc usades només amb nom i una línia.
 	var toolLoader *windToolLoader
 	if !planTurn && windDeferTools() {
-		if active, def := deferWindSpecs(specs, compactWind); def != nil {
+		menu, light := ctx.Value(windChatMenuKey{}).(windChatMenu)
+		var active []llm.ToolSpec
+		var def map[string]llm.ToolSpec
+		if light {
+			active, def = chatToolSpecs(specs)
+		} else {
+			active, def = deferWindSpecs(specs, compactWind)
+		}
+		if def != nil {
 			specs, toolLoader = active, newWindToolLoader(def)
+			toolLoader.project = menu.project
 			if llm.IsLocalBase(p.BaseURL) {
 				toolLoader.Preload("image")
 			}

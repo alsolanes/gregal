@@ -40,7 +40,7 @@ Choose an asset from the [latest stable release](https://github.com/alsolanes/gr
 | Platform | Asset |
 | --- | --- |
 | Windows x64 | `Gregal-Setup-<version>-x64.exe` for automatic updates, or `Gregal-Portable-<version>-x64.exe` |
-| Android | `Gregal-Vents-<version>.apk` includes both modes. Smaller builds are available for arm64-v8a and x86_64. |
+| Android | `Gregal-<version>.apk` for new installs. Download the local engine in Gregal when needed. For existing Vents installs, use the in-app updater or `Gregal-Vents-<version>.apk` to keep the engine. |
 | Linux, macOS and Windows | Choose the CLI binary for your OS and architecture (amd64 or arm64). |
 
 The Windows installer is unsigned. Verify downloaded files against the release checksums. Android builds have separate hashes in `gregal-vents-version.json`.

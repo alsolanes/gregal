@@ -153,10 +153,10 @@ internal fun VentsStartPage(
                 val side = Modifier.padding(horizontal = 20.dp)
                 if (usual.isNotEmpty()) WindPickerRow(lang, usual, selected, news, bounce, working, waiting,
                     { onSelect?.invoke(it) }, onWind, onSelect != null)
-                Column(side.fillMaxWidth().padding(vertical = if (hasNotice) 4.dp else 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(side.fillMaxWidth().padding(vertical = if (hasNotice) 4.dp else 12.dp), horizontalAlignment = Alignment.Start,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(hello, color = Ink, style = GregalType.hero.copy(fontSize = GregalSize.display, lineHeight = 34.sp),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.testTag("start-greeting"))
+                        letterSpacing = (-0.6).sp, modifier = Modifier.testTag("start-greeting"))
                     if (active > 0) {
                         // Qui treballa i en què, en una línia que porta a la feina.
                         val owner = winds.firstOrNull { it.id == activeWinds.singleOrNull() }?.name.takeIf { active == 1 }
@@ -285,8 +285,8 @@ private fun ContinueChat(lang: String, row: VentsInboxRow, open: () -> Unit) {
         wind?.name?.takeUnless { it == row.title },
         dayLabel(row.timestamp, lang = lang).takeIf { it.isNotBlank() }, hourMinute(row.timestamp).takeIf { it.isNotBlank() }
     ).joinToString(" · ")
-    Row(Modifier.fillMaxWidth().clip(GregalShape.lg).background(Superficie)
-        .border(1.dp, Line, GregalShape.lg).clickable(role = Role.Button, onClick = open)
+    Row(Modifier.fillMaxWidth().clip(GregalShape.lg).background(SeaSoft(.075f))
+        .clickable(role = Role.Button, onClick = open)
         .padding(14.dp).testTag("start-continue"), horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (wind != null) CompositionLocalProvider(LocalWindMotion provides false) {
@@ -328,16 +328,17 @@ private fun StartActions(lang: String, draft: String, remote: Boolean, prefill: 
                         "review", "watch" -> Tinta
                         else -> Sea
                     }
-                    Column(Modifier.weight(1f).fillMaxHeight().clip(shape).background(Superficie)
-                        .border(1.dp, Line, shape)
+                    Column(Modifier.weight(1f).fillMaxHeight().clip(shape).background(tint.copy(alpha = .085f))
                         .clickable(role = Role.Button) { prefill(if (draft.isBlank()) a.prefill else draft.trimEnd() + "\n" + a.prefill) }
                         .padding(14.dp).testTag("start-action-" + a.key),
                         verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(Modifier.size(36.dp).background(tint.copy(alpha = .11f), RoundedCornerShape(12.dp)),
-                            contentAlignment = Alignment.Center) {
-                            Icon(looks.getValue(a.key), null, tint = tint, modifier = Modifier.size(21.dp))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween) {
+                            Icon(looks.getValue(a.key), null, tint = tint, modifier = Modifier.size(22.dp))
+                            Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_arrow_up_right),
+                                null, tint = Muted, modifier = Modifier.size(16.dp))
                         }
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(5.dp))
                         Text(a.title, color = Ink, style = GregalType.heading.copy(fontSize = GregalSize.body, lineHeight = 20.sp))
                         Text(a.sub, color = Muted, fontSize = GregalSize.caption, lineHeight = 17.sp)
                     }
@@ -419,7 +420,7 @@ internal fun BoxScope.FaceLanding(perch: WindPerch, from: Rect, accent: Color, s
 internal fun StartRecents(lang: String, titled: Boolean = true, rows: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth()) {
     if (titled) Text(tr(lang, "app.vents.start.recent"), color = Muted, fontSize = GregalSize.small, fontWeight = FontWeight.SemiBold,
         modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
-    Column(Modifier.fillMaxWidth().clip(GregalShape.lg).background(Superficie).border(1.dp, Line, GregalShape.lg)
+    Column(Modifier.fillMaxWidth().clip(GregalShape.lg).background(Ink.copy(alpha = .04f))
         .padding(horizontal = 8.dp, vertical = 4.dp).testTag("start-recents")) {
         rows()
     }

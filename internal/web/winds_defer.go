@@ -69,6 +69,10 @@ func deferWindSpecs(all []llm.ToolSpec, compact ...bool) (active []llm.ToolSpec,
 }
 
 func deferSpecs(all []llm.ToolSpec, core func(string) bool) (active []llm.ToolSpec, deferred map[string]llm.ToolSpec) {
+	return splitToolMenu(all, core, false)
+}
+
+func splitToolMenu(all []llm.ToolSpec, core func(string) bool, namesOnly bool) (active []llm.ToolSpec, deferred map[string]llm.ToolSpec) {
 	deferred = map[string]llm.ToolSpec{}
 	var names []string
 	for _, t := range all {
@@ -84,9 +88,14 @@ func deferSpecs(all []llm.ToolSpec, core func(string) bool) (active []llm.ToolSp
 	}
 	sort.Strings(names)
 	var b strings.Builder
-	b.WriteString("Load extra tools before calling them. Use names for known tools or query for an intent. Available tools:\n")
-	for _, n := range names {
-		fmt.Fprintf(&b, "- %s: %s\n", n, firstSentence(deferred[n].Description, 110))
+	if namesOnly {
+		b.WriteString("Load tools by names or search descriptions by intent with query. Load all needed tools together, then call them. Available: ")
+		b.WriteString(strings.Join(names, ", "))
+	} else {
+		b.WriteString("Load extra tools before calling them. Use names for known tools or query for an intent. Available tools:\n")
+		for _, n := range names {
+			fmt.Fprintf(&b, "- %s: %s\n", n, firstSentence(deferred[n].Description, 110))
+		}
 	}
 	active = append(active, llm.ToolSpec{
 		Name:        loadToolName,
@@ -115,6 +124,7 @@ type windToolLoader struct {
 	deferred map[string]llm.ToolSpec
 	loaded   map[string]bool
 	active   map[string]bool // actual base menu after the current turn’s policy gates
+	project  string          // deferred workspace guidance for ordinary chats
 	extra    []llm.ToolSpec  // carregades: entren a la llista d'eines del pas següent
 }
 
@@ -163,7 +173,7 @@ func (l *windToolLoader) Load(argsJSON string) string {
 		}
 		l.loaded[n] = true
 		definitions++
-		out = append(out, definitionOf(t))
+		out = append(out, l.definition(t))
 	}
 	if len(out) == 0 {
 		return "Pass names, e.g. {\"names\":[\"browser\"]}."
@@ -205,7 +215,7 @@ func (l *windToolLoader) Needs(name string) (string, bool) {
 	}
 	l.loaded[name] = true
 	l.extra = append(l.extra, t)
-	return "NOT RUN: load this tool first. Its definition is below; call it again now with these parameters.\n" + definitionOf(t), true
+	return "NOT RUN: load this tool first. Its definition is below; call it again now with these parameters.\n" + l.definition(t), true
 }
 
 // With afegeix a la llista base les eines carregades fins ara: els models

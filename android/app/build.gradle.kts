@@ -12,9 +12,14 @@ plugins {
 // l'APK com a libgregal.so per ABI: l'app l'executa com a procés fill, com
 // fa l'Electron amb gregal.exe. Va a jniLibs perquè Android només deixa
 // executar binaris de la carpeta de llibreries natives de l'app.
-// -Pgregal.skipBackend salta la compilació (l'app només podrà fer servir
-// un servidor remot).
+// -Pgregal.skipBackend només omet la compilació i pot reutilitzar binaris.
+// -Pgregal.client omet el motor local mantenint la identitat i el canal OTA.
 val repoRoot: File = rootDir.parentFile
+val perf = providers.gradleProperty("gregal.perf").isPresent
+val client = providers.gradleProperty("gregal.client").isPresent
+if (perf) require(client && project.hasProperty("gregal.plotsPreview")) {
+    "The benchmark targets Gregal. Pass -Pgregal.plotsPreview -Pgregal.client."
+}
 val backendOut = layout.buildDirectory.dir("gregal-backend/jniLibs")
 val allBackendAbis = linkedMapOf(
     "arm64-v8a" to ("arm64" to "aarch64-linux-android"),
@@ -67,15 +72,16 @@ android {
     defaultConfig {
         applicationId = if (project.hasProperty("gregal.plotsPreview")) "xyz.solanes.gregal.vents" else "xyz.solanes.gregal"
         val preview = project.hasProperty("gregal.plotsPreview")
-        manifestPlaceholders["gregalAppLabel"] = if (preview) "Gregal Vents" else "Gregal"
+        require(!client || preview) { "Use -Pgregal.client with -Pgregal.plotsPreview" }
+        manifestPlaceholders["gregalAppLabel"] = "Gregal"
         // Dues apps alhora, dues icones: «Gregal» (mar de nit) i «Gregal Vents»
         // (mar blau i una segona ratxa petita) es distingeixen a la pantalla.
         manifestPlaceholders["gregalIcon"] = if (preview) "@mipmap/ic_gregal_vents" else "@mipmap/ic_gregal"
         minSdk = 26
         targetSdk = 34
-        versionCode = if (project.hasProperty("gregal.plotsPreview")) 423 else 76
+        versionCode = if (project.hasProperty("gregal.plotsPreview")) 424 else 76
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionName = if (project.hasProperty("gregal.plotsPreview")) "2.1.117-vents" else "1.85.0"
+        versionName = if (project.hasProperty("gregal.plotsPreview")) "2.1.118-vents" else "1.85.0"
         manifestPlaceholders["gregalFcm"] = fcmOn.toString()
         if (fcmOn) fcmConfig.forEach { (k, v) -> buildConfigField("String", "FCM_" + k.uppercase(), "\"" + v.replace("\"", "") + "\"") }
     }
@@ -84,7 +90,7 @@ android {
     // deia ni quina app era ni quina versió, i al mòbil totes es deien igual.
     applicationVariants.all {
         val etiqueta = if (project.hasProperty("gregal.plotsPreview")) "Gregal-Vents-" else "Gregal-Android-"
-        val base = etiqueta + versionName.orEmpty().removeSuffix("-vents")
+        val base = (if (perf) "Gregal-Measure-" else if (client) "Gregal-" else etiqueta) + versionName.orEmpty().removeSuffix("-vents")
         outputs.all {
             val abi = filters.joinToString("-") { it.identifier }
             (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName =
@@ -92,7 +98,11 @@ android {
         }
     }
 
-    sourceSets["main"].jniLibs.srcDir(backendOut)
+    if (perf) {
+        sourceSets["release"].java.srcDir("src/perf/java")
+        sourceSets["release"].manifest.srcFile("src/perf/AndroidManifest.xml")
+    }
+    if (!client) sourceSets["main"].jniLibs.srcDir(backendOut)
     if (fcmOn) sourceSets["main"].java.srcDir("src/fcm/java")
     // Un APK per ABI (app-<abi>-debug.apk) perquè cada mòbil només baixi el
     // seu backend, més l'universal (Gregal-Vents-<versió>.apk) per a qui no
@@ -100,7 +110,7 @@ android {
     // d'un ABI s'instal·la damunt de l'universal i a l'inrevés.
     splits {
         abi {
-            isEnable = true
+            isEnable = !client
             reset()
             include(*backendAbis.keys.toTypedArray())
             isUniversalApk = onlyAbi == null
@@ -140,8 +150,10 @@ android {
             // Mesura R8 amb el mateix paquet aïllat de les proves de gestos.
             if (project.hasProperty("gregal.scrollTest")) applicationIdSuffix = ".scrolltest"
             signingConfig = signingConfigs.getByName("debug")
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // Capture readable ART method names in an isolated measurement APK.
+            if (perf) applicationIdSuffix = ".perf"
+            isMinifyEnabled = !perf
+            isShrinkResources = !perf
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -196,7 +208,7 @@ fun ndkHostBin(): File? {
 
 val buildGregalBackend by tasks.registering {
     description = "Cross-compiles the Gregal Go backend for each Android ABI into jniLibs."
-    onlyIf { !project.hasProperty("gregal.skipBackend") }
+    onlyIf { !client && !project.hasProperty("gregal.skipBackend") }
     inputs.files(fileTree(repoRoot) {
         include("*.go", "go.mod", "go.sum", "internal/**", "harness/**")
         exclude("**/*_test.go", "**/testdata/**")
@@ -277,8 +289,10 @@ androidComponents {
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.06.01"))
     implementation("androidx.compose.ui:ui")
+    implementation("io.coil-kt.coil3:coil-compose:3.3.0")
     implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
+    // Expressive motion on the API 36 toolchain. 1.5 stable needs AGP 9.1 + API 37.
+    implementation("androidx.compose.material3:material3:1.5.0-alpha17")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.activity:activity-compose:1.9.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.0")

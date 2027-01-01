@@ -38,7 +38,7 @@ func withWindMemorySpec(specs []llm.ToolSpec) []llm.ToolSpec {
 	return out
 }
 
-func (s *Server) windMemoryTool(windID, args string) (string, error) {
+func (s *Server) windMemoryTool(windID, args string, compact bool) (string, error) {
 	var a struct {
 		Note     string   `json:"note"`
 		Replaces []string `json:"replaces"`
@@ -61,6 +61,9 @@ func (s *Server) windMemoryTool(windID, args string) (string, error) {
 		return "", err
 	}
 	out := "Memory updated."
+	if compact && len(missing) == 0 {
+		return out, nil
+	}
 	if len(missing) > 0 {
 		out = "Some notes to replace were not found: " + strings.Join(missing, " | ") + ". Copy them exactly."
 	}

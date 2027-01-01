@@ -91,6 +91,10 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.StateFlow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
@@ -103,12 +107,30 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 
+// Key the state holder as well as the flow, so a change of wind never
+// displays a frame from the previous conversation.
+@Composable
+private fun <T> StateFlow<Map<String,T>>.forWind(id: String) = androidx.compose.runtime.key(this, id) {
+    val selected = remember(this, id) { map { it[id] }.distinctUntilChanged() }
+    selected.collectAsStateWithLifecycle(initialValue = value[id])
+}
+
+// Only a live tail can be excluded without shifting trace indices.
+internal fun historyBeforeLiveTail(rows: List<GregalViewModel.PetMsg>) =
+    if (rows.lastOrNull()?.streaming == true) rows.subList(0, rows.lastIndex) else rows
+
+@Composable
+private fun ChatViewerHistory(rows: List<GregalViewModel.PetMsg>) {
+    val history = historyBeforeLiveTail(rows)
+    ViewerItemsFrom(remember(history) { history.mapNotNull { if (it.from != "user" && !it.streaming) it.text else null } })
+}
+
 /** El xat d'un vent a pantalla completa: capçalera amb la cara, bombolles, input. */
 @Composable
 internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onBack: () -> Unit,
     /** D'on surt la cara si s'ha obert tocant-la a la portada (FaceLanding). */
     landFrom: androidx.compose.ui.geometry.Rect? = null, onLanded: () -> Unit = {}, onWiki: () -> Unit = {}) {
-    val chats by vm.windChat.collectAsState()
+    val chats by vm.windChat.forWind(wind.id)
     val loadingChat by vm.windChatLoading.collectAsState()
     // Ocupat si el torn és d'aquest mòbil o si el servidor diu que hi treballa (un altre dispositiu, un recordatori):
     // els punts, l'estat i Atura hi surten igual, i Atura ho para al servidor.
@@ -116,19 +138,19 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     val remote by vm.remoteWorking.collectAsState()
     val busy = localBusy + remote.winds
     val resuming by vm.windResuming.collectAsState()
-    val live by vm.windLive.collectAsState()
-    val traces by vm.windTrace.collectAsState()
+    val live by vm.windLive.forWind(wind.id)
+    val traces by vm.windTrace.forWind(wind.id)
     val tracesDone by vm.windTraceDone.collectAsState()
     val tempestaOn by vm.tempesta.collectAsState()
-    val turnActionsAll by vm.turnActions.collectAsState()
-    val msgs = chats[wind.id].orEmpty()
-    val sessions by vm.windSessions.collectAsState()
-    val thread = shownThread(wind.id, vm.openWindThread(wind.id), sessions[wind.id].orEmpty())
+    val turnActionsAll by vm.turnActions.forWind(wind.id)
+    val msgs = chats.orEmpty()
+    val sessions by vm.windSessions.forWind(wind.id)
+    val thread = shownThread(wind.id, vm.openWindThread(wind.id), sessions.orEmpty())
     var consult by remember(wind.id, thread) { mutableStateOf<Wind?>(null) }
     val parentThread = vm.consultationParents[wind.id to thread]
     val pageBase = msgs.firstOrNull()?.pageStart ?: 0
     // El visor (Viewer.kt) passa d'una cosa ensenyada a l'altra d'aquesta conversa.
-    ViewerItemsFrom(remember(msgs) { msgs.mapNotNull { if (it.from != "user" && !it.streaming) it.text else null } })
+    ChatViewerHistory(msgs)
     val clipboard = LocalClipboardManager.current
     val drafts = vm.windDrafts
     val starting = vm.startingThread(wind.id)
@@ -291,7 +313,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
     // El vent present a la cantonada; amb el fil buit ja hi ha la cara gran de benvinguda.
     val present = msgs.isNotEmpty()
     // Un torn que acaba malament: la cara s'arronsa (FAILED) en lloc de celebrar-ho (DONE).
-    val turnMood = if (done && msgs.lastOrNull()?.kind == "error") WindMood.FAILED else windPresenceMood(chatState, live[wind.id]?.mood)
+    val turnMood = if (done && msgs.lastOrNull()?.kind == "error") WindMood.FAILED else windPresenceMood(chatState, live?.mood)
     Box(Modifier.fillMaxSize().background(wash).onGloballyPositioned { perch.root = it.positionInRoot() }) {
         // El fons triat (WindChatLook.kt): cap, un predefinit o una foto amb vel.
         if (wallId != "none") ChatWallpaper(wallId, accent, wallPhoto, look.veil)
@@ -310,18 +332,19 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         // Un sol lloc per «què està fent»: els punts al final del fil, amb
         // l'acció en marxa al costat («Cercant al web…»); l'humor el porta la
         // cara del xat. La capçalera i la franja de dalt ja no en diuen res.
-        val liveNow = live[wind.id]
-        val traceNow = traces[wind.id]
+        val liveNow = live
+        val traceNow = traces
         // L'encàrrec que treballa al fil obert no és una targeta: és el «treballant» del fil.
         val hereAt = here?.let { EncarrecLogic.startedAt(it) }?.takeIf { it > 0 }
         val awaitingDecision = threadAsks.any { it.wind == wind.id || it.thread == thread }
         val rows = withPendingReply(msgs, !awaitingDecision && !followingTask && (isBusy || wind.id in resuming))
         // «N passos» va a l'última resposta amb aquell text (si es repeteix, no a totes).
-        val traceAt = remember(rows, tracesDone) {
+        val settled = historyBeforeLiveTail(rows)
+        val traceAt = remember(wind.id, settled, tracesDone) {
             val at = HashMap<Int, TurnTrace>()
             val seen = HashSet<String>()
-            for (i in rows.indices.reversed()) {
-                val r = rows[i]
+            for (i in settled.indices.reversed()) {
+                val r = settled[i]
                 if (r.from != "pet" || r.streaming || r.kind == "consult" || r.kind == "progress") continue
                 val k = TurnTraceLogic.key(wind.id, r.text)
                 // El d'aquest dispositiu (amb el raonament) o, si no hi és, la feina que el servidor desa amb la resposta.
@@ -559,12 +582,12 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                         if (e.id in openEncarrecs) openEncarrecs.remove(e.id)
                         else { openEncarrecs.add(e.id); vm.loadEncarrecTrace(e.id, last = !EncarrecLogic.active(e.state)) }
                     },
-                    streamShown = isBusy && traces[wind.id] != null,
+                    streamShown = isBusy && traces != null,
                     onRemove = { vm.removeEncarrec(wind.id, it.id) },
                 ) { e, act -> vm.encarrecAction(wind.id, e.id, act) }
             }
             // Prova del que el vent ha programat de debò en aquest torn, amb «Desfés».
-            val turnActs = turnActionsAll[wind.id].orEmpty()
+            val turnActs = turnActionsAll.orEmpty()
             if (turnActs.isNotEmpty() && msgs.lastOrNull()?.from != "user") item(key = "turn-actions") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (a in turnActs) TurnActionCard(lang, a, accent) { vm.undoTurnAction(wind.id, a) }
@@ -635,7 +658,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         // Mentre el vent fa servir l'ordinador o escriu un document, la seva feina a sobre del camp.
         GregalWorkStrip(chatConn, lang, accent, working = (isBusy || resuming.contains(wind.id) || followingTask) &&
             threadAsks.none { it.wind == wind.id },
-            trace = if (followingTask) here?.let { encarrecTraces[it.id]?.trace } else traces[wind.id], doc = turnDoc(msgs),
+            trace = if (followingTask) here?.let { encarrecTraces[it.id]?.trace } else traces, doc = turnDoc(msgs),
             onOpen = { computerOpen = true }, onDoc = { vm.openDoc(it) })
         if (voiceConv != null) {
             VoiceConversationEffects(voiceConv, lang, isBusy, replyKey, lastReply?.text.orEmpty())
@@ -682,7 +705,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
         val persistent = persistentAction(field.text, mode?.enabled == true)
         val mayRedirect = persistent == null && isBusy && canSend && !starting && redirect == null &&
             resolveMention(field.text, winds)?.let { it.id != wind.id } != true
-        PersistentHint(vm, persistentKey, lang)
+        PersistentHint(vm, persistentKey, lang, taskOnly = true)
         attachments.Status(lang)
         if (starting) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(24.dp), color = Sea)
@@ -701,6 +724,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
             }),
             busy = busy.contains(wind.id), accent = accent, st = st,
             tempesta = tempestaOn, onTempesta = { vm.toggleTempesta() },
+            modeSelector = if (vm.conn.value.local) null else ({ PersistentModePill(vm, persistentKey, lang) }),
             frost = frost, modelLabel = modelDisplayName(meta, modelRef).ifBlank { "Auto" },
             thinkOptions = levels, think = level.takeIf { it in levels } ?: "default",
             onThink = { thinking.set(it); level = it },
@@ -735,7 +759,7 @@ internal fun WindConversation(vm: GregalViewModel, lang: String, wind: Wind, onB
                 if (lang == "en") "Finding the message…" else "Recuperant el missatge…"
             } else chatState?.let { tr(lang, it) } ?: wind.role,
             accent, wind.faceStyle,
-            if (isBusy) live[wind.id]?.mood ?: WindMood.THINKING else turnMood.takeIf { it == WindMood.DONE || it == WindMood.FAILED } ?: WindMood.IDLE,
+            if (isBusy) live?.mood ?: WindMood.THINKING else turnMood.takeIf { it == WindMood.DONE || it == WindMood.FAILED } ?: WindMood.IDLE,
             onBack = onBack, onProfile = { profile = true },
             onTasks = { vm.go(Screen.Feina) },
             onMaintenance = if (admin && !chatConn.local) ({ maintenance = true }) else null,
@@ -955,7 +979,7 @@ internal fun RotllanaConversation(vm: GregalViewModel, lang: String, rot: Rotlla
     val live by vm.windLive.collectAsState()
     val msgs = chats[rot.id].orEmpty()
     val pageBase = msgs.firstOrNull()?.pageStart ?: 0
-    ViewerItemsFrom(remember(msgs) { msgs.mapNotNull { if (it.from != "user" && !it.streaming) it.text else null } })
+    ChatViewerHistory(msgs)
     val clipboard = LocalClipboardManager.current
     val drafts = vm.windDrafts
     val key = "group:" + rot.id

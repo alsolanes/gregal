@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"gregal/internal/agent"
 	"gregal/internal/companion"
@@ -144,8 +145,8 @@ func streamPhase(names string) string {
 // per esborrar-les), enviés un .patch amb send_file i deixés notes del nom
 // antic en un refactor: 12/18 contra 16/18 de Codi, amb el doble de passos.
 //
-// Every conversation carries them. A word list used to decide who got them, so
-// "make me a minigolf" was built without them while "make me a game" was not.
+// Tasks carry the full instructions. Ordinary chats receive them when
+// loading workspace tools, even if the request didn't mention code.
 func codeBriefIn(ws string) string {
 	b := windCodeBrief
 	if windCodeProject(ws) {
@@ -230,27 +231,40 @@ func windChatSystemPrompt(s *Server, wind companion.Wind, msg string, previous [
 // l'ordre exacte d'enviament: serveix per mesurar què pesa cada part i on es
 // trenca el prefix reaprofitable (winds_promptstats.go).
 func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous []llm.Message, compact ...bool) []promptBlock {
+	return windSystemBlocks(s, wind, msg, previous, len(compact) > 0 && compact[0], false)
+}
+
+func windSystemBlocks(s *Server, wind companion.Wind, msg string, previous []llm.Message, compact, light bool) []promptBlock {
 	ws, _ := s.ventWorkspace()
-	// El que el vent aprèn en segon pla (coneixement, memòria, habilitats,
-	// lliçons) queda congelat durant la conversa (winds_notes_snap.go): el
-	// que aprèn d'aquest fil ja és al fil, i canviar el system a cada torn
-	// obligava a tornar a processar l'historial sencer.
-	// La memòria de la persona, la feina en curs i el calaix també: abans
-	// anaven dins del primer bloc o al mig, i el prefix reaprofitable es
-	// trencava a cada torn (mesurat: només un 10% de la primera crida de cada
-	// torn sortia de la memòria cau del proveïdor).
-	notes := s.frozenWindNotes(wind.ID, windConversationKey(previous, msg), map[string]string{
-		"about":  companion.WindUserMemory(s.personalMemory()),
+	product := skills.ProductBrief
+	if light {
+		product = skills.ChatProductBrief
+	}
+	// Freeze workspace hints, never a turn's search results. Keep full
+	// snapshots separate so changing modes cannot restore omitted notes.
+	fresh := map[string]string{
 		"work":   companion.WindWorkContext(s.projectName(), s.windGoalTitles(), s.lastSessionDigest()),
 		"drawer": s.windCalaixBrief(wind),
-		"brain":  s.windKnowledgeBrief(wind.ID),
-		"memory": s.windMemorySystem(wind.ID),
-		"skills": s.windSkillsSystem(wind.ID),
-	})
+		"skills": s.windSkillIndex(wind.ID, !light),
+	}
+	var about, recall string
+	conv := windConversationKey(previous, msg)
+	if light {
+		conv += "/chat"
+		about, recall = s.chatRecall(wind.ID, msg, previous)
+	} else {
+		fresh["about"] = companion.WindUserMemory(s.personalMemory())
+		fresh["brain"] = s.windKnowledgeBrief(wind.ID)
+		fresh["memory"] = s.windMemorySystem(wind.ID)
+	}
+	notes := s.frozenWindNotes(wind.ID, conv, fresh)
+	if !light {
+		about = notes["about"]
+	}
 	// Primer el que no canvia (instruccions), després el que canvia poc
 	// (connexions, poders, fitxes, equip, regles, carpeta) i al final el que
-	// canvia amb l'ús, congelat per conversa. Res d'aquí depèn del missatge
-	// ni de l'hora: la data, l'hora i l'idioma van al final del missatge de
+	// canvia amb l’ús, congelat per conversa. Al xat, les guies específiques
+	// de format i producte van amb el torn. La data i l’idioma van al missatge de
 	// l'usuari (windTurnTag), que és la part que ja canvia a cada torn.
 	blocks := []promptBlock{
 		{"base", companion.WindChatCore(wind, s.windUserName())},
@@ -270,15 +284,18 @@ func windChatSystemBlocks(s *Server, wind companion.Wind, msg string, previous [
 		{"rules", s.windRulesBrief()},
 		{"projects", windProjectesBrief(ws)},
 		{"work", notes["work"]},
-		{"about", notes["about"]},
+		{"about", about},
 		{"drawer", notes["drawer"]},
 		{"brain", notes["brain"]},
 		{"memory", notes["memory"]},
 		{"skills", notes["skills"]},
-		{"product", skills.ProductBrief(msg)},
+		{"product", product(msg)},
 	}
-	if len(compact) > 0 && compact[0] {
-		// Local compact models (Mistral 5 Nano): omit the large documents
+	if recall != "" {
+		blocks = append(blocks, promptBlock{"recall", recall})
+	}
+	if compact {
+		// Compact models and ordinary chats omit the large documents
 		// block unless this conversation actually asks for a document. Keep
 		// the rest of the wind contract, identity and tools intact.
 		kept := blocks[:0:0]
@@ -301,9 +318,9 @@ func windNeedsDocs(msg string, previous []llm.Message) bool {
 	if agent.OfficeAlHist(msgs) {
 		return true
 	}
-	low := strings.ToLower(msg)
-	for _, k := range []string{"document", "informe", "report", "word", "excel", "powerpoint", "presentaci", "spreadsheet", "slides", "deck", "notebook", "pdf"} {
-		if strings.Contains(low, k) {
+	for _, word := range strings.FieldsFunc(strings.ToLower(msg), func(r rune) bool { return !unicode.IsLetter(r) }) {
+		switch word {
+		case "document", "documents", "documento", "documentos", "informe", "informes", "report", "reports", "presentació", "presentación", "presentacions", "presentaciones", "presentations", "presentation":
 			return true
 		}
 	}
@@ -586,16 +603,17 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	emit("activity", windActivity{Phase: "preparing"})
 	tornTexte := &tornText{}
 	turnStart := time.Now()
+	lang, _ := ctx.Value(replyLanguageKey{}).(string)
+	turnUser := llm.Message{Role: "user", Content: msg, Ts: turnStart.Unix(), ReplyLanguage: lang}
 	// Fins que es desa, el teu missatge el veu qui llegeixi el fil a mig torn (winds_inflight.go).
 	var progress *windInflight
 	userSaved := false
 	if !req.Continue || len(previous) == 0 {
 		var end func()
-		userMsg := llm.Message{Role: "user", Content: msg, Ts: turnStart.Unix()}
-		progress, end = trackWindTurn(historyKey(s, "wind", hist.name), userMsg, steerKey)
+		progress, end = trackWindTurn(historyKey(s, "wind", hist.name), turnUser, steerKey)
 		defer end()
 		// El missatge va al disc ara, no quan el model acabi (startWindTurn).
-		read, userSaved = s.startWindTurn(wind, hist, read, base, userMsg)
+		read, userSaved = s.startWindTurn(wind, hist, read, base, turnUser)
 		spot.committed = userSaved
 	}
 	// El que faci al navegador torna al fil amb la resposta (captures).
@@ -668,18 +686,31 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 			res, err = s.runReadOnlyLoopForRole(ctx, "", windTurnSteps, p, role, messages)
 		}
 	} else {
-		blocks := windChatSystemBlocks(s, wind, msg, previous, s.cfg.CompactFor(logRole))
+		proposal := acceptedWindChange(msg, previous)
+		task := !req.Tempesta && intent != "review" && (windWantsEncarrec(intent, msg) || proposal != "")
+		light := !task && intent == "chat" && !req.Tempesta && !req.Persistent && !req.Autonomous &&
+			!strings.EqualFold(logRole.Prompt, "full") && windDeferTools()
+		blocks := windSystemBlocks(s, wind, msg, previous, light || s.cfg.CompactFor(logRole), light)
+		if light {
+			var menu windChatMenu
+			blocks, menu = windChatBlocks(blocks, msg, previous)
+			menu.windID = wind.ID
+			ctx = context.WithValue(ctx, windChatMenuKey{}, menu)
+		}
 		sysBlocks, convCtx := splitWindContext(blocks)
 		if scope, ok := ctx.Value(interactiveWindKey{}).(windTurnScope); ok {
 			convCtx += scope.fileHint()
 		}
-		system := joinPromptBlocks(sysBlocks) + replyRule(ctx)
+		system := joinPromptBlocks(sysBlocks)
+		if !light {
+			system += replyRule(ctx)
+		}
 		recordPromptStats(wind.ID, sysBlocks)
 		brief := windBriefFromSystem(joinPromptBlocks(blocks), previous, msg)
-		prompt := windTurnMessagesCtx(system, convCtx, previous, msg, turnStart, windHistoryRoom(s.cfg, logRole))
+		turns := windPromptHistory(previous, windHistoryRoom(s.cfg, logRole), light)
+		prompt := withWindContext(windMessagesWithHistory(system, turns, previous, msg, turnStart), convCtx)
 		setTurnLanguage(ctx, &prompt[len(prompt)-1], msg)
-		proposal := acceptedWindChange(msg, previous)
-		if !req.Tempesta && intent != "review" && (windWantsEncarrec(intent, msg) || proposal != "") {
+		if task {
 			if n := len(prompt); n > 0 && prompt[n-1].Role == "user" {
 				if proposal != "" {
 					prompt[n-1].Content += "\n\n[TASK MODE] This follows the previous proposal. Check the current files, make the requested changes and verify them. Use the user's exact reply to determine scope. Ask if ambiguous. Do not infer extra permissions or repeat a completed action. Only claim results supported by tools in this turn."
@@ -787,7 +818,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 		msgID := newMessageID()
 		history := append([]llm.Message(nil), base...)
 		if !isContinue {
-			history = append(history, llm.Message{Role: "user", Content: msg, Ts: turnStart.Unix()})
+			history = append(history, turnUser)
 		}
 		for _, n := range tornTexte.narracions(reply) {
 			history = append(history, llm.Message{Role: "assistant", Kind: windProgressKind, Content: n, Ts: time.Now().Unix()})
@@ -912,7 +943,7 @@ func (s *Server) handleWindTurn(w http.ResponseWriter, r *http.Request, stream b
 	}
 	history := append([]llm.Message(nil), base...)
 	if !isContinue {
-		history = append(history, llm.Message{Role: "user", Content: msg, Ts: turnStart.Unix()})
+		history = append(history, turnUser)
 	}
 	// El que el vent ha escrit abans de les eines també és conversa: si només
 	// es desa la resposta final, en recarregar el fil desapareix.

@@ -62,6 +62,8 @@ internal fun List<GregalViewModel.PetMsg>.beforeLiveAnswer(item: GregalViewModel
     if (lastOrNull()?.streaming == true) toMutableList().apply { add(lastIndex, item) } else this + item
 
 class GregalViewModel(app: Application) : AndroidViewModel(app) {
+    internal val engineStatus = MutableStateFlow("")
+    internal val engineBusy = MutableStateFlow(false)
     internal val appContext = app.applicationContext
     internal val ventsRecency = VentsRecency(app.getSharedPreferences("vents-observed-receipts", 0))
     internal val _screen = MutableStateFlow(Screen.Pairing)
@@ -279,7 +281,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 for (attempt in 0 until 3) {
                     try {
                         val text = fetchTextAbsolut(url)
-                        val fresh = resolveUpdate(parseUpdateText(text, abis), null, actual, url)
+                        val fresh = resolveUpdate(parseGregalUpdate(text, abis, !localAvailable()), null, actual, url)
                         if (fresh != null) {
                             desaCache(appContext.cacheDir, text, System.currentTimeMillis())
                             return@withContext fresh to true
@@ -293,7 +295,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                         if (attempt < 2) delay(2000L shl attempt)
                     }
                 }
-                val cache = llegeixCache(appContext.cacheDir, System.currentTimeMillis(), abis)
+                val cache = llegeixCache(appContext.cacheDir, System.currentTimeMillis(), abis, !localAvailable())
                 resolveUpdate(null, cache, actual, url) to false
             }
             lastUpdateCheckMs = System.currentTimeMillis()
@@ -313,14 +315,20 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
                 downloadUrl = info.downloadUrl, latestVersionCode = info.versionCode,
                 sha256 = info.sha256, sizeBytes = info.midaDeclarada(),
             ), automatic, repeated)
+            if (automatic && online && info.hiHaNova(actual) && info.sha256 != null &&
+                !avisAmagat(info.versionCode, prefsStore?.updateSkipped ?: 0) &&
+                appContext.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered == false
+            ) baixaIInstalla(prepareOnly = true)
         }
     }
 
     /** Baixa l'APK verificat i obre l'instal·lador del sistema. */
-    fun baixaIInstalla() {
+    fun baixaIInstalla() = baixaIInstalla(false)
+
+    private fun baixaIInstalla(prepareOnly: Boolean) {
         val r = _update.value ?: return
         if (!r.isAvailable || r.downloadUrl.isBlank()) return
-        if (_updateProg.value in 0..99) return   // ja baixant
+        if (_updateProg.value >= 0) return   // ja baixant
         viewModelScope.launch {
             _updateMsg.value = appText("app.update.downloading", r.latestVersion)
             _updateProg.value = 0
@@ -337,8 +345,9 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
             }
             netejaCache(appContext.cacheDir)
             _updateMsg.value = appText("app.update.verified")
+            cancelAvisActualitzacio(appContext)
             avisaBaixada(appContext, apk, r.latestVersion)
-            if (!installaApk(appContext, apk)) {
+            if (!prepareOnly && !installaApk(appContext, apk)) {
                 _updateMsg.value = appText("app.update.allowUnknown")
             }
         }
@@ -1097,6 +1106,7 @@ class GregalViewModel(app: Application) : AndroidViewModel(app) {
     internal var providerRead = 0L
     internal var modelRead = 0L
     internal var selectionLock = kotlinx.coroutines.sync.Mutex()
+    internal var thinkRevision = 0L
 
     /** Text que el model escriu ara (fora de _msgs: no copia la llista a cada token). */
     internal val _live = MutableStateFlow("")

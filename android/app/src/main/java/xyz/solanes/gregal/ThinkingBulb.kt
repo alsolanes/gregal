@@ -62,18 +62,20 @@ internal fun thinkingRays(level: String) = when (level) {
 @Composable
 internal fun ThinkingButton(lang: String, level: String, options: List<String>, tint: Color, onChange: (String) -> Unit, onEdit: (() -> Unit)? = null) {
     if (options.isEmpty()) return
+    val feedback = androidx.compose.ui.platform.LocalHapticFeedback.current
     val title = tr(lang, "app.think.title")
     val label = tr(lang, "app.think.$level")
     var taps by remember(options) { mutableIntStateOf(0) }
     Box(contentAlignment = Alignment.Center) {
         Box(
-            modifier = Modifier.size(48.dp).clip(CircleShape).testTag("vents-thinking-chip")
+            modifier = Modifier.size(GregalChat.composerControl).clip(CircleShape).testTag("vents-thinking-chip")
                 .combinedClickable(
                     role = Role.Button,
                     onLongClickLabel = onEdit?.let { tr(lang, "app.think.customize") },
                     onLongClick = onEdit?.let { edit -> { taps = 0; edit() } },
                     onClick = {
                         onChange(options[(options.indexOf(level) + 1) % options.size])
+                        feedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                         taps++
                     },
                 )
