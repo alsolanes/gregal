@@ -66,6 +66,8 @@ class CodiComposerLookTest {
         st: ServerState = state(),
         model: String = "DeepSeek V4.1 Flash",
         onThink: (String) -> Unit = {},
+        onPermissions: () -> Unit = {},
+        onModel: () -> Unit = {},
         onSend: () -> Unit = {},
     ) {
         CompositionLocalProvider(LocalPal provides pal, LocalWindMotion provides false) {
@@ -79,9 +81,9 @@ class CodiComposerLookTest {
                             st = st, model = model, pendingImgs = pending, onRemoveImage = {},
                             busy = busy, sending = sending, voiceAvailable = voice,
                             modePill = { NormalModeButton("Normal") {} },
-                            modelMenu = {}, showModelMenu = false, onShowModelMenu = {},
+                            modelMenu = {}, showModelMenu = false, onShowModelMenu = { if (it) onModel() },
                             showPlus = false, onShowPlus = {},
-                            onOpenPermissions = {}, onPickMode = {}, onThink = onThink,
+                            onOpenPermissions = onPermissions, onPickMode = {}, onThink = onThink,
                             onAttachImage = {}, onAttachDoc = {}, onCompare = {},
                             onSend = onSend, onInterrupt = {}, onStop = {}, onVoice = {},
                         )
@@ -119,6 +121,37 @@ class CodiComposerLookTest {
         save("bombeta-alta")
         bulb.performClick()
         ui.runOnIdle { assertEquals("default", level) }
+    }
+
+    @Test @Config(qualifiers = "w320dp-h720dp-xhdpi")
+    fun oneRowWithFullAccessAndLongModel() {
+        var permissions = 0
+        var opened = 0
+        val st = state().copy(access = "full", usedTokens = 78000, contextWindow = 100000,
+            thinkOptions = listOf("default", "high"))
+        val name = "DeepSeek V4.1 Flash"
+        ui.setContent {
+            Composer(DarkPal, "", st = st, model = name, onPermissions = { permissions++ }, onModel = { opened++ })
+        }
+        val controls = listOf("composer-plus", "perm-button", "persistent-mode", "model-pill", "vents-thinking-chip")
+            .map { ui.onNodeWithTag(it).assertIsDisplayed().getBoundsInRoot() } +
+            ui.onNodeWithContentDescription(tr("ca", "app.chat.dictate")).assertIsDisplayed().getBoundsInRoot()
+        assertTrue(controls.zipWithNext().all { (left, right) -> left.right <= right.left && left.top == right.top })
+        assertTrue(controls.all { it.right <= 320.dp && it.bottom - it.top >= 48.dp })
+        ui.onNodeWithContentDescription(permButtonLabel("ca", st)).performClick()
+        ui.onNodeWithContentDescription("Tria el model, $name").performClick()
+        ui.onNodeWithTag("context-ring").assertIsDisplayed()
+        ui.runOnIdle { assertEquals(1, permissions); assertEquals(1, opened) }
+        save("autonom-320")
+    }
+
+    @Test fun oneRowWithThinkingAndVoice() {
+        ui.setContent {
+            Composer(DarkPal, "", st = state().copy(access = "full", think = "high",
+                thinkOptions = listOf("default", "high")), model = "Hy4.1 Flash")
+        }
+        ui.mainClock.advanceTimeBy(600)
+        save("autonom-fosc")
     }
 
     @Test fun buitEnClar() {

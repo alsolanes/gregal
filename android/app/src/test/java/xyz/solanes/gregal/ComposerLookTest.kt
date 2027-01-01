@@ -123,6 +123,8 @@ class ComposerLookTest {
         assertTrue(mode.right - mode.left == 48.dp && mode.bottom - mode.top == 48.dp)
         assertTrue(mode.right <= model.left && model.right <= bulb.left && bulb.right <= 360.dp)
         assertTrue(mode.top == model.top && model.top == bulb.top)
+        val talk = ui.onNodeWithTag("voice-talk").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(bulb.right <= talk.left && (mode.top + mode.bottom) == (talk.top + talk.bottom))
         save("bombeta-mitjana")
     }
 

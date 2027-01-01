@@ -150,44 +150,49 @@ private fun ChatPersistence.composerMode() = when {
     else -> ComposerMode.NORMAL
 }
 
-@Composable
-internal fun ComposerSelector(
-    label: String, description: String, icon: ImageVector?, modifier: Modifier,
-    active: Boolean = false, enabled: Boolean = true, onClick: () -> Unit,
-) {
-    val tint = if (active) Sea else Muted
-    Row(modifier.heightIn(min = GregalChat.composerControl).clip(RoundedCornerShape(18.dp))
-        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-        .semantics { contentDescription = description }
-        .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
-        if (icon != null) Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
-        Text(label, color = if (enabled) Ink else Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-            maxLines = 2, lineHeight = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        if (enabled) Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_chevron_down), null, tint = tint, modifier = Modifier.size(16.dp))
-    }
+// Keep the full name in the picker and TalkBack. Only the inline label is abbreviated.
+internal fun composerLabels(model: String): List<String> {
+    val name = composerModelLabel(model).ifBlank { "Auto" }
+    val parts = name.split(' ')
+    val version = parts.firstOrNull { part -> part.any { it.isDigit() } }
+    val short = if (version != null && version != parts.first() && version != parts.last()) "$version ${parts.last()}" else parts.first()
+    return listOfNotNull(name, short, version, parts.first()).filter { it.isNotBlank() }.distinct()
 }
 
 @Composable
-internal fun ComposerSelectors(
+internal fun RowScope.ComposerSelectors(
     mode: (@Composable () -> Unit)?, model: String, description: String, tag: String,
     picked: Boolean, onModel: (() -> Unit)?,
     thinking: (@Composable () -> Unit)? = null, menu: @Composable () -> Unit = {},
 ) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        if (mode != null) Box(Modifier.widthIn(max = 144.dp)) { mode() }
-        if (onModel != null) {
-            Box(Modifier.weight(1f)) {
-                ComposerSelector(composerModelLabel(model).ifBlank { "Auto" }, description,
-                    if (thinking == null) Icons.Rounded.Memory else null, Modifier.fillMaxWidth().testTag(tag), active = picked, onClick = onModel)
-                menu()
+    mode?.invoke()
+    if (onModel != null) {
+        BoxWithConstraints(Modifier.weight(1f).height(GregalChat.composerControl).testTag(tag)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(role = Role.Button, onClick = onModel)
+            .semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+            val style = androidx.compose.material3.LocalTextStyle.current.copy(
+                fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val available = constraints.maxWidth - with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.roundToPx() }
+            val label = remember(model, available, measurer, style) {
+                val choices = composerLabels(model)
+                choices.firstOrNull { measurer.measure(it, style, maxLines = 1).size.width <= available }
+                    ?: choices.minBy { it.length }
             }
+            val width = maxWidth
+            val tint = if (picked) Sea else Muted
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                if (width < 44.dp) Icon(Icons.Rounded.Memory, null, tint = tint, modifier = Modifier.size(19.dp))
+                else Text(label, color = Ink, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false))
+                if (width >= 64.dp) Icon(androidx.compose.ui.res.painterResource(R.drawable.lucide_chevron_down),
+                    null, tint = tint, modifier = Modifier.size(16.dp))
+            }
+            menu()
         }
-        thinking?.invoke()
-    }
+    } else Spacer(Modifier.weight(1f))
+    thinking?.invoke()
 }
 
 @Composable
@@ -223,8 +228,10 @@ internal fun PersistentModePill(vm: GregalViewModel, key: String, lang: String, 
     if (current == ComposerMode.NORMAL) {
         NormalModeButton(describe, modifier) { open = true }
     } else {
-        ComposerSelector(label, describe, current.icon, modifier.testTag("persistent-mode"),
-            active = true, enabled = !mode.sending) { open = true }
+        IconButton(onClick = { open = true }, enabled = !mode.sending,
+            modifier = modifier.size(GregalChat.composerControl).testTag("persistent-mode")) {
+            Icon(current.icon, describe, tint = Sea, modifier = Modifier.size(GregalChat.composerIcon))
+        }
     }
     GregalMenu(open, { open = false }) {
         Text(if (lang == "en") "Chat mode" else "Mode de xat", color = Ink, fontWeight = FontWeight.SemiBold,
