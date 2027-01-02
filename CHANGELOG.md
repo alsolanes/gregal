@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.1.121 - 2027-01-02 - Millores del motor agent
+
+- El motor conserva lectures numerades legítimes, evita bucles falsos en consultes al catàleg integrat i distingeix les ordres reals de les referències a fitxers o URL.
+- En podar el context es preserven les fallades d'eina i els vincles amb processos en segon pla.
+- Els avisos sobre proves superades contrasten l'última execució real, els reintents i les edicions posteriors, i no compten exemples dins de comentaris o textos impresos.
+
 ## v2.1.120 - 2027-01-01 - Xat més compacte i millores de Codi per a projectes diversos
 
 - A Android, els controls del xat comparteixen una sola fila. Toca la icona del mode o dels permisos per obrir el selector.
