@@ -11,12 +11,14 @@ import (
 // A tool request alone proves nothing. Pair results within the same batch:
 // providers may reuse call IDs in later steps, or return results out of order.
 type ToolOutcome struct {
-	Call    llm.ToolCall
-	Batch   int
-	state   string
-	check   bool
-	paired  bool
-	process string
+	Call       llm.ToolCall
+	Batch      int
+	state      string
+	check      bool
+	quiet      bool
+	emptySuite bool
+	paired     bool
+	process    string
 }
 
 const (
@@ -226,6 +228,7 @@ func (r Execucio) Outcome() ToolOutcome {
 
 func (item *ToolOutcome) record(m llm.Message) {
 	text := strings.TrimSpace(m.Content)
+	item.quiet = text == "(sense sortida)"
 	switch {
 	case notExecuted(text):
 		item.state = notRun
@@ -238,6 +241,7 @@ func (item *ToolOutcome) record(m llm.Message) {
 	case (item.check && emptyTestRun(item.Call, text)) || item.inconclusive(text, len(m.Images)): // inconclusive
 	default:
 		item.state = returned
+		item.emptySuite = item.check && emptySuiteSummary(text)
 	}
 }
 

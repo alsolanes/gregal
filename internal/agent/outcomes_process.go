@@ -132,5 +132,8 @@ func (pending pendingCommands) complete(launch, o *ToolOutcome, i int, out strin
 		o.state = noResult
 	}
 	launch.state = o.state
+	trimmed := strings.TrimSpace(body)
+	launch.quiet = trimmed == "" || trimmed == "(sense sortida)"
+	launch.emptySuite = launch.check && emptySuiteSummary(body)
 	return
 }

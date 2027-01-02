@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"gregal/internal/config"
@@ -145,10 +146,14 @@ func CheckQwenAnswer(ctx context.Context, c *llm.Client, cfg *config.Config, bas
 	return CheckModelAnswer(ctx, c, cfg, base, model, dir, h, text, emit)
 }
 
-// CheckModelAnswer only uses original results. Keep the optional external
-// second opinion limited to its previously supported local Qwen profile.
+// CheckModelAnswer uses original results. Check claims about observed
+// tool runs across providers without changing their prompts.
 func CheckModelAnswer(ctx context.Context, c *llm.Client, cfg *config.Config, base, model, dir string, h []llm.Message, text string, emit func(string)) string {
-	if text == "" || !usesEvidence(base, model) || cfg == nil {
+	if text == "" || cfg == nil {
+		return text
+	}
+	profile := usesEvidence(base, model)
+	if !profile && !allPassed.MatchString(text) {
 		return text
 	}
 	ca := cfg.Lang() == "ca"
@@ -161,8 +166,12 @@ func CheckModelAnswer(ctx context.Context, c *llm.Client, cfg *config.Config, ba
 		}
 	}
 	turn := turnMessages(h)
-	checkTestClaim(turn, text, note)
-	checkDeliveredFiles(dir, text, note)
+	if profile || slices.ContainsFunc(turn, func(m llm.Message) bool { return m.Role == "assistant" && len(m.ToolCalls) > 0 }) {
+		checkTestClaim(turn, text, note)
+	}
+	if profile {
+		checkDeliveredFiles(dir, text, note)
+	}
 	if len(notes) == 0 {
 		return text
 	}
@@ -174,26 +183,55 @@ func CheckModelAnswer(ctx context.Context, c *llm.Client, cfg *config.Config, ba
 }
 
 func checkTestClaim(turn []llm.Message, text string, note func(string, string)) {
-	if allPassed.MatchString(text) {
-		failed := map[string]bool{}
-		checked, pending := false, false
-		for _, o := range ToolOutcomes(turn) {
-			if !o.IsCheck() {
-				continue
-			}
-			pending = pending || o.AwaitingProcess()
-			cmd := checkCommand(o.Call)
-			if o.Failed() {
-				failed[cmd] = true
-			}
+	if allPassed.MatchString(text) && !testsConfirmed(ToolOutcomes(turn)) {
+		note("No consta que totes les proves hagin passat.", "The available results do not confirm that all tests passed.")
+	}
+}
+
+// A later batch can resolve an earlier attempt of the same command.
+// A different suite cannot vouch for it, nor can a pre-edit success.
+func testsConfirmed(outcomes []ToolOutcome) bool {
+	latest := map[string]int{}
+	failed := map[string]int{}
+	lastEdit := -1
+	for _, o := range outcomes {
+		switch o.Call.Function.Name {
+		case "edit", "write", "patch":
 			if o.HasResult() {
-				checked = true
-				delete(failed, cmd)
+				lastEdit = o.Batch
 			}
 		}
-		if !checked || pending || len(failed) > 0 {
-			note("No consta que totes les proves hagin passat.", "The available results do not confirm that all tests passed.")
+		if !o.IsCheck() {
+			continue
 		}
+		if o.AwaitingProcess() {
+			return false
+		}
+		recordTestEvidence(o, latest, failed)
+	}
+	for _, batch := range latest {
+		if batch <= lastEdit {
+			return false
+		}
+	}
+	return len(latest) > 0 && len(failed) == 0
+}
+
+func recordTestEvidence(o ToolOutcome, latest, failed map[string]int) {
+	cmd := checkCommand(o.Call)
+	test := commandKind(cmd) == testSuite
+	passed := o.HasResult() && !o.quiet && !o.emptySuite
+	if o.Failed() || test && !passed {
+		failed[cmd] = o.Batch
+	} else if passed && failed[cmd] < o.Batch {
+		delete(failed, cmd)
+	}
+	if !test {
+		return
+	}
+	latest[cmd] = -1
+	if passed && requiresTestSuccess(cmd) {
+		latest[cmd] = o.Batch
 	}
 }
 
