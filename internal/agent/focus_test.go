@@ -128,7 +128,7 @@ func TestFocusShell(t *testing.T) {
 		}
 	}
 	d.observe([]Execucio{{Diff: "x"}})
-	if d.reads != 0 || len(d.last) != 0 {
+	if d.reads != 0 || d.last != nil {
 		t.Fatal("edit did not reset discovery")
 	}
 }

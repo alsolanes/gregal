@@ -33,7 +33,10 @@ func TestProductDiscovery(t *testing.T) {
 	}
 }
 func TestWindLoopDiscovery(t *testing.T) {
-	for _, question := range []string{"Per què el vent s’ha quedat encallat en un bucle?", "How do I resume after a loop?", "Què faig amb una prova fallida?", "El vent està encallat llegint el mateix fitxer, què faig?"} {
+	if got := ProductBrief("Codi es queda encallat en un bucle quan llegeix fitxers numerats?"); !strings.Contains(got, "fitxer o interval") {
+		t.Error("missing numbered read guidance")
+	}
+	for _, question := range []string{"Per què el vent s'ha quedat encallat en un bucle?", "How do I resume after a loop?", "Què faig amb una prova fallida?", "El vent està encallat llegint el mateix fitxer, què faig?"} {
 		brief := ProductBrief(question)
 		if !strings.Contains(brief, "gregal-feines:") || !strings.Contains(brief, "Reprèn") {
 			t.Errorf("no recovery instructions for %q", question)
@@ -573,6 +576,20 @@ func TestVisualProgressGuide(t *testing.T) {
 		if !strings.Contains(got, "gregal-progres-visual:") || !strings.Contains(got, "local_art") || !strings.Contains(got, "Compara") || !strings.Contains(got, "flex-basis") || !strings.Contains(got, "dos intents addicionals") || !strings.Contains(got, "franja es veu") || !strings.Contains(got, "32 píxels CSS") || !strings.Contains(got, "inclinació") {
 			t.Fatal(question)
 		}
+	}
+}
+
+func TestSuiteClaimGuide(t *testing.T) {
+	guide := ProductBrief("Cal repetir la verificació si la compilació ha acabat bé però Gregal diu que falten proves?")
+	if !strings.Contains(guide, "gregal-verificacio-codi:") || !strings.Contains(guide, "no acredita una suite") {
+		t.Fatal("missing test evidence guidance")
+	}
+}
+
+func TestShellExampleGuide(t *testing.T) {
+	guide := ProductBrief("Cal repetir la verificació si el terminal només mostra un exemple de com executar les proves?")
+	if !strings.Contains(guide, "gregal-verificacio-codi:") || !strings.Contains(guide, "text imprès") {
+		t.Fatal("missing example guidance")
 	}
 }
 

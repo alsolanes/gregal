@@ -72,6 +72,7 @@ var tempestaPolite = regexp.MustCompile(`(?i)^\s*(?:(?:em|ens|me|nos)\s+)?(?:pot
 
 func tempestaWantsWork(msg string) bool {
 	m := strings.TrimLeft(strings.ToLower(strings.TrimSpace(msg)), "¿")
+	prose := actionProse(m)
 	if tempestaGoAhead.MatchString(m) {
 		return true
 	}
@@ -82,17 +83,17 @@ func tempestaWantsWork(msg string) bool {
 	// pregunta: es contesta. Va acabar en 71 passos remenant el codi en segon
 	// pla. Només un verb de fer explícit («fes», «construeix») guanya a
 	// l'interrogant del final.
-	if strings.HasSuffix(strings.TrimRight(m, " \t\n"), "?") && !tempestaPolite.MatchString(m) && !crewCodeAction.MatchString(m) && !tempestaBuildVerb.MatchString(m) {
+	if strings.HasSuffix(strings.TrimRight(m, " \t\n"), "?") && !tempestaPolite.MatchString(m) && !crewCodeAction.MatchString(prose) && !tempestaBuildVerb.MatchString(prose) {
 		return false
 	}
 	object := crewCodeObject.MatchString(m) || tempestaWorkObject.MatchString(m)
 	// «Fes una web per comparar els partits»: el verb de recerca és el tema de
 	// la web, no el que es demana. Un verb de construir guanya; un de desig
 	// («vull», «necessito») no, perquè sovint és «vull saber quina app…».
-	if object && (crewCodeAction.MatchString(m) || tempestaBuildVerb.MatchString(m)) {
+	if object && (crewCodeAction.MatchString(prose) || tempestaBuildVerb.MatchString(prose)) {
 		return true
 	}
-	return object && tempestaWorkVerb.MatchString(m) && !tempestaResearch.MatchString(m)
+	return object && tempestaWorkVerb.MatchString(prose) && !tempestaResearch.MatchString(m)
 }
 
 // tempestaReadOnlyNote: sense eines d'escriure, el model deia «el servidor em

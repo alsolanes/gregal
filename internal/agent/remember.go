@@ -232,23 +232,23 @@ func DoomSig(name, argsJSON string) string {
 	case "patch":
 		raw, _ := json.Marshal(m["edits"])
 		return name + "\x00" + str("path") + "\x00" + string(raw)
-	case "read", "skill", "glob", "grep", "browser":
-		// Permission scopes may group searches by directory and pattern.
-		// For progress, distinguish pagination, filters and target controls.
-		ordered, _ := json.Marshal(m)
-		return name + "\x00" + string(ordered)
 	case "bash", "bash_background":
 		// L'ordre exacta: «go test ./a» i «go test ./b» no són la mateixa
 		// crida (els permisos sí que les agrupen per prefix, Sig).
 		return name + "\x00" + str("command")
 	}
-	if isMCP(name) {
-		// Sig agrupa les eines MCP pel nom (per als permisos); aquí, tres
-		// consultes diferents seguides a la mateixa eina no són un bucle.
+	if structuredLoopTool(name) {
+		// Permission scopes may group different targets. Compare all
+		// arguments for progress, independently of JSON field order.
 		ordered, _ := json.Marshal(m)
 		return name + "\x00" + string(ordered)
 	}
 	return Sig(name, argsJSON)
+}
+
+// Numbers in structured requests can identify a resource or a range.
+func structuredLoopTool(name string) bool {
+	return IsReadOnlyTool(name) || name == "skill" || name == "browser" || isMCP(name)
 }
 
 // bashPrefixTools: programes de desenvolupament on «sempre» val per al

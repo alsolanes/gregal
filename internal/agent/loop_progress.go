@@ -56,7 +56,8 @@ func (h *readHistory) fresh(c llm.ToolCall, out string) bool {
 	return true
 }
 
-func (h *readHistory) staleBatch(calls []llm.ToolCall, results []llm.Message) bool {
+func (l *Loop) staleBatch(calls []llm.ToolCall, results []llm.Message) bool {
+	h := &l.reads
 	stale := len(calls) > 0
 	for i, c := range calls {
 		o := newOutcome(c, 0)
@@ -71,6 +72,9 @@ func (h *readHistory) staleBatch(calls []llm.ToolCall, results []llm.Message) bo
 			continue
 		}
 		read := IsReadOnlyTool(name) || name == "skill" && !IsSkillSave(name, c.Function.Arguments)
+		// Looking up a schema changes the menu, not the workspace. A new
+		// definition is evidence, while a repeated one is still a read.
+		read = read || l.ToolLookup && name == "load_tool"
 		if !read || len(results[i].Images) > 0 {
 			// A successful action may have changed the workspace. Neither
 			// screenshots nor active processes can be compared by caption.

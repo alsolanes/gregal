@@ -16,6 +16,10 @@ Al navegador de Codi pots demanar que provi una reserva de mostra o que comprovi
 
 Quan una captura mostra un diàleg obert, el navegador pot indicar la seva posició respecte a la pantalla i al formulari. També pot comptar quants controls actius de la mostra caben a la vista i tenen el centre destapat. Un calendari pot tapar altres camps mentre és obert. Comprova que puguis triar una data, tancar el calendari i seguir omplint el formulari.
 
+## Quan Gregal avisa que falten proves
+
+En una resposta de Codi o d’un Vent amb eines, Gregal pot afegir un avís si el model afirma que totes les proves han passat. Una compilació o una anàlisi de codi no acredita una suite. Un exemple dins d’un comentari o d’un text imprès al terminal tampoc compta com a prova executada. Si una prova ha quedat pendent, sense resultat o anterior a una edició, demana quina ordre s’ha verificat després del canvi. L’avís depèn de les ordres i els resultats reconeguts al torn. No executa res ni canvia permisos.
+
 ## Tornar a provar una edició
 
 Quan el text enviat a edit o patch conté barres invertides literals on el fitxer té salts de línia o tabulacions, Gregal pot indicar-ho si localitza el fragment equivalent. Cal confirmar-ne el contingut i enviar de nou els canvis amb el format correcte. S’evita convertir automàticament els caràcters perquè podrien formar part del codi. Si falla una edició de patch, cal tornar a incloure les altres edicions d’aquell lot que encara siguin necessàries.

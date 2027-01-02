@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"crypto/sha256"
 	"encoding/json"
 	"regexp"
 	"strings"
@@ -80,7 +79,7 @@ type discovery struct {
 	enabled     bool
 	reads       int
 	stale       int
-	last        map[[32]byte]bool
+	last        *readHistory
 	seen        map[string]string
 }
 
@@ -97,6 +96,10 @@ func scanning(c llm.ToolCall) bool {
 	return json.Unmarshal([]byte(c.Function.Arguments), &a) == nil && scanCommand.MatchString(strings.TrimSpace(a.Command))
 }
 
+func simpleInspection(cmd string) bool {
+	return simpleRead.MatchString(cmd) && !strings.ContainsAny(cmd, ";&|\n\r<>$`\\") && !strings.Contains(cmd, "--pre")
+}
+
 func inspection(c llm.ToolCall) string {
 	var args map[string]any
 	if json.Unmarshal([]byte(c.Function.Arguments), &args) != nil || args == nil {
@@ -107,7 +110,7 @@ func inspection(c llm.ToolCall) string {
 	case "bash":
 		cmd, _ := args["command"].(string)
 		cmd = strings.Trim(cmd, " \t")
-		if !simpleRead.MatchString(cmd) || strings.ContainsAny(cmd, ";&|\n\r<>$`\\") || strings.Contains(cmd, "--pre") {
+		if !simpleInspection(cmd) {
 			return ""
 		}
 		if !strings.ContainsAny(cmd, "'\"") {
@@ -272,50 +275,53 @@ func bashSearch(c llm.ToolCall) bool {
 	return len(fields) > 0 && (fields[0] == "grep" || fields[0] == "rg")
 }
 
-// Only count repeated evidence or failures as stalls. Distinct file reads
-// remain useful even in long, multi-package investigations.
-func (d *discovery) track(r Execucio) {
-	if d.last == nil {
-		d.last = make(map[[32]byte]bool)
-	}
-	sum := sha256.Sum256([]byte(r.Sortida))
-	if d.last[sum] || strings.HasPrefix(r.Sortida, "ERROR:") {
-		d.stale++
-	} else {
-		d.stale = 0
-	}
-	d.last[sum] = true
-	if r.Call.Function.Name == "read" && d.stale == 0 {
-		d.reads = 0
-	} else {
-		d.reads++
-	}
-}
-
+// A batch makes progress if any inspection supplies new evidence. Distinct
+// requests can legitimately produce identical text, and a file may revert.
 func (d *discovery) recordBatch(res []Execucio) {
-	dirty := false
-	// Parallel reads in one step are a single attempt, even if several
-	// files happen to contain identical data.
-	previous := d.stale
+	if len(res) == 0 {
+		return
+	}
+	fresh, freshRead, dirty := false, false, false
 	for _, r := range res {
 		key := inspection(r.Call)
+		if r.Diff != "" || len(r.Imatges) > 0 || key == "" && !scanning(r.Call) {
+			d.seen, d.last = nil, nil
+			d.reads, d.stale = 0, 0
+			return
+		}
 		if key == "" {
 			dirty = true
 			d.seen = nil
-			if !scanning(r.Call) || r.Diff != "" {
-				d.last = nil
-				d.reads, d.stale = 0, 0
-				continue
-			}
 		}
-		d.track(r)
-		d.stale = min(d.stale, previous+1)
-		if dirty || r.Call.ID == "" || strings.HasPrefix(r.Sortida, "ERROR:") || len(r.Sortida) > 8192 {
+		// An older result must not stand in for a newer observation that
+		// was truncated, failed or cannot be matched back to the transcript.
+		delete(d.seen, key)
+		if !r.Outcome().HasResult() || r.CommandExit != nil && *r.CommandExit != 0 {
+			continue
+		}
+		if d.last == nil {
+			d.last = &readHistory{}
+		}
+		if d.last.fresh(r.Call, r.Sortida) {
+			fresh = true
+			freshRead = freshRead || r.Call.Function.Name == "read"
+		}
+		if dirty || r.Call.ID == "" || len(r.Sortida) > 8192 {
 			continue
 		}
 		if d.seen == nil {
 			d.seen = make(map[string]string)
 		}
 		d.seen[key] = r.Call.ID
+	}
+	if fresh {
+		d.stale = 0
+	} else {
+		d.stale++
+	}
+	if freshRead {
+		d.reads = 0
+	} else {
+		d.reads++
 	}
 }

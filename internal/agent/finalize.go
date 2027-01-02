@@ -89,6 +89,11 @@ var reDigitsDoom = regexp.MustCompile(`[0-9]+`)
 
 // Compare the entire command. Long scripts frequently share their setup.
 func normSig(sig string) string {
+	// Numbers in shell reads can select another file, line range or query.
+	// Keep both the request guard and the output warning tied to that target.
+	if cmd, ok := strings.CutPrefix(sig, "bash\x00"); ok && simpleInspection(cmd) {
+		return sig
+	}
 	if strings.HasPrefix(sig, "read\x00") || strings.HasPrefix(sig, "mcp_") {
 		return sig
 	}
@@ -109,8 +114,7 @@ func normSig(sig string) string {
 // can still advise a change of strategy after seeing the results.
 func requestSignature(sig string) string {
 	name, _, _ := strings.Cut(sig, "\x00")
-	switch name {
-	case "skill", "glob", "grep", "symbols", "browser", "web_fetch", "web_search", "gh_pr", "gh_issue":
+	if structuredLoopTool(name) {
 		return sig
 	}
 	return normSig(sig)

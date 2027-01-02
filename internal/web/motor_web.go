@@ -625,8 +625,12 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 					return agent.Execucio{Call: c, Sortida: lookup.Load(c.Function.Arguments)}
 				}
 				toolCtx := pas.ToolContext(runCtx, c)
+				var exit *int
 				if c.Function.Name == "bash" {
-					toolCtx = tools.WithCommandExit(toolCtx, func(code int) { exitCodes[i] = fmt.Sprint(code) })
+					toolCtx = tools.WithCommandExit(toolCtx, func(code int) {
+						exit = &code
+						exitCodes[i] = fmt.Sprint(code)
+					})
 				}
 				if c.Function.Name == "image" && quality != nil && quality.visual {
 					return agent.Execucio{Call: c, Sortida: "TOOL BLOCKED: use only local_art when available for project graphics."}
@@ -639,7 +643,7 @@ func (s *Server) conduirTorn(runCtx context.Context, task, mode, roleName string
 					return agent.Execucio{Call: c, Sortida: out, Imatges: imgs}
 				}
 				out, imgs := s.execToolCtx(toolCtx, c, workspace)
-				return agent.Execucio{Call: c, Sortida: out, Imatges: imgs}
+				return agent.Execucio{Call: c, Sortida: out, Imatges: imgs, CommandExit: exit}
 			}, func(i int, o *agent.Execucio) {
 				ev := map[string]string{"id": o.Call.ID, "name": o.Call.Function.Name, "output": agent.SenseMarcaExterna(o.Sortida)}
 				if exitCodes[i] != "" {

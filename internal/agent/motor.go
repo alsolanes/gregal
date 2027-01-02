@@ -149,9 +149,10 @@ func avisClau(clau string, args ...any) Event {
 
 // Execucio és el resultat d'haver executat una crida.
 type Execucio struct {
-	Call    llm.ToolCall
-	Sortida string
-	Imatges []string
+	CommandExit *int
+	Call        llm.ToolCall
+	Sortida     string
+	Imatges     []string
 	// DeviceInput and DeviceCapture describe observed, successful device
 	// operations. They do not prove a specific visible effect.
 	DeviceInput, DeviceCapture bool

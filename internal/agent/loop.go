@@ -35,8 +35,10 @@ const InterruptedToolResult = "INTERRUPTED: the server restarted or the round ra
 // demanant la millor resposta amb el que té. La resposta torna sense error
 // i amb Parcial = true; Continua la reprèn amb pressupost nou.
 type Loop struct {
-	MaxSteps int
-	Step     Stepper
+	// ToolLookup means load_tool is the built-in catalog, not an external action.
+	ToolLookup bool
+	MaxSteps   int
+	Step       Stepper
 	// BeforeStep adds late user instructions at a safe boundary, before
 	// trimming the provider's view. The next steps and checkpoints retain them.
 	BeforeStep func(hist []llm.Message) []llm.Message
@@ -565,7 +567,7 @@ func (l *Loop) vigila(hist []llm.Message, calls []llm.ToolCall, doom *DoomTracke
 		}
 	}
 	guide, stuck := doom.sequence.messages(calls, hist)
-	if l.reads.staleBatch(calls, res) {
+	if l.staleBatch(calls, res) {
 		l.staleBatches++
 		if l.staleBatches == 3 && len(guies) == 0 && guide == "" {
 			guies = append(guies, guideFailedBatches)

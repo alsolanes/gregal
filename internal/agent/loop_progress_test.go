@@ -177,7 +177,7 @@ func TestReadProgressChangesAndInvalidation(t *testing.T) {
 	var l Loop
 	stale := func(name, args, out string, images ...string) bool {
 		c := mkCall("0", name, args)
-		return l.reads.staleBatch([]llm.ToolCall{c}, []llm.Message{ToolMsg(c, out, images...)})
+		return l.staleBatch([]llm.ToolCall{c}, []llm.Message{ToolMsg(c, out, images...)})
 	}
 	read := `{"path":"s","offset":0}`
 	for step, tc := range []struct {
@@ -240,5 +240,64 @@ func assertStaleReadStop(t *testing.T, l *Loop, n *int, err error) {
 	t.Helper()
 	if err != nil || l.Motiu != MotiuEncallat || !l.Parcial || *n != 10 || l.ProgressSteps != 1 || l.StalledSteps != 9 {
 		t.Fatalf("%v %q after %d requests, progress=%d stalled=%d", err, l.Motiu, *n, l.ProgressSteps, l.StalledSteps)
+	}
+}
+
+func TestCatalogProgressPreservesReads(t *testing.T) {
+	for _, lookup := range []bool{false, true} {
+		t.Run(fmt.Sprintf("builtin=%v", lookup), func(t *testing.T) {
+			l := Loop{ToolLookup: lookup}
+			var history []llm.Message
+			var doom DoomTracker
+			step := func(name, args, out string, stalled bool) {
+				t.Helper()
+				before := l.staleBatches
+				c := mkCall(fmt.Sprint(len(history)), name, args)
+				history = append(history, llm.Message{Role: "assistant", ToolCalls: []llm.ToolCall{c}}, ToolMsg(c, out))
+				history = l.vigila(history, []llm.ToolCall{c}, &doom)
+				if (l.staleBatches > before) != stalled {
+					t.Fatalf("%s %s: stalled=%t, want %t", name, out, l.staleBatches > before, stalled)
+				}
+			}
+			const file, catalog = `{"path":"doc"}`, `{"names":["browser"]}`
+			step("read", file, "original", false)
+			step("load_tool", catalog, "schema", false)
+			step("read", file, "original", lookup)
+			step("load_tool", catalog, "schema", lookup)
+			step("load_tool", catalog, "updated schema", false)
+			step("read", file, "changed", false)
+			step("write", file, "ok", false)
+			step("read", file, "changed", false)
+		})
+	}
+}
+
+func TestCatalogDoesNotDelayRecoveryGuide(t *testing.T) {
+	steps := []llm.ToolCall{
+		mkCall("a", "read", `{"path":"doc"}`),
+		mkCall("b", "load_tool", `{"names":["browser"]}`),
+		mkCall("c", "read", `{"path":"doc"}`),
+		mkCall("d", "read", `{"path":"missing-a"}`),
+		mkCall("e", "read", `{"path":"missing-b"}`),
+	}
+	l, _, _ := robustLoop(8, func(n int, h []llm.Message) (string, []llm.ToolCall, error) {
+		if teGuia(h, guideFailedBatches) != (n == 6) {
+			t.Fatalf("unexpected recovery guide at step %d", n)
+		}
+		if n > len(steps) {
+			return "done", nil, nil
+		}
+		return "", steps[n-1 : n], nil
+	})
+	l.ToolLookup = true
+	l.RunTool = func(_ context.Context, name, args string) (string, []string, error) {
+		if strings.Contains(args, "missing") {
+			return "", nil, errors.New("file not found")
+		}
+		return name, nil, nil
+	}
+	out, _, err := l.Run(t.Context(), "task")
+	if err != nil || out != "done" || l.ProgressSteps != 2 || l.StalledSteps != 3 {
+		t.Fatalf("out=%q err=%v progress=%d stalled=%d", out, err, l.ProgressSteps, l.StalledSteps)
 	}
 }

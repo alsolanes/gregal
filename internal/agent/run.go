@@ -692,9 +692,13 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 				tc := time.Now()
 				defer func() { durades.Store(c.ID, ms(tc)) }()
 				var toolOut string
+				var exit *int
 				var imgs []string
 				var err error
 				callCtx := p.ToolContext(ctx, c)
+				if c.Function.Name == "bash" {
+					callCtx = tools.WithCommandExit(callCtx, func(code int) { exit = &code })
+				}
 				if o.ToolExecutor != nil {
 					toolOut, imgs, err = o.ToolExecutor(callCtx, c.Function.Name, c.Function.Arguments)
 				} else {
@@ -707,7 +711,7 @@ func RunNonInteractiveOpts(ctx context.Context, client *llm.Client, cfg *config.
 				if err != nil {
 					toolOut = ErrorAmbSortida(err, toolOut)
 				}
-				return Execucio{Call: c, Sortida: toolOut, Imatges: imgs}
+				return Execucio{Call: c, Sortida: toolOut, Imatges: imgs, CommandExit: exit}
 			})
 			tm.Tools += ms(t0)
 			// Torn mort mentre corrien les eines: resultats falsos

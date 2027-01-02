@@ -25,10 +25,10 @@ var siteLocalOnly = regexp.MustCompile(`(?i)(?:nom[eé]s (?:en |a la xarxa |a )?
 
 func windWantsSiteEdit(goal string) bool {
 	m := strings.TrimSpace(goal)
-	return siteObject.MatchString(m) && siteChange.MatchString(m) && !strings.ContainsAny(m, "?¿") &&
+	return siteObject.MatchString(m) && siteChange.MatchString(actionProse(m)) && !strings.ContainsAny(m, "?¿") &&
 		!crewQuestion.MatchString(m) && !crewEmbeddedNegation.MatchString(m) && !crewCodeNegation.MatchString(m) &&
 		!crewExplanation.MatchString(m) && !siteConditional.MatchString(m) &&
-		(!crewReview.MatchString(m) || reviewChange.MatchString(m))
+		(!crewReview.MatchString(m) || reviewChange.MatchString(actionProse(m)))
 }
 
 // What the person said about publishing a site while they asked to change it.
@@ -56,7 +56,7 @@ func (e *windSiteEdit) applyRequest(text string) {
 	switch {
 	case siteNoPublish.MatchString(text):
 		e.noPublish = true
-	case sitePublish.MatchString(text):
+	case sitePublish.MatchString(text) && sitePublish.MatchString(actionProse(text)):
 		e.noPublish = false
 	}
 	if siteLocalOnly.MatchString(text) {

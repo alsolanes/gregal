@@ -44,12 +44,21 @@ func (s *Server) crewBusyMessage() string {
 	return "The crew is already working in this thread; wait for it to finish or stop it."
 }
 
+// A filename, path or URL can contain imperative verbs. Only inspect prose
+// for positive action cues. Keep the original text for objects, restrictions,
+// negation and the actual request sent to the model.
+var actionReference = regexp.MustCompile(`(?i)(?:[a-z][a-z0-9+.-]*://[^\s]*[^\s.,;!?]|[\pL\pN_-]*(?:[./\\][\pL\pN_-]+)+)`)
+
+func actionProse(msg string) string {
+	return actionReference.ReplaceAllString(msg, "reference")
+}
+
 func (s *Server) crewChatAllowed(msg string) bool {
 	m := strings.TrimLeft(strings.ToLower(strings.TrimSpace(msg)), "¿")
 	if strings.HasPrefix(m, "?") || crewQuestion.MatchString(m) || crewCodeNegation.MatchString(m) || crewExplanation.MatchString(m) || (crewQuotedCode.MatchString(m) && crewCodeAction.MatchString(m) && crewCodeObject.MatchString(m)) || (crewEmbeddedNegation.MatchString(m) && crewCodeAction.MatchString(m)) {
 		return false
 	}
-	return crewCodeAction.MatchString(m) && crewCodeObject.MatchString(m)
+	return crewCodeAction.MatchString(actionProse(m)) && crewCodeObject.MatchString(m)
 }
 
 // Una ordre a tot el grup («feu», «prepareu», «entre tots», «as a team») amb
@@ -72,10 +81,11 @@ func (s *Server) crewGroupWork(msg string) bool {
 		return false
 	}
 	thing := crewDeliverable.MatchString(m) || crewCodeObject.MatchString(m)
-	if crewGroupAction.MatchString(m) && thing {
+	prose := actionProse(m)
+	if crewGroupAction.MatchString(prose) && thing {
 		return true
 	}
-	return crewTeamCue.MatchString(m) && thing && (crewCodeAction.MatchString(m) || crewMakeAction.MatchString(m) || crewGroupAction.MatchString(m))
+	return crewTeamCue.MatchString(m) && thing && (crewCodeAction.MatchString(prose) || crewMakeAction.MatchString(prose) || crewGroupAction.MatchString(prose))
 }
 
 // A review alone must stay read-only. A follow-up like "review the text
@@ -89,7 +99,7 @@ func (s *Server) crewChatIntent(msg string) string {
 	if crewReview.MatchString(msg) {
 		if !strings.ContainsAny(msg, "?¿") && !reviewOnly.MatchString(msg) && !crewCodeNegation.MatchString(msg) &&
 			!crewEmbeddedNegation.MatchString(msg) && !crewExplanation.MatchString(msg) &&
-			!strings.ContainsAny(msg, "\"`“”‘") && reviewChange.MatchString(msg) {
+			!strings.ContainsAny(msg, "\"`“”‘") && reviewChange.MatchString(actionProse(msg)) {
 			return "work"
 		}
 		return "review"

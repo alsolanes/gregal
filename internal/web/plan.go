@@ -280,8 +280,9 @@ func (s *Server) runReadOnlyLoopForRoleStream(ctx context.Context, brief string,
 	}
 	permissions := windLoopPermissions{runner: &runner, scope: scope, interactive: interactive, spot: spot, notRun: notRun}
 	loop := &agent.Loop{
-		MaxSteps: maxSteps,
-		Lang:     s.cfg.Lang(),
+		ToolLookup: toolLoader != nil,
+		MaxSteps:   maxSteps,
+		Lang:       s.cfg.Lang(),
 		// Un vent que pot fer feina i diu què farà sense fer-ho rep un toc
 		// (agent.GuiaAnunciSenseFer); el mode Pla i els torns de només lectura, no.
 		GuiaAnunci: interactive && !planTurn && !agent.ReadOnlyMode(scope.mode),
