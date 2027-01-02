@@ -425,7 +425,6 @@ func runsTestFile(fields []string) bool {
 
 // Validators embedded in python -c or a here-document must actually
 // parse the file or assert a condition. Printing a success string is not a test.
-var inlinePython = regexp.MustCompile(`(?im)(?:^|&&|;)\s*(?:python3?|py)\s+(?:-c\s+["']|(?:-\s*)?<<)`)
 var validationStep = regexp.MustCompile(`(?m)(?:^|[;\n])\s*(?:assert\s+|(?:\w+\s*=\s*)?(?:json\.loads?|csv\.(?:dict)?reader)\s*\()`)
 
 // EsComprovacio diu si una ordre de bash és una comprovació (test, build,
@@ -445,22 +444,6 @@ const (
 	validation
 	testSuite
 )
-
-// Verification drives the repair loop. Only the test subset can support
-// claims about test execution.
-func commandKind(cmd string) verificationKind {
-	kind := noCheck
-	if loc := inlinePython.FindStringIndex(cmd); loc != nil && validationStep.MatchString(strings.ToLower(cmd[loc[1]:])) {
-		kind = validation
-	}
-	for _, part := range strings.FieldsFunc(strings.ToLower(cmd), func(r rune) bool { return r == '|' || r == ';' || r == '&' || r == '\n' }) {
-		kind = max(kind, checkWords(strings.Fields(part)))
-		if kind == testSuite {
-			break
-		}
-	}
-	return kind
-}
 
 func unwrapCheck(f []string) []string {
 	for len(f) > 0 {
