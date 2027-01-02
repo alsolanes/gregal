@@ -436,96 +436,134 @@ var validationStep = regexp.MustCompile(`(?m)(?:^|[;\n])\s*(?:assert\s+|(?:\w+\s
 // justament el bucle «retoqueja i torna a córrer» que s'havia de caçar.
 // Es mira el cap de cada tros de la canonada (|, &&, ;), saltant
 // variables d'entorn i envoltoris com timeout.
-func EsComprovacio(cmd string) bool {
+func EsComprovacio(cmd string) bool { return commandKind(cmd) != noCheck }
+
+type verificationKind uint8
+
+const (
+	noCheck verificationKind = iota
+	validation
+	testSuite
+)
+
+// Verification drives the repair loop. Only the test subset can support
+// claims about test execution.
+func commandKind(cmd string) verificationKind {
+	kind := noCheck
 	if loc := inlinePython.FindStringIndex(cmd); loc != nil && validationStep.MatchString(strings.ToLower(cmd[loc[1]:])) {
-		return true
+		kind = validation
 	}
-	subs := map[string][]string{
-		"go":     {"test", "vet", "build"},
-		"cargo":  {"test", "check", "build", "clippy"},
-		"dotnet": {"test", "build"},
-		"npm":    {"test", "t"},
-		"pnpm":   {"test", "lint", "build"},
-		"yarn":   {"test", "lint", "build"},
-		"node":   {"--test", "--check"},
-		"bun":    {"test", "build"},
-		"deno":   {"test", "check"},
+	for _, part := range strings.FieldsFunc(strings.ToLower(cmd), func(r rune) bool { return r == '|' || r == ';' || r == '&' || r == '\n' }) {
+		kind = max(kind, checkWords(strings.Fields(part)))
+		if kind == testSuite {
+			break
+		}
 	}
-	sols := map[string]bool{
-		"make": true, "pytest": true, "tsc": true, "eslint": true, "ruff": true,
-		"mypy": true, "flake8": true, "gradle": true, "./gradlew": true,
-		"gradlew": true, "mvn": true, "ctest": true, "jest": true, "vitest": true,
-		"golangci-lint": true, "staticcheck": true, "gofmt": true,
+	return kind
+}
+
+func unwrapCheck(f []string) []string {
+	for len(f) > 0 {
+		if f[0] == "timeout" && len(f) > 1 {
+			f = f[2:] // timeout 60s go test
+			continue
+		}
+		if strings.Contains(f[0], "=") || f[0] == "env" || f[0] == "time" {
+			f = f[1:]
+			continue
+		}
+		// Embolcalls que executen l'ordre de dins: uv run pytest, npx jest.
+		if len(f) > 2 && f[1] == "run" && embolcallsRun[f[0]] {
+			f = f[2:]
+			continue
+		}
+		if len(f) > 1 && (f[0] == "npx" || f[0] == "bunx" || f[0] == "pnpx") {
+			f = f[1:]
+			continue
+		}
+		break
 	}
-	for _, tros := range strings.FieldsFunc(strings.ToLower(cmd), func(r rune) bool {
-		return r == '|' || r == ';' || r == '&' || r == '\n'
-	}) {
-		f := strings.Fields(tros)
-		for len(f) > 0 {
-			if f[0] == "timeout" && len(f) > 1 {
-				f = f[2:] // timeout 60s go test
-				continue
+	return f
+}
+
+var checkSubcommands = map[string]map[string]verificationKind{
+	"go":     {"test": testSuite, "vet": validation, "build": validation},
+	"cargo":  {"test": testSuite, "check": validation, "build": validation, "clippy": validation},
+	"dotnet": {"test": testSuite, "build": validation},
+	"npm":    {"test": testSuite, "t": testSuite},
+	"pnpm":   {"test": testSuite, "lint": validation, "build": validation},
+	"yarn":   {"test": testSuite, "lint": validation, "build": validation},
+	"node":   {"--test": testSuite, "--check": validation},
+	"bun":    {"test": testSuite, "build": validation},
+	"deno":   {"test": testSuite, "check": validation},
+}
+
+func checkWords(f []string) verificationKind {
+	f = unwrapCheck(f)
+	if len(f) == 0 {
+		return noCheck
+	}
+	switch f[0] {
+	case "pytest", "ctest", "jest", "vitest":
+		return testSuite
+	case "tsc", "eslint", "ruff", "mypy", "flake8", "golangci-lint", "staticcheck", "gofmt":
+		return validation
+	case "make", "gradle", "./gradlew", "gradlew", "mvn":
+		if len(f) > 1 && f[1] == "test" {
+			return testSuite
+		}
+		return validation
+	}
+	if len(f) < 2 {
+		return noCheck
+	}
+	if runsTestFile(f) {
+		return testSuite
+	}
+	switch f[0] {
+	case "python", "python3", "py":
+		return pythonCheck(f)
+	case "npm", "pnpm", "yarn", "bun":
+		if len(f) > 2 && (f[1] == "run" || f[1] == "run-script") {
+			return scriptCheck(f[2])
+		}
+	}
+	return checkSubcommands[f[0]][f[1]]
+}
+
+func scriptCheck(name string) verificationKind {
+	script, _, _ := strings.Cut(name, ":")
+	script, _, _ = strings.Cut(script, "-")
+	script, _, _ = strings.Cut(script, ".")
+	switch script {
+	case "test", "tests", "e2e":
+		return testSuite
+	case "check", "lint", "build", "typecheck", "verify", "validate":
+		return validation
+	}
+	return noCheck
+}
+
+func pythonCheck(f []string) verificationKind {
+	for i, a := range f[1:] {
+		if a == "-m" && i+2 < len(f) {
+			mod := f[i+2]
+			if testScript.MatchString(mod[strings.LastIndexByte(mod, '.')+1:] + ".py") {
+				return testSuite
 			}
-			if strings.Contains(f[0], "=") || f[0] == "env" || f[0] == "time" {
-				f = f[1:]
-				continue
-			}
-			// Embolcalls que executen l'ordre de dins: uv run pytest, npx jest.
-			if len(f) > 2 && f[1] == "run" && embolcallsRun[f[0]] {
-				f = f[2:]
-				continue
-			}
-			if len(f) > 1 && (f[0] == "npx" || f[0] == "bunx" || f[0] == "pnpx") {
-				f = f[1:]
-				continue
+			switch mod {
+			case "pytest", "unittest", "doctest", "tox":
+				return testSuite
+			case "ruff", "mypy", "pylint", "flake8", "py_compile", "compileall", "build", "json.tool":
+				return validation
 			}
 			break
 		}
-		if len(f) == 0 {
-			continue
-		}
-		if sols[f[0]] || len(f) > 1 && runsTestFile(f) {
-			return true
-		}
-		// L'intèrpret amb opcions abans del mòdul: py -3 -m pytest, python
-		// -B -m unittest. Abans només es mirava la segona paraula i aquests
-		// tests verds no comptaven: la porta «has canviat fitxers després
-		// d'un vermell» saltava amb la suite ja en verd.
-		if f[0] == "python" || f[0] == "python3" || f[0] == "py" {
-			for i, a := range f[1:] {
-				if a == "-m" && i+2 < len(f) {
-					if mod := f[i+2]; testScript.MatchString(mod[strings.LastIndexByte(mod, '.')+1:] + ".py") {
-						return true
-					}
-					switch f[i+2] {
-					case "pytest", "unittest", "doctest", "tox", "ruff", "mypy", "pylint", "flake8", "py_compile", "compileall", "build", "json.tool":
-						return true
-					}
-					break
-				}
-				if !strings.HasPrefix(a, "-") {
-					break
-				}
-			}
-		}
-		if len(f) > 2 && (f[0] == "npm" || f[0] == "pnpm" || f[0] == "yarn" || f[0] == "bun") && (f[1] == "run" || f[1] == "run-script") {
-			script, _, _ := strings.Cut(f[2], ":")
-			script, _, _ = strings.Cut(script, "-")
-			script, _, _ = strings.Cut(script, ".")
-			switch script {
-			case "test", "tests", "check", "lint", "build", "typecheck", "verify", "validate", "e2e":
-				return true
-			}
-		}
-		if len(f) > 1 {
-			for _, s := range subs[f[0]] {
-				if f[1] == s {
-					return true
-				}
-			}
+		if !strings.HasPrefix(a, "-") {
+			break
 		}
 	}
-	return false
+	return noCheck
 }
 
 // embolcallsRun: gestors que executen una ordre amb «<gestor> run <ordre>».

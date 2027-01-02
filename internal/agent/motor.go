@@ -1485,7 +1485,7 @@ func (t *Torn) RepExecucions(res []Execucio) []Event {
 		sortida := t.focus.output(r) + offlineBuildHint(r)
 		if missingCheckRunner(r.Call, r.Sortida) {
 			sortida += "\n" + missingCheckGuidance
-		} else if r.Call.Function.Name == "bash" && emptyTestRun(r.Sortida) && esComprovacioCrida(r.Call) && !SemblaFracas(r.Sortida) {
+		} else if r.Call.Function.Name == "bash" && emptyTestRun(r.Call, r.Sortida) && esComprovacioCrida(r.Call) && !SemblaFracas(r.Sortida) {
 			sortida += "\n[This test invocation executed no cases. Check discovery, the working directory or a named test module before claiming coverage. If no tests apply, report the gap alongside any other evidence.]"
 		}
 		t.visual.observe(r)
@@ -1654,7 +1654,7 @@ func (r *RatxaVermella) Nota(c llm.ToolCall, out string) bool {
 		r.N++
 		return r.N%3 == 0
 	}
-	if !emptyTestRun(out) {
+	if !emptyTestRun(c, out) {
 		*r = RatxaVermella{}
 	}
 	return false

@@ -158,15 +158,115 @@ func distinctCheckFollower(cmd, runner, after string) bool {
 // neither demonstrates a fix nor erases an earlier real failure.
 var unittestSummary = regexp.MustCompile(`(?m)^[ \t]*Ran ([0-9]+) tests? in [0-9.]+s[ \t]*\r?\n\s*OK(?: \(skipped=([0-9]+)\))?[ \t]*\r?$`)
 
-func emptyTestRun(out string) bool {
-	if !strings.Contains(out, "Ran ") {
+// A Go package can compile successfully without running any tests.
+// Accept an ordinary package result elsewhere in the same invocation.
+var goPackageSummary = regexp.MustCompile(`(?m)^[ \t]*(?:\?[ \t]+\S+[ \t]+(\[no test files\])|ok[ \t]+\S+[ \t]+(?:[0-9.]+s|\(cached\))(?:[ \t]+coverage:[^\r\n\[]*)?[ \t]*(\[no tests to run\])?)[ \t]*\r*$`)
+
+// Do not attribute one package's empty result to a compound command.
+func directGoTest(c llm.ToolCall) bool {
+	cmd := checkCommand(c)
+	if len(cmd) > 32<<10 || strings.ContainsAny(cmd, "$\x60") {
 		return false
 	}
-	matches := unittestSummary.FindAllStringSubmatch(out, -1)
-	for _, m := range matches {
-		if m[1] != "0" && m[1] != m[2] {
+	file, err := syntax.NewParser().Parse(strings.NewReader(cmd), "")
+	if err != nil || len(file.Stmts) != 1 {
+		return false
+	}
+	stmt := file.Stmts[0]
+	call, ok := stmt.Cmd.(*syntax.CallExpr)
+	return ok && !stmt.Background && !stmt.Negated && len(stmt.Redirs) == 0 &&
+		len(call.Args) >= 2 && call.Args[0].Lit() == "go" && call.Args[1].Lit() == "test"
+}
+
+// Only credit an invocation whose failure would fail the whole command.
+// In particular, a pipeline, recovery branch or quoted command is not proof.
+func requiresTestSuccess(cmd string) bool {
+	if len(cmd) > 32<<10 {
+		return false
+	}
+	file, err := syntax.NewParser().Parse(strings.NewReader(cmd), "")
+	if err != nil || len(file.Stmts) != 1 {
+		return false
+	}
+	hasTest, direct := requiredTest(file.Stmts[0])
+	return direct && hasTest
+}
+
+func requiredTest(stmt *syntax.Stmt) (hasTest, direct bool) {
+	if stmt.Background || stmt.Negated || len(stmt.Redirs) != 0 {
+		return false, false
+	}
+	switch c := stmt.Cmd.(type) {
+	case *syntax.BinaryCmd:
+		if c.Op != syntax.AndStmt {
+			return false, false
+		}
+		left, okLeft := requiredTest(c.X)
+		right, okRight := requiredTest(c.Y)
+		return left || right, okLeft && okRight
+	case *syntax.CallExpr:
+		return testArguments(c.Args)
+	}
+	return false, false
+}
+
+func testArguments(args []*syntax.Word) (bool, bool) {
+	var words []string
+	for _, arg := range args {
+		word := arg.Lit()
+		// Introspection, collection and build-only modes do not run tests.
+		option, _, _ := strings.Cut(word, "=")
+		switch option {
+		case "--help", "-h", "--version", "--no-run", "--collect-only", "--co", "-list", "--list", "--list-tests", "--dry-run":
+			return false, false
+		case "-c":
+			if f := unwrapCheck(words); len(f) >= 2 && f[0] == "go" && f[1] == "test" {
+				return false, false
+			}
+		}
+		if word == "" || strings.ContainsAny(word, " \t\r\n|;&") {
+			return false, false
+		}
+		words = append(words, strings.ToLower(word))
+	}
+	return checkWords(words) == testSuite, len(words) > 0
+}
+
+// A successful pytest exit can mean that every selected case was skipped.
+var skippedSuite = regexp.MustCompile(`(?m)^[= \t]*(?:no tests ran|[0-9]+ (?:skipped|deselected|xfailed)(?:, [0-9]+ (?:skipped|deselected|xfailed))*) in [0-9.]+s[= \t\r]*$`)
+
+// A compound command may have produced other useful checks. Retain the
+// empty package signal separately for blanket claims about all tests.
+func emptySuiteSummary(out string) bool {
+	if strings.Contains(out, " in ") && skippedSuite.MatchString(out) {
+		return true
+	}
+	return onlyEmptyPackages(out)
+}
+
+func onlyEmptyPackages(out string) bool {
+	if !strings.Contains(out, "[no test files]") && !strings.Contains(out, "[no tests to run]") {
+		return false
+	}
+	found := false
+	for _, m := range goPackageSummary.FindAllStringSubmatch(out, -1) {
+		if m[1] == "" && m[2] == "" {
 			return false
 		}
+		found = true
 	}
-	return len(matches) > 0
+	return found
+}
+
+func emptyTestRun(c llm.ToolCall, out string) bool {
+	empty := false
+	if strings.Contains(out, "Ran ") {
+		for _, m := range unittestSummary.FindAllStringSubmatch(out, -1) {
+			if m[1] != "0" && m[1] != m[2] {
+				return false
+			}
+			empty = true
+		}
+	}
+	return empty || onlyEmptyPackages(out) && directGoTest(c)
 }

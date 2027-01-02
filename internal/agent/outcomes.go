@@ -235,7 +235,7 @@ func (item *ToolOutcome) record(m llm.Message) {
 		item.state = toolFailed
 	case strings.HasPrefix(text, "ERROR:") || (item.check && SemblaFracas(text)):
 		item.state = toolFailed
-	case (item.check && emptyTestRun(text)) || item.inconclusive(text, len(m.Images)): // inconclusive
+	case (item.check && emptyTestRun(item.Call, text)) || item.inconclusive(text, len(m.Images)): // inconclusive
 	default:
 		item.state = returned
 	}
