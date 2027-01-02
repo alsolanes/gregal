@@ -67,10 +67,16 @@ func turnMessages(hist []llm.Message) []llm.Message {
 // ToolOutcomes pairs calls with their results in the supplied history.
 // Missing results, masked output and running jobs cannot verify a change.
 func ToolOutcomes(hist []llm.Message) []ToolOutcome {
+	return toolOutcomes(hist, nil)
+}
+
+// Capture process links at the time of each result. A later poll updates
+// the launch in place and would otherwise erase its original pending state.
+func toolOutcomes(hist []llm.Message, processMasks map[int]string) []ToolOutcome {
 	var outcomes []ToolOutcome
 	pending := pendingCommands{}
 	batch := 0
-	for _, m := range hist {
+	for index, m := range hist {
 		switch m.Role {
 		case "assistant":
 			batch = len(outcomes)
@@ -85,7 +91,18 @@ func ToolOutcomes(hist []llm.Message) []ToolOutcome {
 				}
 				item.paired = true
 				item.record(m)
-				pending.observe(outcomes, i, m.Content)
+				header := pending.observe(outcomes, i, m.Content)
+				if processMasks != nil {
+					if header != "" {
+						note := maskedAction
+						if item.Failed() {
+							note = maskedToolFailure
+						}
+						processMasks[index] = header + "\n" + note
+					} else if item.Failed() && item.Call.Function.Name == "bash_output" {
+						processMasks[index] = maskedToolFailure
+					}
+				}
 				break
 			}
 		}

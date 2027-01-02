@@ -26,7 +26,7 @@ func newOutcome(c llm.ToolCall, batch int) ToolOutcome {
 
 // Read Proc.Describe before any stdout. A terminal result belongs to the
 // original launch, even if a later edit or skill read preceded the poll.
-func (pending pendingCommands) observe(all []ToolOutcome, i int, out string) {
+func (pending pendingCommands) observe(all []ToolOutcome, i int, out string) (header string) {
 	o := &all[i]
 	if o.state == notRun {
 		return
@@ -42,12 +42,14 @@ func (pending pendingCommands) observe(all []ToolOutcome, i int, out string) {
 			return
 		}
 		if m := detachedProc.FindStringSubmatch(out[pos:]); m != nil {
+			header = m[0]
 			o.process = m[1]
 			pending[o.process] = i
 		}
 		return
 	case "bash_background":
 		if m := startedProc.FindStringSubmatch(out); m != nil {
+			header = m[0] + "…)"
 			o.process, o.state = m[1], noResult
 			pending[o.process] = i
 			return
@@ -56,13 +58,14 @@ func (pending pendingCommands) observe(all []ToolOutcome, i int, out string) {
 		if o.state == returned && o.check {
 			o.state = noResult
 		}
-		pending.complete(o, o, i, out)
+		return pending.complete(o, o, i, out)
 	case "bash_output":
-		pending.poll(all, o, out)
+		return pending.poll(all, o, out)
 	}
+	return
 }
 
-func (pending pendingCommands) poll(all []ToolOutcome, o *ToolOutcome, out string) {
+func (pending pendingCommands) poll(all []ToolOutcome, o *ToolOutcome, out string) (header string) {
 	var args struct{ ID string }
 	if json.Unmarshal([]byte(o.Call.Function.Arguments), &args) != nil || args.ID == "" {
 		return
@@ -89,10 +92,10 @@ func (pending pendingCommands) poll(all []ToolOutcome, o *ToolOutcome, out strin
 		}
 		return
 	}
-	pending.complete(&all[idx], o, idx, out)
+	return pending.complete(&all[idx], o, idx, out)
 }
 
-func (pending pendingCommands) complete(launch, o *ToolOutcome, i int, out string) {
+func (pending pendingCommands) complete(launch, o *ToolOutcome, i int, out string) (header string) {
 	m := procHeader.FindStringSubmatch(out)
 	if m == nil {
 		return
@@ -111,6 +114,8 @@ func (pending pendingCommands) complete(launch, o *ToolOutcome, i int, out strin
 		o.state = noResult
 		return
 	}
+	// Only retain a status header after matching the full launch command.
+	header = strings.TrimRight(out[:len(out)-len(after)+len(lines)], "\r\n")
 	if m[2] == "" {
 		o.state = noResult
 		launch.process = m[1]
@@ -120,10 +125,12 @@ func (pending pendingCommands) complete(launch, o *ToolOutcome, i int, out strin
 	delete(pending, m[1])
 	launch.process = ""
 	o.state = returned
-	if m[2] != "0" || (launch.check && SemblaFracas(after[len(lines):])) {
+	body := after[len(lines):]
+	if m[2] != "0" || body == maskedToolFailure || (launch.check && SemblaFracas(body)) {
 		o.state = toolFailed
-	} else if launch.check && emptyTestRun(after[len(lines):]) {
+	} else if body == maskedAction || launch.check && emptyTestRun(body) {
 		o.state = noResult
 	}
 	launch.state = o.state
+	return
 }

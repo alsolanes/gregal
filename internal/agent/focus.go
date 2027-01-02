@@ -196,7 +196,10 @@ func (d *discovery) lighten(hist []llm.Message) []llm.Message {
 	}
 	limit, keep := 96<<10, KeepRecentToolOutputs
 	var searches map[string]bool
-	eligible := func(m llm.Message) bool { return discoveryOutput(m, searches[m.ToolCallID]) }
+	eligible := func(i int) bool {
+		m := hist[i]
+		return discoveryOutput(m, searches[m.ToolCallID])
+	}
 	for i := len(hist) - 1; i >= 0; i-- {
 		m := hist[i]
 		if m.Role != "tool" {
@@ -209,12 +212,12 @@ func (d *discovery) lighten(hist []llm.Message) []llm.Message {
 		if m.Name == "bash" && searches == nil {
 			searches = shellSearches(hist)
 		}
-		if !eligible(m) {
+		if !eligible(i) {
 			continue
 		}
 		limit -= len(m.Content)
 		if limit <= 0 {
-			out, _ := pruneToolOutputsIf(hist, KeepRecentToolOutputs, eligible)
+			out, _ := pruneToolOutputsIf(hist, KeepRecentToolOutputs, callsByResult(hist), eligible)
 			return out
 		}
 	}

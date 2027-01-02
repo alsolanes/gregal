@@ -85,8 +85,12 @@ const (
 
 // Nota que substitueix una sortida emmascarada.
 const (
-	prefixEmmascarada = "[output of `"
-	sufixEmmascarada  = "call the tool again if you need it]"
+	maskedCheckFailure = "ERROR: This verification step reported a failure. Details were cleared to free context. Check later results before drawing conclusions."
+	maskedToolFailure  = "ERROR: This tool reported a failure. Details were cleared to free context. Check later results before retrying."
+	maskedNotRun       = "NOT EXECUTED: Details were cleared to free context."
+	maskedAction       = "[Tool output cleared to free context. Verify the current state before repeating an action.]"
+	prefixEmmascarada  = "[output of `"
+	sufixEmmascarada   = "call the tool again if you need it]"
 )
 
 func notaEmmascarada(desc string, mida int) string {
@@ -95,7 +99,12 @@ func notaEmmascarada(desc string, mida int) string {
 
 // jaPodada diu si una sortida ja porta una nota (emmascarada o retallada).
 func jaPodada(c string) bool {
-	return strings.HasPrefix(c, prefixEmmascarada) && strings.HasSuffix(c, sufixEmmascarada) ||
+	switch c {
+	case maskedCheckFailure, maskedToolFailure, maskedNotRun, maskedAction:
+		return true
+	}
+	return strings.HasSuffix(c, "\n"+maskedAction) || strings.HasSuffix(c, "\n"+maskedToolFailure) ||
+		strings.HasPrefix(c, prefixEmmascarada) && strings.HasSuffix(c, sufixEmmascarada) ||
 		strings.HasSuffix(c, notaRetall) || strings.HasSuffix(c, notaRetallFill) ||
 		strings.HasSuffix(c, notaRetallCA) || strings.HasSuffix(c, notaRetallFillCA)
 }
@@ -149,55 +158,116 @@ func pruneAmbHisteresi(hist []llm.Message, fits, baix func([]llm.Message) bool) 
 	return out, n
 }
 
-func pruneToolOutputs(hist []llm.Message, keepRecent int) ([]llm.Message, int) {
-	return pruneToolOutputsIf(hist, keepRecent, func(llm.Message) bool { return true })
+// Tool IDs are local to the assistant batch. A provider can reuse them
+// on the next step. Do not infer identity from a later or ambiguous call.
+func callsByResult(hist []llm.Message) map[int]llm.ToolCall {
+	pairs := make(map[int]llm.ToolCall)
+	batch := make(map[string]llm.ToolCall)
+	for i, m := range hist {
+		if m.Role != "tool" {
+			clear(batch)
+			if m.Role == "assistant" {
+				for _, c := range m.ToolCalls {
+					if _, duplicate := batch[c.ID]; duplicate {
+						batch[c.ID] = llm.ToolCall{}
+						continue
+					}
+					batch[c.ID] = c
+				}
+			}
+			continue
+		}
+		c, ok := batch[m.ToolCallID]
+		if !ok || c.ID == "" || (m.Name != "" && c.Function.Name != m.Name) {
+			continue
+		}
+		pairs[i] = c
+		delete(batch, m.ToolCallID)
+	}
+	return pairs
 }
 
-func pruneToolOutputsIf(hist []llm.Message, keepRecent int, eligible func(llm.Message) bool) ([]llm.Message, int) {
-	out := append([]llm.Message(nil), hist...)
-	crides := map[string]llm.ToolCall{}
-	for _, m := range out {
-		for _, c := range m.ToolCalls {
-			crides[c.ID] = c
-		}
+func pruneToolOutputs(hist []llm.Message, keepRecent int) ([]llm.Message, int) {
+	return pruneToolOutputsIf(hist, keepRecent, callsByResult(hist), func(int) bool { return true })
+}
+
+func maskResult(m llm.Message, call llm.ToolCall) string {
+	// Use the same evidence as transcript review. A failed or skipped
+	// action must not become an invitation to run it again after pruning.
+	result := newOutcome(call, 0)
+	result.record(m)
+	switch {
+	case result.state == notRun:
+		return maskedNotRun
+	case result.Failed() && result.IsCheck():
+		return maskedCheckFailure
+	case result.Failed():
+		return maskedToolFailure
 	}
+	name := call.Function.Name
+	if name == "" {
+		name = m.Name
+	}
+	if !IsReadOnlyTool(name) {
+		return fmt.Sprintf("%s%s` cleared to free context]\n%s", prefixEmmascarada, descCrida(name, call.Function.Arguments), maskedAction)
+	}
+	return notaEmmascarada(descCrida(name, call.Function.Arguments), len(m.Content))
+}
+
+func pruneOldOutput(hist, out []llm.Message, i int, crides map[int]llm.ToolCall, processMasks *map[int]string) bool {
+	changed := false
+	if len(out[i].Images) > 0 {
+		out[i].Images = nil
+		changed = true
+	}
+	c := out[i].Content
+	switch {
+	case jaPodada(c):
+	case out[i].Name == "delegate":
+		// El resum d'un subagent no es pot tornar a demanar: se'n
+		// queda el principi, com abans.
+		if r := []rune(c); len(r) > OldToolOutputMax {
+			out[i].Content = string(r[:OldToolOutputMax]) + fmt.Sprintf(" (%d characters in total)", len(c)) + notaRetallFill
+			changed = true
+		}
+	case len([]rune(c)) > MaskMinChars:
+		call := crides[i]
+		name := call.Function.Name
+		if *processMasks == nil && (name == "bash_background" || name == "bash_output" || name == "bash" && unfinishedCommand(c)) {
+			masks := make(map[int]string)
+			toolOutcomes(hist, masks)
+			*processMasks = masks
+		}
+		var mask string
+		if *processMasks != nil {
+			mask = (*processMasks)[i]
+		}
+		if mask != "" && call.ID != "" {
+			if len(mask) < len(c) {
+				out[i].Content = mask
+			}
+		} else {
+			out[i].Content = maskResult(out[i], call)
+		}
+		changed = true
+	}
+	return changed
+}
+
+func pruneToolOutputsIf(hist []llm.Message, keepRecent int, crides map[int]llm.ToolCall, eligible func(int) bool) ([]llm.Message, int) {
+	out := append([]llm.Message(nil), hist...)
 	recents := 0
+	var processMasks map[int]string
 	pruned := 0
 	for i := len(out) - 1; i >= 0; i-- {
 		if out[i].Role != "tool" {
 			continue
 		}
 		recents++
-		if recents <= keepRecent || !eligible(out[i]) {
+		if recents <= keepRecent || !eligible(i) {
 			continue
 		}
-		tocat := false
-		if len(out[i].Images) > 0 {
-			out[i].Images = nil
-			tocat = true
-		}
-		c := out[i].Content
-		switch {
-		case jaPodada(c):
-		case out[i].Name == "delegate":
-			// El resum d'un subagent no es pot tornar a demanar: se'n
-			// queda el principi, com abans.
-			if r := []rune(c); len(r) > OldToolOutputMax {
-				out[i].Content = string(r[:OldToolOutputMax]) + fmt.Sprintf(" (%d characters in total)", len(c)) + notaRetallFill
-				tocat = true
-			}
-		case len([]rune(c)) > MaskMinChars:
-			name, args := out[i].Name, ""
-			if cr, ok := crides[out[i].ToolCallID]; ok {
-				name, args = cr.Function.Name, cr.Function.Arguments
-			}
-			if name == "" {
-				name = "tool"
-			}
-			out[i].Content = notaEmmascarada(descCrida(name, args), len(c))
-			tocat = true
-		}
-		if tocat {
+		if pruneOldOutput(hist, out, i, crides, &processMasks) {
 			pruned++
 		}
 	}
